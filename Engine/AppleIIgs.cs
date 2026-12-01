@@ -431,7 +431,7 @@ public static class SuperHiRes
 /// </summary>
 public sealed class AppleIIgsGamePack
 {
-    public const ushort Version = 70;
+    public const ushort Version = 71;
     public ushort[] Palette { get; set; } = new ushort[16];
     /// <summary>The 24-bit pictures reduced into it (the editor's Colour Preview and the check; not written).</summary>
     public AppleIIgsPreviewData? Preview { get; set; }
@@ -506,7 +506,8 @@ public sealed class AppleIIgsGamePack
         "{0} can't see the sky from in here.", "{0} casts no shadow.", "{0} North,", "{0} South,", "{0} West.", "{0} East.", "{0} keys added to the keyring.", "No keys to add.", "It's not on the keyring.",
         "The {0} is empty.", "The {0} is full.", "Ahhh, how refreshing.", "No, thank thee.", "Hey, stop that!", "You fill {0}.", "You douse {0}.", "You empty {0}.", "{0} can't hold that.",
         "No effect.", "No damage.", "{0} breaks apart.",
-        "I should put it down first.", "We cannot rest with foes about!", "{0}", "Saving isn't allowed here.", "Log error generated.", "Points left:", "Avatar" };
+        "I should put it down first.", "We cannot rest with foes about!", "{0}", "Saving isn't allowed here.", "Log error generated.", "Points left:",
+        "You pour {0} into {1}.", "Hold still...", "That's a good girl!", "{1}: Don't we have a quest?", "You milk {0}...", "Avatar" };
     public static readonly string[] WordIds = { "YouSay", "Bye", "NoHelp", "FunnyNoResponse", "Talk", "Nothing", "TalkSelf", "YouSee", "Gets", "NotPossible", "OutOfRange", "Look", "Get", "Use", "Locked", "Drop", "WhatPlace", "Drops",
         "Move", "Searching", "SearchNothing", "QuitAsk", "Saved", "Loaded", "NoSave",
         "Attack", "Attacks", "Missed", "Barely", "Lightly", "Heavily", "Critical", "Killed", "CombatBegin", "CombatBreakOff", "Pass", "Combat", "PressAKey", "KnockedOut", "NoResponse",
@@ -517,7 +518,8 @@ public sealed class AppleIIgsGamePack
         "SkyHidden", "NoShadow", "North", "South", "West", "East", "KeysAdded", "NoKeys", "NotOnRing",
         "LiquidEmpty", "LiquidFull", "Refreshing", "NoThanks", "StopThat", "YouFill", "YouDouse", "YouEmpty", "CantHold",
         "NoEffect", "NoDamage", "BreaksApart",
-        "PutItDown", "FoesAbout", "Echo", "NoSaving", "LogError", "PointsLeft" };
+        "PutItDown", "FoesAbout", "Echo", "NoSaving", "LogError", "PointsLeft",
+        "YouPour", "HoldStill", "GoodGirl", "AQuest", "YouMilk" };
     public List<short> Variables { get; } = new();
     /// <summary>A character's 24 numbers after its first 16 bytes (64 bytes a character): hit points, most hit points,
     /// strength, dexterity, intelligence, combat, magic, mana, most mana, level, experience, armour, weapon damage, weapon
@@ -685,7 +687,8 @@ public sealed class AppleIIgsGamePack
     /// <summary>Liquids (liquid.s): each liquid's name, flags (1 puts out fires, 2 can't be drunk), spell; sources (object name, liquid); givers (character name, liquid).</summary>
     public List<(int Name, int Flags, int Spell)> Liquids { get; } = new();
     public List<(int Name, int Liquid)> LiquidSources { get; } = new();
-    public List<(int Name, int Liquid)> LiquidGivers { get; } = new();
+    /// <summary>Who gives a liquid (a cow): its name, the liquid, the milking sound ($FFFF none), its bark after (a name, $FFFF none) - version 71.</summary>
+    public List<(int Name, int Liquid, int Sound, int Bark)> LiquidGivers { get; } = new();
     /// <summary>Things that can be broken (break.s): name, hit points, defense, destroyed sound, flags (1 a container: its things fall out).</summary>
     public List<(int Name, int Hp, int Defense, int Sound, int Flags)> Breakables { get; } = new();
     /// <summary>The spell system in use (spellsys.s; Engine/SpellSystem.cs): style, on-cast code, after-cast code, the Cast line, the
@@ -1052,7 +1055,7 @@ public sealed class AppleIIgsGamePack
         w.Write((ushort)Math.Min(LiquidSources.Count, 16));
         foreach (var (sn, sl) in LiquidSources.Take(16)) { w.Write((ushort)sn); w.Write((ushort)sl); }
         w.Write((ushort)Math.Min(LiquidGivers.Count, 8));
-        foreach (var (gn, gl) in LiquidGivers.Take(8)) { w.Write((ushort)gn); w.Write((ushort)gl); }
+        foreach (var (gn, gl, gs, gb) in LiquidGivers.Take(8)) { w.Write((ushort)gn); w.Write((ushort)gl); w.Write((ushort)gs); w.Write((ushort)gb); }
         w.Write((ushort)Math.Min(Breakables.Count, 32));
         foreach (var (bn, bh, bd, bs, bf) in Breakables.Take(32)) { w.Write((ushort)bn); w.Write((ushort)Math.Clamp(bh, 1, 32767)); w.Write((ushort)Math.Clamp(bd, 0, 255)); w.Write((ushort)bs); w.Write((ushort)bf); }
         foreach (int v in SpellSys) w.Write((ushort)v);

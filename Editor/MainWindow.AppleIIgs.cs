@@ -796,7 +796,9 @@ public partial class MainWindow
         foreach (var so in _objectDatabase.Objects.Where(o => o.LiquidSourceId >= 0))
             if (LiquidIndex(so.LiquidSourceId) is int sl and >= 0 && pack.LiquidSources.All(x => x.Name != pack.NameOf(so.Name))) pack.LiquidSources.Add((pack.NameOf(so.Name), sl));
         foreach (var gc in _characterDatabase.Characters.Where(c => c.GivesLiquidFoodId >= 0))
-            if (LiquidIndex(gc.GivesLiquidFoodId) is int gl and >= 0 && pack.LiquidGivers.All(x => x.Name != pack.NameOf(gc.Name))) pack.LiquidGivers.Add((pack.NameOf(gc.Name), gl));
+            if (LiquidIndex(gc.GivesLiquidFoodId) is int gl and >= 0 && pack.LiquidGivers.All(x => x.Name != pack.NameOf(gc.Name)))
+                pack.LiquidGivers.Add((pack.NameOf(gc.Name), gl, gc.GivesLiquidSoundResourceId >= 0 && soundIndex.TryGetValue(gc.GivesLiquidSoundResourceId, out int gsn) ? gsn : 0xFFFF,
+                    gc.GivesLiquidBark.Trim().Length > 0 ? pack.NameOf(gc.GivesLiquidBark.Trim()) : 0xFFFF));
         // Things that can be broken (break.s), as U6GameWindow IsBreakable / CanBeBroken: objects with hit points (not "Cannot be
         // destroyed", not a locked or magically locked door; windows: item 55) and destructible containers.
         {

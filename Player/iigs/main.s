@@ -1,6 +1,7 @@
 ; Sandcastle RPG Maker - the Apple IIgs player (Ultima 6 Apple IIgs mode).
 ; A GS/OS S16 application in 65816 assembly (assembled by asm816.py). GS/OS and an accelerator required.
 ;
+; Version 71 (b750): liquid givers 8 bytes (name, liquid, milking sound, bark); words 122-126 (pouring, milking).
 ; Version 70 (b746): a title made as a HUD - its buttons after the Introduction's code (title.s).
 ; Version 69 (b745): animated sprites - the top byte of a sprite's offset, the records after the sprites (sprite.s).
 ; Version 68 (b744): the factions' relationships to each other after the live pieces (facwar.s).
@@ -719,7 +720,7 @@ ParseData:
         bne .bad
         ldy #4
         lda [DataPtr],y
-        cmp #70
+        cmp #71
         beq .known
 .bad:   sec
         rts
