@@ -107,6 +107,169 @@ RunOwn:
         sta Mode
         jmp RunTalk
 
+; ---- Always pages run again (U6GameWindow.AlwaysPages.cs, list item 42): while nothing else goes on, one character
+; event a call is tested - its code run up to the page that would run (HIT), nothing done; an Always page that holds now
+; and didn't last time runs. Only on a change, never over and over. ----
+AlwaysProbe:
+        lda CEvCount
+        bne .c
+.o:     rts
+.c:     lda EvRunning
+        ora Mode
+        ora QN
+        ora SceneOn
+        bne .o
+        pha                     ; one test each 2 ticks (30 a second): the keys come first
+        pha
+        tool $2503              ; GetTick
+        pla
+        sta T4
+        pla
+        lda T4
+        sec
+        sbc ApTick
+        cmp #2
+        bcc .o
+        lda T4
+        sta ApTick
+        lda ApI
+        cmp CEvCount
+        bcc .i
+        stz ApI
+.i:     lda ApI
+        asl a
+        sta T4
+        asl a
+        clc
+        adc T4
+        tay                     ; 6 bytes an entry
+        lda CEvPtr
+        sta Src
+        lda CEvPtr+2
+        sta Src+2
+        lda [Src],y
+        cmp CurMap
+        beq .m
+        brl .next
+.m:
+        iny
+        iny
+        lda [Src],y             ; alive?
+        cmp ChrCount
+        bcc .a
+        brl .next
+.a:
+        phy
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        clc
+        adc #C_FLAGS
+        tay
+        lda [ChrPtr],y
+        ply
+        and #4
+        beq .al
+        brl .next
+.al:    iny
+        iny
+        lda [Src],y
+        sta ApCode
+        lda #1                  ; tested, nothing done
+        sta Probing
+        sta EvRunning
+        stz ProbeHit
+        stz TPC
+        lda #T_ARRIVE
+        sta CurTrig
+        lda ApCode
+        jsr CodeAt
+        jsr RunTalk
+        stz Probing
+        stz EvRunning
+        lda ProbeHit            ; holds now?
+        cmp #1
+        lda #0
+        rol a
+        sta ApNow
+        lda ApI                 ; and before?
+        jsr ApWas
+        sta ApBefore
+        lda ApNow
+        lsr a
+        lda ApI
+        jsr ApBit
+        lda ApNow
+        beq .next
+        lda ApBefore
+        bne .next
+        lda #T_ARRIVE           ; turned true: it runs
+        ldx #$FFFE
+        ldy ApCode
+        jsr QueueEvent
+        inc ApI
+        jmp RunQueue
+.next:  inc ApI
+        rts
+
+; A = an entry, carry = holds: its bit set so.
+ApBit:
+        php
+        jsr ApAt
+        plp
+        bcc .clr
+        lda ApBits,x
+        ora ApMask
+        sta ApBits,x
+        rts
+.clr:   lda ApMask
+        eor #$FFFF
+        and ApBits,x
+        sta ApBits,x
+        rts
+
+; A = an entry: A = 1 if it held last time.
+ApWas:
+        jsr ApAt
+        lda ApBits,x
+        and ApMask
+        beq .n
+        lda #1
+.n:     rts
+
+; A = an entry: X its word in ApBits, ApMask its bit.
+ApAt:
+        pha
+        and #15
+        tax
+        lda #1
+.s:     cpx #0
+        beq .d
+        asl a
+        dex
+        bra .s
+.d:     sta ApMask
+        pla
+        lsr a
+        lsr a
+        lsr a
+        and #$FFFE
+        tax
+        rts
+
+ApI:      .dw 0
+ApTick:   .dw 0
+ApCode:   .dw 0
+ApNow:    .dw 0
+ApBefore: .dw 0
+ApMask:   .dw 0
+ApBits:   .ds 32                ; a bit for each character event (256)
+Probing:  .dw 0
+ProbeHit: .dw 0
+
 ; DefP's / WP's own event for trigger A (queued). Carry set if it has one.
 FireDef:
         pha
@@ -226,6 +389,11 @@ CharsArrive:
         lda #T_ARRIVE
         ldx #$FFFE
         jsr QueueEvent
+        lda CEvCount            ; it runs now if it holds: taken as holding (AlwaysProbe)
+        sec
+        sbc 3,s
+        sec
+        jsr ApBit
         lda CEvPtr              ; (Src again)
         sta Src
         lda CEvPtr+2

@@ -314,7 +314,12 @@ EventOp:
         adc #6
         sta TPC
         jmp RunTalk
-.hit:   lda #1                  ; HIT: this page runs - its words on a new line
+.hit:   lda Probing             ; only testing the conditions (ownev.s AlwaysProbe): this page would run
+        beq .hrun
+        lda TPC
+        sta ProbeHit
+        rts
+.hrun:  lda #1                  ; HIT: this page runs - its words on a new line
         sta EvHit
         jsr NewLine
         inc TPC

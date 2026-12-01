@@ -573,7 +573,10 @@ ShowTalker:
 
 ; The talk is over: the panel as it was, the prompt.
 EndTalk:
-        stz CinOn               ; Cinema Mode ends with the code that began it (cmds.s)
+        lda Probing             ; only testing the conditions (ownev.s AlwaysProbe): no page would run
+        beq .et
+        rts
+.et:    stz CinOn               ; Cinema Mode ends with the code that began it (cmds.s)
         lda EvRunning           ; an event's code: its own end (events.s)
         beq .talk
         jmp EndEvent

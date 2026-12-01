@@ -302,6 +302,7 @@ IdleTurn:
         jsr VehicleRun          ; vehicles (vehicles.s)
         jsr CraftRun            ; crafting stations at work (crafting.s)
         jsr EggRun              ; spawn points (eggs.s)
+        jsr AlwaysProbe         ; characters' Always pages whose conditions turned true (ownev.s)
         lda Mode
         bne .out
         jsr FightOn             ; a fight on: the world waits for the Avatar's turn (turns.s; knocked out: it goes on - bodies.s)
