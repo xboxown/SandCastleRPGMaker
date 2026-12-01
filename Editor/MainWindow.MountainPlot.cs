@@ -60,11 +60,14 @@ public partial class MainWindow
         var panel = new StackPanel { Margin = new Thickness(6) };
         panel.Children.Add(new TextBlock { Text = "Mode > Mountain Plot: pick a kit and a tool, paint on the map. Edges, corners and peaks are picked by themselves.", TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 6) });
         _mountainKitList = new ListBox { Height = 120, DisplayMemberPath = nameof(MountainKit.Name) };
-        _mountainKitList.SelectionChanged += (_, _) => { if (_editMode != EditMode.MountainPlot) EnterMountainPlotMode(); };
+        _mountainKitList.SelectionChanged += (_, _) => { if (_editMode != EditMode.MountainPlot) EnterMountainPlotMode(); MountainGuideWindow.RefreshOpen(); };
         panel.Children.Add(_mountainKitList);
         var edit = new Button { Content = "Mountain Kits...", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 4, 0, 8), HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Make and change mountain kits: which tile goes on each edge, corner and peak" };
         edit.Click += (_, _) => MountainKitsMenuItem_Click(this, new RoutedEventArgs());
         panel.Children.Add(edit);
+        var guide = new Button { Content = "Frame Guide...", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 0, 8), HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "Every piece of the picked kit: what it stands for and its tiles - it stays open while you paint" };
+        guide.Click += (_, _) => MountainGuideWindow.ShowFor(this, () => PickedMountainKit, TileSource);
+        panel.Children.Add(guide);
         panel.Children.Add(new TextBlock { Text = "Tool", FontWeight = FontWeights.Bold });
         foreach (var (tool, name, tip) in new[]
                  {

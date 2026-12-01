@@ -43,7 +43,7 @@ public partial class SpriteFrameEditorWindow : Window
         "Custom"
     };
 
-    public SpriteFrameEditorWindow(SpriteEntry sprite, ResourceDatabase resources, bool isTilesetGroup = false, bool isFontSprite = false, bool isBloodSprite = false, bool isKeychainSprite = false, bool isWeaponInHandSprite = false, bool isTrailSprite = false)
+    public SpriteFrameEditorWindow(SpriteEntry sprite, ResourceDatabase resources, bool isTilesetGroup = false, bool isFontSprite = false, bool isBloodSprite = false, bool isKeychainSprite = false, bool isWeaponInHandSprite = false, bool isTrailSprite = false, bool isJoinedSprite = false)
     {
         InitializeComponent();
         _sprite = sprite;
@@ -100,8 +100,9 @@ public partial class SpriteFrameEditorWindow : Window
         if (_isBloodSprite) SetUpBloodMode();
         if (_isTilesetGroup) SetUpStatesMode(FrameStatesGuideWindow.Tileset, 0); // a tile a frame: no animation, no sound
         if (isKeychainSprite) SetUpStatesMode(FrameStatesGuideWindow.Keychain, SpriteDatabase.KeychainFrames); // frame by how many keys
+        if (isJoinedSprite) SetUpStatesMode(FrameStatesGuideWindow.Joined(!ProjectSession.IsUltima6 && sprite.Frames.Count > 16), ProjectSession.IsUltima6 ? 16 : 32); // a joined look: a frame per set of touching sides (Frame Guide)
         if (isWeaponInHandSprite) SetUpWeaponInHandMode(); // a weapon held in the hand: its frames, each with a grip point (SpriteFrameEditorWindow.WeaponHand.cs)
-        else if (!isTilesetGroup && !isFontSprite && !isBloodSprite && !isKeychainSprite && !ProjectSession.IsUltima6) SetUpHandPoints(); // a character's frames: where the weapon hand is (not in Ultima 6: no weapon drawn in the hand)
+        else if (!isTilesetGroup && !isFontSprite && !isBloodSprite && !isKeychainSprite && !isJoinedSprite && !ProjectSession.IsUltima6) SetUpHandPoints(); // a character's frames: where the weapon hand is (not in Ultima 6: no weapon drawn in the hand)
     }
 
     /// <summary>A blood type: puddle-size frames only - nothing that animates or makes sound - and the Blood Guide alongside.</summary>
@@ -524,6 +525,12 @@ public partial class SpriteFrameEditorWindow : Window
         border.Drop += (_, args) =>
         {
             if (args.Data.GetData(typeof(SpriteFrame)) is not SpriteFrame dragged || ReferenceEquals(dragged, frame)) { HighlightSelectedThumbnail(); return; }
+            if (_statesGuide is { FramesLocked: true })
+            {
+                HighlightSelectedThumbnail();
+                MessageBox.Show(this, "The frames are locked in their places (the guide's \"Lock the frames in their places\"). Untick it to reorder them.", _statesText?.Title ?? "Frames", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
             int fromIndex = _sprite.Frames.IndexOf(dragged), toIndex = _sprite.Frames.IndexOf(frame);
             if (fromIndex < 0 || toIndex < 0) return;
             PushUndoSnapshot();
@@ -533,6 +540,7 @@ public partial class SpriteFrameEditorWindow : Window
             _currentFrameIndex = toIndex;
             RebuildFrameStrip();
             UpdatePreview();
+            HighlightSelectedThumbnail(); // (the guide shows the new order)
             args.Handled = true;
         };
         border.MouseLeftButtonDown += (_, args) =>

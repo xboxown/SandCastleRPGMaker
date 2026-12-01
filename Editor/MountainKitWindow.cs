@@ -96,6 +96,7 @@ public class MountainKitWindow : Window
         kitButtons.Children.Add(MakeButton("New", NewKit));
         kitButtons.Children.Add(MakeButton("Duplicate", DuplicateKit));
         kitButtons.Children.Add(MakeButton("Delete", DeleteKit));
+        kitButtons.Children.Add(MakeButton("Frame Guide...", () => MountainGuideWindow.ShowFor(this, () => Kit, _tileSource)));
         leftTop.Children.Add(kitButtons);
         DockPanel.SetDock(leftTop, Dock.Top);
         left.Children.Add(leftTop);
@@ -181,6 +182,7 @@ public class MountainKitWindow : Window
         _kitList.SelectedItem = _objects.MountainKits.FirstOrDefault(k => k.Id == selectKitId) ?? _objects.MountainKits.FirstOrDefault();
         if (_sheets.Count == 0) _status.Text = "This map has no tilesheet: pick one in the Tileset tab first.";
         RefreshAll();
+        Loaded += (_, _) => MountainGuideWindow.ShowFor(this, () => Kit, _tileSource); // the Frame Guide alongside (it stays open after)
     }
 
     private static Button MakeButton(string text, Action click)
@@ -250,6 +252,7 @@ public class MountainKitWindow : Window
         BuildSlots();
         ShowSlot();
         DrawSample();
+        MountainGuideWindow.RefreshOpen(); // the Frame Guide, if open, shows the tiles as they go in
     }
 
     private void BuildSlots()
@@ -298,7 +301,7 @@ public class MountainKitWindow : Window
     };
 
     /// <summary>A 3 x 3 drawing of a shape: the cell in the middle, brown where a neighbour is rock, green where it is ground.</summary>
-    private static FrameworkElement ShapeDrawing(int shape)
+    internal static FrameworkElement ShapeDrawing(int shape)
     {
         var grid = new UniformGrid { Rows = 3, Columns = 3, Width = 30, Height = 30 };
         var rock = new SolidColorBrush(Color.FromRgb(0x8a, 0x6a, 0x48));

@@ -435,7 +435,8 @@ public partial class SpriteEditorWindow : Window
         bool isBlood = isTrail || _currentGroup?.Name == SpriteDatabase.BloodGroupName; // every sprite in Blood is a blood type: size frames, no sound or animation
         bool isKeychain = _currentGroup?.Name == SpriteDatabase.KeychainGroupName; // frames by how many keys: no sound or animation
         bool isWeaponInHand = _currentGroup?.Name == SpriteDatabase.WeaponInHandGroupName; // a weapon held in the hand: its frames as System Settings says, grip points
-        var editor = new SpriteFrameEditorWindow(entry, _resources, isTilesetGroup, isFont, isBlood, isKeychain, isWeaponInHand, isTrail) { Owner = this };
+        bool isJoined = _currentGroup?.Name == SpriteDatabase.JoinedMonstersGroupName; // a joined look: a frame per set of touching sides, the Frame Guide alongside
+        var editor = new SpriteFrameEditorWindow(entry, _resources, isTilesetGroup, isFont, isBlood, isKeychain, isWeaponInHand, isTrail, isJoined) { Owner = this };
         editor.ShowDialog();
         RefreshSprites(); // reflect any name change in the list
     }

@@ -26,7 +26,7 @@ Ultima 7/8 kit later: rock shapes stacked by depth. Agreed. U8 mountains can nev
 Q14 note from the user: "I can interact behind walls when I cannot see inside the house" - still needs fixing (house under a roof / black). Check Windows handles roofs, not only black squares (the IIgs has an UnderRoof check in sight.s CursorSeen).
 
 ORDER (user): Mountain Kit first, then finish everything in issues.odt, then resume and finish the Apple IIgs list, then STOP and wait for instructions. Forget Underworld for now: ports and fixing issues.
-Q19 (Frame Guide) was appended but the user's save overwrote it. Ask again.
+Q19 answered 2026-12-01: YES - a Frame Guide for slime-join (Joined Monsters) sprites and Mountain Kit pieces; it stays open after inserting sprites and shows the sprites put in each frame (reference). Also YES: powder kegs (lit-fuse explosives) come to the IIgs so a fuse can be doused (item 41).
 
 DONE b749: Engine/MountainKitModel.cs (Restamp), Editor/MountainKitWindow.cs, Editor/MainWindow.MountainPlot.cs; kits in ObjectDatabase.MountainKits. Nuvie: map tiles draw only in their own cell (no overlays). Auto-fill untested on the user's real sheet. U7/U8 kit (rock shapes) later. NEXT: rest of issues.odt (Q14 roof interaction on Windows), then the IIgs list item 41.
 

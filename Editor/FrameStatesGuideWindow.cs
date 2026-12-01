@@ -17,7 +17,56 @@ namespace SandcastleRpgMaker.Editor;
 public class FrameStatesGuideWindow : Window
 {
     /// <summary>What a guide says: its title, the opening words, a name per frame (null = as many frames as the sprite has, numbered), and how it works.</summary>
-    public sealed record GuideText(string Title, string Intro, string[]? FrameNames, string HowItWorks);
+    /// <param name="Diagram">A small drawing of what frame i stands for, beside its picture (null: none).</param>
+    /// <param name="Lockable">The frames have fixed places: a "Lock the frames in their places" box (on) stops reordering them by dragging.</param>
+    public sealed record GuideText(string Title, string Intro, string[]? FrameNames, string HowItWorks, Func<int, FrameworkElement>? Diagram = null, bool Lockable = false);
+
+    /// <summary>Lock the frames in their places (the Joined Monsters guide): dragging a frame onto another is refused while on.</summary>
+    public bool FramesLocked { get; private set; } = true;
+
+    /// <summary>The Joined Monsters group's guide (issues.odt 2026-11-30, Mountkit.txt 19): a frame for each set of sides another of
+    /// its kind touches - Ultima 6 / Nuvie's 16 (north 1, east 2, south 4, west 8: frame 1 + that sum), or Exult's 32 (the same
+    /// sides doubled, each with a wobble frame after it).</summary>
+    public static GuideText Joined(bool exult32)
+    {
+        static string Sides(int mask)
+        {
+            var names = new List<string>();
+            if ((mask & 1) != 0) names.Add("north");
+            if ((mask & 2) != 0) names.Add("east");
+            if ((mask & 4) != 0) names.Add("south");
+            if ((mask & 8) != 0) names.Add("west");
+            return names.Count == 0 ? "Alone" : string.Join(" + ", names);
+        }
+        int count = exult32 ? 32 : 16;
+        var frameNames = Enumerable.Range(0, count).Select(i => exult32 ? Sides(i >> 1) + ((i & 1) != 0 ? " (wobble)" : "") : Sides(i)).ToArray();
+        return new GuideText(
+            "Joined Monsters Guide",
+            exult32
+                ? "This sprite is one monster's joined look, as Exult's slimes: 32 frames - for each set of sides that touch another of its kind, a frame and its wobble frame. States, not an animation."
+                : "This sprite is one monster's joined look, as Ultima 6's slimes (Nuvie): 16 frames - one for each set of sides that touch another of its kind. Frame 1 alone, then north 1, east 2, south 4, west 8 added up: frame 1 + the sum. States, not an animation.",
+            frameNames,
+            "- The drawing under each frame shows it: the monster in the middle (brown), green where another of its kind touches it.\n" +
+            "- Draw (or paste, or import) each frame in its place; a red frame is still empty. This guide stays open while you add them and shows each one.\n" +
+            "- Lock the frames in their places (below): dragging a frame onto another is refused, so the order stays right. Untick it to reorder on purpose.\n" +
+            "- Character Editor > Health > Joining > Joined look: pick this sprite. In play each monster shows the frame for the sides it touches.",
+            i =>
+            {
+                int mask = exult32 ? i >> 1 : i;
+                var grid = new System.Windows.Controls.Primitives.UniformGrid { Rows = 3, Columns = 3, Width = 24, Height = 24, Margin = new Thickness(0, 2, 0, 0) };
+                var body = new SolidColorBrush(Color.FromRgb(0x8a, 0x6a, 0x48));
+                var other = new SolidColorBrush(Color.FromRgb(0x3c, 0xa0, 0x3c));
+                int[] at = { -1, 1, -1, 8, 0, 2, -1, 4, -1 }; // the 3 x 3 cells: north, west, the monster, east, south
+                foreach (int a in at)
+                    grid.Children.Add(new System.Windows.Shapes.Rectangle
+                    {
+                        Fill = a == 0 ? body : a > 0 && (mask & a) != 0 ? other : Brushes.Transparent,
+                        Stroke = a >= 0 ? Brushes.DimGray : null, StrokeThickness = 0.5
+                    });
+                return grid;
+            },
+            Lockable: true);
+    }
 
     public static readonly GuideText Keychain = new(
         "Keychain Guide",
@@ -74,6 +123,12 @@ public class FrameStatesGuideWindow : Window
         root.Children.Add(new TextBlock { Text = text.Intro, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
         if (sprite is not null || text.FrameNames is not null)
             root.Children.Add(new Border { Child = _cells, BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1), HorizontalAlignment = HorizontalAlignment.Left });
+        if (text.Lockable && sprite is not null)
+        {
+            var lockBox = new CheckBox { Content = "Lock the frames in their places (no reordering by dragging)", IsChecked = true, Margin = new Thickness(0, 6, 0, 0) };
+            lockBox.Click += (_, _) => FramesLocked = lockBox.IsChecked == true;
+            root.Children.Add(lockBox);
+        }
         root.Children.Add(new TextBlock { Text = "How it works", FontWeight = FontWeights.Bold, Margin = new Thickness(0, 10, 0, 2) });
         root.Children.Add(new TextBlock { Text = text.HowItWorks, TextWrapping = TextWrapping.Wrap, FontSize = 11 });
         if (sprite is null)
@@ -101,12 +156,14 @@ public class FrameStatesGuideWindow : Window
             string name = _text.FrameNames is { } names ? names[i] : $"Tile {i + 1}";
             var cell = new StackPanel { Margin = new Thickness(4) };
             cell.Children.Add(new TextBlock { Text = $"Frame {i + 1}", FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, FontSize = 11 });
+            bool drawn = _sprite is not null && i < _sprite.Frames.Count;
+            bool empty = _sprite is not null && _text.Lockable && !drawn; // a fixed place still without its frame: red
             cell.Children.Add(new Border
             {
-                Width = 54, Height = 54, Background = new SolidColorBrush(Color.FromRgb(0x40, 0x40, 0x40)), Child = picture,
-                BorderBrush = i == _current ? Brushes.Gold : Brushes.Transparent, BorderThickness = new Thickness(2)
+                Width = 54, Height = 54, Background = empty ? new SolidColorBrush(Color.FromRgb(0x70, 0x20, 0x20)) : new SolidColorBrush(Color.FromRgb(0x40, 0x40, 0x40)), Child = picture,
+                BorderBrush = i == _current ? Brushes.Gold : empty ? Brushes.IndianRed : Brushes.Transparent, BorderThickness = new Thickness(2)
             });
-            bool drawn = _sprite is not null && i < _sprite.Frames.Count;
+            if (_text.Diagram is { } diagram) { var d = diagram(i); d.HorizontalAlignment = HorizontalAlignment.Center; cell.Children.Add(d); }
             cell.Children.Add(new TextBlock { Text = drawn || _sprite is null ? name : $"{name}\n(not drawn yet)", FontSize = 10, TextAlignment = TextAlignment.Center, HorizontalAlignment = HorizontalAlignment.Center });
             var button = new Button { Content = cell, Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(0), IsEnabled = drawn };
             button.Click += (_, _) => FrameChosen?.Invoke(index);
