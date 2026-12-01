@@ -114,7 +114,8 @@ OpPay:
         iny
         lda [TalkPtr],y
         sta GKill
-        lda AvRec+GOLD
+        ldx PayPurse            ; the shop's currency (money.s; 0: the Avatar's gold)
+        jsr PurseGet
         cmp GVal
         bcs .ok
         lda GKill
@@ -122,7 +123,8 @@ OpPay:
         jmp RunTalk
 .ok:    sec
         sbc GVal
-        sta AvRec+GOLD
+        ldx PayPurse
+        jsr PurseSet
         jsr HpChanged
         lda #5
         jmp Next
@@ -152,12 +154,14 @@ OpSell:
         lda #1
         sta GCount
         jsr TakeItems
-        lda AvRec+GOLD
+        ldx PayPurse            ; paid in the shop's currency
+        jsr PurseGet
         clc
         adc GVal
         bcc .g
         lda #$FFFF
-.g:     sta AvRec+GOLD
+.g:     ldx PayPurse
+        jsr PurseSet
         jsr RefreshInventory
         jsr HpChanged
         lda #7

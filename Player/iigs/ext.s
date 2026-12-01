@@ -21,8 +21,8 @@ XtJump:   .dw XtEquip,XtPose,XtAtkObj,XtAnim,XtPick,XtTakeC,XtFollow,XtBehav,XtB
           .dw XtCreate,XtDelObj,XtDelSelf,XtMoveObj,XtObjLook
           .dw XtCount,XtInside,XtCharges,XtEquipped,XtSetBox
           .dw XtAreaFind,XtAreaDel,XtAreaHurt,XtFindThing,XtThingInfo,XtCombine,XtLearn,XtCast,XtResetStat,XtStopSnd
-          .dw XtLight,XtBookText,XtLog,XtKeys,XtHudFrame,XtPortrait,XtStyle,XtScene,XtHud,XtFight,XtGiveTo,XtFacRel,XtTitle
-EXT_COUNT = 51
+          .dw XtLight,XtBookText,XtLog,XtKeys,XtHudFrame,XtPortrait,XtStyle,XtScene,XtHud,XtFight,XtGiveTo,XtFacRel,XtTitle,XtPurse
+EXT_COUNT = 52
 
 XtTitle:  jmp XtTitleCmd        ; EXT 50 TITLE: Title Menu Action (title.s)
 

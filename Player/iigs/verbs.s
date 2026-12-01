@@ -371,7 +371,11 @@ PickCell:
         bne .get
         lda #7                  ; You see {0}.
         jsr Format
-        jmp PromptLine
+        lda Kind                ; the Avatar: its money too (money.s)
+        cmp #1
+        bne .lp
+        jsr ShowMoney
+.lp:    jmp PromptLine
 .np:    brl .notpossible        ; (near jumps for the branches below)
 .rg:    brl .range
 .get:   cmp #VERB_GET

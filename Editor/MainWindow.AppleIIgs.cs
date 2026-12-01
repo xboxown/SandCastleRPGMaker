@@ -1346,6 +1346,7 @@ public partial class MainWindow
                 return lookOf[lw.Id] = (firstLook, poses);
             },
             OwnerOf = id => _objectDatabase.Objects.FirstOrDefault(o => o.Id == id) is { BelongToId: >= 0 } owned ? owned.BelongToId.ToString() : null,
+            PurseOfMoney = id => _objectDatabase.Objects.FirstOrDefault(o => o.Id == id) is { Type: ObjectType.Money } mo && purseOf.TryGetValue(mo.Money.CurrencyId, out int mp) ? mp : -1,
             Exchange = (fromId, toId) =>
             {
                 if (!purseOf.TryGetValue(fromId, out int pf) || !purseOf.TryGetValue(toId, out int pt)) return null;

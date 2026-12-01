@@ -9,7 +9,18 @@ MoreOps:
         tax
         jmp (OpJump,x)
 
-OpJump:   .dw OpGive,OpTake,OpHp,OpStat,OpWait,OpPlace,OpKill,OpSched,OpTime,OpDoor,OpPic,OpErase,OpGame,OpPay,OpSell,OpMore,OpAil,OpCalc,OpIfx,OpHaggle,OpPayV,OpMusic,OpVolume,OpResume,OpWeather,OpVeh,OpSayF,OpRise,OpPick,OpInput,OpList,OpGrid,OpCtl,OpAct,OpFac,OpXchg,OpExt
+OpJump:   .dw OpGive,OpTake,OpHp,OpStat,OpWait,OpPlace,OpKill,OpSched,OpTime,OpDoor,OpPic,OpErase,OpGame,OpPay,OpSell,OpMore,OpAil,OpCalc,OpIfx,OpHaggleF,OpPayVF,OpMusicF,OpVolumeF,OpResumeF,OpWeatherF,OpVehF,OpSayF,OpRise,OpPick,OpInput,OpList,OpGrid,OpCtl,OpAct,OpFac,OpXchg,OpExt
+
+; The ops whose code is in the second code segment (haggle.s, music.s, weather.s, vehicles.s): OpJump's words are
+; addresses in this segment, so each goes through one here (asm816 makes the jmp a jsl to its stub there). Without them a
+; talk's Play Music, Set Volume, Resume Music, Change Weather, Vehicle, Haggle jumped into the wrong code (found b752).
+OpHaggleF:  jmp OpHaggle
+OpPayVF:    jmp OpPayV
+OpMusicF:   jmp OpMusic
+OpVolumeF:  jmp OpVolume
+OpResumeF:  jmp OpResume
+OpWeatherF: jmp OpWeather
+OpVehF:     jmp OpVeh
 
 ; CTL n: 1 Cinema Mode, 0 End Cinema Mode (the player has no controls till then - or till the event's code ends), 2 Forbid
 ; Controls, 3 Allow Controls (U6GameWindow.Cinema.cs).

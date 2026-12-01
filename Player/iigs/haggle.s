@@ -220,7 +220,8 @@ OpPayV:
         iny
         lda [TalkPtr],y
         sta GKill
-        lda AvRec+GOLD
+        ldx PayPurse            ; the shop's currency (money.s)
+        jsr PurseGet
         cmp GVal
         bcs .ok
         lda GKill
@@ -228,7 +229,8 @@ OpPayV:
         jmp RunTalk
 .ok:    sec
         sbc GVal
-        sta AvRec+GOLD
+        ldx PayPurse
+        jsr PurseSet
         jsr HpChanged
         lda #5
         jmp Next

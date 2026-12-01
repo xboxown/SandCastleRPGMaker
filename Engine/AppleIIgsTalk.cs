@@ -72,7 +72,7 @@ public sealed class AppleIIgsTalk
     public const byte End = 0, Say = 1, Ask = 2, Jump = 3, SetV = 4, IfV = 5, Play = 6, Map = 7, Party = 8, Trig = 9, ItemOp = 10, Hit = 11,
         Give = 12, Take = 13, Hp = 14, StatOp = 15, WaitOp = 16, Place = 17, Kill = 18, Sched = 19, Time = 20, Door = 21, Pic = 22, Erase = 23, GameOp = 24, Pay = 25, Sell = 26, More = 27, Ail = 28, Calc = 29, IfX = 30, Haggle = 31, PayV = 32, Music = 33, Volume = 34, Resume = 35, Weather = 36, Vehicle = 37, SayF = 38, Rise = 39, Pick = 40, Input = 41, ListOp = 42, GridOp = 43, Ctl = 44, Act = 45, Fac = 46, Xchg = 47, Ext = 48;
     /// <summary>Op 48 EXT's sub-commands (Player/iigs/ext.s).</summary>
-    private enum ExtOp : byte { Equip = 0, Pose = 1, AttackObject = 2, Animation = 3, Picklock = 4, TakeFromContainer = 5, Follow = 6, Behavior = 7, SleepOnBed = 8, Shake = 9, Fade = 10, Flash = 11, DayNight = 12, Camera = 13, CameraFollow = 14, Look = 15, Name = 16, Resurrect = 17, CreateObject = 18, DeleteObject = 19, DeleteSelf = 20, MoveObject = 21, ObjectLook = 22, Count = 23, Inside = 24, Charges = 25, Equipped = 26, SetBox = 27, AreaFind = 28, AreaDelete = 29, AreaHurt = 30, FindThing = 31, ThingInfo = 32, Combine = 33, Learn = 34, Cast = 35, ResetStat = 36, StopSound = 37, Light = 38, BookText = 39, Log = 40, Keys = 41, HudFrame = 42, Portrait = 43, Style = 44, Scene = 45, Hud = 46, Fight = 47, GiveTo = 48, FacRel = 49, Title = 50 }
+    private enum ExtOp : byte { Equip = 0, Pose = 1, AttackObject = 2, Animation = 3, Picklock = 4, TakeFromContainer = 5, Follow = 6, Behavior = 7, SleepOnBed = 8, Shake = 9, Fade = 10, Flash = 11, DayNight = 12, Camera = 13, CameraFollow = 14, Look = 15, Name = 16, Resurrect = 17, CreateObject = 18, DeleteObject = 19, DeleteSelf = 20, MoveObject = 21, ObjectLook = 22, Count = 23, Inside = 24, Charges = 25, Equipped = 26, SetBox = 27, AreaFind = 28, AreaDelete = 29, AreaHurt = 30, FindThing = 31, ThingInfo = 32, Combine = 33, Learn = 34, Cast = 35, ResetStat = 36, StopSound = 37, Light = 38, BookText = 39, Log = 40, Keys = 41, HudFrame = 42, Portrait = 43, Style = 44, Scene = 45, Hud = 46, Fight = 47, GiveTo = 48, FacRel = 49, Title = 50, Purse = 51 }
     /// <summary>What the commands need from the game being built (all optional).</summary>
     public sealed class Env
     {
@@ -121,6 +121,8 @@ public sealed class AppleIIgsTalk
         public Func<int, string?>? OwnerOf;
         /// <summary>Exchange Currency (money.s): (from currency id, to currency id) -> the purses and the rate (8.8, the cut taken off); null: no such money.</summary>
         public Func<int, int, (int From, int To, int Rate)?>? Exchange;
+        /// <summary>A Money object's purse (money.s: 0 the main currency - the Avatar's gold, 1-7 the others); -1: not money.</summary>
+        public Func<int, int>? PurseOfMoney;
         /// <summary>The Avatar's faction (Change Faction Relationship towards it; -1 none).</summary>
         public int AvatarFaction = -1;
         /// <summary>A Who's name (Show Bark).</summary>
@@ -338,6 +340,8 @@ public sealed class AppleIIgsTalk
     private void CompileShop(ShopDefinition shop)
     {
         string money = Extra?.ItemName?.Invoke(ReferencedItemCategory.Object, shop.CurrencyObjectId) is { Length: > 0 } m ? m : "gold";
+        // Its currency (list item 44): another one's purse is paid from and into till the talk ends (money.s EXT 51 PURSE).
+        if (Extra?.PurseOfMoney?.Invoke(shop.CurrencyObjectId) is int purse and > 0) { B(Ext); B((int)ExtOp.Purse); B(purse); }
         var t = shop.Texts;
         var nodeAt = new Dictionary<ShopNode, int>();
         var jumps = new List<(int Hole, ShopNode Node)>();

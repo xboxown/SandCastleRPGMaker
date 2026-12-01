@@ -1270,7 +1270,7 @@ ParseTalk:
         ldx #0
 .w:     lda Count
         beq .wdone
-        cpx #512                ; room for 128 (more: skipped, but stepped past)
+        cpx #640                ; room for 160 (more: skipped, but stepped past)
         bcs .skipw
         lda Ptr
         clc
@@ -1284,7 +1284,7 @@ ParseTalk:
         clc
         adc #2
         jsr AddPtr
-        cpx #512
+        cpx #640
         bcs .nw
         stx AvatarW             ; the last word is the Avatar's name
         inx
@@ -2599,7 +2599,7 @@ SpX:      .dw 0
 SpY:      .dw 0
 ListLen:  .dw 0
 ListBuf:  .ds 104               ; what spilled out of a container: names, ", " between
-NumBuf:   .ds 4                 ; the disk's number in figures (the Disk Swap screen's {0})
+NumBuf:   .ds 6                 ; the disk's number in figures (the Disk Swap screen's {0})
 TalkTotal: .dd 0
 SndCount: .dw 0
 SndNow:   .dw 0
@@ -2636,7 +2636,7 @@ LoadSize: .dd 0
 DisksName:
         .cstr "DISKS.DAT"
 AvatarW:  .dw 0
-WordTab:  .ds 512                ; up to 128 words
+WordTab:  .ds 640                ; up to 160 words (b752: 128 were full)
 NameTab:  .ds 2048
 Verb:     .dw 0
 Kind:     .dw 0

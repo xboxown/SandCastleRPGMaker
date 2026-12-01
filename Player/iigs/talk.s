@@ -577,6 +577,7 @@ EndTalk:
         beq .et
         rts
 .et:    stz CinOn               ; Cinema Mode ends with the code that began it (cmds.s)
+        stz PayPurse            ; a shop's currency: gold again (money.s)
         lda EvRunning           ; an event's code: its own end (events.s)
         beq .talk
         jmp EndEvent
