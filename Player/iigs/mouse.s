@@ -78,9 +78,12 @@ MouseDown:
 .no:    clc
         rts
 
-; The title menu: which choice's line.
+; The title menu: which choice's line (a title made as a HUD: its button - title.s).
 TitleClick:
-        stz TK
+        lda TtbN
+        beq .menu
+        jmp TtbClick
+.menu:  stz TK
         lda #TITLE_Y-10
         sta TY0
 .l:     lda TK

@@ -21,8 +21,10 @@ XtJump:   .dw XtEquip,XtPose,XtAtkObj,XtAnim,XtPick,XtTakeC,XtFollow,XtBehav,XtB
           .dw XtCreate,XtDelObj,XtDelSelf,XtMoveObj,XtObjLook
           .dw XtCount,XtInside,XtCharges,XtEquipped,XtSetBox
           .dw XtAreaFind,XtAreaDel,XtAreaHurt,XtFindThing,XtThingInfo,XtCombine,XtLearn,XtCast,XtResetStat,XtStopSnd
-          .dw XtLight,XtBookText,XtLog,XtKeys,XtHudFrame,XtPortrait,XtStyle,XtScene,XtHud,XtFight,XtGiveTo,XtFacRel
-EXT_COUNT = 50
+          .dw XtLight,XtBookText,XtLog,XtKeys,XtHudFrame,XtPortrait,XtStyle,XtScene,XtHud,XtFight,XtGiveTo,XtFacRel,XtTitle
+EXT_COUNT = 51
+
+XtTitle:  jmp XtTitleCmd        ; EXT 50 TITLE: Title Menu Action (title.s)
 
 XtFacRel: jmp XtFacRelCmd       ; EXT 49 FACREL: a relationship between two factions (facwar.s)
 

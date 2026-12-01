@@ -587,7 +587,7 @@ int main(int argc, char **argv)
             }
             if (u8_on() && (e.type == EV_MOUSE_DOWN || e.type == EV_MOUSE_UP || e.type == EV_MOUSE_MOVE) && u8_mouse(&e)) continue; /* Ultima 8: the right button walks, both jump (u8.c) */
             if (e.type == EV_QUIT) running = 0;
-            else if (e.type == EV_MOUSE_MOVE) { gumps_pointer_at(e.mouseX, e.mouseY); /* the pointer follows the mouse whatever is up: a box, a slider */ if (slider_open_now()) { slider_mouse_move(e.mouseX, e.mouseY); continue; } dialog_mouse_move(e.mouseX, e.mouseY); if (!dialog_showing()) gumps_mouse_move(e.mouseX, e.mouseY); }
+            else if (e.type == EV_MOUSE_MOVE) { gumps_pointer_at(e.mouseX, e.mouseY); u6_mouse_move(e.mouseX, e.mouseY); /* the pointer follows the mouse whatever is up: a box, a slider */ if (slider_open_now()) { slider_mouse_move(e.mouseX, e.mouseY); continue; } dialog_mouse_move(e.mouseX, e.mouseY); if (!dialog_showing()) gumps_mouse_move(e.mouseX, e.mouseY); }
             else if (e.type == EV_MOUSE_DOWN && e.button == 1)
             {
                 if (video_input(1)) continue; /* a click skips a video */

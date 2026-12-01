@@ -143,10 +143,31 @@ public partial class SystemSettingsWindow
             int cut = s.IndexOf(" / ", StringComparison.Ordinal);
             u6.TitleSprite = new SpriteLink { SpriteGroup = s[..cut], SpriteName = s[(cut + 3)..] };
         };
+        // The title made as a HUD (issues.odt 2026-11-30): any HUD but the default one; none - Ultima 6's own menu over the picture.
+        const string OwnMenu = "(none - Ultima 6's own menu, over the picture below)";
+        var huds = new List<string> { OwnMenu };
+        huds.AddRange(u6.OtherHuds.Select(h => h.Name));
+        var hudPick = new ComboBox { Width = 300, ItemsSource = huds, SelectedItem = u6.TitleHudDesign is { } th ? th.Name : OwnMenu };
+        var hudRow = new WrapPanel { Margin = new Thickness(0, 4, 0, 2) };
+        hudRow.Children.Add(new TextBlock { Text = "HUD:", Width = 170, VerticalAlignment = VerticalAlignment.Center });
+        hudRow.Children.Add(hudPick);
+        section.Children.Add(hudRow);
+        section.Children.Add(new TextBlock
+        {
+            Text = "A HUD made in the HUD Editor (New HUD): its frame, pictures, words and buttons are the title screen; each button's event does what it does (Title Menu Action: start the game, Journey Onward...). The default HUD isn't listed - it is the game's.",
+            TextWrapping = TextWrapping.Wrap, Opacity = 0.7, FontSize = 11
+        });
         var row = new WrapPanel { Margin = new Thickness(0, 4, 0, 2) };
         row.Children.Add(new TextBlock { Text = "Picture:", Width = 170, VerticalAlignment = VerticalAlignment.Center });
         row.Children.Add(pick);
         section.Children.Add(row);
+        void HudChosen()
+        {
+            u6.TitleHud = hudPick.SelectedItem is string s && s != OwnMenu ? s : "";
+            row.IsEnabled = u6.TitleHud.Length == 0; // the picture is only for Ultima 6's own menu
+        }
+        hudPick.SelectionChanged += (_, _) => HudChosen();
+        HudChosen();
         section.Children.Add(new TextBlock { Text = "Acknowledgments:", Margin = new Thickness(0, 4, 0, 2) });
         var acks = new TextBox { Text = u6.Acknowledgments, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 70, Width = 470, HorizontalAlignment = HorizontalAlignment.Left, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
         acks.TextChanged += (_, _) => u6.Acknowledgments = acks.Text;

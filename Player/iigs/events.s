@@ -250,11 +250,11 @@ Advance:
 
 ; An event's code is over: the prompt if it did something, then the queue goes on.
 EndEvent:
-        lda IntroOn             ; the Introduction over: the title menu again (title.s)
+        lda IntroOn             ; the Introduction / a title button's event over: the title menu again, or what it asked for (title.s)
         beq .ev
         stz IntroOn
         stz EvRunning
-        jmp ShowTitle
+        jmp TitleAfter
 .ev:    stz EvRunning
         stz Mode
         lda EvHit

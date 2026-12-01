@@ -36,6 +36,7 @@ public partial class U6GameWindow
         h[EventCommandType.U6SceneText] = SceneText;
         h[EventCommandType.U6SceneRemove] = c => { SceneRemove(c.Get("Name")); return true; };
         h[EventCommandType.U6SceneEnd] = _ => { EndScene(); return true; };
+        h[EventCommandType.U6TitleAction] = c => { U6TitleAction(c.Get("Action")); return true; }; // (U6GameWindow.U6Title.cs)
         a[EventCommandType.U6SceneWaitKey] = (c, done) =>
         {
             if (_scene is null) return false;

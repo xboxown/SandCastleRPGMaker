@@ -473,6 +473,43 @@ public partial class MainWindow
         return AppleIIgsFont.Build(glyphs, height - descent, descent);
     }
 
+    /// <summary>A title made as a HUD, as one 320 x 200 picture for the IIgs: its frame, its pictures (their first frame) and its words in
+    /// their font, in the HUD's order - the buttons are drawn over it by the player (title.s).</summary>
+    private uint[] TitleHudPicture(HudDesign th)
+    {
+        double sx = 320.0 / Math.Max(1, th.Width), sy = 200.0 / Math.Max(1, th.Height);
+        BitmapSource? Load(SpriteLink link)
+        {
+            if (!link.IsSet || ObjectLooks.Find(_spriteDatabase, link.SpriteGroup, link.SpriteName)?.Frames.FirstOrDefault()?.FilePath is not { } f || !File.Exists(f)) return null;
+            var img = new BitmapImage();
+            img.BeginInit(); img.CacheOption = BitmapCacheOption.OnLoad; img.UriSource = new Uri(Path.GetFullPath(f)); img.EndInit();
+            return img;
+        }
+        var visual = new DrawingVisual();
+        using (var dc = visual.RenderOpen())
+        {
+            dc.DrawRectangle(Brushes.Black, null, new Rect(0, 0, 320, 200));
+            if (Load(th.Frame) is { } frame) dc.DrawImage(frame, new Rect(0, 0, 320, 200));
+            foreach (var piece in th.Pieces)
+            {
+                var box = new Rect(piece.X * sx, piece.Y * sy, Math.Max(1, piece.Width * sx), Math.Max(1, piece.Height * sy));
+                if (piece.Kind == HudPieceKind.Picture && Load(piece.Sprite) is { } pic) dc.DrawImage(pic, box);
+                else if (piece.Kind == HudPieceKind.Label && piece.Text.Length > 0)
+                {
+                    Brush? tint = null;
+                    try { if (piece.TextColor.Length > 0 && ColorConverter.ConvertFromString(piece.TextColor) is Color c) tint = new SolidColorBrush(c); } catch { }
+                    var font = SpriteFont.For(_spriteDatabase, piece.FontName.Length > 0 ? piece.FontName : SpriteDatabase.InGameFontName);
+                    if (font?.RenderText(piece.Text, 1, tint, box.Width) is { } words) dc.DrawImage(words, new Rect(box.X, box.Y, words.PixelWidth, words.PixelHeight));
+                    else dc.DrawText(new FormattedText(piece.Text, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface("Consolas"), 8, tint ?? Brushes.White, 1.0) { MaxTextWidth = box.Width }, box.TopLeft);
+                }
+            }
+        }
+        RenderOptions.SetBitmapScalingMode(visual, BitmapScalingMode.NearestNeighbor);
+        var rtb = new RenderTargetBitmap(320, 200, 96, 96, PixelFormats.Pbgra32);
+        rtb.Render(visual);
+        return Pixels(rtb, out _, out _);
+    }
+
     /// <summary>A picture made to fit 16 x 16: shrunk (keeping its shape) if bigger, standing on the bottom, in the middle.</summary>
     private static uint[] FitInto16(string file)
     {
@@ -1762,6 +1799,7 @@ public partial class MainWindow
         uint[]? titlePicture = null;
         var u6 = _systemSettings.Ultima6;
         if (SpriteOfLink(u6.TitleSprite)?.Frames.FirstOrDefault()?.FilePath is { } titleFile && File.Exists(titleFile)) titlePicture = FitPicture(titleFile, 320, 200);
+        if (u6.TitleHudDesign is { } titleHud) titlePicture = TitleHudPicture(titleHud); // a title made as a HUD: its frame, pictures and words as the picture
         pack.Acknowledgments = u6.Acknowledgments;
         pack.LineOfSight = u6.LineOfSight;
         // The HUD's command buttons: a click is its verb's key (Ultima 6's: A C T L G D M U R B).
@@ -1786,6 +1824,30 @@ public partial class MainWindow
             buttonKeyOf[button.Id] = 0x100 + pack.Codes.Count;
             if (!livePieces.Contains(button)) { buttonAt[button.Id] = pack.Buttons.Count; pack.Buttons.Add(((char)(0x100 + pack.Codes.Count), button.X, button.Y, button.Width, button.Height)); }
             pack.Codes.Add(bcode);
+        }
+        // A title made as a HUD: each Custom Button's three looks (its own, picked, pressed) as sprites and its event's code (title.s).
+        if (u6.TitleHudDesign is { } th)
+        {
+            double tsx = 320.0 / Math.Max(1, th.Width), tsy = 200.0 / Math.Max(1, th.Height);
+            foreach (var tb in th.Pieces.Where(p => p.Kind == HudPieceKind.CustomButton).Take(8))
+            {
+                int bx = (int)(tb.X * tsx) & ~1, by = (int)(tb.Y * tsy), bw = Math.Clamp(((int)(tb.Width * tsx) + 3) / 4 * 4, 4, 320), bh = Math.Clamp((int)(tb.Height * tsy), 1, 200);
+                int Look(SpriteLink l, int fallback)
+                {
+                    if (SpriteOfLink(l)?.Frames.FirstOrDefault()?.FilePath is not { } f || !File.Exists(f)) return fallback;
+                    spritePixels.Add((FitPicture(f, bw, bh), bw, bh));
+                    return spritePixels.Count - 1;
+                }
+                int own = Look(tb.Sprite, -1);
+                if (own < 0) { spritePixels.Add((new uint[bw * bh].Select(_ => 0xFF404040u).ToArray(), bw, bh)); own = spritePixels.Count - 1; } // no look yet: a grey box
+                int over = Look(tb.HoverSprite, own), pressed = Look(tb.PressedSprite, over);
+                var commands = tb.EventPages.FirstOrDefault()?.Commands.ToList() ?? new List<EventCommand>();
+                commands.Add(new EventCommand { Type = EventCommandType.U6SceneEnd }); // (as the Windows title: a scene it began ends with it)
+                AppleIIgsTalk.CompileEvent(new() { new AppleIIgsTalk.EventPage(17, -1, 2, new(), commands) }, VariableOf, out var tcode, out _,
+                    id => soundIndex.TryGetValue(id, out int sn) ? sn : -1, WorldIndex, WhereIs, talkEnv);
+                pack.TitleButtons.Add(new[] { bx, by, bw, bh, own, over, pressed, pack.Codes.Count });
+                pack.Codes.Add(tcode);
+            }
         }
         if (u6.Hud.IntroCommands.Count > 0)
         {

@@ -13,11 +13,14 @@ namespace SandcastleRpgMaker.Editor;
 /// Ultima 6 projects only: the HUD Editor, in place of the PaperDoll Editor. The game's whole screen - a frame drawn in
 /// the Sprite Editor - and its pieces placed on it with their size: where the world shows, the text area, the panel
 /// (inventory or portrait and stats, one member at a time, in the same place), the command buttons, your own buttons,
-/// compass, sun and moons, date. One HUD per project (System Settings' Ultima6.Hud).
+/// compass, sun and moons, date. Several HUDs (issues.odt 2026-11-30): the default one (System Settings' Ultima6.Hud, bold with a
+/// star) is the game's; the others (Ultima6.OtherHuds) are for a title screen (System Settings > Title Screen > HUD) and the like.
 /// </summary>
 public sealed class HudEditorWindow : Window
 {
-    private readonly HudDesign _hud;
+    private HudDesign _hud;
+    private readonly Ultima6Settings _u6;
+    private readonly ListBox _hudList = new() { Height = 120, Margin = new Thickness(0, 4, 0, 4) };
     private readonly SpriteDatabase _sprites;
     private readonly StatDatabase _stats;
     private readonly ResourceDatabase _resources;
@@ -42,10 +45,11 @@ public sealed class HudEditorWindow : Window
     private HudPanelView ShownView => _viewBox.SelectedIndex == 1 ? HudPanelView.Portrait : HudPanelView.Inventory;
     private HudPiece? Piece => _hud.Piece(_selectedId);
 
-    public HudEditorWindow(HudDesign hud, SpriteDatabase sprites, StatDatabase stats, ResourceDatabase resources, BookDatabase books, ObjectDatabase objects,
+    public HudEditorWindow(Ultima6Settings u6, SpriteDatabase sprites, StatDatabase stats, ResourceDatabase resources, BookDatabase books, ObjectDatabase objects,
         ContainerDatabase containers, VariableDatabase variables)
     {
-        _hud = hud;
+        _u6 = u6;
+        _hud = u6.Hud;
         _sprites = sprites;
         _stats = stats;
         _resources = resources;
@@ -65,17 +69,30 @@ public sealed class HudEditorWindow : Window
 
         // ---- The HUD itself ----
         var left = new StackPanel { Margin = new Thickness(0, 0, 8, 0) };
-        left.Children.Add(new TextBlock { Text = "The HUD", FontWeight = FontWeights.Bold });
-        left.Children.Add(Note("The game's whole screen: its frame is a picture you draw in the Sprite Editor (any Paperdoll folder), the size of the screen. Pieces go on it. One HUD per project - the event command Change HUD Frame swaps its frame in play."));
+        // ---- The HUDs: the default (the game's) and the others (a title screen...) ----
+        left.Children.Add(new TextBlock { Text = "HUDs", FontWeight = FontWeights.Bold });
+        left.Children.Add(_hudList);
+        var hudButtons = new WrapPanel();
+        hudButtons.Children.Add(MakeButton("New HUD", NewHud));
+        hudButtons.Children.Add(MakeButton("Rename", RenameHud));
+        hudButtons.Children.Add(MakeButton("Delete", DeleteHud));
+        hudButtons.Children.Add(MakeButton("Make Default", MakeDefaultHud));
+        left.Children.Add(hudButtons);
+        left.Children.Add(Note("The default HUD (bold, with a star) is the one the game plays on. Make others for a title screen: pictures, words (Labels) and Custom Buttons - " +
+                               "each button's look, its look under the mouse and while pressed, and its event (Ultima 6 tab > Scenes: Title Menu Action starts the game, Journey Onward...; scenes for an introduction or making a character). " +
+                               "Then pick it in System Settings > Title Screen > HUD. A game can't be built or tested without a default HUD (a Game View on it)."));
+        _hudList.SelectionChanged += (_, _) =>
+        {
+            if (_refreshing || _hudList.SelectedItem is not ListBoxItem { Tag: HudDesign picked } || ReferenceEquals(picked, _hud)) return;
+            ShowHud(picked);
+        };
+        left.Children.Add(new TextBlock { Text = "The HUD", FontWeight = FontWeights.Bold, Margin = new Thickness(0, 10, 0, 0) });
+        left.Children.Add(Note("The whole screen: its frame is a picture you draw in the Sprite Editor (any Paperdoll folder), the size of the screen. Pieces go on it. The event command Change HUD Frame swaps the game HUD's frame in play."));
         left.Children.Add(_hudProps);
         left.Children.Add(MakeButton("Ultima 6 starter layout", StarterLayout));
         left.Children.Add(Note("Puts the pieces where Ultima 6 has them (Nuvie): the world at 8,8 (160 x 160), the panel at 176,8, the messages at 176,112, the ten command buttons at 8,176 with the date over them. Pieces already there stay; move anything anywhere."));
-        left.Children.Add(new TextBlock { Text = "The title menu's scenes", FontWeight = FontWeights.Bold, Margin = new Thickness(0, 10, 0, 0) });
-        left.Children.Add(MakeButton("Introduction scene...", () => OpenSceneEvent("Introduction", _hud.IntroCommands, c => _hud.IntroCommands = c)));
-        left.Children.Add(MakeButton("Create New Character scene...", () => OpenSceneEvent("Create New Character", _hud.CreateCommands, c => _hud.CreateCommands = c)));
         if (ProjectSession.IsAppleIIgs) // Ultima 6 Apple IIgs mode: the screen that asks for another floppy
-            left.Children.Add(MakeButton("Disk Swap screen (Apple IIgs)...", () => new DiskSwapScreenWindow(_hud.DiskSwap, _sprites, _resources) { Owner = this }.ShowDialog()));
-        left.Children.Add(Note("As Ultima 6: black, then pictures, words and choices (Ultima 6 tab > Scenes: Begin Scene, Scene Picture, Scene Text, Scene Wait For Key, Scene Choice, Scene Remove, End Scene). Introduction plays this (none: the intro video); Create New Character plays this before the game begins - its choices can set stats, give items, anything. The same commands make cutscenes in any event during play."));
+            left.Children.Add(MakeButton("Disk Swap screen (Apple IIgs)...", () => new DiskSwapScreenWindow(_u6.Hud.DiskSwap, _sprites, _resources) { Owner = this }.ShowDialog()));
         Grid.SetColumn(left, 0);
         root.Children.Add(new ScrollViewer { Content = left, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         Grid.SetColumn((UIElement)root.Children[^1], 0);
@@ -157,9 +174,101 @@ public sealed class HudEditorWindow : Window
         };
         PreviewKeyDown += Window_PreviewKeyDown;
 
+        RefreshHudList();
         ShowHudProps();
         RefreshList();
         Redraw();
+    }
+
+    // ---------- The HUDs ----------
+
+    private IEnumerable<HudDesign> AllHuds => new[] { _u6.Hud }.Concat(_u6.OtherHuds);
+
+    private void RefreshHudList()
+    {
+        _refreshing = true;
+        _hudList.Items.Clear();
+        foreach (var design in AllHuds)
+        {
+            bool isDefault = ReferenceEquals(design, _u6.Hud);
+            bool isTitle = ReferenceEquals(design, _u6.TitleHudDesign);
+            var item = new ListBoxItem
+            {
+                Tag = design,
+                Content = (isDefault ? "\u2605 " : "") + design.Name + (isDefault ? "  (default - the game's)" : isTitle ? "  (the title screen)" : ""),
+                FontWeight = isDefault ? FontWeights.Bold : FontWeights.Normal
+            };
+            _hudList.Items.Add(item);
+            if (ReferenceEquals(design, _hud)) _hudList.SelectedItem = item;
+        }
+        _refreshing = false;
+    }
+
+    private void ShowHud(HudDesign design)
+    {
+        _hud = design;
+        _selectedId = -1;
+        RefreshHudList();
+        ShowHudProps();
+        RefreshList();
+        ShowProps();
+        Redraw();
+    }
+
+    private string UniqueHudName(string wanted)
+    {
+        string name = wanted;
+        for (int n = 2; AllHuds.Any(h => string.Equals(h.Name.Trim(), name, StringComparison.OrdinalIgnoreCase)); n++) name = $"{wanted} {n}";
+        return name;
+    }
+
+    private void NewHud()
+    {
+        var name = SimpleInputWindow.Show(this, "The new HUD's name (a title screen: \"Title\"):", "New HUD", UniqueHudName("Title"))?.Trim();
+        if (string.IsNullOrEmpty(name)) return;
+        var design = new HudDesign { Name = UniqueHudName(name), Width = _u6.Hud.Width, Height = _u6.Hud.Height };
+        _u6.OtherHuds.Add(design);
+        ShowHud(design);
+    }
+
+    private void RenameHud()
+    {
+        var name = SimpleInputWindow.Show(this, "The HUD's new name:", "Rename HUD", _hud.Name)?.Trim();
+        if (string.IsNullOrEmpty(name) || name == _hud.Name) return;
+        if (AllHuds.Any(h => !ReferenceEquals(h, _hud) && string.Equals(h.Name.Trim(), name, StringComparison.OrdinalIgnoreCase)))
+        {
+            MessageBox.Show(this, $"There's already a HUD called \"{name}\".", "Rename HUD", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        bool wasTitle = ReferenceEquals(_hud, _u6.TitleHudDesign);
+        _hud.Name = name;
+        if (wasTitle) _u6.TitleHud = name; // the title screen follows it
+        RefreshHudList();
+    }
+
+    private void DeleteHud()
+    {
+        if (ReferenceEquals(_hud, _u6.Hud))
+        {
+            MessageBox.Show(this, "The default HUD is the game's - it can't be deleted. Make another the default first.", "Delete HUD", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        if (MessageBox.Show(this, $"Delete the HUD \"{_hud.Name}\" and everything on it?", "Delete HUD", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        if (ReferenceEquals(_hud, _u6.TitleHudDesign)) _u6.TitleHud = ""; // the title: Ultima 6's own menu again
+        _u6.OtherHuds.Remove(_hud);
+        ShowHud(_u6.Hud);
+    }
+
+    /// <summary>This HUD becomes the game's; the old default joins the others. A HUD that was the title screen can't be both.</summary>
+    private void MakeDefaultHud()
+    {
+        if (ReferenceEquals(_hud, _u6.Hud)) return;
+        int at = _u6.OtherHuds.IndexOf(_hud);
+        if (at < 0) return;
+        if (ReferenceEquals(_hud, _u6.TitleHudDesign)) _u6.TitleHud = "";
+        _u6.OtherHuds[at] = _u6.Hud;
+        _u6.Hud = _hud;
+        RefreshHudList();
     }
 
     private static string KindHelp(HudPieceKind kind) => kind switch
@@ -391,12 +500,14 @@ public sealed class HudEditorWindow : Window
                 verb.SelectionChanged += (_, _) => { if (verb.SelectedItem is HudVerb v) { piece.Verb = v; Redraw(); } };
                 _props.Children.Add(Labeled("Verb", verb));
                 _props.Children.Add(SpritePicker("Sprite (animated or not)", piece.Sprite, link => { piece.Sprite = link; Redraw(); }));
+                _props.Children.Add(SpritePicker("Sprite under the mouse (none: its own)", piece.HoverSprite, link => piece.HoverSprite = link));
                 _props.Children.Add(SpritePicker("Sprite while pressed (none: its own, darkened)", piece.PressedSprite, link => piece.PressedSprite = link));
                 _props.Children.Add(Note("Its key is the verb's key (Ultima 6: the first letter; Combat: B) - the keys are set in System Settings > Ultima 6."));
                 break;
             }
             case HudPieceKind.CustomButton:
                 _props.Children.Add(SpritePicker("Sprite (animated or not)", piece.Sprite, link => { piece.Sprite = link; Redraw(); }));
+                _props.Children.Add(SpritePicker("Sprite under the mouse (none: its own)", piece.HoverSprite, link => piece.HoverSprite = link));
                 _props.Children.Add(SpritePicker("Sprite while pressed (none: its own, darkened)", piece.PressedSprite, link => piece.PressedSprite = link));
                 _props.Children.Add(MakeButton("Event...", () => OpenButtonEvent(piece)));
                 _props.Children.Add(Note("Trigger: Always. Cycle: Only Once. Both fixed - a click runs the event once; when it has finished, another click runs it again."));

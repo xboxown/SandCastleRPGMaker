@@ -57,7 +57,7 @@ public partial class MainWindow
     }
 
     private void OpenHudEditor() =>
-        new HudEditorWindow(_systemSettings.Ultima6.Hud, _spriteDatabase, _statDatabase, _resourceDatabase, _bookDatabase, _objectDatabase, _containerDatabase, _variableDatabase) { Owner = this }.ShowDialog();
+        new HudEditorWindow(_systemSettings.Ultima6, _spriteDatabase, _statDatabase, _resourceDatabase, _bookDatabase, _objectDatabase, _containerDatabase, _variableDatabase) { Owner = this }.ShowDialog();
 
     private U6GameWindow NewU6GameWindow(bool atTitle, bool shipped) => NewU6GameWindow(_worlds.FirstOrDefault() ?? _map!, atTitle, shipped);
 
@@ -104,9 +104,19 @@ public partial class MainWindow
         game.Show();
     }
 
+    /// <summary>An Ultima 6 game needs its default HUD (HUD Editor: the one in bold, with a Game View on it) - else an error, nothing built or tested.</summary>
+    private bool U6DefaultHudReady(string doing)
+    {
+        if (!IsUltima6 || _systemSettings.Ultima6.Hud.First(HudPieceKind.GameView) is not null) return true;
+        MessageBox.Show(this, "There is no default HUD - the game's screen. Open the HUD Editor, make a HUD with a Game View on it (Ultima 6 starter layout does it) and Make Default it (it shows in bold, with a star).\n\n" + doing + " is cancelled.",
+            "No default HUD", MessageBoxButton.OK, MessageBoxImage.Error);
+        return false;
+    }
+
     /// <summary>Game Test of an Ultima 6 project: its own engine.</summary>
     private void LaunchU6GameTest(bool atTitle)
     {
+        if (!U6DefaultHudReady("Game Test")) return;
         var firstScenario = atTitle ? null : _systemSettings.Scenarios.StartScenario; // the Scenario Developer's choice for F5 (MainWindow.Scenarios.cs)
         for (U6GameWindow? game = firstScenario is not null ? ScenarioU6GameWindow(firstScenario) : NewU6GameWindow(atTitle || _systemSettings.Title.InGameTest, shipped: false); game is not null; game = NextU6GameWindow(game, shipped: false))
         {

@@ -431,7 +431,7 @@ public static class SuperHiRes
 /// </summary>
 public sealed class AppleIIgsGamePack
 {
-    public const ushort Version = 69;
+    public const ushort Version = 70;
     public ushort[] Palette { get; set; } = new ushort[16];
     /// <summary>The 24-bit pictures reduced into it (the editor's Colour Preview and the check; not written).</summary>
     public AppleIIgsPreviewData? Preview { get; set; }
@@ -554,6 +554,9 @@ public sealed class AppleIIgsGamePack
     /// <summary>The title menu (System Settings > Ultima 6 > Title): its picture (320 x 200, packed; null: black), the Acknowledgments' words,
     /// the Introduction (the intro commands as talk code; empty: no Introduction).</summary>
     public byte[]? TitlePicture { get; set; }
+    /// <summary>A title made as a HUD (System Settings > Title Screen > HUD; title.s): its buttons after the Introduction's code - u16 count,
+    /// then 8 words each: x, y, w, h, its sprite, under the mouse / picked, pressed, its event's code (Codes).</summary>
+    public List<int[]> TitleButtons { get; } = new();
     public string Acknowledgments { get; set; } = "Made with Sandcastle RPG Maker.";
     public byte[] IntroCode { get; set; } = Array.Empty<byte>();
     /// <summary>The HUD's command buttons (a click = its verb's key): the key, where (x, y, width, height).</summary>
@@ -1065,6 +1068,8 @@ public sealed class AppleIIgsGamePack
         var acks = Ascii(Acknowledgments.Replace("\r", "").Replace('\n', ' '), 200);
         w.Write((byte)acks.Length); w.Write(acks); w.Write((byte)0);
         w.Write((ushort)IntroCode.Length); w.Write(IntroCode);
+        w.Write((ushort)Math.Min(TitleButtons.Count, 8));
+        foreach (var b in TitleButtons.Take(8)) foreach (int v in b) w.Write((ushort)v);
         w.Write((ushort)(LineOfSight ? 1 : 0));
         w.Write((ushort)Math.Min(Weapons.Count, 64));
         foreach (var (wn, uses, fam, missile) in Weapons.Take(64)) { w.Write((ushort)wn); w.Write((ushort)uses); w.Write((ushort)fam); w.Write((ushort)missile); }

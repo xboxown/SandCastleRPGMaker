@@ -47,6 +47,29 @@ ParseTitle:
         sta IntroPtr+2
         lda IntroLen
         jsr AddPtr
+        lda [Ptr]               ; a title made as a HUD: its buttons, 16 bytes each (at most 8)
+        cmp #9
+        bcc .tb
+        lda #8
+.tb:    sta TtbN
+        lda #2
+        jsr AddPtr
+        ldy #0
+.tc:    lda TtbN
+        asl a
+        asl a
+        asl a
+        asl a
+        sta TK
+        cpy TK
+        bcs .td
+        lda [Ptr],y
+        sta TtbTab,y
+        iny
+        iny
+        bra .tc
+.td:    lda TK
+        jsr AddPtr
         jmp ParseButtons        ; the HUD's command buttons (mouse.s)
 
 ; The title menu (Mode 12).
@@ -61,6 +84,11 @@ ShowTitle:
         beq .p
         lda #3
 .p:     sta TitlePick
+        lda TtbN                 ; a title HUD: its first button picked
+        beq .dt
+        stz TitlePick
+.dt:    lda #$FFFF
+        sta TtbPressed
         jmp DrawTitle
 
 ; HasSave = 1 if SAVE.DAT is in the game's folder.
@@ -94,6 +122,7 @@ Offered:
 ; The picture, then the choices (the picked one bright).
 DrawTitle:
         jsr CurOff              ; the pointer hidden while drawing (mouse.s)
+        jsr SetPalette          ; (the game's colours - before the first game too)
         lda TitleHasPic
         beq .black
         lda TitlePic
@@ -118,7 +147,10 @@ DrawTitle:
         inx
         cpx #32000
         bne .bk
-.menu:  stz TK
+.menu:  lda TtbN                 ; a title made as a HUD: its buttons, not the menu
+        beq .words
+        jmp TtbDraw
+.words: stz TK
         lda #TITLE_Y
         sta TY0
 .l:     lda TK
@@ -184,7 +216,10 @@ TitleKey:
         lda #6
         sta Mode
         rts
-.k:     lda Key
+.k:     lda TtbN                 ; a title made as a HUD: its buttons
+        beq .k0
+        jmp TtbKey
+.k0:    lda Key
         cmp #$0B                ; up
         beq .up
         cmp #$0A                ; down
@@ -335,6 +370,172 @@ Restart:
         stz InvSel
         jmp ApplySchedules
 
+; ---- A title made as a HUD (b746, issues.odt 2026-11-30; U6GameWindow.U6Title.cs DrawTitleHud): the editor made its frame, pictures
+; and words the title picture; its buttons are drawn over it - the picked one in its look under the mouse, a pressed one in its
+; pressed look. Up / Left, Down / Right / Tab pick, Enter or a click presses: its event runs (as the Introduction: the title again
+; at its end - EndEvent -> TitleAfter), then what Title Menu Action asked for (start the game, Journey Onward...).
+
+TtbDraw:
+        stz TK
+.l:     lda TK
+        cmp TtbN
+        bcc .one
+        rts
+.one:   asl a
+        asl a
+        asl a
+        asl a
+        tax
+        lda TtbTab,x             ; x, y
+        and #$FFFE
+        sta CellX
+        lda TtbTab+2,x
+        sta CellY
+        lda TtbTab+8,x           ; its own look
+        ldy TK
+        cpy TitlePick
+        bne .pr
+        lda TtbTab+10,x          ; picked
+.pr:    cpy TtbPressed
+        bne .set
+        lda TtbTab+12,x          ; pressed
+.set:   sta SprId
+        jsr DrawPic
+        inc TK
+        bra .l
+
+TtbKey:
+        lda Key
+        cmp #$0B                ; up / left: the one before
+        beq .prev
+        cmp #$08
+        beq .prev
+        cmp #$0A                ; down / right / tab: the next
+        beq .next
+        cmp #$15
+        beq .next
+        cmp #$09
+        beq .next
+        cmp #$0D
+        beq .press
+        cmp #' '
+        beq .press
+        rts
+.prev:  lda TitlePick
+        bne .p1
+        lda TtbN
+.p1:    dec a
+        sta TitlePick
+        jmp DrawTitle
+.next:  lda TitlePick
+        inc a
+        cmp TtbN
+        bcc .n1
+        lda #0
+.n1:    sta TitlePick
+        jmp DrawTitle
+.press: lda TitlePick           ; its pressed look, then its event (as the Introduction's)
+        sta TtbPressed
+        jsr DrawTitle
+        lda #$FFFF
+        sta TtbAction
+        sta TtbPressed
+        lda TitlePick
+        asl a
+        asl a
+        asl a
+        asl a
+        tax
+        lda TtbTab+14,x
+        jsr CodeAt              ; (ownev.s)
+        lda #17                 ; (its page's trigger: a button's)
+        sta CurTrig
+        stz TPC
+        lda #1
+        sta IntroOn
+        sta EvRunning
+        sta EvHit
+        lda #3
+        sta Mode
+        jmp RunTalk
+
+; The title's click (mouse.s TitleClick): the button under it - carry set, A = Enter.
+TtbClick:
+        ldx #0
+        stz TK
+.l:     lda TK
+        cmp TtbN
+        bcs .no
+        lda MH
+        cmp TtbTab,x
+        bcc .n
+        lda TtbTab,x
+        clc
+        adc TtbTab+4,x
+        cmp MH
+        bcc .n
+        beq .n
+        lda MV
+        cmp TtbTab+2,x
+        bcc .n
+        lda TtbTab+2,x
+        clc
+        adc TtbTab+6,x
+        cmp MV
+        bcc .n
+        beq .n
+        lda TK
+        sta TitlePick
+        lda #$0D
+        sec
+        rts
+.n:     txa
+        clc
+        adc #16
+        tax
+        inc TK
+        bra .l
+.no:    clc
+        rts
+
+; EXT 50 TITLE what (4 bytes): what the title does when the button's event is over (0 start, 1 Journey Onward, 2 Acknowledgments,
+; 3 Introduction). Outside the title: nothing (the IIgs starts a game over only from the title).
+XtTitleCmd:
+        iny
+        lda [TalkPtr],y
+        and #$00FF
+        ldx IntroOn
+        beq .o
+        sta TtbAction
+.o:     lda #3
+        jmp Next
+
+; The title's event (a button's, the Introduction) is over (events.s EndEvent): what Title Menu Action asked for, else the title again.
+TitleAfter:
+        lda TtbAction
+        ldx #$FFFF
+        stx TtbAction
+        cmp #0
+        bne .a1
+        jmp NewGame
+.a1:    cmp #1
+        bne .a2
+        jsr NewGame
+        jmp LoadGame
+.a2:    cmp #2
+        bne .a3
+        jmp ShowAcks
+.a3:    cmp #3
+        bne .t
+        lda IntroLen
+        beq .t
+        jmp Introduction
+.t:     jmp ShowTitle
+
+TtbN:       .dw 0
+TtbTab:     .ds 8*16
+TtbPressed: .dw $FFFF
+TtbAction:  .dw $FFFF
 TitlePick: .dw 0
 TitleHasPic: .dw 0
 TitlePic: .dd 0

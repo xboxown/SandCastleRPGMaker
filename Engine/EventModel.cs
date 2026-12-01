@@ -142,7 +142,9 @@ public enum EventCommandType
     // ---- Things that appear during play (a body, something dropped): a handle in a variable ----
     FindThing, ThingInfo,
     // ---- Ultima 6: the HUD's pieces and panels in play (HUD Editor) ----
-    U6ShowHidePiece, U6SetPiecePicture, U6SetPieceText, U6MovePiece, U6ShowHidePanel, U6EnablePanelKey, U6DisablePanelKey
+    U6ShowHidePiece, U6SetPiecePicture, U6SetPieceText, U6MovePiece, U6ShowHidePanel, U6EnablePanelKey, U6DisablePanelKey,
+    // ---- Ultima 6: a title made as a HUD (issues.odt 2026-11-30) ----
+    U6TitleAction
 }
 
 /// <summary>

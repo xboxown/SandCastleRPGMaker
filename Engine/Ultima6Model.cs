@@ -12,8 +12,17 @@ public class Ultima6Settings
     public int PartySize { get => Math.Clamp(_partySize, 0, MaxPartyMembers); set => _partySize = Math.Clamp(value, 0, MaxPartyMembers); }
     private int _partySize = MaxPartyMembers;
 
-    /// <summary>The game's screen: its frame and every piece on it (HUD Editor). One per project; Change HUD Frame swaps its frame in play.</summary>
+    /// <summary>The game's screen: its frame and every piece on it (HUD Editor) - the DEFAULT HUD, the one the game plays on.
+    /// Change HUD Frame swaps its frame in play.</summary>
     public HudDesign Hud { get; set; } = new();
+    /// <summary>The project's other HUDs (HUD Editor > New HUD; issues.odt 2026-11-30): a title screen, ... - each with its name.
+    /// Make Default swaps one with Hud.</summary>
+    public List<HudDesign> OtherHuds { get; set; } = new();
+    /// <summary>The title screen: one of OtherHuds by name (System Settings > Title Screen > HUD) - its pictures, words and buttons
+    /// (a button's event: Title Menu Action, scenes...). Empty: Ultima 6's own menu over TitleSprite, as before.</summary>
+    public string TitleHud { get; set; } = string.Empty;
+    /// <summary>The title HUD, if one is chosen and still there.</summary>
+    public HudDesign? TitleHudDesign => TitleHud.Trim().Length == 0 ? null : OtherHuds.FirstOrDefault(h => string.Equals(h.Name.Trim(), TitleHud.Trim(), StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The magic: the spell systems (Tools > Spell Editor) and the one in use (Engine/SpellSystem.cs).</summary>
     public SpellSystemSettings SpellSystems { get; set; } = new();
@@ -294,6 +303,8 @@ public class HudPiece
     public SpriteLink Sprite { get; set; } = new();
     /// <summary>A button's look while pressed / its verb active (none: its own look, darkened).</summary>
     public SpriteLink PressedSprite { get; set; } = new();
+    /// <summary>A button's look while the mouse is over it (or the keys have picked it on a title HUD); none: its own look.</summary>
+    public SpriteLink HoverSprite { get; set; } = new();
     public HudVerb Verb { get; set; }
     public EquipmentSlot Slot { get; set; } = EquipmentSlot.Head;
     /// <summary>Picture: drawn in front of the panel's pieces (body slots and what they wear, carried items, portrait, stats, name).
@@ -377,6 +388,8 @@ public class U6HudPieceState
 /// <summary>The HUD: a frame picture (Sprite Editor) the size of the game's screen, and its pieces, drawn in list order.</summary>
 public class HudDesign
 {
+    /// <summary>Its name in the HUD Editor (the default HUD's too) - the title screen picks a HUD by it.</summary>
+    public string Name { get; set; } = "Game HUD";
     /// <summary>The game's screen in pixels (Ultima 6: 320 x 200), scaled up to the window.</summary>
     public int Width { get; set; } = 320;
     public int Height { get; set; } = 200;

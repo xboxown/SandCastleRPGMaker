@@ -1384,6 +1384,7 @@ public partial class MainWindow : Window
     /// </summary>
     private void BuildGameMenuItem_Click(object sender, RoutedEventArgs e)
     {
+        if (!U6DefaultHudReady("Building the game")) return; // Ultima 6: the game's HUD first (MainWindow.U6.cs)
         if (_currentProjectFilePath is null || _currentProjectFolder is null)
         {
             MessageBox.Show("Open or create a project first.", "Build", MessageBoxButton.OK, MessageBoxImage.Information);

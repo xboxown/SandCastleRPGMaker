@@ -39,6 +39,7 @@ struct PlatformEvent;
 int u6_key(const struct PlatformEvent *e);
 /* A left click: 1 if Ultima 6 took it (a button, the panel, a verb's target); 0 - the engine's own clicks (look, use, walk). */
 int u6_mouse_down(int x, int y);
+void u6_mouse_move(int x, int y); /* a title HUD's button under the mouse */
 /* The walking keys held now (the last pressed wins; diagonals too). */
 void u6_walk(int *dx, int *dy);
 /* The engine's clicks on the map, as Ultima 6 has them: one click looks (the text area), a double click talks / uses / attacks. */

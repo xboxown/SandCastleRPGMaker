@@ -58,4 +58,4 @@
 - [Platform test status](platform-test-status.md) — U7 perfect everywhere; U6 OK on AmigaOS 4 (2026-11-26); PS2 ethernet adapter in hand, PS2 test next; Mac left
 - [IIgs list answers](iigs-everything-left-answers.md) — 2026-11-25 DO/SKIP answers + U6-only rulings (no paperdolls, one font, spell editor, Nuvie light, caves)
 - [IIgs = U6 mechanics, not U7](iigs-u6-mechanics-not-u7.md) — user 2026-11-24: IIgs matches Windows U6 AND original U6/Savage Empire; no barks or other U7-only things
-- [issues.odt #5](issues-odt-2026-11-30.md) — b745 done (IIgs animation, font, cursor, sight, joining rules; editor fixes); LEFT: HUD/title rework; Mountkit.txt awaits answers; then IIgs list item 40
+- [issues.odt #5](issues-odt-2026-11-30.md) — b745-746 done (IIgs animation/font/cursor/sight/joining; title as a HUD everywhere); Mountkit.txt awaits answers; NEXT IIgs list item 40

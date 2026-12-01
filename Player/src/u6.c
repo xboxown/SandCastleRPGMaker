@@ -3237,6 +3237,59 @@ static int choices_of(const char *text, char out[][128], int max)
 
 #define OWNER_U6_TITLE 5 /* the title's music (dolls.c's OWNER_TITLE) */
 static int titleOn, titlePick, titleAcks, titleInPlay;
+/* The title made as a HUD (System Settings > Title Screen > HUD; issues.odt 2026-11-30, U6GameWindow.U6Title.cs DrawTitleHud): its
+   frame, pictures, words and buttons; a button's look under the mouse / picked with the keys, while pressed; a click or Enter runs its event. */
+static int titleHover = -1, titlePressed = -1, titleByKeys, titleButtonRunning;
+static cJSON *title_hud(void)
+{
+    const char *name = str(u6settings(), "TitleHud");
+    if (!name[0]) return NULL;
+    cJSON *h;
+    cJSON_ArrayForEach(h, get(u6settings(), "OtherHuds")) if (!strcasecmp(str(h, "Name"), name)) return h;
+    return NULL;
+}
+/* The title HUD's button number i (in its pieces' order), its box on the screen; NULL past the last. */
+static cJSON *title_button(int i, int *x, int *y, int *w, int *h)
+{
+    cJSON *th = title_hud(), *p; int n = 0;
+    if (!th) return NULL;
+    double sx = (double)screenW / (num(th, "Width", 320) > 0 ? num(th, "Width", 320) : 320), sy = (double)screenH / (num(th, "Height", 200) > 0 ? num(th, "Height", 200) : 200);
+    cJSON_ArrayForEach(p, get(th, "Pieces"))
+    {
+        if (num(p, "Kind", -1) != P_CUSTOM) continue;
+        if (n++ != i) continue;
+        *x = (int)(num(p, "X", 0) * sx); *y = (int)(num(p, "Y", 0) * sy); *w = (int)(num(p, "Width", 16) * sx); *h = (int)(num(p, "Height", 16) * sy);
+        return p;
+    }
+    return NULL;
+}
+static int title_buttons(void) { int n = 0, x, y, w, h; while (title_button(n, &x, &y, &w, &h)) n++; return n; }
+static int title_button_at(int px, int py)
+{
+    int hit = -1, x, y, w, h;
+    for (int i = 0; title_button(i, &x, &y, &w, &h); i++) if (px >= x && py >= y && px < x + w && py < y + h) hit = i; /* the topmost */
+    return hit;
+}
+static void title_button_done(void) { titleButtonRunning = 0; titlePressed = -1; end_scene(); }
+static void press_title_button(int i)
+{
+    int x, y, w, h;
+    cJSON *b = title_button(i, &x, &y, &w, &h);
+    if (!b || titleButtonRunning) return;
+    titlePressed = i;
+    cJSON *page = cJSON_GetArrayItem(get(b, "EventPages"), 0), *commands = get(page, "Commands");
+    if (cJSON_GetArraySize(commands) == 0) { titlePressed = -1; return; }
+    titleButtonRunning = 1;
+    events_run_commands_then(commands, 0, title_button_done);
+}
+void u6_mouse_move(int x, int y)
+{
+    if (!on || !titleOn || !title_hud() || titleAcks || video_playing() || u6_scene_on()) return;
+    int over = title_button_at(x, y);
+    if (over == titleHover) return;
+    titleHover = over;
+    if (over >= 0) { titlePick = over; titleByKeys = 0; }
+}
 static const char *TITLE_CHOICES[4] = { "TitleIntro", "TitleCreate", "TitleAcks", "TitleJourney" };
 
 static cJSON *title_settings(void) { return get(get(project(), "Settings"), "Title"); }
@@ -3278,6 +3331,16 @@ int u6_open_save_screen(void)
 static void intro_finished(void) { end_scene(); if (titleOn) open_title(titleInPlay); }
 static void create_finished(void) { end_scene(); close_title(); }
 
+static void title_choose(int choice);
+/* Title Menu Action (a title HUD's button's event, or any event): what the menu's choices do (U6GameWindow U6TitleAction). */
+static void title_action(const char *action)
+{
+    if (!strcmp(action, "Start the game")) { if (titleOn && !titleInPlay) close_title(); else events_request_restart(0); }
+    else if (!strcmp(action, "Journey Onward (the saved game)")) { if (has_saved_game()) title_choose(3); }
+    else if (!strcmp(action, "Acknowledgments")) { if (titleOn) titleAcks = 1; else u6_say(str(u6settings(), "Acknowledgments")); }
+    else if (!strcmp(action, "Introduction (the intro video)")) { if (intro_video()) video_play(num(title_settings(), "IntroVideoId", -1), 1, 1.0, intro_video_done, NULL); }
+}
+
 static void title_choose(int choice)
 {
     switch (choice)
@@ -3312,6 +3375,16 @@ static int title_key(const PlatformEvent *e)
     const char *k = e->keyName;
     if (e->keyRepeat && strcmp(k, "Up") && strcmp(k, "Down")) return 1;
     if (titleAcks) { titleAcks = 0; return 1; }
+    if (title_hud())
+    {
+        /* a title HUD: the keys go through its buttons (a console's pad too), Enter presses the one picked */
+        int n = title_buttons();
+        if (n > 0 && (!strcmp(k, "Up") || !strcmp(k, "Left"))) { titlePick = ((titlePick % n) + n - 1) % n; titleByKeys = 1; titleHover = -1; }
+        else if (n > 0 && (!strcmp(k, "Down") || !strcmp(k, "Right") || !strcmp(k, "Tab"))) { titlePick = (titlePick % n + 1) % n; titleByKeys = 1; titleHover = -1; }
+        else if (n > 0 && (!strcmp(k, "Enter") || !strcmp(k, "Space"))) press_title_button(titlePick % n);
+        else if (!strcmp(k, "Escape") && titleInPlay && !vitals_game_over()) close_title();
+        return 1;
+    }
     if (!strcmp(k, "Up")) titlePick = (titlePick + 3) % 4;
     else if (!strcmp(k, "Down")) titlePick = (titlePick + 1) % 4;
     else if (!strcmp(k, "Enter") || !strcmp(k, "Space")) title_choose(titlePick);
@@ -3323,9 +3396,9 @@ static int title_line_h(void) { return line_height(font_get("InGameFont")); }
 
 static int title_click(int x, int y)
 {
-    (void)x;
     if (!titleOn || video_playing() || u6_scene_on()) return titleOn;
     if (titleAcks) { titleAcks = 0; return 1; }
+    if (title_hud()) { press_title_button(title_button_at(x, y)); return 1; } /* a title HUD: its button under the click */
     int lh = title_line_h(), top = screenH - 5 * (lh + 2);
     int i = (int)floor((double)(y - top + 1) / (lh + 2));
     if (i < 0 || i >= 4) return 1;
@@ -3345,7 +3418,43 @@ void u6_draw_title(uint32_t *pixels, uint32_t ms)
     if (!titleOn || video_playing()) return;
     screen = pixels;
     fill_rect(0, 0, SCREEN_W, SCREEN_H, 0xFF000000u);
-    const Sprite *picture = sprite_of(get(u6settings(), "TitleSprite"));
+    cJSON *th = title_hud();
+    if (th)
+    {
+        /* the title HUD: its frame, then its pieces in order - pictures, words, buttons */
+        double sx = (double)screenW / (num(th, "Width", 320) > 0 ? num(th, "Width", 320) : 320), sy = (double)screenH / (num(th, "Height", 200) > 0 ? num(th, "Height", 200) : 200);
+        const Sprite *frame = sprite_of(get(th, "Frame"));
+        if (frame) blit_fill(sprite_picture_at(frame, ms), 0, 0, screenW, screenH, 1);
+        cJSON *p; int button = 0;
+        cJSON_ArrayForEach(p, get(th, "Pieces"))
+        {
+            int kind = num(p, "Kind", -1), x = (int)(num(p, "X", 0) * sx), y = (int)(num(p, "Y", 0) * sy), w = (int)(num(p, "Width", 16) * sx), h = (int)(num(p, "Height", 16) * sy);
+            if (kind == P_PICTURE) { const Sprite *s = sprite_of(get(p, "Sprite")); if (s) blit_fill(sprite_picture_at(s, ms), x, y, w, h, 0); }
+            else if (kind == P_LABEL)
+            {
+                cJSON *at = cJSON_CreateObject();
+                cJSON_AddNumberToObject(at, "X", x); cJSON_AddNumberToObject(at, "Y", y); cJSON_AddNumberToObject(at, "Width", w); cJSON_AddNumberToObject(at, "Height", h);
+                cJSON_AddStringToObject(at, "FontName", str(p, "FontName")); cJSON_AddStringToObject(at, "TextColor", str(p, "TextColor"));
+                char *text = wrapped_text(str(p, "Text"), w > 8 ? w : 8, str(p, "FontName"));
+                words_at(at, text);
+                free(text); cJSON_Delete(at);
+            }
+            else if (kind == P_CUSTOM)
+            {
+                int pressed = button == titlePressed, over = button == titleHover || (titleHover < 0 && titleByKeys && button == titlePick);
+                const Sprite *look = NULL;
+                if (pressed) look = sprite_of(get(p, "PressedSprite"));
+                if (!look && over) look = sprite_of(get(p, "HoverSprite"));
+                if (!look) look = sprite_of(get(p, "Sprite"));
+                if (look) blit_fill(sprite_picture_at(look, ms), x, y, w, h, 0);
+                else { fill_rect(x, y, w, h, 0xFF808080); fill_rect(x + 1, y + 1, w - 2, h - 2, 0xFF000000); font_draw(font_get("InGameFont"), screen, x + 2, y + 1, str(p, "Name"), 0); }
+                if (pressed && !sprite_of(get(p, "PressedSprite"))) shade_rect(x, y, w, h, 0x000000, 102); /* no pressed look: its own, darkened */
+                button++;
+            }
+        }
+        if (!titleAcks) return;
+    }
+    const Sprite *picture = th ? NULL : sprite_of(get(u6settings(), "TitleSprite"));
     if (picture) draw_sprite_fit(picture, 0, 0, screenW, screenH, ms);
     Font *f = font_get("InGameFont");
     int lh = title_line_h();
@@ -3681,6 +3790,9 @@ int u6_command(int type, cJSON *params, int whoCharacter, int activator, int tok
             p->text = wrapped_text(text, width, p->font);
             return 1;
         }
+        case C_U6TitleAction:
+            title_action(str(params, "Action"));
+            return 1;
         case C_U6SceneWaitKey:
             if (!sceneOn) return -1;
             if (str(params, "Prompt")[0] && !strcmp(str(params, "Where"), "On the scene"))

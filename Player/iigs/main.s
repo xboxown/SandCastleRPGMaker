@@ -1,6 +1,7 @@
 ; Sandcastle RPG Maker - the Apple IIgs player (Ultima 6 Apple IIgs mode).
 ; A GS/OS S16 application in 65816 assembly (assembled by asm816.py). GS/OS and an accelerator required.
 ;
+; Version 70 (b746): a title made as a HUD - its buttons after the Introduction's code (title.s).
 ; Version 69 (b745): animated sprites - the top byte of a sprite's offset, the records after the sprites (sprite.s).
 ; Version 68 (b744): the factions' relationships to each other after the live pieces (facwar.s).
 ; Version 67 (b739): custom panels (HUDP.n files) and live HUD pieces after the colours (hudlive.s).
@@ -718,7 +719,7 @@ ParseData:
         bne .bad
         ldy #4
         lda [DataPtr],y
-        cmp #69
+        cmp #70
         beq .known
 .bad:   sec
         rts
@@ -1011,6 +1012,11 @@ Mul16:
 ; ---- the screen ----
 SetupScreen:
         jsr CurOff              ; the pointer hidden while drawing (mouse.s)
+        jsr SetPalette
+        jmp SetupRest
+
+; The game's palette (GAME.DAT's) as Super Hi-Res palette 0, every line in it, 320 mode - the title shows in it too (b746).
+SetPalette:
         ldx #0                  ; the palette: palette 0 of Super Hi-Res
         ldy #8
 .pal:   lda [DataPtr],y
@@ -1028,6 +1034,9 @@ SetupScreen:
         inx
         cpx #200
         bne .scb
+        rts
+SetupRest:
+        lda #0
         ldx #0                  ; clear the screen
 .clr:   sta >SCREEN,x
         inx
