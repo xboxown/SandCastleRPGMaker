@@ -539,7 +539,10 @@ public partial class MainWindow
     }
 
     /// <summary>The spell effects the Apple IIgs player does (Player/iigs/magic.s, ailments.s).</summary>
-    private static bool IIgsEffect(MagicEffectKind k) => k is not (MagicEffectKind.Custom or MagicEffectKind.Levitate or MagicEffectKind.Translate);
+    private static bool IIgsEffect(MagicEffectKind k) => k is not (MagicEffectKind.Levitate or MagicEffectKind.Translate); // (Custom: from b754, as a Common Event - list item 47)
+
+    /// <summary>An effect's kind number on the IIgs: a Custom effect runs its commands as a Common Event effect does (spells2.s ECommon).</summary>
+    private static int IIgsEffectKind(MagicEffectKind k) => (int)(k == MagicEffectKind.Custom ? MagicEffectKind.CommonEvent : k);
 
     private AppleIIgsGamePack MakeAppleIIgsPack()
     {
@@ -776,7 +779,7 @@ public partial class MainWindow
             foreach (var e in effects.Where(e => IIgsEffect(e.Kind)).Take(2))
             {
                 pendingThings.Add((spell, spell.Effects.Count, e));
-                spell.Effects.Add(((int)e.Kind, Math.Max(0, e.Min), Math.Max(e.Min, e.Max), 0xFFFF, (int)Math.Clamp(e.Seconds, 0, 3000)));
+                spell.Effects.Add((IIgsEffectKind(e.Kind), Math.Max(0, e.Min), Math.Max(e.Min, e.Max), 0xFFFF, (int)Math.Clamp(e.Seconds, 0, 3000)));
             }
             itemSpell[def.Id] = pack.Spells.Count;
             pack.Spells.Add(spell);
@@ -833,7 +836,7 @@ public partial class MainWindow
                     foreach (var e in sp.Effects.Where(e => IIgsEffect(e.Kind)).Take(2))
                     {
                         pendingThings.Add((spell, spell.Effects.Count, e)); // its thing: filled in at the end (SpellThing)
-                        spell.Effects.Add(((int)e.Kind, Math.Max(0, e.Min), Math.Max(e.Min, e.Max), 0xFFFF, (int)Math.Clamp(e.Seconds, 0, 3000)));
+                        spell.Effects.Add((IIgsEffectKind(e.Kind), Math.Max(0, e.Min), Math.Max(e.Min, e.Max), 0xFFFF, (int)Math.Clamp(e.Seconds, 0, 3000)));
                     }
                     si = spellIndex[sp] = pack.Spells.Count;
                     pack.Spells.Add(spell);
@@ -1895,6 +1898,15 @@ public partial class MainWindow
                         pack.Codes.Add(code);
                     }
                     return ci;
+                case MagicEffectKind.Custom when _objectDatabase.CustomEffects.FirstOrDefault(c => c.Id == e.CustomEffectId) is { Commands.Count: > 0 } custom:
+                    // A custom effect (Object Editor > Add Custom Stat): its own commands, on whoever it's used on (list item 47).
+                    if (!codeOf.TryGetValue(-1000 - custom.Id, out int cu))
+                    {
+                        AppleIIgsTalk.Compile(custom.Commands, VariableOf, out var code, id => soundIndex.TryGetValue(id, out int sn) ? sn : -1, WorldIndex, WhereIs, talkEnv);
+                        codeOf[-1000 - custom.Id] = cu = pack.Codes.Count;
+                        pack.Codes.Add(code);
+                    }
+                    return cu;
                 default:
                     return 0xFFFF;
             }
