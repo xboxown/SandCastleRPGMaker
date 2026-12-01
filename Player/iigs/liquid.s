@@ -433,8 +433,52 @@ LqOnThing:
         lda [WP],y
         ldx #2
         jsr LqLookup
-        bcc .light
+        bcc .keg
         jmp LqFill
+.keg:   lda WP                  ; a burning fuse (keg.s): put out, if the liquid puts out fires
+        sta ItemPtr
+        lda WP+2
+        sta ItemPtr+2
+        jsr KegFind
+        php
+        jsr LqSelf
+        plp
+        bcc .light
+        lda LqHas
+        bne .kh
+        jsr LqSayEmpty
+        sec
+        rts
+.kh:    dec a
+        asl a
+        sta T4
+        asl a
+        clc
+        adc T4
+        tax
+        lda LqLiq+2,x
+        and #1
+        bne .kd
+        clc                     ; (it doesn't put out fires: spilt there)
+        rts
+.kd:    jsr KegDouse
+        jsr LqSelf
+        lda SpRec+10            ; (no spill on it)
+        pha
+        lda #$FFFF
+        sta SpRec+10
+        jsr LqPour
+        pla
+        sta SpRec+10
+        ldy #8
+        lda [WP],y
+        jsr NameNumber
+        lda #W_KEGDOUSE
+        jsr Format
+        jsr DrawView
+        jsr PromptLine
+        sec
+        rts
 .light: ldy #10
         lda [WP],y
         jsr IsLight

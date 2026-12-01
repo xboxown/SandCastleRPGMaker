@@ -91,6 +91,17 @@ BreakHit:
         sta BrRec
         lda ItemPtr+2
         sta BrRec+2
+        jsr IsSpecial           ; a powder keg struck: it goes off, if set so (keg.s)
+        bcc .nk
+        cmp #SP_KEG
+        bne .nk
+        lda SpRec+12
+        and #2
+        beq .nk
+        jsr KegBoom
+        clc
+        rts
+.nk:
         ldy #6
         lda [ItemPtr],y
         and #32+64+256          ; gone, carried, inside something
@@ -246,6 +257,20 @@ BrSpill:
         dec BrN
         bne .l
 .d:     jmp BrName
+
+; A blast's strike (keg.s): A = the harm, on ItemPtr - only if it can be broken (nothing said otherwise).
+BreakQuiet:
+        sta BrQ
+        ldy #6
+        lda [ItemPtr],y
+        and #32+64+256
+        bne .o
+        jsr BrKindOf
+        bcc .o
+        lda BrQ
+        jmp BreakHit
+.o:     rts
+BrQ:      .dw 0
 
 ; Attack picked an object (combat.s): within reach, the Avatar's blow (a turn).
 AttackThing:

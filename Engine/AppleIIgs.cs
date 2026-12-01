@@ -507,7 +507,7 @@ public sealed class AppleIIgsGamePack
         "The {0} is empty.", "The {0} is full.", "Ahhh, how refreshing.", "No, thank thee.", "Hey, stop that!", "You fill {0}.", "You douse {0}.", "You empty {0}.", "{0} can't hold that.",
         "No effect.", "No damage.", "{0} breaks apart.",
         "I should put it down first.", "We cannot rest with foes about!", "{0}", "Saving isn't allowed here.", "Log error generated.", "Points left:",
-        "You pour {0} into {1}.", "Hold still...", "That's a good girl!", "{1}: Don't we have a quest?", "You milk {0}...", "{2} {0}", "Avatar" };
+        "You pour {0} into {1}.", "Hold still...", "That's a good girl!", "{1}: Don't we have a quest?", "You milk {0}...", "{2} {0}", "{0} explodes!", "You light the fuse of {0}!", "You douse the fuse of {0}.", "Avatar" };
     public static readonly string[] WordIds = { "YouSay", "Bye", "NoHelp", "FunnyNoResponse", "Talk", "Nothing", "TalkSelf", "YouSee", "Gets", "NotPossible", "OutOfRange", "Look", "Get", "Use", "Locked", "Drop", "WhatPlace", "Drops",
         "Move", "Searching", "SearchNothing", "QuitAsk", "Saved", "Loaded", "NoSave",
         "Attack", "Attacks", "Missed", "Barely", "Lightly", "Heavily", "Critical", "Killed", "CombatBegin", "CombatBreakOff", "Pass", "Combat", "PressAKey", "KnockedOut", "NoResponse",
@@ -519,7 +519,7 @@ public sealed class AppleIIgsGamePack
         "LiquidEmpty", "LiquidFull", "Refreshing", "NoThanks", "StopThat", "YouFill", "YouDouse", "YouEmpty", "CantHold",
         "NoEffect", "NoDamage", "BreaksApart",
         "PutItDown", "FoesAbout", "Echo", "NoSaving", "LogError", "PointsLeft",
-        "YouPour", "HoldStill", "GoodGirl", "AQuest", "YouMilk", "MoneyLine" };
+        "YouPour", "HoldStill", "GoodGirl", "AQuest", "YouMilk", "MoneyLine", "Explodes", "LightFuse", "DouseFuse" };
     public List<short> Variables { get; } = new();
     /// <summary>A character's 24 numbers after its first 16 bytes (64 bytes a character): hit points, most hit points,
     /// strength, dexterity, intelligence, combat, magic, mana, most mana, level, experience, armour, weapon damage, weapon

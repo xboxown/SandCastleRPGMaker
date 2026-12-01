@@ -87,6 +87,7 @@ StayEvents:
 
 ; On a map (the game starting, Change Map): the queue of the map left forgotten, this one's Always events.
 NewMapEvents:
+        jsr KegForget           ; the fuses burning on the map left behind (keg.s)
         jsr EggsArrive          ; its eggs looked at afresh (eggs.s)
         stz QN
         stz EvScan

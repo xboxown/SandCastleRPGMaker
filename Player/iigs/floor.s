@@ -482,6 +482,20 @@ TrapBlast:
         ldy #2
         lda [ItemPtr],y
         sta FzTY
+        jsr BlastAt
+        ldy FzT                 ; removed after it goes off
+        lda TrTab+22,y
+        beq .stay
+        ldy #6
+        lda [ItemPtr],y
+        ora #32
+        sta [ItemPtr],y
+        jsr FreeTrapCell
+.stay:  jmp DrawView
+
+; A blast at FzTX, FzTY (FzRad cells round, FzMin-FzMax harm): the Avatar, the party, everyone on the map within reach
+; hurt (an explosive trap; a powder keg - keg.s). ItemPtr kept.
+BlastAt:
         lda ItemPtr
         sta FzSvT
         lda ItemPtr+2
@@ -545,15 +559,7 @@ TrapBlast:
         sta ItemPtr
         lda FzSvT+2
         sta ItemPtr+2
-        ldy FzT                 ; removed after it goes off
-        lda TrTab+22,y
-        beq .stay
-        ldy #6
-        lda [ItemPtr],y
-        ora #32
-        sta [ItemPtr],y
-        jsr FreeTrapCell
-.stay:  jmp DrawView
+        rts
 .hit:   txa                     ; X, Y within the radius of the blast: FzWho hurt
         sec
         sbc FzTX

@@ -60,3 +60,4 @@
 - [IIgs = U6 mechanics, not U7](iigs-u6-mechanics-not-u7.md) — user 2026-11-24: IIgs matches Windows U6 AND original U6/Savage Empire; no barks or other U7-only things
 - [issues.odt #5](issues-odt-2026-11-30.md) — b745-746 done (IIgs animation/font/cursor/sight/joining; title as a HUD everywhere); Mountkit.txt awaits answers; NEXT IIgs list item 40
 - [Mountain Kit answers](mountain-kit-answers.md) — 2026-12-01 Mountkit.txt answers: U6 kit spec, caves teleport only, order: kit -> issues.odt -> IIgs list -> stop
+- [Plan rules 2026-12-01](plan-rules-2026-12-01.md) — finish before starting; order U5-U8 100% -> Underworld 3D -> JRPG/Mana/tactics; shared core; limits up front; push back when a request breaks them

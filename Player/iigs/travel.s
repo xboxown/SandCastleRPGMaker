@@ -42,8 +42,11 @@ TravelUse:
         bne .bd
         jmp LiquidPicked
 .bd:    cmp #SP_BED             ; a bed, a bedroll (bed.s)
-        bne .no
+        bne .kg
         jmp BedUse
+.kg:    cmp #SP_KEG             ; a powder keg: its fuse (keg.s)
+        bne .no
+        jmp KegUse
 .kr:
         lda ItemPtr             ; as a key: "On what?" (keys.s)
         sta GridRec

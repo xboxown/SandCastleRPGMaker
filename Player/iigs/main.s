@@ -2398,6 +2398,7 @@ TryMove:
         .include "haggle.s"
         .include "travel.s"
         .include "liquid.s"
+        .include "keg.s"        ; powder kegs (b758)
         .include "break.s"
         .include "fx.s"
         .include "bed.s"

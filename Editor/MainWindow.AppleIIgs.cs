@@ -759,7 +759,7 @@ public partial class MainWindow
         int? SpecialOf(WorldObject def)
         {
             if (def.Type is not (ObjectType.Plant or ObjectType.Tool or ObjectType.CraftingStation or ObjectType.MusicalInstrument or ObjectType.UseableObject or ObjectType.Potion
-                or ObjectType.Sextant or ObjectType.Clock or ObjectType.Map or ObjectType.Keychain or ObjectType.LiquidContainer or ObjectType.Bed or ObjectType.Bedroll)) return null;
+                or ObjectType.Sextant or ObjectType.Clock or ObjectType.Map or ObjectType.Keychain or ObjectType.LiquidContainer or ObjectType.Bed or ObjectType.Bedroll or ObjectType.Explosive)) return null;
             if (!specialOf.TryGetValue(def.Id, out int i)) { if (specialDefs.Count >= 256) return null; specialOf[def.Id] = i = specialDefs.Count; specialDefs.Add(def); }
             if (def.Type == ObjectType.UseableObject) ItemSpell(def, def.Useable.Effects, def.Useable.AsksForTarget);
             if (def.Type == ObjectType.Potion) ItemSpell(def, def.Potion.Effects, true);
@@ -2186,6 +2186,17 @@ public partial class MainWindow
                     case ObjectType.Keychain:
                         b.Add(10);
                         break;
+                    // A powder keg (keg.s): fuse ticks, reach (cells), damage least / most, lit look, fuse and blast sounds, flags (1 lit by Use, 2 goes off when struck).
+                    case ObjectType.Explosive:
+                    {
+                        var ex = d.Explosive;
+                        b.Add(13); W(b, Math.Clamp((int)Math.Round(ex.FuseSeconds * 60), 1, 30000));
+                        b.Add((byte)Math.Clamp((int)Math.Round(ex.RadiusTiles / 2.0), 1, 20)); // 8px tiles -> 16px cells
+                        b.Add((byte)Math.Clamp(ex.DamageMin, 0, 255)); b.Add((byte)Math.Clamp(Math.Max(ex.DamageMin, ex.DamageMax), 0, 255));
+                        W(b, LinkSprite(ex.LitSprite)); W(b, Snd(ex.FuseSoundResourceId)); W(b, Snd(ex.ExplosionSoundResourceId));
+                        b.Add((byte)((ex.LitByDoubleClick ? 1 : 0) | (ex.ExplodesWhenStruck ? 2 : 0)));
+                        break;
+                    }
                     // Beds and bedrolls (bed.s): flags (1 asks the hours, 2 a bedroll, 4 till dawn), the question, fewest / most hours
                     // (typed 0-9 on the IIgs), a bedroll's own hours, the cancel line.
                     case ObjectType.Bed or ObjectType.Bedroll:
