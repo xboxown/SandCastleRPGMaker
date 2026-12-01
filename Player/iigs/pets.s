@@ -174,7 +174,24 @@ AcOrder:
 .atk:   lda PtKind              ; attack: a character
         cmp #2
         beq .a2
-        rts
+        cmp #3                  ; a thing (b747, list item 40): up to it, blows till it breaks (ext.s AoAttack)
+        bne .a0
+        lda PtC
+        sta ItemPtr
+        lda PtC+2
+        sta ItemPtr+2
+        ldy #8                  ; its name
+        lda [ItemPtr],y
+        sta AoName
+        lda PtX
+        sta AoX
+        sta AcA
+        lda PtY
+        sta AoY
+        sta AcB
+        jsr AoAttack
+        jmp DrawView
+.a0:    rts
 .a2:    jsr AcBeside
         lda #20
         sta PtBlows

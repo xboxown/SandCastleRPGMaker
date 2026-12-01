@@ -306,7 +306,15 @@ XtAtkObj:
         sta AcA
         lda AoY
         sta AcB
-.fd:    jsr AoFind
+.fd:    jsr AoAttack
+.done:  jsr DrawView
+        lda #11
+        jmp Next
+
+; WP attacks the thing named AoName nearest AcA, AcB (AoX, AoY): up to it, blows till it breaks (Attack Object; a pet's
+; Order On A Target - pets.s).
+AoAttack:
+        jsr AoFind
         bcc .done               ; not there
         jsr BrKindOf
         bcs .walk
@@ -351,9 +359,7 @@ XtAtkObj:
         bcc .w
         dec AoLeft
         bne .blow
-.done:  jsr DrawView
-        lda #11
-        jmp Next
+.done:  rts
 
 ; ItemPtr = the object named AoName at AoX, AoY (on this map, not gone, not carried): carry set.
 AoFind:

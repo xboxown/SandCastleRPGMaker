@@ -1744,6 +1744,9 @@ public sealed class AppleIIgsTalk
                     break;
                 // Pets (pets.s).
                 case EventCommandType.CallCharacter:
+                    // Its sound and its words first (U6GameWindow.Pets.cs; list item 40) - the words in the text area (no barks in Ultima 6).
+                    if (int.TryParse(cmd.Get("SoundId"), out int callSound) && callSound >= 0 && _sound?.Invoke(callSound) is int cs and >= 0) { B(Play); W(cs); B(255); }
+                    if (cmd.Get("Value").Trim().Length > 0) SayWords(cmd.Get("Value").Trim());
                     ActCmd(cmd, "Who", 9, cmd.Get("Follows") != "False" ? 1 : 0, 0);
                     break;
                 case EventCommandType.OrderOnTarget:
