@@ -203,7 +203,14 @@ ScText:
 
 ; 3 WAITKEY (3 bytes): any key or a click.
 ScWait:
-.w:     pha
+.w:     pha                     ; the scene's pictures play while it waits (sprite.s)
+        pha
+        tool $2503              ; GetTick
+        pla
+        sta SaTick
+        pla
+        jsr SprAnimRun
+        pha
         pea $000A               ; mouse down, key down
         pea #bank(EvRec)
         pea #EvRec
@@ -985,6 +992,9 @@ SceneDraw:
         sta RH
         lda SqScnCol
         jsr FillRect
+        lda SprAnimSeen         ; (sprite.s: whether an animated picture is on the scene)
+        sta SqScSeen
+        stz SprAnimSeen
         stz SqScI
 .l:     lda SqScI
         cmp #SC_N
@@ -997,6 +1007,11 @@ SceneDraw:
         bne .t
         lda SqPtPic,x
         sta SprId
+        jsr SprAnimSwap         ; its frame now (sprite.s)
+        ldx SqScI
+        txa
+        asl a
+        tax
         lda SqScPtX,x
         clc
         adc SqScnX
@@ -1024,8 +1039,12 @@ SceneDraw:
         jsr PartText
         jsr SceneLine
 .n:     inc SqScI
-        bra .l
-.d:     rts
+        brl .l
+.d:     lda SprAnimSeen         ; an animated picture: drawn again as its frames change (sprite.s SprAnimRun)
+        sta SceneAnim
+        ora SqScSeen
+        sta SprAnimSeen
+        rts
 
 ; A = a part's name: X = its place (x2) - the one with that name, else a free one. Carry set: none free. SqScName = the name.
 PartSlot:
@@ -1239,6 +1258,8 @@ LbAddNum:
         bra LbAddStr
 
 SceneOn:  .dw 0
+SceneAnim: .dw 0
+SqScSeen:  .dw 0
 SqScnArea:    .dw 0
 SqScnX:       .dw 0
 SqScnY:       .dw 0

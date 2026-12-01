@@ -756,6 +756,7 @@ SpriteSize:
         iny
         iny
         lda [SprTab],y
+        and #$00FF              ; (the top byte: its animation - sprite.s)
         sta T5
         clc
         lda SprBank

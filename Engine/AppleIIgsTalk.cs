@@ -1610,6 +1610,15 @@ public sealed class AppleIIgsTalk
                     break;
                 }
                 case EventCommandType.U6SceneWaitKey:
+                    if (cmd.Get("Prompt").Trim().Length > 0 && cmd.Get("Where") == "On the scene")
+                    {
+                        // On the scene at X, Y (as Scene Text), taken away when the key comes.
+                        SceneWords(cmd.Get("Prompt"));
+                        B(Ext); B((int)ExtOp.Scene); B(2); W(Number(cmd.Get("X"))); W(Number(cmd.Get("Y"))); W(0); W(SceneColour(cmd.Get("Colour"), 0xFFFF)); W(SceneName("__waitkey")); B(0);
+                        B(Ext); B((int)ExtOp.Scene); B(3);
+                        B(Ext); B((int)ExtOp.Scene); B(4); W(SceneName("__waitkey"));
+                        break;
+                    }
                     if (cmd.Get("Prompt").Trim().Length > 0) SayWords(cmd.Get("Prompt"));
                     B(Ext); B((int)ExtOp.Scene); B(3);
                     break;

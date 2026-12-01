@@ -90,7 +90,7 @@
                     <Button x:Name="NextFrameButton" Content="&#x25BA;|" Width="36" Click="NextFrameButton_Click"/>
                     <TextBlock x:Name="FrameIndexText" VerticalAlignment="Center" Margin="12,0,0,0"/>
                 </StackPanel>
-                <TextBlock Text="Frames (click to select, double-click to draw, double-click volume icon for sound, X to delete):" Margin="0,0,0,4"/>
+                <TextBlock Text="Frames (click to select, drag onto another to move it there, double-click to draw, double-click volume icon for sound, X to delete):" Margin="0,0,0,4"/>
                 <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Height="110">
                     <StackPanel x:Name="FrameStripPanel" Orientation="Horizontal"/>
                 </ScrollViewer>

@@ -657,6 +657,7 @@ public partial class EventEditorControl : UserControl
         EventCommand command;
         if (script.HasWindow)
         {
+            ScriptCommandWindow.CommandsBefore = CurrentPage.Commands.Take(insertAt).ToList();
             var dialog = new ScriptCommandWindow(script, null) { Owner = Window.GetWindow(this) };
             if (dialog.ShowDialog() != true) return;
             command = dialog.Result;
@@ -746,6 +747,7 @@ public partial class EventEditorControl : UserControl
         }
         if (CommandWindowRegistry.All.TryGetValue(command.Type, out var registered))
         {
+            ScriptCommandWindow.CommandsBefore = CurrentPage.Commands.Take(index).ToList();
             var dialog = registered.Open(command);
             dialog.Owner = Window.GetWindow(this);
             if (dialog.ShowDialog() == true)

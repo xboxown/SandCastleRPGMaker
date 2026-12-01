@@ -162,6 +162,8 @@
                             <Image x:Name="AboveLayersImage" Stretch="Fill" RenderOptions.BitmapScalingMode="NearestNeighbor" IsHitTestVisible="False"/>
                             <Canvas x:Name="GridOverlay" IsHitTestVisible="False"/>
                             <Canvas x:Name="ShapeOverlay" IsHitTestVisible="False"/>
+                            <!-- The text tool's box and its font bar: clickable (no background, so the canvas still gets every other click). -->
+                            <Canvas x:Name="TextOverlay"/>
                         </Grid>
                     </Border>
                 </ScrollViewer>

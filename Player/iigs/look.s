@@ -151,14 +151,20 @@ Shadow:   .dw 0
 
 ; The animated tiles' next frame every 20 ticks (3 a second): the view drawn again.
 AnimRun:
-        lda AnimCount
-        beq .out
         pha
         pha
         tool $2503              ; GetTick
         pla
         sta T4
+        sta SaTick
         pla
+        stz SaDrawn
+        jsr TileAnim
+        jsr SprAnimRun          ; and the animated sprites (sprite.s)
+        jmp CaretTick           ; and the text area's cursor sprite
+TileAnim:
+        lda AnimCount
+        beq .out
         lda T4
         sec
         sbc AnimTick
@@ -209,6 +215,7 @@ AnimRun:
         lda Mode                ; (not over a question's cursor or a screen of its own)
         cmp #7
         bcs .out
+        inc SaDrawn
         jmp DrawView
 .out:   rts
 

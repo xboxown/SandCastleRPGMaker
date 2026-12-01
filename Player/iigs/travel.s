@@ -285,6 +285,7 @@ SpriteWH:
         iny
         iny
         lda [SprTab],y
+        and #$00FF              ; (the top byte: its animation - sprite.s)
         sta T1
         clc
         lda SprBank

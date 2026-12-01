@@ -40,6 +40,18 @@ public partial class U6GameWindow
         {
             if (_scene is null) return false;
             string prompt = c.Get("Prompt");
+            if (prompt.Length > 0 && c.Get("Where") == "On the scene")
+            {
+                // On the scene at X, Y, as Scene Text; gone when the key comes (issues.odt 2026-11-30).
+                var words = new EventCommand { Type = EventCommandType.U6SceneText };
+                foreach (var key in new[] { "X", "Y", "Font", "Colour" }) words.Parameters[key] = c.Get(key);
+                words.Parameters["Text"] = prompt;
+                words.Parameters["Where"] = "On the scene";
+                words.Parameters["Name"] = "__waitkey";
+                SceneText(words);
+                _sceneKeyWait = (() => { SceneRemove("__waitkey"); done(true); }, prompt);
+                return true;
+            }
             if (prompt.Length > 0) U6Say(prompt);
             _sceneKeyWait = (() => done(true), prompt);
             return true;

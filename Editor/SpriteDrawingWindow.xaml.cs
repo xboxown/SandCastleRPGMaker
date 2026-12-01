@@ -43,7 +43,7 @@ public partial class SpriteDrawingWindow : Window
     // Selection state
     private Int32Rect? _selection;
     private System.Windows.Point? _selectionStartPixel;
-    private (int Width, int Height, byte[] Pixels)? _clipboard;
+    private static (int Width, int Height, byte[] Pixels)? _clipboard; // shared by every frame's drawing window: cut in one, paste in another
 
     // Move-selection (floating drag) state
     private bool _movingSelection;
@@ -997,6 +997,7 @@ public partial class SpriteDrawingWindow : Window
     private bool _textBold;
     private bool _textItalic;
     private StackPanel? _textToolbar;
+    private static List<string>? _fontNames; // every font's name, read once
 
     private void ShowTextBoxEditor(Int32Rect pixelRect)
     {
@@ -1011,7 +1012,7 @@ public partial class SpriteDrawingWindow : Window
             BorderBrush = Brushes.Yellow,
             BorderThickness = new Thickness(1),
             FontFamily = _textFontFamily,
-            FontSize = _textFontSize,
+            FontSize = _textFontSize * _zoom, // as big as it will be on the zoomed picture
             FontWeight = _textBold ? FontWeights.Bold : FontWeights.Normal,
             FontStyle = _textItalic ? FontStyles.Italic : FontStyles.Normal
         };
@@ -1033,7 +1034,7 @@ public partial class SpriteDrawingWindow : Window
             }
         };
 
-        ShapeOverlay.Children.Add(_activeTextBox);
+        TextOverlay.Children.Add(_activeTextBox);
         BuildFloatingTextToolbar(pixelRect);
         _activeTextBox.Focus();
     }
@@ -1041,10 +1042,16 @@ public partial class SpriteDrawingWindow : Window
     /// <summary>Small floating toolbar (font family, size, bold, italic) positioned just above the text box - the earlier version had no way to change these at all.</summary>
     private void BuildFloatingTextToolbar(Int32Rect pixelRect)
     {
-        var fontNames = Fonts.SystemFontFamilies.Select(f => f.Source).Distinct().OrderBy(n => n).ToList();
+        // issues.odt 2026-11-30: picking a font or a size froze or did nothing - the bar sat on the overlay that takes no clicks (they went to
+        // the canvas under it) and the list of every font wasn't virtualized. Now: its own clickable layer, a virtualized list (names once),
+        // sizes as Paint has them (or typed), each change at once.
+        var fontNames = _fontNames ??= Fonts.SystemFontFamilies.Select(f => f.Source).Distinct().OrderBy(n => n).ToList();
 
-        var familyCombo = new ComboBox { Width = 130, ItemsSource = fontNames, SelectedItem = fontNames.Contains(_textFontFamily.Source) ? _textFontFamily.Source : fontNames.FirstOrDefault() };
-        var sizeBox = new TextBox { Width = 40, Text = _textFontSize.ToString("0") };
+        var familyCombo = new ComboBox { Width = 150, ItemsSource = fontNames, SelectedItem = fontNames.Contains(_textFontFamily.Source) ? _textFontFamily.Source : fontNames.FirstOrDefault(), IsEditable = true, IsTextSearchEnabled = true };
+        familyCombo.ItemsPanel = new ItemsPanelTemplate(new FrameworkElementFactory(typeof(VirtualizingStackPanel)));
+        VirtualizingPanel.SetIsVirtualizing(familyCombo, true);
+        VirtualizingPanel.SetVirtualizationMode(familyCombo, VirtualizationMode.Recycling);
+        var sizeBox = new ComboBox { Width = 52, IsEditable = true, ItemsSource = new[] { 6, 7, 8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 72 }, Text = _textFontSize.ToString("0") };
         var boldButton = new ToggleButton { Content = "B", Width = 24, FontWeight = FontWeights.Bold, IsChecked = _textBold };
         var italicButton = new ToggleButton { Content = "I", Width = 24, FontStyle = FontStyles.Italic, IsChecked = _textItalic };
 
@@ -1052,15 +1059,16 @@ public partial class SpriteDrawingWindow : Window
         {
             if (_activeTextBox is null) return;
             if (familyCombo.SelectedItem is string fam) { _textFontFamily = new FontFamily(fam); _activeTextBox.FontFamily = _textFontFamily; }
-            if (double.TryParse(sizeBox.Text, out double sz) && sz > 0) { _textFontSize = sz; _activeTextBox.FontSize = sz; }
+            if (double.TryParse(sizeBox.Text, out double sz) && sz > 0 && sz <= 400) { _textFontSize = sz; _activeTextBox.FontSize = sz * _zoom; }
             _textBold = boldButton.IsChecked == true; _activeTextBox.FontWeight = _textBold ? FontWeights.Bold : FontWeights.Normal;
             _textItalic = italicButton.IsChecked == true; _activeTextBox.FontStyle = _textItalic ? FontStyles.Italic : FontStyles.Normal;
         }
 
-        familyCombo.SelectionChanged += (_, _) => ApplyToActiveTextBox();
-        sizeBox.LostFocus += (_, _) => ApplyToActiveTextBox();
-        boldButton.Click += (_, _) => ApplyToActiveTextBox();
-        italicButton.Click += (_, _) => ApplyToActiveTextBox();
+        familyCombo.SelectionChanged += (_, _) => { ApplyToActiveTextBox(); _activeTextBox?.Focus(); };
+        sizeBox.SelectionChanged += (_, _) => { if (sizeBox.SelectedItem is int picked) sizeBox.Text = picked.ToString(); ApplyToActiveTextBox(); };
+        sizeBox.AddHandler(TextBoxBase.TextChangedEvent, new TextChangedEventHandler((_, _) => ApplyToActiveTextBox()));
+        boldButton.Click += (_, _) => { ApplyToActiveTextBox(); _activeTextBox?.Focus(); };
+        italicButton.Click += (_, _) => { ApplyToActiveTextBox(); _activeTextBox?.Focus(); };
 
         _textToolbar = new StackPanel { Orientation = Orientation.Horizontal, Background = Brushes.Black };
         _textToolbar.Children.Add(familyCombo);
@@ -1069,13 +1077,13 @@ public partial class SpriteDrawingWindow : Window
         _textToolbar.Children.Add(italicButton);
 
         Canvas.SetLeft(_textToolbar, pixelRect.X * _zoom);
-        Canvas.SetTop(_textToolbar, Math.Max(0, pixelRect.Y * _zoom - 28));
-        ShapeOverlay.Children.Add(_textToolbar);
+        Canvas.SetTop(_textToolbar, pixelRect.Y * _zoom >= 28 ? pixelRect.Y * _zoom - 28 : (pixelRect.Y + pixelRect.Height) * _zoom + 2); // above the box, or under it at the top
+        TextOverlay.Children.Add(_textToolbar);
     }
 
     private void RemoveFloatingTextToolbar()
     {
-        if (_textToolbar is not null) ShapeOverlay.Children.Remove(_textToolbar);
+        if (_textToolbar is not null) TextOverlay.Children.Remove(_textToolbar);
         _textToolbar = null;
     }
 
@@ -1084,7 +1092,7 @@ public partial class SpriteDrawingWindow : Window
         if (_activeTextBox is null) return;
         string text = _activeTextBox.Text;
         var rect = _textBoxPixelRect;
-        ShapeOverlay.Children.Remove(_activeTextBox);
+        TextOverlay.Children.Remove(_activeTextBox);
         _activeTextBox = null;
         _textBoxStart = null;
         RemoveFloatingTextToolbar();
@@ -1097,7 +1105,7 @@ public partial class SpriteDrawingWindow : Window
     private void CancelActiveTextBox()
     {
         if (_activeTextBox is null) return;
-        ShapeOverlay.Children.Remove(_activeTextBox);
+        TextOverlay.Children.Remove(_activeTextBox);
         _activeTextBox = null;
         _textBoxStart = null;
         RemoveFloatingTextToolbar();
@@ -1390,10 +1398,20 @@ public partial class SpriteDrawingWindow : Window
         _clipboard = (clipped.Width, clipped.Height, pixels);
 
         // Also push the real Windows clipboard, not just this app's own internal one - so a selection copied here can be pasted into Paint, Word, anywhere else too.
+        // A plain clipboard picture has no see-through (pasted back it came out black - issues.odt 2026-11-30), so a PNG goes with it
+        // (Paint.NET, GIMP, Aseprite and this editor read it with its see-through) and a mark that it is this editor's own.
         try
         {
             var bitmapSource = BitmapSource.Create(clipped.Width, clipped.Height, 96, 96, PixelFormats.Bgra32, null, pixels, stride);
-            Clipboard.SetImage(bitmapSource);
+            var data = new DataObject();
+            data.SetImage(bitmapSource);
+            var png = new System.IO.MemoryStream();
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(bitmapSource));
+            encoder.Save(png);
+            data.SetData("PNG", png, false);
+            data.SetData(OwnClipboardMark, OwnClipboardStamp = Guid.NewGuid().ToString(), false);
+            Clipboard.SetDataObject(data, true);
         }
         catch { /* internal clipboard already set above - system clipboard is a bonus, not required */ }
     }
@@ -1417,8 +1435,33 @@ public partial class SpriteDrawingWindow : Window
     /// clipboard is checked FIRST; this window's own internal selection
     /// clipboard is the fallback when the system clipboard has no image.
     /// </summary>
+    private const string OwnClipboardMark = "SandcastleSpritePixels";
+    private static string? OwnClipboardStamp;
+
     private void PasteClipboard()
     {
+        // This editor's own copy still on the clipboard: its pixels exactly, see-through and all.
+        try
+        {
+            if (_clipboard is { } own && Clipboard.ContainsData(OwnClipboardMark) && Clipboard.GetData(OwnClipboardMark) as string == OwnClipboardStamp)
+            { PasteIntoCanvas(own.Width, own.Height, own.Pixels); return; }
+        }
+        catch { /* a busy clipboard: on to the others */ }
+        // A PNG (another program's copy with its see-through).
+        try
+        {
+            if (Clipboard.ContainsData("PNG") && Clipboard.GetData("PNG") is System.IO.Stream pngStream)
+            {
+                var decoder = new PngBitmapDecoder(pngStream, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+                var converted = new FormatConvertedBitmap(decoder.Frames[0], PixelFormats.Bgra32, null, 0);
+                int pw = converted.PixelWidth, ph = converted.PixelHeight;
+                var pngPixels = new byte[ph * pw * 4];
+                converted.CopyPixels(pngPixels, pw * 4, 0);
+                PasteIntoCanvas(pw, ph, pngPixels);
+                return;
+            }
+        }
+        catch { /* not a PNG after all: the plain picture */ }
         if (Clipboard.ContainsImage())
         {
             BitmapSource? clipboardImage = null;

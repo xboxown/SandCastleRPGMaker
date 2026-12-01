@@ -1,6 +1,7 @@
 ; Sandcastle RPG Maker - the Apple IIgs player (Ultima 6 Apple IIgs mode).
 ; A GS/OS S16 application in 65816 assembly (assembled by asm816.py). GS/OS and an accelerator required.
 ;
+; Version 69 (b745): animated sprites - the top byte of a sprite's offset, the records after the sprites (sprite.s).
 ; Version 68 (b744): the factions' relationships to each other after the live pieces (facwar.s).
 ; Version 67 (b739): custom panels (HUDP.n files) and live HUD pieces after the colours (hudlive.s).
 ; Version 66 (b733): the keys - each action's (System Settings > Ultima 6) after the animated tiles (actkeys.s).
@@ -287,6 +288,7 @@ start:
         jsr Alert
         jmp Quit
 .parsed:
+        jsr FontSetUp           ; the game's own font for every word (sprite.s)
         jsr KeysLoad            ; what the player changed of the keys (actkeys.s)
         jsr MakeOcc
         bcc .occ
@@ -716,7 +718,7 @@ ParseData:
         bne .bad
         ldy #4
         lda [DataPtr],y
-        cmp #68
+        cmp #69
         beq .known
 .bad:   sec
         rts
@@ -841,6 +843,35 @@ ParseData:
         lda Ptr+2
         sta SprBank+2
         jsr AddPtrLong
+        lda [Ptr]               ; the animated sprites' records, 10 bytes each (sprite.s)
+        sta SprAnimN
+        sta MulA
+        lda #10
+        sta MB0
+        lda #2
+        jsr AddPtr
+        lda Ptr
+        sta SprAnimPtr
+        lda Ptr+2
+        sta SprAnimPtr+2
+        jsr Mul16
+        jsr AddPtrLong
+        lda [Ptr]               ; the InGameFont, a QuickDraw II font (0: the IIgs's own) - sprite.s FontSetUp
+        sta FontLen
+        lda #2
+        jsr AddPtr
+        lda Ptr
+        sta FontPtr
+        lda Ptr+2
+        sta FontPtr+2
+        lda FontLen
+        inc a
+        and #$FFFE
+        jsr AddPtr
+        lda [Ptr]               ; the text area's cursor sprite ($FFFF: none) - sprite.s
+        sta CaretSpr
+        lda #2
+        jsr AddPtr
         ; the objects: 8 bytes each
         lda [Ptr]
         sta ObjCount
@@ -1068,6 +1099,7 @@ FindBright:
 DrawView:
         jsr ViewCenter          ; the Avatar, or where Move Camera / Camera Follows has the view (ext.s)
         stz AnimVisible
+        stz SprAnimSeen         ; (sprite.s)
         stz Row
 .row:   stz Col
 .col:   lda CvX
@@ -1839,7 +1871,16 @@ CellOnScreen:
         rts
 
 ; Draws sprite SprId standing on the cell at CellX, CellY (its bottom middle), clipped to the view; colour 0 see-through.
+; An animated one: its frame now (sprite.s); SprId as it was after.
 DrawSprite:
+        lda SprId
+        pha
+        jsr SprAnimSwap
+        jsr DrawSprite0
+        pla
+        sta SprId
+        rts
+DrawSprite0:
         lda SprId
         asl a
         asl a
@@ -1849,6 +1890,7 @@ DrawSprite:
         iny
         iny
         lda [SprTab],y
+        and #$00FF              ; (the top byte: its animation - sprite.s)
         sta T1
         clc
         lda SprBank
@@ -2375,6 +2417,7 @@ TryMove:
         .include "fight.s"
         .include "turns.s"
         .include "facwar.s"
+        .include "sprite.s"
         .code1
 
 ; The Disk Swap screen's sound, loaded now if it is here (it can't come from a disk that isn't in).

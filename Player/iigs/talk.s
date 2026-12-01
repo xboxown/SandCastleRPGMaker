@@ -37,7 +37,8 @@ NewLine:
         lda LogOn               ; (a line being logged: nothing on the screen)
         beq .nl
         rts
-.nl:    lda TextX
+.nl:    jsr CaretHide           ; (sprite.s)
+        lda TextX
         clc
         adc #2
         sta PenX
@@ -195,6 +196,7 @@ RestoreRect:
 
 ; Writes the C string at TP as one piece (a word, "you say: "): on the next line if it doesn't fit on this one.
 PrintWord:
+        jsr CaretHide           ; the cursor sprite off while words are written (sprite.s)
         pha
         lda TP+2
         pha
@@ -262,13 +264,15 @@ PrintSaid:
         jmp SayText             ; Ultima 6's other words wrap, word by word
 .whole: lda TxtColor
         jsr SetColor
-        jmp PrintWord
+        jsr PrintWord
+        jmp CaretShow           ; "you say: " and the cursor sprite (sprite.s)
 
 ; The prompt on a new line.
 PromptLine:
         jsr NewLine
         lda #Prompt
-        jmp PrintMine
+        jsr PrintMine
+        jmp CaretShow           ; the cursor sprite after it (sprite.s)
 
 ; Writes words: the text at SayP + Y (a C string; \1 word \2 a keyword, \n a new line), word by word.
 SayText:
@@ -865,6 +869,7 @@ TalkKey:
         inc InLen
         and #$00FF
         pha                     ; the letter, kept on the stack
+        jsr CaretHide           ; (sprite.s)
         lda TxtColor
         jsr SetColor
         lda PenX
@@ -884,6 +889,7 @@ TalkKey:
         adc PenX
         sta PenX
         pla                     ; the letter off the stack
+        jmp CaretShow           ; the cursor sprite after it (sprite.s)
 .out:   rts
 .del:   lda InLen
         beq .out
@@ -913,9 +919,10 @@ TalkKey:
         rep #$20
         .a16
         lda InLen
-        beq .out
+        beq .shw
         lda #InBuf
-        jmp PrintMine
+        jsr PrintMine
+.shw:   jmp CaretShow           ; (sprite.s)
 
 ; Enter: the typed word picks a reply by its first four letters; nothing typed is "bye".
 Submit:
@@ -1020,6 +1027,7 @@ DrawPic:
         iny
         iny
         lda [SprTab],y
+        and #$00FF              ; (the top byte: its animation - sprite.s)
         sta T1
         clc
         lda SprBank

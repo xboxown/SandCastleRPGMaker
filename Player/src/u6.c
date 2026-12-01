@@ -1396,6 +1396,7 @@ static void pick_map_cell(int cx, int cy, int givenActor, int givenUid)
     if (verb < 0) return;
     int actor = givenActor, uid = givenUid;
     if (actor < 0 && !uid) thing_on_cell(cx, cy, &actor, &uid);
+    if (!world_square_seen(cx, cy)) { actor = -1; uid = 0; } /* black (out of sight): nothing to look at, talk to or use (issues.odt 2026-11-30) */
     char name[128];
     thing_name_of(actor, uid, name, sizeof name);
     int me = player_char(), who = member_shown();
@@ -3197,7 +3198,7 @@ static int scene_key(const PlatformEvent *e)
         else if (k[0] >= 'A' && k[0] <= 'Z' && !k[1]) { const char *at = strchr(choiceKeys, k[0]); if (at) answer_scene_choice((int)(at - choiceKeys)); }
         return 1;
     }
-    if (sceneKeyToken) { int t = sceneKeyToken; sceneKeyToken = 0; events_doll_answered(t, 1); }
+    if (sceneKeyToken) { int t = sceneKeyToken; sceneKeyToken = 0; scene_remove("__waitkey"); events_doll_answered(t, 1); }
     return 1;
 }
 
@@ -3210,7 +3211,7 @@ static int scene_click(int x, int y)
         if (x - sceneX >= choiceX && i >= 0 && i < choiceCount) answer_scene_choice(i);
         return 1;
     }
-    if (sceneKeyToken) { int t = sceneKeyToken; sceneKeyToken = 0; events_doll_answered(t, 1); }
+    if (sceneKeyToken) { int t = sceneKeyToken; sceneKeyToken = 0; scene_remove("__waitkey"); events_doll_answered(t, 1); }
     return 1;
 }
 
@@ -3682,7 +3683,23 @@ int u6_command(int type, cJSON *params, int whoCharacter, int activator, int tok
         }
         case C_U6SceneWaitKey:
             if (!sceneOn) return -1;
-            if (str(params, "Prompt")[0]) u6_say(str(params, "Prompt"));
+            if (str(params, "Prompt")[0] && !strcmp(str(params, "Where"), "On the scene"))
+            {
+                /* on the scene at X, Y, as Scene Text; gone when the key comes (issues.odt 2026-11-30) */
+                scene_words(str(params, "Prompt"), text, sizeof text);
+                int x = (int)formula("X"), y = (int)formula("Y");
+                scene_remove("__waitkey");
+                ScenePart *p = scene_add("__waitkey");
+                if (p)
+                {
+                    p->x = x; p->y = y; p->w = sceneW - x;
+                    snprintf(p->font, sizeof p->font, "%s", str(params, "Font"));
+                    const char *col = str(params, "Colour");
+                    if (col[0]) { char hex[16]; snprintf(hex, sizeof hex, "%s%s", col[0] == '#' ? "" : "#", col); p->colour = colour_of(hex); }
+                    p->text = wrapped_text(text, p->w, p->font);
+                }
+            }
+            else if (str(params, "Prompt")[0]) u6_say(str(params, "Prompt"));
             sceneKeyToken = token;
             return 0;
         case C_U6SceneChoice:

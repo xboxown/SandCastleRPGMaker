@@ -27,6 +27,35 @@ ParseJoin:
         bra .l
 .d:     lda T4
         jsr AddPtr
+        lda [Ptr]               ; the rules: 16 bytes each (JnRules)
+        cmp #17
+        bcc .rn
+        lda #16
+.rn:    sta JrN
+        lda #2
+        jsr AddPtr
+        lda JrN
+        asl a
+        asl a
+        asl a
+        asl a
+        sta T4
+        ldy #0
+.r:     cpy T4
+        bcs .rd
+        lda [Ptr],y
+        sta JrTab,y
+        iny
+        iny
+        bra .r
+.rd:    lda T4
+        jsr AddPtr
+        ldx #0                  ; none waiting
+.z:     stz JrNext,x
+        inx
+        inx
+        cpx #32
+        bcc .z
         jmp ParseWorn           ; (worn.s)
 
 ; A = a name: carry set, X = its place in JnTab.
@@ -189,6 +218,10 @@ MaybeSplit:
         ldy #C_NAME
         lda [DefP],y
         sta JnNm
+        jmp JnAppear
+.o:     rts
+; A spare of kind JnNm (absent: flags 4 + $8000) appears on a free cell round DefP's (none free, no spare: nothing).
+JnAppear:
         lda ChrPtr              ; a spare of its kind
         sta JnQ
         lda ChrPtr+2
@@ -275,6 +308,260 @@ MaybeSplit:
         lda #1
         sta Moved
         rts
+
+; Joining rules, each world turn (U6GameWindow.Joining.cs TryJoin): a rule whose wait is over finds one of its kind with its partner
+; within reach (both there, not the same one); its wait starts again; under its most on the map and by its chance, another of
+; the result appears beside it - or, fusing, both go (spares now) and the result appears where they were.
+JnRules:
+        lda JrN
+        bne .go
+        rts
+.go:    pha
+        pha
+        tool $2503              ; GetTick
+        pla
+        sta JrNow
+        pla
+        lda DefP
+        sta JrSave
+        lda DefP+2
+        sta JrSave+2
+        stz JrI
+.rule:  lda JrI
+        cmp JrN
+        bcc .r1
+        lda JrSave
+        sta DefP
+        lda JrSave+2
+        sta DefP+2
+        rts
+.r1:    asl a
+        tax
+        lda JrNow               ; its wait
+        sec
+        sbc JrNext,x
+        bpl .r2
+        brl .next
+.r2:    lda JrI
+        asl a
+        asl a
+        asl a
+        asl a
+        sta JrO
+        jsr JrPair              ; one of its kind and its partner near: JrA, JrB
+        bcs .r3
+        brl .next
+.r3:    lda JrI
+        asl a
+        tax
+        ldy JrO
+        lda JrTab+10,y          ; its wait again
+        clc
+        adc JrNow
+        sta JrNext,x
+        lda JrTab+14,y          ; the most on the map
+        beq .r4
+        lda JrTab+4,y
+        jsr JrCount
+        ldy JrO
+        cmp JrTab+14,y
+        bcc .r4
+        brl .next
+.r4:    lda #100                ; its chance
+        jsr Random
+        ldy JrO
+        cmp JrTab+8,y
+        bcc .r5
+        brl .next
+.r5:    lda JrTab+6,y
+        and #1
+        beq .mult
+        lda JrA                 ; fusing: both go
+        sta DefP
+        lda JrA+2
+        sta DefP+2
+        jsr JrGone
+        lda JrB
+        sta DefP
+        lda JrB+2
+        sta DefP+2
+        jsr JrGone
+.mult:  lda JrA                 ; the result beside the first
+        sta DefP
+        lda JrA+2
+        sta DefP+2
+        ldy JrO
+        lda JrTab+4,y
+        sta JnNm
+        jsr JnAppear
+.next:  inc JrI
+        brl .rule
+
+; Carry set: JrA one of rule JrO's kind, JrB one of its partners within its reach (both there and awake to the world).
+JrPair:
+        lda ChrPtr
+        sta JrA
+        lda ChrPtr+2
+        sta JrA+2
+        lda ChrCount
+        sta JrLa
+.a:     lda JrLa
+        bne .a1
+        clc
+        rts
+.a1:    lda JrA
+        sta WP
+        lda JrA+2
+        sta WP+2
+        ldy #C_FLAGS
+        lda [WP],y
+        and #4
+        bne .ann
+        ldy #C_NAME
+        lda [WP],y
+        ldy JrO
+        cmp JrTab,y
+        beq .a2
+.ann:   brl .an
+.a2:    lda ChrPtr              ; its partner
+        sta JrB
+        lda ChrPtr+2
+        sta JrB+2
+        lda ChrCount
+        sta JrLb
+.b:     lda JrLb
+        beq .ann
+        lda JrB
+        cmp JrA
+        beq .bn
+        sta WP
+        lda JrB+2
+        sta WP+2
+        ldy #C_FLAGS
+        lda [WP],y
+        and #4
+        bne .bn
+        ldy #C_NAME
+        lda [WP],y
+        ldy JrO
+        cmp JrTab+2,y
+        bne .bn
+        lda [WP]                ; within reach (the farther of across and down)
+        sta JrT
+        ldy #2
+        lda [WP],y
+        sta JrT2
+        lda JrA
+        sta WP
+        lda JrA+2
+        sta WP+2
+        lda [WP]
+        sec
+        sbc JrT
+        jsr Abs
+        ldy JrO
+        cmp JrTab+12,y
+        beq .bx
+        bcs .bn
+.bx:    ldy #2
+        lda [WP],y
+        sec
+        sbc JrT2
+        jsr Abs
+        ldy JrO
+        cmp JrTab+12,y
+        beq .yes
+        bcs .bn
+.yes:   sec
+        rts
+.bn:    clc
+        lda JrB
+        adc #64
+        sta JrB
+        lda JrB+2
+        adc #0
+        sta JrB+2
+        dec JrLb
+        brl .b
+.an:    clc
+        lda JrA
+        adc #64
+        sta JrA
+        lda JrA+2
+        adc #0
+        sta JrA+2
+        dec JrLa
+        brl .a
+
+; A = how many of the kind named A are there.
+JrCount:
+        sta JrT
+        stz JrT2
+        lda ChrPtr
+        sta WP
+        lda ChrPtr+2
+        sta WP+2
+        lda ChrCount
+        sta JrLa
+.l:     lda JrLa
+        beq .d
+        ldy #C_FLAGS
+        lda [WP],y
+        and #4
+        bne .n
+        ldy #C_NAME
+        lda [WP],y
+        cmp JrT
+        bne .n
+        inc JrT2
+.n:     clc
+        lda WP
+        adc #64
+        sta WP
+        lda WP+2
+        adc #0
+        sta WP+2
+        dec JrLa
+        bra .l
+.d:     lda JrT2
+        rts
+
+; DefP's character goes by fusing (no body): a spare of its kind now, its cell free.
+JrGone:
+        lda [DefP]
+        tax
+        ldy #2
+        lda [DefP],y
+        tay
+        jsr OccAt
+        sep #$20
+        .a8
+        lda [Ptr]
+        and #$FD
+        sta [Ptr]
+        rep #$20
+        .a16
+        ldy #C_FLAGS
+        lda [DefP],y
+        ora #$8000+4
+        sta [DefP],y
+        lda #1
+        sta Moved
+        rts
+
+JrN:      .dw 0
+JrTab:    .ds 16*16
+JrNext:   .ds 32
+JrNow:    .dw 0
+JrI:      .dw 0
+JrO:      .dw 0
+JrA:      .dd 0
+JrB:      .dd 0
+JrLa:     .dw 0
+JrLb:     .dw 0
+JrT:      .dw 0
+JrT2:     .dw 0
+JrSave:   .dd 0
 
 JnN:      .dw 0
 JnTab:    .ds 6*16

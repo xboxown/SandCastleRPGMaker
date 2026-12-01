@@ -99,7 +99,7 @@ PART D - GAME FEATURES STILL MISSING
 ------------------------------------
 52. [     DO ]  Joining rules: slimes that multiply or fuse by your rules, and slime trails.  M.  My advice: DO
 53. [    DO  ]  Allow / Forbid Controls for "Combat mode" and "Keys" (the rest already work).  S.  My advice: DO
-54. [     SKIP - THERE IS NO ANIMATION FOR COMBAT. THERE IS ONLY THAT FLASHING SPARK APPEAR WHEN GETTING HIT ]  Swing frames: the weapon / arm swing drawn during a blow.  M.  My advice: DO
+54. [     SKIP - THERE IS NO ANIMATION FOR COMBAT. THERE IS ONLY THAT FLASHING SPARK APPEAR WHEN GETTING HIT <-- JUST TO CLARIFY WHEN I MEAN THIS..WHAT I MEAN BY THIS..THE IDLE ANIMATION IS STILL PLAYING, IT JUST THERE IS NO SWING ARM, OR HAVE WEAPON ANIMATION ON HAND JUST LIKE ULTIMA 7 OR 8. IF YOU THINK THERE IS EVEN AN ATOM OF CONFUSION (ONLY IF YOU BELIEVE YOU ARE CONFUSED) ASK HERE FOR CLARIFICATION PURPOSES. ]  Swing frames: the weapon / arm swing drawn during a blow.  M.  My advice: DO
 55. [   DO   ]  Windows, shutters and breakable glass.  M.  My advice: DO
 56. [   IN ULTIMA 6 THERE IS NO SUCH THING AS PUT WINDOWS ON TOP OF WALL...ONE SPRITE IS WALL, ONE SPRITE HAVE WINDOW LOOK INSIDE A WALL AND THAT IS DOOR..SIMILIAR TO ULTIMA 5 STYLE...I THINK FOR ULTIMA 6 ONLY AND ONLY FOR ULTIMA 6 PLEASE DO NOT TOUCH ULTIMA 7 OR ULTIMA 8 MODE AT ALL LEAVE THEM ALONE, JUST ULTIMA 6 MODE FOR BOTH WINDOWS VERSION THE ULTIMA 6 MODE AND APPLE //GS...REMOVE WALL DESIGNER AND KEEP WALL KIT THAT WE DID EARLIER. WALL KIT IS ALL WE NEED FOR ULTIMA 6 MODE.  ]  Wall Designer sets (a window or door set into a wall as one piece).  M.  My advice: DO
 57. [   SKIP   ]  Map overlay (the overview map of the area).  M.  My advice: DO
@@ -109,6 +109,7 @@ PART D - GAME FEATURES STILL MISSING
 61. [    DO  ]  Things handed between party members' packs (check it is fully done - b634 said "not yet").  S.  My advice: DO (check)
 62. [      SKIP - THERE IS NO STEREOE WE ARE SEAKING LOWEST QUALITY AUDIO NOT HIGHEST QUAILTY. LOWER BETTER.]  Stereo: sounds left / right by where they are (the IIgs plays them in one channel today).  M.  My advice: SKIP
 63. [   SKIP - ULTIMA 6 HAVE NO STAIR CASE AT ALL.   ]  Upper floors and stairs tried with a real project (made by the editor, never tried with yours).  S.  My advice: DO
+64. CHANGE THE VEHCILE SYSTEM ON ULTIMA 6 ONLY. PLEASE DO NOT TOUCH ULTIMA 7 AND DO NOT TOUCH ULTIMA 8.......REMOVE VEHICLE EDITOR AND INSTEAD HAVE VEHICLE OBJECT TYPE INSTEAD. THE VEHCILE OBJECT TYPE WILL HAVE TYPE OF VEHICLE, SUCH AS LAND, FLIGHT AND OCEAN. SPRITE OF VEHICLE WHEN NOT MOUNTED, SPRITE OF VEHICLE WHEN MOUNTED AND SPRITE OF ANIMATION OF VEHICLE WHEN USING IT, LIKE MOVING AND THIS PART IS OPTIONAL YOU CAN HAVE AS AN OPTIONAL ONLY AS AN OPTIONAL REQUIRING A DEED TO USE IT...AND THE VEHICLE EDITOR LIKE HOUSE FOR ULTIMA 6 ONLY AND ONLY AND ONLY FOR ULTIMA 6 TO BE REMOVED.
 
 ----------------------------------------------------------------------------------------------
 SOMETHING NOT ADDED HERE.

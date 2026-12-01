@@ -448,3 +448,52 @@ Seen:     .ds SG_W*SG_W+2
 FQ:       .ds SG_W*SG_W*2+4
 SgEX:     .dw 0
 SgEY:     .dw 0
+
+; Carry set if the cursor's cell (CurX, CurY) can be seen (issues.odt 2026-11-30: looking at, talking to what is inside a house
+; from outside it): not black in the view's sight, and not under a roof unless the Avatar is under one too (the roof hides it).
+CursorSeen:
+        lda PX                  ; under a roof (look.s UnderRoof - for the cursor's cell)
+        pha
+        lda PY
+        pha
+        lda CurX
+        sta PX
+        lda CurY
+        sta PY
+        jsr UnderRoof
+        pla
+        sta PY
+        pla
+        sta PX
+        bcc .sight
+        jsr UnderRoof           ; the Avatar under one too: inside, it is seen
+        bcc .no
+.sight: lda SightOn
+        beq .yes
+        lda CamOn
+        bne .yes
+        lda CurX                ; the fill's square (DrawSight, the last view drawn)
+        sec
+        sbc SGX
+        cmp SGW
+        bcs .no
+        sta T4
+        lda CurY
+        sec
+        sbc SGY
+        cmp SGH
+        bcs .no
+        jsr SgIdxOf
+        tax
+        lda Seen,x
+        and #$00FF
+        bne .yes
+        ldx CurX                ; walls', doors' and windows' squares always show
+        ldy CurY
+        jsr CellMarks
+        and #$4000
+        bne .yes
+.no:    clc
+        rts
+.yes:   sec
+        rts

@@ -18,6 +18,11 @@ public class ScriptCommandWindow : FactionCommandWindowBase
     private readonly ScriptCommandSpec _spec;
     private readonly List<Func<EventCommand, bool>> _savers = new();
 
+    /// <summary>The lines above the one being made or changed (the Event Editor sets it): Place on the scene... builds the scene from them.</summary>
+    public static IReadOnlyList<EventCommand>? CommandsBefore { get; set; }
+
+    private readonly Dictionary<string, FormulaBox> _boxes = new();
+
     public ScriptCommandWindow(ScriptCommandSpec spec, EventCommand? existing) : base(spec.Name)
     {
         _spec = spec;
@@ -28,6 +33,22 @@ public class ScriptCommandWindow : FactionCommandWindowBase
         {
             AddField(field, existing);
             anyFormula |= field.Kind is ScriptFieldKind.Formula or ScriptFieldKind.Condition;
+        }
+        // Ultima 6 scenes: where the words go, picked on a preview of the scene (issues.odt 2026-11-30).
+        if (spec.Type is EventCommandType.U6SceneText or EventCommandType.U6SceneWaitKey or EventCommandType.U6SceneChoice or EventCommandType.U6SceneTypeText
+            && _boxes.TryGetValue("X", out var xBox) && _boxes.TryGetValue("Y", out var yBox))
+        {
+            var place = new Button { Content = "Place on the scene...", HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 6, 0, 0) };
+            place.Click += (_, _) =>
+            {
+                string words = string.Join("\n", new[] { "Text", "Prompt", "Question", "Choices" }.Where(_boxes.ContainsKey).Select(k => _boxes[k].Text).Where(t => t.Trim().Length > 0));
+                int.TryParse(xBox.Text.Trim(), out int x); int.TryParse(yBox.Text.Trim(), out int y);
+                var picker = new ScenePlaceWindow(CommandsBefore ?? Array.Empty<EventCommand>(), words, x, y) { Owner = this };
+                if (picker.ShowDialog() != true) return;
+                xBox.Text = picker.X.ToString();
+                yBox.Text = picker.Y.ToString();
+            };
+            Rows.Children.Add(place);
         }
         anyFormula |= spec.Fields.Any(f => f.Kind == ScriptFieldKind.Words);
         if (anyFormula)
@@ -47,6 +68,7 @@ public class ScriptCommandWindow : FactionCommandWindowBase
                 var box = new FormulaBox { KnownText = SpellNameCheck(field) };
                 box.Text = Existing(field.Key, field.Default);
                 Rows.Children.Add(box);
+                _boxes[field.Key] = box;
                 _savers.Add(c =>
                 {
                     if (ScriptExpression.Check(box.Text) is { } error)
@@ -62,8 +84,10 @@ public class ScriptCommandWindow : FactionCommandWindowBase
             case ScriptFieldKind.Text:
             {
                 AddLabel(field.Label);
-                var box = new TextBox { Text = Existing(field.Key, field.Default) };
+                var box = new FormulaBox { BracesOnly = true }; // {formulas} in the words coloured as any formula (issues.odt 2026-11-30)
+                box.Text = Existing(field.Key, field.Default);
                 Rows.Children.Add(box);
+                _boxes[field.Key] = box;
                 bool formula = false;
                 _savers.Add(c =>
                 {
@@ -80,7 +104,9 @@ public class ScriptCommandWindow : FactionCommandWindowBase
             case ScriptFieldKind.LongText:
             {
                 AddLabel(field.Label);
-                var box = new TextBox { Text = Existing(field.Key, field.Default), AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, Height = 80, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+                var box = new FormulaBox { BracesOnly = true, MultiLine = true, Height = 80 }; // {formulas} coloured (issues.odt 2026-11-30)
+                box.Text = Existing(field.Key, field.Default);
+                _boxes[field.Key] = box;
                 Rows.Children.Add(box);
                 _savers.Add(c => { c.Parameters[field.Key] = box.Text; return true; });
                 break;

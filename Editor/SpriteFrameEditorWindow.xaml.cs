@@ -505,6 +505,36 @@ public partial class SpriteFrameEditorWindow : Window
         grid.Children.Add(deleteButton);
 
         border.Child = grid;
+        // Drag a frame onto another to put it there (issues.odt 2026-11-30: reorder the frames by click and drag).
+        Point? pressedAt = null;
+        border.AllowDrop = true;
+        border.PreviewMouseLeftButtonDown += (_, args) => pressedAt = args.ClickCount == 1 ? args.GetPosition(FrameStripPanel) : null;
+        border.PreviewMouseLeftButtonUp += (_, _) => pressedAt = null;
+        border.MouseMove += (_, args) =>
+        {
+            if (pressedAt is not { } from || args.LeftButton != MouseButtonState.Pressed) return;
+            var now = args.GetPosition(FrameStripPanel);
+            if (Math.Abs(now.X - from.X) < SystemParameters.MinimumHorizontalDragDistance && Math.Abs(now.Y - from.Y) < SystemParameters.MinimumVerticalDragDistance) return;
+            pressedAt = null;
+            DragDrop.DoDragDrop(border, new DataObject(typeof(SpriteFrame), frame), DragDropEffects.Move);
+        };
+        border.DragEnter += (_, args) => { if (args.Data.GetDataPresent(typeof(SpriteFrame))) border.BorderBrush = Brushes.DodgerBlue; };
+        border.DragLeave += (_, _) => HighlightSelectedThumbnail();
+        border.DragOver += (_, args) => { args.Effects = args.Data.GetDataPresent(typeof(SpriteFrame)) ? DragDropEffects.Move : DragDropEffects.None; args.Handled = true; };
+        border.Drop += (_, args) =>
+        {
+            if (args.Data.GetData(typeof(SpriteFrame)) is not SpriteFrame dragged || ReferenceEquals(dragged, frame)) { HighlightSelectedThumbnail(); return; }
+            int fromIndex = _sprite.Frames.IndexOf(dragged), toIndex = _sprite.Frames.IndexOf(frame);
+            if (fromIndex < 0 || toIndex < 0) return;
+            PushUndoSnapshot();
+            _sprite.Frames.RemoveAt(fromIndex);
+            _sprite.Frames.Insert(toIndex, dragged);
+            SyncLegacyFilePath();
+            _currentFrameIndex = toIndex;
+            RebuildFrameStrip();
+            UpdatePreview();
+            args.Handled = true;
+        };
         border.MouseLeftButtonDown += (_, args) =>
         {
             if (args.ClickCount == 2)

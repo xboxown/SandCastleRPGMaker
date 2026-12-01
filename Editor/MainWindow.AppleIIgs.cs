@@ -414,6 +414,65 @@ public partial class MainWindow
         return (dst, pw, dh);
     }
 
+    /// <summary>
+    /// The project's InGameFont (Fonts group; frame N is character 32 + N) for the IIgs, as SpriteFont draws it in Windows: a glyph with
+    /// see-through edges trimmed to its ink with a pixel after it, a solid one whole; at most 10 pixels high (LINE_H), shrunk if taller.
+    /// None (no frames): the IIgs's own font, as before.
+    /// </summary>
+    private byte[] IIgsFont()
+    {
+        if (_spriteDatabase.FindFont(SpriteDatabase.InGameFontName) is not { Frames.Count: > 0 } entry) return Array.Empty<byte>();
+        var cells = new List<(char Ch, bool[,] Ink, bool Solid)>();
+        for (int i = 0; i < entry.Frames.Count; i++)
+        {
+            if (SpriteDatabase.FontCharForFrame(i) is not char ch || ch > '~') break;
+            var file = entry.Frames[i].FilePath;
+            if (string.IsNullOrEmpty(file) || !File.Exists(file)) continue;
+            var img = new BitmapImage();
+            img.BeginInit(); img.CacheOption = BitmapCacheOption.OnLoad; img.UriSource = new Uri(Path.GetFullPath(file)); img.EndInit();
+            var px = Pixels(img, out int w, out int h);
+            var ink = new bool[h, w];
+            bool solid = true;
+            for (int y = 0; y < h; y++)
+                for (int x = 0; x < w; x++)
+                {
+                    bool on = (px[y * w + x] >> 24) >= 128;
+                    ink[y, x] = on;
+                    if (!on) solid = false;
+                }
+            cells.Add((ch, ink, solid));
+        }
+        if (cells.Count == 0 || cells.All(c => !c.Solid && !c.Ink.Cast<bool>().Any(b => b))) return Array.Empty<byte>();
+        int cellH = cells.Max(c => c.Ink.GetLength(0));
+        double k = cellH > 10 ? 10.0 / cellH : 1.0;
+        int height = Math.Max(1, (int)Math.Round(cellH * k));
+        var glyphs = new List<AppleIIgsFont.Glyph>();
+        int bottom = 0;
+        foreach (var (ch, ink, solid) in cells)
+        {
+            int h = ink.GetLength(0), w = ink.GetLength(1);
+            int dw = Math.Max(1, (int)Math.Round(w * k));
+            var scaled = new bool[height, dw];
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < dw; x++)
+                {
+                    int sy = Math.Min(h - 1, (int)(y / k)), sx = Math.Min(w - 1, (int)(x / k));
+                    scaled[y, x] = solid || ink[sy, sx];
+                }
+            if (solid) { glyphs.Add(new(ch, scaled, dw)); continue; }
+            int left = dw, right = -1;
+            for (int x = 0; x < dw; x++) for (int y = 0; y < height; y++) if (scaled[y, x]) { left = Math.Min(left, x); right = Math.Max(right, x); }
+            if (right < 0) { glyphs.Add(new(ch, new bool[height, 0], Math.Max(2, (int)Math.Round(dw / 2.0)))); continue; } // a space
+            var trimmed = new bool[height, right - left + 1];
+            for (int y = 0; y < height; y++) for (int x = left; x <= right; x++) trimmed[y, x - left] = scaled[y, x];
+            glyphs.Add(new(ch, trimmed, right - left + 2));
+            if (char.IsUpper(ch) || char.IsDigit(ch))
+                for (int y = height - 1; y >= 0; y--) { bool any = false; for (int x = left; x <= right; x++) any |= scaled[y, x]; if (any) { bottom = Math.Max(bottom, y); break; } }
+        }
+        int descent = bottom == 0 ? 0 : Math.Clamp(height - 1 - bottom, 0, height / 2);
+        return AppleIIgsFont.Build(glyphs, height - descent, descent);
+    }
+
     /// <summary>A picture made to fit 16 x 16: shrunk (keeping its shape) if bigger, standing on the bottom, in the middle.</summary>
     private static uint[] FitInto16(string file)
     {
@@ -1186,7 +1245,20 @@ public partial class MainWindow
                 if (sp?.Frames.FirstOrDefault()?.FilePath is not { } file || !File.Exists(file)) return -1;
                 if (bw <= 0 || bh <= 0) { using var fs = File.OpenRead(file); var bf = BitmapDecoder.Create(fs, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None).Frames[0]; bw = Math.Clamp((bf.PixelWidth + 3) / 4 * 4, 4, 320); bh = Math.Clamp(bf.PixelHeight, 1, 200); } // (0: its own size)
                 spritePixels.Add((FitPicture(file, bw, bh), bw, bh));
-                return spritePixels.Count - 1;
+                int boxPic = spritePixels.Count - 1;
+                // Its frames play (issues.odt 2026-11-30: a scene's animated picture stood still on the IIgs): at most 64 KB of them.
+                if (sp.Frames.Count > 1)
+                {
+                    int most = Math.Clamp(65536 / Math.Max(1, bw * bh / 2), 1, 16);
+                    var more = sp.Frames.Skip(1).Take(most - 1).Where(f => File.Exists(f.FilePath)).ToList();
+                    if (more.Count > 0)
+                    {
+                        int firstMore = spritePixels.Count;
+                        foreach (var f in more) spritePixels.Add((FitPicture(f.FilePath, bw, bh), bw, bh));
+                        pack.SpriteAnims.Add((boxPic, firstMore, more.Count + 1, Math.Clamp((int)Math.Round(60.0 / Math.Max(1, sp.Fps)), 6, 255), !sp.Loop));
+                    }
+                }
+                return boxPic;
             },
             ViewSize = _systemSettings.Ultima6.Hud.First(HudPieceKind.GameView) is { } gvp ? (Math.Clamp(gvp.Width / 16, 1, 20) * 16, Math.Clamp(gvp.Height / 16, 1, 12) * 16) : (320, 192),
             GroupSprites = g => _spriteDatabase.Groups.FirstOrDefault(x => string.Equals(x.Name, g, StringComparison.OrdinalIgnoreCase))?.Sprites.Where(s => s.Frames.Count > 0).Select(s => s.Name).ToList() ?? new List<string>(),
@@ -1491,8 +1563,10 @@ public partial class MainWindow
                 }
             }
             // Monsters that split when hit (Joining): 6 spare copies of each such kind on this map, absent till a split (join.s).
+            // And kinds a joining rule makes (join.s JnRules: what multiplies or fuses appears as one of these).
+            bool MadeByRules(CharacterDefinition d) => _characterDatabase.Characters.Any(c => c.Joining.IsSet && c.Joining.Rules.Any(r => r.ResultCharacterId == d.Id && (r.Fuses || c.Joining.Growth != JoinGrowth.Ultima7)));
             var splitters = list.Where(c => (c.Flags & 4) == 0).Select(c => c).GroupBy(c => c.Name)
-                .Where(g => _characterDatabase.Characters.FirstOrDefault(d => pack.NameOf(d.Name) == g.Key) is { Joining.Growth: not JoinGrowth.OurEngine }).ToList();
+                .Where(g => _characterDatabase.Characters.FirstOrDefault(d => pack.NameOf(d.Name) == g.Key) is { } d && (d.Joining.Growth != JoinGrowth.OurEngine || MadeByRules(d))).ToList();
             foreach (var g in splitters)
                 for (int k = 0; k < 6 && list.Count < AppleIIgsLimits.MaxCharactersPerMap; k++)
                 {
@@ -1841,6 +1915,7 @@ public partial class MainWindow
                 doorSnd(ds.OpenSoundResourceId), doorSnd(ds.CloseSoundResourceId), Math.Clamp(ds.MotionMs * 60 / 1000 / frames, 1, 60), 0 });
         }
         // Monsters that join: whether they split, their joined look's 32 frames as sprites (join.s).
+        var notAnimated = new HashSet<int>(); // the joined looks' frames are picked by neighbours, never played
         foreach (var jc in _characterDatabase.Characters.Where(c => c.Joining.IsSet))
         {
             int jName = pack.NameOf(jc.Name);
@@ -1849,10 +1924,31 @@ public partial class MainWindow
             if (jc.Joining.JoinedSprite.SpriteName.Length > 0 && ObjectLooks.Find(_spriteDatabase, jc.Joining.JoinedSprite.SpriteGroup, jc.Joining.JoinedSprite.SpriteName) is { Frames.Count: > 0 } js)
             {
                 look = spritePixels.Count;
-                for (int f = 0; f < 32; f++) { string? file = js.Frames[Math.Min(f, js.Frames.Count - 1)].FilePath; spritePixels.Add(file is not null && File.Exists(file) ? FitSprite(file) : (new uint[16 * 16], 16, 16)); }
+                for (int f = 0; f < 32; f++) notAnimated.Add(look + f);
+                // join.s shows frame (sides | wobble), 0-31: as U6GameWindow.Joining.cs DrawJoinedLook picks from the sprite - 32 frames as Exult,
+                // 16 (Ultima 6's: north 1, east 2, south 4, west 8) without the wobble, fewer only the wobble.
+                int count = js.Frames.Count;
+                for (int f = 0; f < 32; f++)
+                {
+                    int pick = count >= 32 ? f : count >= 16 ? f >> 1 : Math.Min(count - 1, f & 1);
+                    string? file = js.Frames[pick].FilePath; spritePixels.Add(file is not null && File.Exists(file) ? FitSprite(file) : (new uint[16 * 16], 16, 16));
+                }
             }
             pack.Joiners.Add((jName, jc.Joining.Growth != JoinGrowth.OurEngine ? 1 : 0, look));
         }
+        // Their rules (U6GameWindow.Joining.cs TryJoin): near its partner it multiplies (another appears) or fuses (both go, the result
+        // stands there) - Ultima 7 growth only fuses; reach in cells as the Windows engine measures it (tiles of 8 against 16-pixel squares).
+        foreach (var jc in _characterDatabase.Characters.Where(c => c.Joining.IsSet))
+            foreach (var rule in jc.Joining.Rules)
+            {
+                if (!rule.Fuses && jc.Joining.Growth == JoinGrowth.Ultima7) continue;
+                var partner = rule.PartnerCharacterId < 0 ? jc : _characterDatabase.Characters.FirstOrDefault(c => c.Id == rule.PartnerCharacterId);
+                var result = _characterDatabase.Characters.FirstOrDefault(c => c.Id == rule.ResultCharacterId);
+                if (partner is null || result is null) continue;
+                int reach = Math.Max(1, (int)Math.Floor(Math.Max(1, rule.ReachTiles) * 8 / 16.0));
+                pack.JoinRules.Add(new[] { pack.NameOf(jc.Name), pack.NameOf(partner.Name), pack.NameOf(result.Name), rule.Fuses ? 1 : 0,
+                    Math.Clamp(rule.ChancePercent, 0, 100), Math.Clamp(Math.Max(1, rule.CooldownSeconds) * 60, 60, 65535), reach, Math.Max(0, rule.MaxOnMap) });
+            }
         pack.AvatarSprite = spritePixels.Count; // the Avatar's looks as sprites too (solo mode)
         foreach (var px in avatar.Take(4)) spritePixels.Add((px, 16, 16));
         if (PlayerCharacter() is { } handAvatar) HandPoints(handAvatar, pack.AvatarSprite, sixteen: true);
@@ -1890,7 +1986,33 @@ public partial class MainWindow
             }
             liquidLooks[lc.Id] = (es, ei, full);
         }
+        // The text area's cursor sprite (HUD Editor > Text Area), its frames played as any animated sprite's (sprite.s).
+        if (_systemSettings.Ultima6.Hud.First(HudPieceKind.TextArea) is { } caretArea && caretArea.Sprite.IsSet
+            && ObjectLooks.Find(_spriteDatabase, caretArea.Sprite.SpriteGroup, caretArea.Sprite.SpriteName)?.Frames.FirstOrDefault()?.FilePath is { } caretFile
+            && SpriteOf(caretFile) is int caretSp and >= 0)
+            pack.CaretSprite = caretSp;
+        // Animated sprites (issues.odt 2026-11-30: nothing animated on the IIgs): a sprite whose picture is an animated sprite's first
+        // frame (an object's, a character's facing, a wall's...) gets that sprite's other frames, as the Windows engine's SpriteAnimator
+        // plays them - its FPS (at most 10 a second on the IIgs), its Loop; at most 16 frames, 254 animated sprites (sprite.s).
+        {
+            static string Key((uint[] Px, int W, int H) p) => p.W + "x" + p.H + ":" + Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Runtime.InteropServices.MemoryMarshal.AsBytes(p.Px.AsSpan())));
+            var animated = new Dictionary<string, SpriteEntry>();
+            foreach (var se in _spriteDatabase.Groups.SelectMany(g => g.Sprites).Where(se => se.Frames.Count > 1))
+                if (se.Frames[0].FilePath is { } f0 && File.Exists(f0)) animated.TryAdd(Key(FitSprite(f0)), se);
+            int made = spritePixels.Count;
+            var already = pack.SpriteAnims.Select(a => a.Sprite).ToHashSet(); // (scene pictures: their own frames)
+            for (int i = 0; i < made && animated.Count > 0 && pack.SpriteAnims.Count < 254; i++)
+            {
+                if (notAnimated.Contains(i) || already.Contains(i) || !animated.TryGetValue(Key(spritePixels[i]), out var se)) continue;
+                var frames = se.Frames.Take(16).ToList();
+                int firstExtra = spritePixels.Count;
+                foreach (var fr in frames.Skip(1)) spritePixels.Add(File.Exists(fr.FilePath) ? FitSprite(fr.FilePath) : spritePixels[i]);
+                int ticks = Math.Clamp((int)Math.Round(60.0 / Math.Max(1, se.Fps)), 6, 255);
+                pack.SpriteAnims.Add((i, firstExtra, frames.Count, ticks, !se.Loop));
+            }
+        }
         foreach (var (px, w, h) in spritePixels) pack.Sprites.Add((w, h, SuperHiRes.Pack(px, w, h, pack.Palette, spriteZeroIsClear: true)));
+        pack.Font = IIgsFont();
         // Plants', tools', stations' and instruments' records (Engine/AppleIIgs.cs Specials); carried ones get their code too.
         {
             var toolKinds = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);

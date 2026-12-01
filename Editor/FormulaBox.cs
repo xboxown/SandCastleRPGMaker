@@ -24,6 +24,24 @@ public class FormulaBox : RichTextBox
     /// <summary>A text in quotes: true when the project has something by that name (Cast Spell: a spell or a Common Event); null = not checked.</summary>
     public Func<string, bool>? KnownText { get; set; }
 
+    private bool _multiLine;
+
+    /// <summary>Words as typed with {formulas} in them (issues.odt 2026-11-30: every field that takes a formula keeps the colours): only
+    /// what is in braces is coloured, by the same rule.</summary>
+    public bool BracesOnly { get; set; }
+
+    /// <summary>Several lines (a long text): Enter makes a new line, the lines wrap.</summary>
+    public bool MultiLine
+    {
+        get => _multiLine;
+        set
+        {
+            _multiLine = value;
+            AcceptsReturn = value;
+            if (value) { Document.PageWidth = double.NaN; VerticalScrollBarVisibility = ScrollBarVisibility.Auto; }
+        }
+    }
+
     /// <summary>Off: plain black (a Words field set to "Words").</summary>
     public bool Colouring
     {
@@ -51,12 +69,15 @@ public class FormulaBox : RichTextBox
     /// <summary>The formula as typed (one line).</summary>
     public string Text
     {
-        get => new TextRange(Document.ContentStart, Document.ContentEnd).Text.Replace("\r", "").Replace("\n", "");
+        get => _multiLine
+            ? string.Join("\n", Document.Blocks.OfType<Paragraph>().Select(p => new TextRange(p.ContentStart, p.ContentEnd).Text))
+            : new TextRange(Document.ContentStart, Document.ContentEnd).Text.Replace("\r", "").Replace("\n", "");
         set
         {
             _busy = true;
             Document.Blocks.Clear();
-            Document.Blocks.Add(new Paragraph(new Run(value ?? "")) { Margin = new Thickness(0) });
+            foreach (var line in _multiLine ? (value ?? "").Replace("\r", "").Split('\n') : new[] { value ?? "" })
+                Document.Blocks.Add(new Paragraph(new Run(line)) { Margin = new Thickness(0) });
             _busy = false;
             Recolour();
             CaretPosition = Document.ContentEnd;
@@ -67,6 +88,7 @@ public class FormulaBox : RichTextBox
     private static void OnPaste(object sender, DataObjectPastingEventArgs e)
     {
         if (e.SourceDataObject.GetData(DataFormats.UnicodeText) is not string text) { e.CancelCommand(); return; }
+        if (sender is FormulaBox { MultiLine: true }) { var lines = new DataObject(); lines.SetData(DataFormats.UnicodeText, text); e.DataObject = lines; return; }
         var data = new DataObject();
         data.SetData(DataFormats.UnicodeText, text.Replace("\r", " ").Replace("\n", " "));
         e.DataObject = data;
@@ -74,7 +96,7 @@ public class FormulaBox : RichTextBox
 
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
-        if (e.Key == Key.Enter) { e.Handled = false; return; } // the window's OK button
+        if (e.Key == Key.Enter && !_multiLine) { e.Handled = false; return; } // the window's OK button
         base.OnPreviewKeyDown(e);
     }
 
@@ -87,9 +109,13 @@ public class FormulaBox : RichTextBox
         {
             new TextRange(Document.ContentStart, Document.ContentEnd).ApplyPropertyValue(TextElement.ForegroundProperty, Brushes.Black);
             if (!_colouring) return;
-            foreach (var (start, length, brush) in Spans(Text, KnownText))
-                if (At(start) is { } from && At(start + length) is { } to)
-                    new TextRange(from, to).ApplyPropertyValue(TextElement.ForegroundProperty, brush);
+            foreach (var paragraph in Document.Blocks.OfType<Paragraph>().ToList())
+            {
+                string line = new TextRange(paragraph.ContentStart, paragraph.ContentEnd).Text;
+                foreach (var (start, length, brush) in BracesOnly ? BraceSpans(line, KnownText) : Spans(line, KnownText))
+                    if (At(paragraph, start) is { } from && At(paragraph, start + length) is { } to)
+                        new TextRange(from, to).ApplyPropertyValue(TextElement.ForegroundProperty, brush);
+            }
         }
         finally
         {
@@ -98,11 +124,26 @@ public class FormulaBox : RichTextBox
         }
     }
 
-    /// <summary>The place in the document this many characters into the text.</summary>
-    private TextPointer? At(int offset)
+    /// <summary>Words with {formulas}: each one's parts coloured, the words around them black.</summary>
+    public static List<(int Start, int Length, Brush Brush)> BraceSpans(string text, Func<string, bool>? knownText)
+    {
+        var spans = new List<(int, int, Brush)>();
+        int i = 0;
+        while ((i = text.IndexOf('{', i)) >= 0)
+        {
+            int close = text.IndexOf('}', i + 1);
+            if (close < 0) break;
+            foreach (var (s, l, b) in Spans(text[(i + 1)..close], knownText)) spans.Add((i + 1 + s, l, b));
+            i = close + 1;
+        }
+        return spans;
+    }
+
+    /// <summary>The place in a line this many characters into it.</summary>
+    private static TextPointer? At(Paragraph paragraph, int offset)
     {
         int count = 0;
-        for (var p = Document.ContentStart; p is not null; p = p.GetNextContextPosition(LogicalDirection.Forward))
+        for (var p = paragraph.ContentStart; p is not null && p.CompareTo(paragraph.ContentEnd) <= 0; p = p.GetNextContextPosition(LogicalDirection.Forward))
         {
             if (p.GetPointerContext(LogicalDirection.Forward) != TextPointerContext.Text) continue;
             string run = p.GetTextInRun(LogicalDirection.Forward);

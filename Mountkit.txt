@@ -1,0 +1,130 @@
+MOUNTAIN KIT - a discussion between you and me (Claude), 2026-12-01
+=====================================================================
+Read it slowly; answer inside the [   ] brackets like the Apple IIgs list. Nothing is built until you answer.
+Where I am not sure of something about the original games I say so, and I will check it in Nuvie / Exult / Pentagram
+before building (our rule).
+
+
+PART A - WHAT I SAW AND WHAT I THINK
+-------------------------------------
+1. Your two pictures. The sheet (image 8) and the game (image 9) show how Ultima 6 does it: the mountains are ordinary
+   16 x 16 GROUND tiles. A mountain area is many cells of rock; the pieces at its rim have grass (or dirt) drawn into
+   their edge (the red/green speckle you see on the first row of the sheet is exactly that: rock with grass round
+   its edge), and the cells deep inside are the bright snowy "peak" pieces. A row of rock seen in the game is these
+   pieces side by side, each chosen by what is next to it - the same idea as our Wall Kit, but for ground tiles.
+
+2. Google's answer. It says the peaks are see-through overlay objects laid on the cell NORTH of the mountain. I am
+   not convinced that is true for Ultima 6: everything in your game picture lines up with whole cells, and I know of
+   no "peak tip" objects in U6's object list. I will check Nuvie's tile and object data before building - if Google
+   is right, the kit gets an "overlay to the north" slot; if not, it isn't needed. Either way you will not have to
+   place anything by hand.
+
+3. What I propose, in one line: a MOUNTAIN KIT is a Wall Kit for ground. You paint "mountain" with the mouse (drag, as
+   Wall Plot); every painted cell picks its own piece from its 8 neighbours - edges, outer corners, inner corners, the
+   inside - and the deeper cells (2, 3 cells from the rim) can use the peak pieces. Right-click / drag rubs it out and
+   the cells round it fix themselves. Like the Wall Kit, only the Map Editor knows about kits: what it puts down are
+   ordinary tiles (Ultima 6) or ordinary objects (Ultima 7 / 8), so every platform - the IIgs too - plays it with no
+   change to the players.
+
+
+PART B - THE KIT ITSELF (all three games)
+-----------------------------------------
+4. Pieces chosen by 8 neighbours. Walls only need 4 (north, east, south, west). Mountains need the corners too:
+   a cell with rock north and east but grass north-east is an INNER corner (a bay into the rock). The usual "blob"
+   auto-tile table has 47 different shapes; most kits use fewer - 13 is the common minimum (inside, 4 edges,
+   4 outer corners, 4 inner corners). I propose: the 13 are required, the rest optional (a missing one falls back to
+   the nearest of the 13, the way the Wall Kit fills a missing T-join from its straights).
+   Your answer: [                                                                                              ]
+
+5. Variety. Ultima 6 mountains don't look tiled because the inside has several different rock pieces. I propose each
+   slot can hold SEVERAL pieces and the kit picks one by the cell's place (always the same one for the same cell,
+   so the map doesn't change every time you open it).
+   Your answer: [                                                                                              ]
+
+6. Height (peaks). I propose "depth": a cell 1 step from the rim is low rock, 2 steps is high rock, 3 or more is a
+   peak (the snowy pieces). You fill a slot for each depth you want; empty depth slots use the one below.
+   Google's "elevation brush" (raise / lower with clicks) is the same thing done by hand. Do you want depth to be
+   automatic (my advice), painted by hand, or both?
+   Your answer: [                                                                                              ]
+
+7. What a mountain is underneath. Ground under a mountain must be "not walkable" and "stops sight". In Ultima 6 the
+   tile's Tile Properties already say that, so nothing new is needed - the kit only puts tiles down.
+   Your answer: [                                                                                              ]
+
+8. Painting. Same as Wall Plot: Map Editor > Mode > Mountain Plot, pick a kit, drag a line or a rectangle (filled).
+   Right button rubs out. Ctrl+Z undoes a whole drag. A "fill" (paint bucket) for big areas.
+   Your answer: [                                                                                              ]
+
+9. Making a kit. Tools > Mountain Kits (like Tools > Wall Kits): each slot shows a small drawing of the shape it
+   stands for (which neighbours are rock), you click a slot and pick the tile from your sheet. AND an "Auto-fill
+   from a sheet" button: you show it a block of your sheet laid out the usual way (Ultima 6's rock tiles as in your
+   image 8) and it guesses which tile is which slot by looking at where the grass is in each tile - you check and fix.
+   Your answer: [                                                                                              ]
+
+10. The AI Artist (the local Stable Diffusion we added in b671). I do NOT advise it for this. Mountains need tiles
+    that meet exactly at their edges, pixel for pixel; AI pictures don't. Your own sheet + the kit's rules give a
+    perfect result every time. (It can still help draw NEW rock tiles you then put in the kit.)
+    Your answer: [                                                                                              ]
+
+
+PART C - THE CAVE INSIDE THE MOUNTAIN
+-------------------------------------
+11. How Ultima 6 itself does caves (to be checked in Nuvie): the dungeons and caves are OTHER LEVELS of the map -
+    you walk into a cave mouth and come out on the level below; the mountain above has nothing inside it. Ultima 7
+    does it your way: the cave is on the same map, and the mountain's top is a roof that disappears when you walk in.
+    You asked for the Ultima 7 way. I can do both:
+      a) "Cave mouth leads to another map / level" (Ultima 6's own way) - already possible today with Change Map /
+         an event on the mouth's cell; the kit would just place the mouth piece.
+      b) "Cave inside the mountain" (Ultima 7's way) - below.
+    Which do you want for Ultima 6: a, b, or both?
+    Your answer: [                                                                                              ]
+
+12. My plan for (b). The cave is built first, on the ground floor, exactly as now (cave floor tiles, cave walls with
+    the Wall Kit, a Zone marking it). Then the Mountain Kit paints the mountain OVER it as a ROOF: the mountain
+    pieces go on the roof (as roofs do today), so from outside you see solid mountain; step into the cave mouth and
+    the roof over that zone vanishes - you see the cave - and comes back when you walk out. That is how our roofs
+    already work for houses, on Windows and the IIgs. Two ways to put the mountain on:
+      i)  You paint it yourself with the Mountain Kit on the roof floor ("go second floor and plot the roof",
+          as you said), or
+      ii) "Cover this zone": right-click a cave Zone > Cover with mountain, pick the kit - it paints the mountain
+          over the whole zone (and a rim of 1-2 cells round it so it looks natural) in one go.
+    My advice: both - ii) for speed, i) to touch it up.
+    Your answer: [                                                                                              ]
+
+13. The cave mouth. The kit gets a "cave mouth" slot (a south-facing rock piece with a dark opening, as in your
+    image 9 at the top). You click a cell on the mountain's south rim in "Cave mouth" mode: that cell gets the mouth
+    piece, its roof piece is left out (so you can walk in), and it becomes the doorway into the zone. Only on a
+    south (or east / west) rim - the side the player can see.
+    Your answer: [                                                                                              ]
+
+14. Ultima 6 has no upper floors (your ruling: no stairs in U6). For (b) the "roof floor" is only the roof layer we
+    already have for houses - not a real second floor you can walk on. Agreed?
+    Your answer: [                                                                                              ]
+
+
+PART D - ULTIMA 7 AND ULTIMA 8
+------------------------------
+15. In Ultima 7 and 8 mountains are not ground tiles: they are big rock SHAPES (several cells wide and tall, with a
+    height) stacked and overlapping. I propose the same kit with a different filling: each slot holds a rock shape
+    instead of a tile, the kit lays them on the grid of their size and stacks higher shapes on deeper cells (the
+    "depth" of item 6 becomes real height). Sorting front to back is already done by our U7 / U8 engines.
+    The U7 / U8 kit comes AFTER the U6 one is right. Agreed? (Your standing order: ports first, then Underworld -
+    this would also be a new editor tool, so tell me where in the order you want it.)
+    Your answer: [                                                                                              ]
+
+16. Ultima 8's own rule (to check in Pentagram): its rocks are separate pieces at heights the Avatar can climb onto.
+    Should a U8 mountain be climbable (jump onto the low rocks) or a wall?
+    Your answer: [                                                                                              ]
+
+
+PART E - WHERE IT FITS
+----------------------
+17. Our rule: new features are event commands, the editors change only if a command truly can't do it. A painting
+    tool can't be a command (it works in the Map Editor while you build, not while the game plays), so the Mountain
+    Kit, like the Wall Kit, is an editor tool. Nothing changes in the players. I am telling you first, as the rule says.
+    Your answer: [                                                                                              ]
+
+18. Order. You said: all ports -> Underworld 3D -> U6 IIgs -> U5 -> U5 IIgs, and the IIgs list is still going. Where
+    does the Mountain Kit go? My advice: the Ultima 6 Mountain Kit right after this issues.odt and before the list
+    resumes (it is the thing stopping you from building your game), the Ultima 7 / 8 version later.
+    Your answer: [                                                                                              ]

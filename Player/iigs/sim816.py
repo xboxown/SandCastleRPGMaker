@@ -177,6 +177,11 @@ class Machine:
             self.wr16(handle, ptr); self.wr16(handle + 2, ptr >> 16)
             res = handle
         elif n == 0x1002: pb, rb = 4, 0                                    # DisposeHandle
+        elif n == 0x2828:                                                  # PtrToHand
+            pb, rb = 12, 0
+            cnt, h, src = long(0), long(4), long(8); dst = self.rd24(h)
+            for k in range(cnt): self.mem[dst + k] = self.mem[src + k]
+        elif n == 0x9404: pb, rb = 4, 0; self.font = self.rd24(long(0))   # SetFont: its text drawn with it (qd_text)
         elif n in (0x9004, 0x9104, 0xCA04): pb, rb = 0, 0                  # HideCursor / ShowCursor / InitCursor
         elif n == 0x590E:                                                  # AlertWindow
             pb, rb = 10, 2
@@ -214,12 +219,12 @@ class Machine:
         elif n == 0xA004: pb, rb = 2, 0; self.fore = word(0)               # SetForeColor
         elif n == 0xA204: pb, rb = 2, 0                                    # SetBackColor
         elif n == 0x3A04: pb, rb = 4, 0; self.penpos = (word(2), word(0))  # MoveTo
-        elif n == 0xA804: pb, rb = 2, 2; res = 6                           # CharWidth: 6 pixels a letter here
+        elif n == 0xA804: pb, rb = 2, 2; res = self.qd_width(bytes([word(0) & 0xFF]))  # CharWidth: 6 pixels a letter here (or the font's)
         elif n == 0xAA04:                                                  # CStringWidth
             pb, rb = 4, 2
             ptr = long(0); k = 0
             while self.mem[ptr + k]: k += 1
-            res = 6 * k
+            res = self.qd_width(bytes(self.mem[ptr:ptr + k]))
         elif n == 0x0E08:                                                  # FFStartSound
             pb, rb = 6, 0
             blk = long(0)
@@ -234,11 +239,13 @@ class Machine:
         elif n == 0xA404:                                                  # DrawChar
             pb, rb = 2, 0
             self.typed.append(chr(word(0) & 0xFF))
+            self.qd_text(bytes([word(0) & 0xFF]))
         elif n == 0xA604:                                                  # DrawCString
             pb, rb = 4, 0
             ptr = long(0); s = b''
             while self.mem[ptr]: s += bytes([self.mem[ptr]]); ptr += 1
             self.texts.append((getattr(self, 'penpos', (0, 0)), getattr(self, 'fore', 0), s.decode('latin-1')))
+            self.qd_text(s)
         else:
             raise Stop(f'tool ${n:04X} not stood in for')
         ret = self.rd24(self.s + 1)
@@ -252,11 +259,55 @@ class Machine:
         self.flag(0x01, False)
         self.do_rtl()
 
+    def qd_font(self):
+        """The font SetFont gave (a QuickDraw II font: the IIgs header, then the Mac FONT record), read as QuickDraw reads it."""
+        f = getattr(self, 'font', None)
+        if f is None: return None
+        mf = f + 2 * self.rd16(f)
+        first, last = self.rd16(mf + 2), self.rd16(mf + 4)
+        h = self.rd16(mf + 14); ascent = self.rd16(mf + 18); rw = self.rd16(mf + 24)
+        strike = mf + 26; nn = last - first + 3
+        loc = strike + rw * 2 * h; ow = mf + 16 + 2 * self.rd16(mf + 16)
+        return first, last, h, ascent, rw, strike, loc, ow
+    def qd_width(self, text):
+        f = self.qd_font()
+        if f is None: return 6 * len(text)
+        first, last, h, ascent, rw, strike, loc, ow = f
+        w = 0
+        for c in text:
+            i = c - first if first <= c <= last else last - first + 1
+            v = self.rd16(ow + 2 * i)
+            if v == 0xFFFF: v = self.rd16(ow + 2 * (last - first + 1))
+            w += v & 0xFF
+        return w
+    def qd_text(self, text):
+        """Draws text with the font set (none: nothing drawn, as before), its pen at the baseline, in the text colour."""
+        f = self.qd_font()
+        if f is None: return
+        first, last, h, ascent, rw, strike, loc, ow = f
+        x, y = getattr(self, 'penpos', (0, 0))
+        for c in text:
+            i = c - first if first <= c <= last else last - first + 1
+            v = self.rd16(ow + 2 * i)
+            if v == 0xFFFF: i = last - first + 1; v = self.rd16(ow + 2 * i)
+            x0, x1 = self.rd16(loc + 2 * i), self.rd16(loc + 2 * i + 2)
+            for yy in range(h):
+                for xx in range(x0, x1):
+                    if self.mem[strike + yy * rw * 2 + xx // 8] & (0x80 >> (xx % 8)):
+                        self.pset_c(x + (v >> 8) + xx - x0, y - ascent + yy, getattr(self, 'fore', 15))
+            x += v & 0xFF
+        self.penpos = (x, y)
     def pset(self, x, y):
         if 0 <= x < 320 and 0 <= y < 200:
             a = 0xE12000 + y * 160 + x // 2
             v = self.mem[a]
             self.mem[a] = (v & 0x0F) | (self.pen << 4) if x % 2 == 0 else (v & 0xF0) | self.pen
+
+    def pset_c(self, x, y, c):
+        if 0 <= x < 320 and 0 <= y < 200:
+            a = 0xE12000 + y * 160 + x // 2
+            v = self.mem[a]; c &= 15
+            self.mem[a] = (v & 0x0F) | (c << 4) if x % 2 == 0 else (v & 0xF0) | c
 
     def gsos(self):
         ret = self.rd24(self.s + 1)

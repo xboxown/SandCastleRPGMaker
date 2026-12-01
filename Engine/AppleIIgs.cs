@@ -431,7 +431,7 @@ public static class SuperHiRes
 /// </summary>
 public sealed class AppleIIgsGamePack
 {
-    public const ushort Version = 68;
+    public const ushort Version = 69;
     public ushort[] Palette { get; set; } = new ushort[16];
     /// <summary>The 24-bit pictures reduced into it (the editor's Colour Preview and the check; not written).</summary>
     public AppleIIgsPreviewData? Preview { get; set; }
@@ -455,6 +455,14 @@ public sealed class AppleIIgsGamePack
     public string SwapMessage { get; set; } = "Please insert the disk \"{$}\" and press a key.";
     public int SwapSound { get; set; } = 0xFFFF;
     public List<(int Width, int Height, byte[] Data)> Sprites { get; } = new();
+    /// <summary>Animated sprites (version 69, sprite.s): Sprite's other frames are sprites First.. (Frames - 1 of them), a frame each Ticks
+    /// (60ths of a second); Once: stops on its last frame. Written in the top byte of the sprite's offset (its record's number + 1)
+    /// and as records after the sprites: u16 count, then 10 bytes each (first, frames | $8000 once, ticks, 0, 0).</summary>
+    public List<(int Sprite, int First, int Frames, int Ticks, bool Once)> SpriteAnims { get; } = new();
+    /// <summary>The InGameFont as a QuickDraw II font (AppleIIgsFont; empty: the IIgs's own), after the animated sprites: u16 length, the font, a byte to make it even.</summary>
+    public byte[] Font { get; set; } = Array.Empty<byte>();
+    /// <summary>The text area's cursor sprite (HUD Editor), after the font: u16, $FFFF none.</summary>
+    public int CaretSprite { get; set; } = 0xFFFF;
     /// <summary>Flags: 1 solid, 2 can be taken, 4 a door, 8 locked, 16 open, 32 gone, 64 carried, 128 a container, 256 inside a
     /// container (In: that container's place in this list), 512 a key, 1024 a lockpick, 2048 magically locked; the top 4 bits
     /// its map. A key: Other = its key code (its Object Editor id). A door: Icon = its pick-lock difficulty, In = the key
@@ -647,6 +655,9 @@ public sealed class AppleIIgsGamePack
     /// <summary>Monsters that join (Character Editor > Health > Joining), by name: flags (1 splits when hit), their joined look's
     /// first sprite of 32 ($FFFF none) - join.s. Each map gets spare copies of the ones that split (flags 4 + $8000).</summary>
     public List<(int Name, int Flags, int Look)> Joiners { get; } = new();
+    /// <summary>Joining rules (Character Editor > Health > Joining, b745 join.s JnRules), after the joiners: u16 count, then 8 words each -
+    /// the kind, its partner, the result (names), flags (1 fuses), chance (percent), cooldown (ticks), reach (cells), most on the map (0 any).</summary>
+    public List<int[]> JoinRules { get; } = new();
     /// <summary>Magic worn or held (Object Editor > Weapon / Armor > Magic), by name: reach cells (0 none), defense, light radius
     /// (0 none), strength, dexterity, intelligence - worn.s.</summary>
     public List<int[]> WornMagic { get; } = new();
@@ -781,9 +792,21 @@ public sealed class AppleIIgsGamePack
         foreach (var f in AvatarFrames) w.Write(f);
         w.Write((ushort)Sprites.Count);
         int offset = 0;
-        foreach (var sp in Sprites) { w.Write(offset); offset += 4 + sp.Data.Length; }
+        var animOf = new Dictionary<int, int>();
+        foreach (var a in SpriteAnims.Take(254)) animOf.TryAdd(a.Sprite, animOf.Count);
+        for (int i = 0; i < Sprites.Count; i++)
+        {
+            uint top = animOf.TryGetValue(i, out int ai) ? (uint)(ai + 1) << 24 : 0;
+            w.Write((uint)offset | top); offset += 4 + Sprites[i].Data.Length;
+        }
         w.Write(offset);
         foreach (var sp in Sprites) { w.Write((ushort)sp.Width); w.Write((ushort)sp.Height); w.Write(sp.Data); }
+        w.Write((ushort)animOf.Count);
+        foreach (var a in SpriteAnims.Where(a => animOf.ContainsKey(a.Sprite)).GroupBy(a => a.Sprite).Select(g => g.First()).Take(254))
+        { w.Write((ushort)a.First); w.Write((ushort)((a.Frames & 0x7FFF) | (a.Once ? 0x8000 : 0))); w.Write((ushort)a.Ticks); w.Write((ushort)0); w.Write((ushort)0); }
+        w.Write((ushort)Font.Length); w.Write(Font);
+        if ((Font.Length & 1) != 0) w.Write((byte)0);
+        w.Write((ushort)CaretSprite);
         w.Write((ushort)Objects.Count);
         // On the map top to bottom (then carried, then inside things); In follows its container to its new place.
         var order = Enumerable.Range(0, Objects.Count).OrderBy(i => (Objects[i].Flags & (64 | 256)) != 0 ? 1 : 0).ThenBy(i => Objects[i].Y).ThenBy(i => Objects[i].X).ToList();
@@ -997,6 +1020,8 @@ public sealed class AppleIIgsGamePack
         foreach (var d in Doors.Take(24)) for (int i = 0; i < 12; i++) w.Write((ushort)(i < d.Length ? d[i] : 0));
         w.Write((ushort)Math.Min(Joiners.Count, 16));
         foreach (var (jn, jf, jl) in Joiners.Take(16)) { w.Write((ushort)jn); w.Write((ushort)jf); w.Write((ushort)jl); }
+        w.Write((ushort)Math.Min(JoinRules.Count, 16));
+        foreach (var r in JoinRules.Take(16)) for (int i = 0; i < 8; i++) w.Write((ushort)(i < r.Length ? r[i] : 0));
         w.Write((ushort)Math.Min(WornMagic.Count, 32));
         foreach (var wmg in WornMagic.Take(32)) for (int i = 0; i < 8; i++) w.Write((ushort)(i < wmg.Length ? wmg[i] : 0));
         w.Write((ushort)Math.Min(WeaponTypes.Count, 32));

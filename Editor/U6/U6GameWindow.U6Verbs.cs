@@ -336,6 +336,7 @@ public partial class U6GameWindow
     {
         if (_hudVerb is not { } verb || _player is null) return;
         var thing = given ?? ThingOnCell(cx, cy); // a double click names what was clicked
+        if (thing is not null && !ReferenceEquals(thing, _player) && !SquareSeen(cx, cy)) thing = null; // black (out of sight): nothing to look at, talk to or use (issues.odt 2026-11-30)
         string name = ThingName(thing);
         switch (verb)
         {

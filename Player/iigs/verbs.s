@@ -188,7 +188,11 @@ WhatIsThere:
         lda WordTab+2,x
         sta FmtName+2
         rts
-.chars: lda ChrPtr
+.chars: jsr CursorSeen          ; black (out of sight) or under a roof the Avatar isn't under: nothing there (sight.s)
+        bcs .seen
+        stz Kind
+        jmp .nothing
+.seen:  lda ChrPtr
         sta ItemPtr
         lda ChrPtr+2
         sta ItemPtr+2

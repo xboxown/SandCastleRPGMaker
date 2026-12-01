@@ -348,6 +348,7 @@ WorldTurn:
         beq .alive
         rts
 .alive: inc FwTick              ; (facwar.s: who looks round this turn)
+        jsr JnRules             ; joining rules: multiply, fuse (join.s)
         lda PX
         sta AvRec
         lda PY
