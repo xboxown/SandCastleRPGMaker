@@ -165,7 +165,8 @@ public partial class MainWindow
                     foreach (var type in AppleIIgsTalk.Compile(page.Commands, _ => 0, out _, SoundOk, MapOk).Unsupported) eventsLeftOut.Add(type);
                 }
         if (eventsLeftOut.Count > 0) problems.Add($"Note: in the map events, these commands aren't on the Apple IIgs yet and are left out there: {string.Join(", ", eventsLeftOut)}. {works}.");
-        if (triggersLeftOut.Count > 0) problems.Add($"Note: map event pages started by {string.Join(", ", triggersLeftOut)} don't run on the Apple IIgs yet (By Enter, Stay, Exit, Use (the action button), Always, Having / Not Having an Item, Drop and Pickup Item do).");
+        // (List item 49: Windows never sets these off for a map event either - they are triggers of things', characters' and paperdolls' own events.)
+        if (triggersLeftOut.Count > 0) problems.Add($"Note: map event pages started by {string.Join(", ", triggersLeftOut)} never run - in Windows' Ultima 6 too: a map event (a square) is set off By Enter, Stay, Exit, Use (the action button), Always, Having / Not Having an Item, Drop and Pickup Item. Put those pages on the thing's or the character's own events.");
         // Spells: the effects the Apple IIgs does.
         var effectsLeftOut = new SortedSet<string>();
         foreach (var book in _objectDatabase.Objects.Where(o => o.Type == ObjectType.Spellbook))
