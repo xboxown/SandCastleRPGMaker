@@ -375,6 +375,9 @@ public class ObjectDatabase
     /// <summary>Wall kits (Tools > Wall Kits): which piece goes where when walls are drawn in the Map Editor (Mode > Wall Plot).</summary>
     public List<WallKit> WallKits { get; set; } = new();
     public int NextWallKitId() => WallKits.Count == 0 ? 1 : WallKits.Max(k => k.Id) + 1;
+    /// <summary>Mountain kits (Tools > Mountain Kits; Mode > Mountain Plot) - tiles, saved with the objects as the wall kits are.</summary>
+    public List<MountainKit> MountainKits { get; set; } = new();
+    public int NextMountainKitId() => MountainKits.Count == 0 ? 1 : MountainKits.Max(k => k.Id) + 1;
     /// <summary>Circles added after Exult's nine (Linear, First to Eighth - fixed): Ninth, Necromancy... numbered 9 and up.</summary>
     public List<SpellCircle> CustomCircles { get; set; } = new();
 

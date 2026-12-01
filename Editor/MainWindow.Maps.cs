@@ -79,6 +79,7 @@ public partial class MainWindow
         BuildOnThisMapTab(); // everything placed on the map, to go to it (MainWindow.OnThisMap.cs)
         AddSpawnMode(); // Mode > Spawn (MainWindow.Spawns.cs)
         AddWallPlotMode(); // Mode > Wall Plot, the Wall Kits tab (MainWindow.WallPlot.cs)
+        AddMountainPlotMode(); // Mode > Mountain Plot, the Mountain Kits tab (MainWindow.MountainPlot.cs)
     }
 
     private sealed record WorldRow(MapData Map, bool Starting)

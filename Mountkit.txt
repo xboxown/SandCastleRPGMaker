@@ -110,11 +110,11 @@ PART D - ULTIMA 7 AND ULTIMA 8
     "depth" of item 6 becomes real height). Sorting front to back is already done by our U7 / U8 engines.
     The U7 / U8 kit comes AFTER the U6 one is right. Agreed? (Your standing order: ports first, then Underworld -
     this would also be a new editor tool, so tell me where in the order you want it.)
-    Your answer: [                                                                                              ]
+    Your answer: [ for now forget underworld, let us do the builds (ports) and fix all these issues. To answer your questionI agree with what you said above.                                                                                            ]
 
 16. Ultima 8's own rule (to check in Pentagram): its rocks are separate pieces at heights the Avatar can climb onto.
     Should a U8 mountain be climbable (jump onto the low rocks) or a wall?
-    Your answer: [                                                                                              ]
+    Your answer: [              No...mountains can never be climbed.                                                                                ]
 
 
 PART E - WHERE IT FITS
@@ -122,9 +122,9 @@ PART E - WHERE IT FITS
 17. Our rule: new features are event commands, the editors change only if a command truly can't do it. A painting
     tool can't be a command (it works in the Map Editor while you build, not while the game plays), so the Mountain
     Kit, like the Wall Kit, is an editor tool. Nothing changes in the players. I am telling you first, as the rule says.
-    Your answer: [                                                                                              ]
+    Your answer: [      yes                                                                                        ]
 
 18. Order. You said: all ports -> Underworld 3D -> U6 IIgs -> U5 -> U5 IIgs, and the IIgs list is still going. Where
     does the Mountain Kit go? My advice: the Ultima 6 Mountain Kit right after this issues.odt and before the list
     resumes (it is the thing stopping you from building your game), the Ultima 7 / 8 version later.
-    Your answer: [                                                                                              ]
+    Your answer: [  do the mountainkit first, finish all the issues in issue.odt...resume and finish apple //gs stuff and stop for further instruction.                                                                                            ]
