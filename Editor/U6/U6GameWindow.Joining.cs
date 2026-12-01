@@ -19,6 +19,10 @@ public partial class U6GameWindow
     private readonly Dictionary<(CharacterDefinition, CharacterDefinition), double> _joinCooldownMs = new();
     private readonly Dictionary<MapCharacter, int> _joinedFrame = new(ReferenceEqualityComparer.Instance);
     private readonly List<MapCharacter> _pendingSplits = new();
+    /// <summary>Pairs joining now: the new one comes when the time is up - unless one is killed or they part first
+    /// (issues.odt 2026-11-30: break the join half way and there's one fewer).</summary>
+    private readonly List<(MapCharacter A, MapCharacter B, JoinRule Rule, double Ms)> _joinsUnderway = new();
+    private const double JoinTakesMs = 3000;
     private DamageType _hitType = DamageType.Normal;
     private double _trailCheckMs;
     private readonly Dictionary<MapCharacter, (int X, int Y, int Lift)> _trailLastSpot = new(ReferenceEqualityComparer.Instance);
@@ -38,6 +42,7 @@ public partial class U6GameWindow
         if (_joinCooldownMs.Count > 0)
             foreach (var key in _joinCooldownMs.Keys.ToList())
                 if ((_joinCooldownMs[key] -= elapsedMs) <= 0) _joinCooldownMs.Remove(key);
+        UpdateJoinsUnderway(elapsedMs);
         if ((_joinCheckMs += elapsedMs) < 200) return;
         _joinCheckMs = 0;
         var joiners = _mapCharacters.Where(mc => mc.Character.Joining.IsSet && !IsDead(mc.Character)).ToList();
@@ -95,9 +100,42 @@ public partial class U6GameWindow
             if (Math.Max(Math.Abs(dx), Math.Abs(dy)) > reach) continue;
             var pair = (me.Character, other.Character);
             if (_joinCooldownMs.ContainsKey(pair) || _joinCooldownMs.ContainsKey((other.Character, me.Character))) continue;
+            if (_joinsUnderway.Any(j => (ReferenceEquals(j.A, me) && ReferenceEquals(j.B, other)) || (ReferenceEquals(j.A, other) && ReferenceEquals(j.B, me)))) continue;
             _joinCooldownMs[pair] = Math.Max(1, rule.CooldownSeconds) * 1000;
             if (rule.MaxOnMap > 0 && _mapCharacters.Count(mc => mc.Character.Id == result.Id && !IsDead(mc.Character)) >= rule.MaxOnMap) continue;
             if (Rng.Next(100) >= rule.ChancePercent) continue;
+            _joinsUnderway.Add((me, other, rule, JoinTakesMs)); // they start joining
+            return;
+        }
+    }
+
+    private bool JoinStillNear(MapCharacter me, MapCharacter other, JoinRule rule)
+    {
+        if (!_mapCharacters.Contains(me) || !_mapCharacters.Contains(other) || IsDead(me.Character) || IsDead(other.Character)) return false;
+        if (MapFloors.FloorOfLift(other.Lift) != MapFloors.FloorOfLift(me.Lift)) return false;
+        double reach = Math.Max(Math.Max(1, rule.ReachTiles) * SpriteSizing.BaseUnit, Math.Max(_tileWidth, _tileHeight));
+        var (dx, dy) = WrappedDelta(other.PixelX - me.PixelX, other.PixelY - me.PixelY);
+        return Math.Max(Math.Abs(dx), Math.Abs(dy)) <= reach;
+    }
+
+    private void UpdateJoinsUnderway(double elapsedMs)
+    {
+        for (int i = 0; i < _joinsUnderway.Count; i++)
+        {
+            var (me, other, rule, ms) = _joinsUnderway[i];
+            if (!JoinStillNear(me, other, rule)) { _joinsUnderway.RemoveAt(i--); continue; } // one was killed, or they parted: no new one
+            if ((ms -= elapsedMs) > 0) { _joinsUnderway[i] = (me, other, rule, ms); continue; }
+            _joinsUnderway.RemoveAt(i--);
+            JoinDone(me, other, rule);
+        }
+    }
+
+    /// <summary>The join is done: the new one appears beside them (or, fusing, both go and it stands there).</summary>
+    private void JoinDone(MapCharacter me, MapCharacter other, JoinRule rule)
+    {
+        if (_characters?.Characters.FirstOrDefault(c => c.Id == rule.ResultCharacterId) is not { } result) return;
+        if (rule.MaxOnMap > 0 && _mapCharacters.Count(mc => mc.Character.Id == result.Id && !IsDead(mc.Character)) >= rule.MaxOnMap) return;
+        {
             PlaySoundFrom(rule.SoundResourceId, me.Character);
             var cell = (me.Placement.X, me.Placement.Y);
             int floor = MapFloors.FloorOfLift(me.Lift);
@@ -112,7 +150,6 @@ public partial class U6GameWindow
                 return;
             }
             AppearByJoining(result, cell, floor, me);
-            return;
         }
     }
 

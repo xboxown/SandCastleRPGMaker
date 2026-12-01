@@ -6,8 +6,9 @@
 ; 10 Order On A Target (a: 0 attack, 1 fetch, 2 go to; c: the prompt's name): the verb cursor - the player picks someone
 ;    or something (Esc: no order) - it goes there and attacks it (blows till it is dead), takes it, or just goes.
 ; 11 / 12 Sniff And Lead to a character (a, b: its map and place) / to the nearest thing named a: it follows the scent,
-;    the Avatar (and the party) led behind it - an event's commands wait, so the Avatar is walked after it - till it is
-;    there or the scent is lost (the most 200 steps).
+;    the player walking the Avatar behind it (the arrows still work while the event waits); when the Avatar is more than
+;    c's low byte cells behind it stops and shows its Sniffing look (the 4 words after the ACT: south, north, east, west)
+;    till the Avatar catches up - as Windows does; it ends there, when the scent is lost, or after c's high byte seconds.
 
 VERB_ORDER = 11
 PET_FOLLOW = 3                  ; C_BEHAV: follows the Avatar
@@ -281,11 +282,64 @@ Lead:
         sta PtBeh
         lda #0
         sta [WP],y
-        lda #200
-        sta PtBlows
-.l:     jsr Scent               ; GX, GY: where the scent is now
+        lda AcC                 ; it waits when the Avatar is this many cells behind (at least 2)
+        and #$00FF
+        cmp #2
+        bcs .wc
+        lda #2
+.wc:    sta PtWaitC
+        lda AcC                 ; it gives up after so many seconds (at least 5): ticks
+        xba
+        and #$00FF
+        cmp #5
+        bcs .gs
+        lda #5
+.gs:    sta T4
+        asl a                   ; x 60
+        asl a
+        sec
+        sbc T4                  ; x 3
+        asl a
+        asl a                   ; x 12
+        sta T4
+        asl a
+        asl a                   ; x 48
+        clc
+        adc T4                  ; x 60
+        sta PtGive
+        ldy #12                 ; its sniffing look, each facing ($FFFF: none)
+        ldx #0
+.sl:    lda [TalkPtr],y
+        sta PtSniff,x
+        iny
+        iny
+        inx
+        inx
+        cpx #8
+        bcc .sl
+        stz PtWait
+        jsr PtTick
+        sta PtT0
+        sta PtThink
+.l:     jsr AnimRun             ; the world's pictures go on
+        jsr PtKeys              ; the player walks the Avatar meanwhile
+        jsr PtTick
+        sec
+        sbc PtT0
+        cmp PtGive
+        bcc .fb5
+        brl .end                ; given up
+.fb5:   jsr PtTick
+        sec
+        sbc PtThink
+        bmi .l
+        jsr PtTick              ; a think each quarter second
+        clc
+        adc #15
+        sta PtThink
+        jsr Scent               ; GX, GY: where the scent is now
         bcs .fb3
-        brl .end
+        brl .end                ; the scent went cold
 .fb3:
         lda PtP
         sta WP
@@ -305,50 +359,51 @@ Lead:
         bcs .m
         lda T4
 .m:     cmp #2
-        bcc .end                ; there
-        lda AcX                 ; where it was: the Avatar comes after
-        sta PtX
-        lda AcY
-        sta PtY
-        jsr AcStep
-        bcc .end                ; blocked: it gives up
-        lda GX
-        pha
-        lda GY
-        pha
-        lda #AvRec              ; the Avatar a step after it (if not next to it already)
-        sta WP
-        lda MyBank
-        sta WP+2
-        lda PX
+        bcs .fb6
+        brl .end                ; there
+.fb6:   lda AcX                 ; the Avatar fallen behind: it stops, sniffs and waits (U6GameWindow.Pets.cs)
         sec
-        sbc PtX
+        sbc PX
         jsr AbsX
         sta T4
-        lda PY
+        lda AcY
         sec
-        sbc PtY
+        sbc PY
         jsr AbsY
-        ora T4
-        beq .st
-        lda PtX
-        sta GX
-        lda PtY
-        sta GY
-        jsr AcWhere
-        jsr AcStep
-.st:    pla
-        sta GY
-        pla
-        sta GX
+        cmp T4
+        bcs .m2
+        lda T4
+.m2:    cmp PtWaitC
+        beq .near
+        bcc .near
+        lda PtWait
+        bne .l2
+        lda #1
+        sta PtWait
+        ldy #8                  ; its sniffing look, the way it faces
+        lda [WP],y
+        and #3
+        asl a
+        tax
+        lda PtSniff,x
+        cmp #$FFFF
+        beq .l2
+        sta PoseSpr
+        lda WP
+        sta PoseRec
+        lda WP+2
+        sta PoseRec+2
         jsr DrawView
-        lda #ACT_STEP_TICKS
-        jsr DoorWait
-        dec PtBlows
-        beq .fb1
+.l2:    brl .l
+.near:  lda PtWait              ; on again
+        beq .go
+        stz PtWait
+        jsr PtUnpose
+.go:    jsr AcStep
+        jsr DrawView
         brl .l
-.fb1:
-.end:   lda PtP
+.end:   jsr PtUnpose
+        lda PtP
         sta WP
         lda PtP+2
         sta WP+2
@@ -357,6 +412,53 @@ Lead:
         sta [WP],y
         ldy #8                  ; it faces the scent
 .o:     rts
+
+; Its own look again (not sniffing).
+PtUnpose:
+        lda PoseRec
+        cmp PtP
+        bne .r
+        lda PoseRec+2
+        cmp PtP+2
+        bne .r
+        stz PoseRec+2
+        stz PoseRec
+        jsr DrawView
+.r:     rts
+
+; A = the tick now.
+PtTick:
+        pha
+        pha
+        tool $2503              ; GetTick
+        pla
+        sta PtT
+        pla
+        lda PtT
+        rts
+
+; An arrow pressed while it leads: the Avatar a step that way (not under Cinema Mode / Forbid Controls).
+PtKeys:
+        pha
+        pea $0028               ; key down, auto-key
+        pea #bank(EvRec)
+        pea #EvRec
+        tool $0A06              ; GetNextEvent
+        pla
+        beq .r
+        lda EvRec
+        cmp #3
+        bcc .r
+        lda EvMsg
+        and #$007F
+        jsr ArrowDelta
+        bcc .r
+        pha
+        jsr NoControls
+        pla
+        bcs .r
+        jsr StepOrDrive
+.r:     rts
 
 ; Where the scent leads now (GX, GY); carry clear: nowhere.
 Scent:
@@ -446,3 +548,10 @@ PtBlows:  .dw 0
 PtName:   .dw 0
 PtBeh:    .dw 0
 PtBest:   .dw 0
+PtWaitC:  .dw 0
+PtGive:   .dw 0
+PtT0:     .dw 0
+PtThink:  .dw 0
+PtWait:   .dw 0
+PtT:      .dw 0
+PtSniff:  .dw 0,0,0,0

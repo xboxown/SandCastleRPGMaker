@@ -1763,10 +1763,10 @@ public sealed class AppleIIgsTalk
                     if (scentWho is not null)
                     {
                         if (!WhoCode(scentWho, out int sm, out int sx) || sm == 0xFFFF) { Unsupported.Add("Sniff And Lead (someone not on a map)"); break; }
-                        ActCmd(cmd, "Who", 11, sm, sx);
+                        if (ActCmd(cmd, "Who", 11, sm, sx, SniffC(cmd))) SniffLooks(cmd);
                     }
                     else if (find is "A character (below)" or "The owner of the object (below)") Unsupported.Add("Sniff And Lead (no one to find)");
-                    else if (Extra?.Item?.Invoke(cmd.Get("Category"), cmd.Get("ItemId")) is { } scent) ActCmd(cmd, "Who", 12, scent.Name, 0);
+                    else if (Extra?.Item?.Invoke(cmd.Get("Category"), cmd.Get("ItemId")) is { } scent) { if (ActCmd(cmd, "Who", 12, scent.Name, 0, SniffC(cmd))) SniffLooks(cmd); }
                     else Unsupported.Add("Sniff And Lead (a thing not in the game)");
                     break;
                 }
@@ -1912,10 +1912,26 @@ public sealed class AppleIIgsTalk
     /// <summary>The end of a reply's branch: back to its question (a pinned reply), or on after the replies.</summary>
     /// <summary>A Who as the IIgs player finds it: the Avatar ($FFFF $FFFF) or a character by map and place.</summary>
     /// <summary>ACT (acts.s): who, what, a, b, c - 12 bytes.</summary>
-    private void ActCmd(EventCommand cmd, string whoKey, int what, int a, int b, int c = 0)
+    private bool ActCmd(EventCommand cmd, string whoKey, int what, int a, int b, int c = 0)
     {
-        if (!WhoCode(cmd.Get(whoKey), out int m, out int x)) { Unsupported.Add($"{cmd.Type} (someone not on a map)"); return; }
+        if (!WhoCode(cmd.Get(whoKey), out int m, out int x)) { Unsupported.Add($"{cmd.Type} (someone not on a map)"); return false; }
         B(Act); W(m); W(x); B(what); W(a & 0xFFFF); W(b & 0xFFFF); W(c & 0xFFFF);
+        return true;
+    }
+
+    /// <summary>Sniff And Lead's c: the cells behind at which it waits (low byte, 2 or more), the seconds before it gives up (high byte, 5 or more) - plain numbers; a formula: 6 and 120.</summary>
+    private static int SniffC(EventCommand cmd)
+    {
+        int wait = int.TryParse(cmd.Get("WaitCells").Trim(), out int w) ? Math.Clamp(w, 2, 255) : 6;
+        int give = int.TryParse(cmd.Get("Seconds").Trim(), out int g) ? Math.Clamp(g, 5, 255) : 120;
+        return wait | give << 8;
+    }
+
+    /// <summary>After Sniff And Lead's ACT: its Sniffing pose's look facing south, north, east, west (pets.s; $FFFF: none) - shown while it waits for the main character.</summary>
+    private void SniffLooks(EventCommand cmd)
+    {
+        foreach (var facing in new[] { "South", "North", "East", "West" })
+            W(Extra?.PoseFrames?.Invoke(cmd.Get("Who"), "Sniffing", facing) is { Count: > 0 } frames ? frames[0].Sprite : 0xFFFF);
     }
 
     private bool WhoCode(string who, out int map, out int index)

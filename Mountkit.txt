@@ -34,37 +34,37 @@ PART B - THE KIT ITSELF (all three games)
    auto-tile table has 47 different shapes; most kits use fewer - 13 is the common minimum (inside, 4 edges,
    4 outer corners, 4 inner corners). I propose: the 13 are required, the rest optional (a missing one falls back to
    the nearest of the 13, the way the Wall Kit fills a missing T-join from its straights).
-   Your answer: [                                                                                              ]
+   Your answer: [   Do it. If it is optional meaning we don't have to use it but it is there if we do. Yes, do it.]
 
 5. Variety. Ultima 6 mountains don't look tiled because the inside has several different rock pieces. I propose each
    slot can hold SEVERAL pieces and the kit picks one by the cell's place (always the same one for the same cell,
    so the map doesn't change every time you open it).
-   Your answer: [                                                                                              ]
+   Your answer: [   Do it.   ]
 
 6. Height (peaks). I propose "depth": a cell 1 step from the rim is low rock, 2 steps is high rock, 3 or more is a
    peak (the snowy pieces). You fill a slot for each depth you want; empty depth slots use the one below.
    Google's "elevation brush" (raise / lower with clicks) is the same thing done by hand. Do you want depth to be
    automatic (my advice), painted by hand, or both?
-   Your answer: [                                                                                              ]
+   Your answer: [  Give choices to both..I want automatic your advise but give choices, one or the other. use radio button or famous drop down list   ]
 
 7. What a mountain is underneath. Ground under a mountain must be "not walkable" and "stops sight". In Ultima 6 the
    tile's Tile Properties already say that, so nothing new is needed - the kit only puts tiles down.
-   Your answer: [                                                                                              ]
+   Your answer: [   Done.                                ]
 
 8. Painting. Same as Wall Plot: Map Editor > Mode > Mountain Plot, pick a kit, drag a line or a rectangle (filled).
    Right button rubs out. Ctrl+Z undoes a whole drag. A "fill" (paint bucket) for big areas.
-   Your answer: [                                                                                              ]
+   Your answer: [  Done.      ]
 
 9. Making a kit. Tools > Mountain Kits (like Tools > Wall Kits): each slot shows a small drawing of the shape it
    stands for (which neighbours are rock), you click a slot and pick the tile from your sheet. AND an "Auto-fill
    from a sheet" button: you show it a block of your sheet laid out the usual way (Ultima 6's rock tiles as in your
    image 8) and it guesses which tile is which slot by looking at where the grass is in each tile - you check and fix.
-   Your answer: [                                                                                              ]
+   Your answer: [             Do it                                                                                 ]
 
 10. The AI Artist (the local Stable Diffusion we added in b671). I do NOT advise it for this. Mountains need tiles
     that meet exactly at their edges, pixel for pixel; AI pictures don't. Your own sheet + the kit's rules give a
     perfect result every time. (It can still help draw NEW rock tiles you then put in the kit.)
-    Your answer: [                                                                                              ]
+    Your answer: [   I TAKE YOUR ADVISE - MOUNTAINS NEED TILES THAT MEET EXACTLY AT THEIR EDGES PIXEL BY PIXEL - CANCEL AI ARTIST.                                                                                          ]
 
 
 PART C - THE CAVE INSIDE THE MOUNTAIN
@@ -77,7 +77,7 @@ PART C - THE CAVE INSIDE THE MOUNTAIN
          an event on the mouth's cell; the kit would just place the mouth piece.
       b) "Cave inside the mountain" (Ultima 7's way) - below.
     Which do you want for Ultima 6: a, b, or both?
-    Your answer: [                                                                                              ]
+    Your answer: [  There cannot be both since Ultima 6 does not have floors, etc. Only A please..teleport to new map.                                                                                          ]
 
 12. My plan for (b). The cave is built first, on the ground floor, exactly as now (cave floor tiles, cave walls with
     the Wall Kit, a Zone marking it). Then the Mountain Kit paints the mountain OVER it as a ROOF: the mountain
@@ -89,17 +89,17 @@ PART C - THE CAVE INSIDE THE MOUNTAIN
       ii) "Cover this zone": right-click a cave Zone > Cover with mountain, pick the kit - it paints the mountain
           over the whole zone (and a rim of 1-2 cells round it so it looks natural) in one go.
     My advice: both - ii) for speed, i) to touch it up.
-    Your answer: [                                                                                              ]
+    Your answer: [   I like your idea, but I realized since apple //gs is there and hardware is limited it may do a huge performance drop if we mimicked ultima 7 way. I prefer teleporting to new map for performance as well. So we can cancel 12 for plan b.                                                                                           ]
 
 13. The cave mouth. The kit gets a "cave mouth" slot (a south-facing rock piece with a dark opening, as in your
     image 9 at the top). You click a cell on the mountain's south rim in "Cave mouth" mode: that cell gets the mouth
     piece, its roof piece is left out (so you can walk in), and it becomes the doorway into the zone. Only on a
     south (or east / west) rim - the side the player can see.
-    Your answer: [                                                                                              ]
+    Your answer: [       do it                                                                                       ]
 
 14. Ultima 6 has no upper floors (your ruling: no stairs in U6). For (b) the "roof floor" is only the roof layer we
     already have for houses - not a real second floor you can walk on. Agreed?
-    Your answer: [                                                                                              ]
+    Your answer: [          yes, we use ladders in ultima 6 to teleport to new map. But the issue I have I can interact behind walls when I cannot see inside the house. That need to be fixed.                                                                                    ]
 
 
 PART D - ULTIMA 7 AND ULTIMA 8

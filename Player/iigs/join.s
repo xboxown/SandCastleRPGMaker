@@ -52,6 +52,7 @@ ParseJoin:
         jsr AddPtr
         ldx #0                  ; none waiting
 .z:     stz JrNext,x
+        stz JrUnd,x             ; none joining
         inx
         inx
         cpx #32
@@ -337,7 +338,10 @@ JnRules:
         rts
 .r1:    asl a
         tax
-        lda JrNow               ; its wait
+        lda JrUnd,x             ; two joining now
+        beq .r1w
+        brl .und
+.r1w:   lda JrNow               ; its wait
         sec
         sbc JrNext,x
         bpl .r2
@@ -371,8 +375,75 @@ JnRules:
         jsr Random
         ldy JrO
         cmp JrTab+8,y
-        bcc .r5
+        bcc .r4b
         brl .next
+.r4b:   lda JrI                 ; they start joining: the new one comes in 3 seconds (Windows JoinTakesMs)
+        asl a
+        asl a
+        tax
+        lda JrA
+        sta JrUA,x
+        lda JrA+2
+        sta JrUA+2,x
+        lda JrB
+        sta JrUB,x
+        lda JrB+2
+        sta JrUB+2,x
+        lda JrI
+        asl a
+        tax
+        lda JrNow
+        clc
+        adc #180
+        bne .r4c
+        inc a
+.r4c:   sta JrUnd,x
+        brl .next
+; Two joining (issues.odt 2026-11-30): one killed or gone away - no new one; the time up - the new one.
+.und:   lda JrI
+        asl a
+        asl a
+        tax
+        lda JrUA,x
+        sta JrA
+        lda JrUA+2,x
+        sta JrA+2
+        lda JrUB,x
+        sta JrB
+        lda JrUB+2,x
+        sta JrB+2
+        lda JrI
+        asl a
+        asl a
+        asl a
+        asl a
+        sta JrO
+        jsr JrNear
+        bcs .u1
+.uoff:  lda JrI
+        asl a
+        tax
+        stz JrUnd,x
+        brl .next
+.u1:    lda JrI
+        asl a
+        tax
+        lda JrNow
+        sec
+        sbc JrUnd,x
+        bpl .u2
+        brl .next
+.u2:    stz JrUnd,x
+        ldy JrO
+        lda JrTab+14,y          ; the most on the map, again
+        beq .u3
+        lda JrTab+4,y
+        jsr JrCount
+        ldy JrO
+        cmp JrTab+14,y
+        bcc .u3
+        brl .next
+.u3:    ldy JrO
 .r5:    lda JrTab+6,y
         and #1
         beq .mult
@@ -493,6 +564,61 @@ JrPair:
         dec JrLa
         brl .a
 
+; Carry set: JrA (rule JrO's kind) and JrB (its partner) both still there, alive and within its reach.
+JrNear:
+        lda JrA
+        sta WP
+        lda JrA+2
+        sta WP+2
+        ldy #C_FLAGS
+        lda [WP],y
+        and #4
+        bne .no
+        ldy #C_NAME
+        lda [WP],y
+        ldy JrO
+        cmp JrTab,y
+        bne .no
+        lda [WP]
+        sta JrT
+        ldy #2
+        lda [WP],y
+        sta JrT2
+        lda JrB
+        sta WP
+        lda JrB+2
+        sta WP+2
+        ldy #C_FLAGS
+        lda [WP],y
+        and #4
+        bne .no
+        ldy #C_NAME
+        lda [WP],y
+        ldy JrO
+        cmp JrTab+2,y
+        bne .no
+        lda [WP]
+        sec
+        sbc JrT
+        jsr Abs
+        ldy JrO
+        cmp JrTab+12,y
+        beq .x
+        bcs .no
+.x:     ldy #2
+        lda [WP],y
+        sec
+        sbc JrT2
+        jsr Abs
+        ldy JrO
+        cmp JrTab+12,y
+        beq .yes
+        bcs .no
+.yes:   sec
+        rts
+.no:    clc
+        rts
+
 ; A = how many of the kind named A are there.
 JrCount:
         sta JrT
@@ -553,6 +679,9 @@ JrN:      .dw 0
 JrTab:    .ds 16*16
 JrNext:   .ds 32
 JrNow:    .dw 0
+JrUnd:    .ds 32                ; per rule: when its two joining now are done (0: none)
+JrUA:     .ds 64
+JrUB:     .ds 64
 JrI:      .dw 0
 JrO:      .dw 0
 JrA:      .dd 0

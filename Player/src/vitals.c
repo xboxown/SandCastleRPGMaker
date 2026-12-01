@@ -827,7 +827,10 @@ static void update_tile_effects(Vital *v, double ms)
 
 int magic_appear(cJSON *kind, int beside, int cx, int cy);
 
-typedef struct JoinWait { int a, b; double ms; } JoinWait;
+/* A pair's wait before it tries again; underway: the two are joining (JOIN_TAKES_MS), a new one comes when it's done - unless
+   one of them is killed or they part first (issues.odt 2026-11-30: break the join half way and there's one fewer). */
+typedef struct JoinWait { int a, b; double ms; cJSON *rule; int underway; double joinMs; } JoinWait;
+#define JOIN_TAKES_MS 3000.0
 static JoinWait *joinWaits;
 static int joinWaitCount, joinWaitCap;
 static double joinCheckMs;
@@ -869,6 +872,29 @@ static void joined_look(int actor, cJSON *look)
     world_actor_joined(actor, sprite, shown);
 }
 
+/* The rule's most of the result on the map is reached. */
+static int join_at_most(cJSON *rule, cJSON *result, int f)
+{
+    int most = num(rule, "MaxOnMap", 0), on = 0;
+    if (most <= 0) return 0;
+    for (int k = 1; k < world_actor_count(); k++) on += same_kind_alive(k, num(result, "Id", -1), f);
+    return on >= most;
+}
+
+/* Still within the rule's reach of each other, both there and alive. */
+static int join_still_near(int actor, int o, cJSON *rule)
+{
+    if (actor >= world_actor_count() || o >= world_actor_count() || world_actor_gone(actor) || world_actor_gone(o)) return 0;
+    if (vitals_dead(world_actor_character(actor)) || vitals_dead(world_actor_character(o))) return 0;
+    double reach = (num(rule, "ReachTiles", 3) > 1 ? num(rule, "ReachTiles", 3) : 1) * 8.0, px, py, ox, oy;
+    if (reach < world_tile_w()) reach = world_tile_w();
+    if (reach < world_tile_h()) reach = world_tile_h();
+    world_actor_pixel(actor, &px, &py);
+    world_actor_pixel(o, &ox, &oy);
+    double dx = fabs(world_wrap_dx(ox - px)), dy = fabs(world_wrap_dy(oy - py));
+    return (dx > dy ? dx : dy) <= reach;
+}
+
 static void try_join(int actor, cJSON *rule)
 {
     int id = world_actor_character(actor), kind = world_character_source(id), x, y, f;
@@ -899,15 +925,24 @@ static void try_join(int actor, cJSON *rule)
             if (!more) return; /* no memory: no new one either */
             joinWaits = more; joinWaitCap = cap;
         }
-        joinWaits[joinWaitCount++] = (JoinWait){ actor, o, (num(rule, "CooldownSeconds", 10) > 1 ? num(rule, "CooldownSeconds", 10) : 1) * 1000.0 };
-        int most = num(rule, "MaxOnMap", 0);
-        if (most > 0)
-        {
-            int on = 0;
-            for (int k = 1; k < world_actor_count(); k++) on += same_kind_alive(k, num(result, "Id", -1), f);
-            if (on >= most) continue;
-        }
+        joinWaits[joinWaitCount++] = (JoinWait){ actor, o, (num(rule, "CooldownSeconds", 10) > 1 ? num(rule, "CooldownSeconds", 10) : 1) * 1000.0, rule, 0, 0 };
+        if (join_at_most(rule, result, f)) continue;
         if (rnd(100) >= num(rule, "ChancePercent", 25)) continue;
+        joinWaits[joinWaitCount - 1].underway = 1; /* they start joining */
+        joinWaits[joinWaitCount - 1].joinMs = JOIN_TAKES_MS;
+        return;
+    }
+}
+
+/* The join is done: the new one appears (or, fusing, both go and it stands there). */
+static void join_done(int actor, int o, cJSON *rule)
+{
+    int id = world_actor_character(actor), x, y, f;
+    cJSON *result = character_of_kind(num(rule, "ResultCharacterId", -1));
+    if (!result) return;
+    world_actor_cell(actor, &x, &y, &f);
+    if (join_at_most(rule, result, f)) return;
+    {
         sound_play(num(rule, "SoundResourceId", -1));
         int fuses = flag(rule, "Fuses");
         Item *carried[2] = { NULL, NULL };
@@ -946,7 +981,16 @@ static void update_joining(double ms)
         magic_appear(character_of_kind(world_character_source(id)), actor, x, y);
     }
     pendingSplitCount = 0;
-    for (int w = 0; w < joinWaitCount; w++) if ((joinWaits[w].ms -= ms) <= 0) joinWaits[w--] = joinWaits[--joinWaitCount];
+    for (int w = 0; w < joinWaitCount; w++)
+    {
+        JoinWait *j = &joinWaits[w];
+        if (j->underway)
+        {
+            if (!join_still_near(j->a, j->b, j->rule)) j->underway = 0; /* one was killed, or they parted: no new one */
+            else if ((j->joinMs -= ms) <= 0) { j->underway = 0; join_done(j->a, j->b, j->rule); j = &joinWaits[w]; }
+        }
+        if ((j->ms -= ms) <= 0 && !j->underway) joinWaits[w--] = joinWaits[--joinWaitCount];
+    }
     if ((joinCheckMs += ms) < 200) return;
     joinCheckMs = 0;
     for (int a = 1; a < world_actor_count(); a++)

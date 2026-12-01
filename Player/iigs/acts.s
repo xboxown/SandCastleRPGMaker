@@ -24,14 +24,21 @@ OpAct:
         iny
         lda [TalkPtr],y
         sta AcC
-        jsr WhoRec              ; WP = whom it is about
+        lda #12
+        sta AcLen
+        lda AcWhat              ; Sniff And Lead: 20 bytes (its sniffing looks after)
+        cmp #11
+        bcc .ln
+        lda #20
+        sta AcLen
+.ln:    jsr WhoRec              ; WP = whom it is about
         bcs .done
         lda AcWhat
         asl a
         tax
         jsr (AcJump,x)
 .done:  jsr DrawView
-        lda #12
+        lda AcLen
         jmp Next
 
 AcJump:   .dw AcWalk,AcFace,AcPickup,AcDrop,AcDoor,AcSit,AcStand,AcAttack,AcSleep,AcCall,AcOrder,AcSniffChr,AcSniffObj
@@ -461,6 +468,7 @@ AcSleep:
 
 AcWhat:   .dw 0
 AcA:      .dw 0
+AcLen:    .dw 12
 AcB:      .dw 0
 AcC:      .dw 0
 AcNear:   .dw 0
