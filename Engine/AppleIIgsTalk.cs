@@ -659,8 +659,18 @@ public sealed class AppleIIgsTalk
                     break;
                 case EventCommandType.SetVariable:
                 {
-                    int op = cmd.Get("Operation").Trim().ToLowerInvariant() switch { "add" => 1, "subtract" => 2, _ => 0 };
-                    if (!int.TryParse(cmd.Get("Value").Trim(), out int value)) { Unsupported.Add("Set Variable to a formula"); break; }
+                    string opName = cmd.Get("Operation").Trim().ToLowerInvariant();
+                    int op = opName switch { "add" => 1, "subtract" => 2, _ => 0 };
+                    // A number only, as Windows (BookEventPreviewExecutionContext: a formula there does nothing - Calculate takes formulas, texts too).
+                    if (!int.TryParse(cmd.Get("Value").Trim(), out int value)) { Unsupported.Add("Set Variable to a formula (use Calculate, as on Windows)"); break; }
+                    if (opName is "multiply" or "divide" or "modulo")
+                    {
+                        // Multiply / Divide / Modulo (were taken as Set before b753): var = var * / % value; by 0: left as it is (Windows).
+                        if (opName != "multiply" && value == 0) break;
+                        int v = _variable(cmd.Get("VariableName"));
+                        B(Calc); W(v); B(2); W(v); B(1); W(value); B(opName == "multiply" ? 5 : opName == "divide" ? 6 : 7); B(0);
+                        break;
+                    }
                     B(SetV); W(_variable(cmd.Get("VariableName"))); B(op); W(value);
                     break;
                 }
@@ -1506,8 +1516,17 @@ public sealed class AppleIIgsTalk
                 case EventCommandType.ChangeWeather:
                 {
                     if (!Enum.TryParse<WeatherKind>(cmd.Get("Kind"), out var wk)) { Unsupported.Add("Change Weather (no kind)"); break; }
-                    if (!int.TryParse(cmd.Get("Intensity"), out int wi)) { wi = 50; if (cmd.Get("Intensity").Trim().Length > 0) Unsupported.Add("Change Weather (an intensity that's a formula: a number only)"); }
-                    B(Weather); B((int)wk); B(Math.Clamp(wi, 1, 100)); B(cmd.Get("Clouds") switch { "True" => 1, "False" => 0, _ => 2 });
+                    int clouds = cmd.Get("Clouds") switch { "True" => 1, "False" => 0, _ => 2 };
+                    if (!int.TryParse(cmd.Get("Intensity").Trim(), out int wi) && cmd.Get("Intensity").Trim().Length > 0)
+                    {
+                        // A formula (list item 46): worked out into a hidden variable; strength 0 = "from it" (weather.s: 6 bytes, clamped 1-100).
+                        int wv = Hidden("weather");
+                        B(Calc); W(wv); Formula(cmd.Get("Intensity"), "Change Weather");
+                        B(Weather); B((int)wk); B(0); B(clouds); W(wv);
+                        break;
+                    }
+                    if (cmd.Get("Intensity").Trim().Length == 0) wi = 50;
+                    B(Weather); B((int)wk); B(Math.Clamp(wi, 1, 100)); B(clouds);
                     break;
                 }
                 case EventCommandType.DriveVehicle or EventCommandType.StopDriving or EventCommandType.SetVehicleSpeed or EventCommandType.TravelVehicle:

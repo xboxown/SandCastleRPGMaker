@@ -1099,9 +1099,30 @@ OpWeather:
         cmp #2
         bcs .k
         sta WClouds
-.k:     jsr WeatherBuild
+.k:     lda #4
+        sta WLen
+        lda WInt                ; 0: a formula's strength, in the variable after (list item 46): 1-100
+        bne .b
+        iny
+        lda [TalkPtr],y
+        asl a
+        tax
+        lda VarTab,x
+        bmi .lo
+        cmp #101
+        bcc .ok
+        lda #100
+        bra .ok
+.lo:    lda #1
+.ok:    cmp #0
+        bne .st
+        lda #1
+.st:    sta WInt
+        lda #6
+        sta WLen
+.b:     jsr WeatherBuild
         lda Mode                ; (the talk or event is over the view: it is drawn again when it ends)
-        lda #4
+        lda WLen
         jmp Next
 
 ; The title: none, the colours as they are.
@@ -1126,6 +1147,7 @@ WMap:     .dw $FFFF
 ; the weather now (as a map's record: 10 words)
 WKind:    .dw 0
 WInt:     .dw 50
+WLen:     .dw 4
 WClouds:  .dw 0
 WCover:   .dw 0
 WWindX:   .dw 0
