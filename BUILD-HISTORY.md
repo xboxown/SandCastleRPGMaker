@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b756** (2026-12-01) - Apple IIgs list item 50: page conditions as one formula (IFX) - text variable conditions, stat conditions (the Avatar's), Complex groups (And / Or / Xor, Invert, game conditions inside), and Event Trigger Completed / Distance / Joined Party with the same answers Windows gives (it never tracks them: not completed, 0 away).
 - **b755** (2026-12-01) - Apple IIgs list items 48-49 checked against Windows: Get Game Data - every field already on the IIgs; map event triggers By Equip / Unequip / Trade / After Read / Destroy / Combine / Combine Part / Hit Target / Use Item (an item) - Windows never sets these off for a map event either (they are things', characters' and paperdolls' own triggers), so the Apple IIgs Check now says so instead of "not on the Apple IIgs yet".
 - **b754** (2026-12-01) - Apple IIgs list item 47: a spell's (or a wand's, potion's) Custom effect runs its own commands on the IIgs (exported as a Common Event effect: spells2.s ECommon); Levitate and Translate stay out (your ruling). Mac player fetched for b752 (GitHub Actions 46719085534).
 - **b753** (2026-12-01) - Apple IIgs list items 45-46: texts in {formulas} in scene words, Case with texts (both already worked - checked in the simulator); Set Variable Multiply / Divide / Modulo (were taken as Set); Set Variable with a formula stays numbers-only as on Windows (Calculate takes formulas); Change Weather's strength a formula (worked out, clamped 1-100).

@@ -121,6 +121,8 @@ public sealed class AppleIIgsTalk
         public Func<int, string?>? OwnerOf;
         /// <summary>Exchange Currency (money.s): (from currency id, to currency id) -> the purses and the rate (8.8, the cut taken off); null: no such money.</summary>
         public Func<int, int, (int From, int To, int Rate)?>? Exchange;
+        /// <summary>A variable's name by its id (page conditions name them by id - list item 50).</summary>
+        public Func<int, string?>? VariableNameOf;
         /// <summary>A Money object's purse (money.s: 0 the main currency - the Avatar's gold, 1-7 the others); -1: not money.</summary>
         public Func<int, int>? PurseOfMoney;
         /// <summary>The Avatar's faction (Change Faction Relationship towards it; -1 none).</summary>
@@ -162,7 +164,8 @@ public sealed class AppleIIgsTalk
 
     /// <summary>One event page as the Apple IIgs runs it: its trigger (1-8), an item it waits for (a name's number, -1 none;
     /// ItemKind 0 carried, 1 not carried, 2 the one dropped / picked up), its variable conditions (variable, test, value, Or with the one before).</summary>
-    public sealed record EventPage(int Trigger, int Item, int ItemKind, List<(int Variable, int Test, int Value, bool Or)> Conditions, List<EventCommand> Commands);
+    public sealed record EventPage(int Trigger, int Item, int ItemKind, List<(int Variable, int Test, int Value, bool Or)> Conditions, List<EventCommand> Commands,
+        BookEventConditions? More = null);
 
     /// <summary>A map event's code: its pages in order (the first one whose trigger and conditions hold runs); mask: a bit for each trigger it has.</summary>
     public static AppleIIgsTalk CompileEvent(List<EventPage> pages, Func<string, int> variable, out byte[] code, out int mask, Func<int, int>? sound = null,
@@ -197,6 +200,8 @@ public sealed class AppleIIgsTalk
             }
             foreach (int h in trueHoles) talk.Fill(h, talk.Here);
             next.AddRange(falseHoles);
+            // The other page conditions (list item 50): one formula, IFX - false: the next page.
+            if (page.More is { } more) { talk.B(IfX); talk.PageTest(more, page.Trigger, page.ItemKind); talk.B(0); next.Add(talk.Hole()); }
             talk.B(Hit);
             talk.Run(page.Commands);
             foreach (int h in next) talk.Fill(h, talk.Here);
@@ -502,11 +507,11 @@ public sealed class AppleIIgsTalk
     }
 
     /// <summary>An Advance IF game condition as a formula: variables, having or not having an item, the Avatar's stats, the time.</summary>
-    private void GameCondition(GameCondition? c, string what)
+    private void GameCondition(GameCondition? c, string what, bool end = true)
     {
         int Cmp(ConditionComparisonOperator op) => op switch { ConditionComparisonOperator.NotEqual => 10, ConditionComparisonOperator.LessThan => 11, ConditionComparisonOperator.GreaterThan => 12,
             ConditionComparisonOperator.LessOrEqual => 13, ConditionComparisonOperator.GreaterOrEqual => 14, _ => 9 };
-        if (c is null) { B(1); W(0); B(0); return; }
+        if (c is null) { B(1); W(0); if (end) B(0); return; }
         switch (c.Kind)
         {
             case GameConditionKind.Variable:
@@ -528,7 +533,115 @@ public sealed class AppleIIgsTalk
                 break;
         }
         if (c.Not) B(17);
-        B(0);
+        if (end) B(0);
+    }
+
+    // ---- A page's other conditions as one formula (list item 50), as Windows' BookEventConditionEvaluator reads them in
+    // play (U6GameWindow BuildConditionContext): stats are the Avatar's; Event Trigger Completed, Distance and Joined Party
+    // are never tracked there (their defaults: not completed, 0 away) - so the same answers here; texts compared as texts.
+
+    private void Truth(bool b) { B(1); W(b ? 1 : 0); }
+
+    private static int CmpOp(ConditionComparisonOperator op) => op switch
+    {
+        ConditionComparisonOperator.NotEqual => 10, ConditionComparisonOperator.LessThan => 11, ConditionComparisonOperator.GreaterThan => 12,
+        ConditionComparisonOperator.LessOrEqual => 13, ConditionComparisonOperator.GreaterOrEqual => 14, _ => 9
+    };
+
+    private void TextLiteral(string text)
+    {
+        var bytes = Encoding.ASCII.GetBytes(new string(text.Select(ch => ch is >= ' ' and <= '~' ? ch : '?').Take(47).ToArray()));
+        B(29); B(bytes.Length); _code.AddRange(bytes);
+    }
+
+    private void VariableTest(VariableConditionEntry e)
+    {
+        string? name = Extra?.VariableNameOf?.Invoke(e.VariableId);
+        if (name is null) B(1); else B(2);
+        W(name is null ? 0 : _variable(name));
+        switch (e.Mode)
+        {
+            case VariableConditionMode.Boolean:
+                B(1); W(0); B(10); // true when not 0
+                Truth(bool.TryParse(e.Value, out bool b) && b);
+                B(e.Comparison == ConditionComparisonOperator.NotEqual ? 10 : 9);
+                break;
+            case VariableConditionMode.String:
+                TextLiteral(e.Value);
+                B(CmpOp(e.Comparison));
+                break;
+            default:
+                B(1); W(int.TryParse(e.Value.Trim(), out int n) ? n : (int)Math.Round(double.TryParse(e.Value.Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double d) ? d : 0));
+                B(CmpOp(e.Comparison));
+                break;
+        }
+    }
+
+    private void StatTest(StatConditionEntry e)
+    {
+        if (!e.IsActive) { Truth(true); return; }
+        if (Extra?.Stat?.Invoke(e.StatId.ToString()) is int word and >= 0) { B(24); B(word); } else { B(1); W(0); } // (a stat the Avatar hasn't: 0, as Windows)
+        B(1); W(e.Value);
+        B(CmpOp(e.Comparison));
+    }
+
+    /// <summary>The page's own trigger (the IIgs number) is the one that just happened: a Complex trigger-type sub-condition.</summary>
+    private static bool TriggerIs(ComplexSubConditionType t, int trigger, int itemKind) => t switch
+    {
+        ComplexSubConditionType.Always => true,
+        ComplexSubConditionType.ByUseItem => trigger is 4 or 12 or 13,
+        ComplexSubConditionType.ByPickupItem => trigger == 8,
+        ComplexSubConditionType.ByDropItem => trigger == 7,
+        ComplexSubConditionType.ByTradeItem => trigger == 15,
+        ComplexSubConditionType.ByHavingAnItem => trigger == 6 && itemKind == 0,
+        ComplexSubConditionType.ByNotHavingAnItem => trigger == 6 && itemKind == 1,
+        _ => false // After Read (a book's), Destroy: not on the IIgs pages
+    };
+
+    private void SubTest(ComplexSubCondition sub, int trigger, int itemKind)
+    {
+        switch (sub.Type)
+        {
+            case ComplexSubConditionType.InACondition: VariableTest(sub.InACondition); break;
+            case ComplexSubConditionType.EventTriggerCompleted: Truth(!sub.EventCompletedExpectedState); break;
+            case ComplexSubConditionType.StatCondition: StatTest(sub.StatCondition); break;
+            case ComplexSubConditionType.CombineItemCondition: Truth(sub.CombineItemSlot1.IsSelf && sub.CombineItemSlot2.IsSelf); break;
+            case ComplexSubConditionType.DropToSelfCondition: Truth(false); break;
+            case ComplexSubConditionType.JoinedPartyCondition: Truth(true); break;
+            case ComplexSubConditionType.GameCondition: GameCondition(sub.Game, "a Complex Condition", end: false); break;
+            default: Truth(TriggerIs(sub.Type, trigger, itemKind)); break;
+        }
+        if (sub.Invert) B(17);
+    }
+
+    private void PageTest(BookEventConditions c, int trigger, int itemKind)
+    {
+        int terms = 0;
+        void Term(Action push) { push(); if (terms++ > 0) B(15); }
+        if (c.ConditionInACondition && c.VariableConditions.Any(e => e.Mode == VariableConditionMode.String))
+            Term(() =>
+            {
+                for (int i = 0; i < c.VariableConditions.Count; i++)
+                {
+                    VariableTest(c.VariableConditions[i]);
+                    if (i > 0) B(c.VariableConditions[i - 1].NextOperator == ConditionLogicOperator.Or ? 16 : 15);
+                }
+            });
+        if (c.ConditionEventTriggerCompleted) Term(() => Truth(!c.EventCompletedExpectedState));
+        if (c.ConditionStatCondition) foreach (var e in c.StatConditions.Where(e => e.IsActive)) Term(() => StatTest(e));
+        if (c.ConditionJoinedParty) Term(() => Truth(true));
+        if (c.ConditionDistance) Term(() => Truth(c.DistanceValue >= 0));
+        if (c.ConditionComplex)
+            foreach (var g in c.ComplexConditions.Where(g => g.SubConditions.Count > 0))
+                Term(() =>
+                {
+                    for (int i = 0; i < g.SubConditions.Count; i++)
+                    {
+                        SubTest(g.SubConditions[i], trigger, itemKind);
+                        if (i > 0) B(g.SubConditions[i - 1].NextOperator switch { ComplexLogicOperator.Or => 16, ComplexLogicOperator.Xor => 10, _ => 15 });
+                    }
+                });
+        if (terms == 0) Truth(true);
     }
 
     /// <summary>

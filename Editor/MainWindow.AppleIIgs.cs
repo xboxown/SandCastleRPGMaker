@@ -1350,6 +1350,7 @@ public partial class MainWindow
                 return lookOf[lw.Id] = (firstLook, poses);
             },
             OwnerOf = id => _objectDatabase.Objects.FirstOrDefault(o => o.Id == id) is { BelongToId: >= 0 } owned ? owned.BelongToId.ToString() : null,
+            VariableNameOf = id => _variableDatabase.Variables.FirstOrDefault(v => v.Id == id)?.Name,
             PurseOfMoney = id => _objectDatabase.Objects.FirstOrDefault(o => o.Id == id) is { Type: ObjectType.Money } mo && purseOf.TryGetValue(mo.Money.CurrencyId, out int mp) ? mp : -1,
             Exchange = (fromId, toId) =>
             {
@@ -1683,12 +1684,15 @@ public partial class MainWindow
                 };
                 if (t.Trigger == 0) { leftOut.Add(c.TriggerConditionBased == BookTriggerConditionBased.ByUseItem ? "By Use Item (an item used on it)" : c.TriggerConditionBased.ToString()); continue; }
                 var conds = new List<(int Variable, int Test, int Value, bool Or)>();
-                if (c.ConditionInACondition)
+                // Text variable conditions, stats, Event Trigger Completed, Distance, Joined Party, Complex: one formula (AppleIIgsTalk PageTest - list item 50).
+                bool textVars = c.ConditionInACondition && c.VariableConditions.Any(e => e.Mode == VariableConditionMode.String);
+                bool more = textVars || c.ConditionStatCondition || c.ConditionEventTriggerCompleted || c.ConditionComplex || c.ConditionDistance || c.ConditionJoinedParty;
+                if (c.ConditionInACondition && !textVars)
                     for (int i = 0; i < c.VariableConditions.Count; i++)
                     {
                         var e = c.VariableConditions[i];
                         var v = _variableDatabase.Variables.FirstOrDefault(x => x.Id == e.VariableId);
-                        if (v is null || e.Mode == VariableConditionMode.String) { leftOut.Add("a text variable condition"); continue; }
+                        if (v is null) continue;
                         int test = e.Comparison switch
                         {
                             ConditionComparisonOperator.NotEqual => 1, ConditionComparisonOperator.GreaterThan => 2, ConditionComparisonOperator.LessThan => 3,
@@ -1697,9 +1701,8 @@ public partial class MainWindow
                         int value = e.Mode == VariableConditionMode.Boolean ? (bool.TryParse(e.Value, out bool b) && b ? 1 : 0) : int.TryParse(e.Value, out int n) ? n : 0;
                         conds.Add((VariableOf(v.Name), test, value, i > 0 && c.VariableConditions[i - 1].NextOperator == ConditionLogicOperator.Or));
                     }
-                if (c.ConditionStatCondition || c.ConditionEventTriggerCompleted || c.ConditionComplex || c.ConditionDistance || c.ConditionJoinedParty)
-                    leftOut.Add("conditions other than variables and switches");
-                pages.Add(new AppleIIgsTalk.EventPage(t.Trigger, t.Kind == 2 && t.Trigger is 1 or 2 or 3 or 4 or 5 or 9 or 10 or 11 or 12 or 14 or 15 or 16 ? -1 : item, t.Kind, conds, page.Commands));
+                pages.Add(new AppleIIgsTalk.EventPage(t.Trigger, t.Kind == 2 && t.Trigger is 1 or 2 or 3 or 4 or 5 or 9 or 10 or 11 or 12 or 14 or 15 or 16 ? -1 : item, t.Kind, conds, page.Commands,
+                    more ? c : null));
             }
             return pages;
         }
