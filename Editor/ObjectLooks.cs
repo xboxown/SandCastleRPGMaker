@@ -47,6 +47,8 @@ internal static class ObjectLooks
             case ObjectType.Chair:
             case ObjectType.Bed:
                 return obj.Furniture.Resolve(state.Facing) is { } facing ? Find(sprites, facing.Sprite) ?? own : own;
+            case ObjectType.Vehicle: // (Ultima 6) standing empty: its look for the way it faces
+                return Find(sprites, obj.Ride.Idle[RideSettings.Index(state.Facing)]) ?? own;
             case ObjectType.Window:
                 if (state.Spent) return Find(sprites, obj.Window.BrokenSprite) ?? own;
                 if (state.Open && obj.Window.HasShutters) return Find(sprites, obj.Window.OpenSprite) ?? own;

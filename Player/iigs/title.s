@@ -308,6 +308,7 @@ NewGame:
         jsr Restart
 .first: lda #1
         sta Played
+        jsr RideResume          ; (no one rides at the start - ride.s)
         jsr GameScreen
         jmp ArriveEvents
 

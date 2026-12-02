@@ -432,6 +432,12 @@ PickCell:
         bcc .nuse
         rts
 .nuse:  lda Kind
+        cmp #1                  ; yourself, riding: off (ride.s)
+        bne .nav
+        jsr RideLeave
+        bcc .nav
+        rts
+.nav:   lda Kind
         cmp #2                  ; someone: its own Use event (ownev.s)
         bne .nchr
         jmp UseChar

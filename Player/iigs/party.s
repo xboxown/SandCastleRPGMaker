@@ -92,9 +92,12 @@ OccParty:
 
 ; The Avatar stepped from OldX, OldY: each member to the cell the one before it left.
 FollowParty:
+        lda RideObj             ; riding: the party is aboard (ride.s)
+        cmp #$FFFF
+        bne .o2
         lda SoloCtl             ; a member moved (solo.s): no one follows
         beq .f
-        rts
+.o2:    rts
 .f:     lda OldX
         sta FX
         lda OldY
@@ -217,7 +220,11 @@ PlaceParty:
 
 ; Draws the members in the view.
 DrawParty:
-        jsr ViewCorner
+        lda RideObj             ; riding: the party aboard, out of sight (ride.s)
+        cmp #$FFFF
+        beq .dp
+        rts
+.dp:    jsr ViewCorner
         stz PK
 .l:     lda PK
         cmp PartyN

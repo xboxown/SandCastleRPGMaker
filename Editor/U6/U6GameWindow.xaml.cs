@@ -511,6 +511,7 @@ public partial class U6GameWindow : Window
     private SpriteEntry? ResolveFacingSprite(PoseDefinition? pose, out double volume)
     {
         volume = 0;
+        if (_ride is not null) { volume = 1; return RideSprite(pose == _walkingPose); } // riding: the vehicle's looks (U6GameWindow.Ride.cs)
         if (_player is null || pose is null) return null;
         if (!_player.PoseSprites.TryGetValue(pose.Id, out var assignment)) return null;
         volume = assignment.Muted ? 0 : assignment.Volume / 100.0;
@@ -1958,7 +1959,10 @@ public partial class U6GameWindow : Window
         int newLift = _playerZ;
         string blockReason = "";
         bool tileOffMap = prospectiveTileX < 0 || prospectiveTileY < 0 || prospectiveTileX >= _map.Width || prospectiveTileY >= _map.Height;
-        if (tileOffMap || PlayerFootprintAt(newPixelX, newPixelY) != PlayerFootprint() && !(PlayerLevitating
+        // Riding (U6GameWindow.Ride.cs): an Ocean vehicle over water only, a Flight one anywhere; a Land one walks.
+        bool? rideOk = !tileOffMap && PlayerFootprintAt(newPixelX, newPixelY) != PlayerFootprint() ? RideAllows(prospectiveTileX, prospectiveTileY) : null;
+        if (rideOk == false) return;
+        if (tileOffMap || rideOk != true && PlayerFootprintAt(newPixelX, newPixelY) != PlayerFootprint() && !(PlayerLevitating
             ? TryFlyStep(PlayerFootprintAt(newPixelX, newPixelY), _playerZ, _playerSize.Z, null, null, out newLift, out blockReason) // floating: room at this height, nothing under needed
             : TryStepActor(PlayerFootprintAt(newPixelX, newPixelY), _playerZ, _playerSize.Z, out newLift, out blockReason)))
         {
@@ -1990,6 +1994,7 @@ public partial class U6GameWindow : Window
             var leavingEvent = _eventUnderPlayer;
             _playerX = prospectiveTileX;
             _playerY = prospectiveTileY;
+            if (_ride is { } riding) { riding.Instance.X = _playerX; riding.Instance.Y = _playerY; WorldChanged(); } // the vehicle goes with you (hidden)
             StatusText.Text = $"({_playerX}, {_playerY})  lift {_playerZ} ({_playerZ * 4}px)  - your size {_playerSize.X * 8}x{_playerSize.Y * 8}px, {_playerSize.Z * 4}px tall";
 
             if (leavingEvent is not null && (leavingEvent.X != _playerX || leavingEvent.Y != _playerY))

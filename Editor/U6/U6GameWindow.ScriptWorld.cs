@@ -236,6 +236,7 @@ public partial class U6GameWindow
     private void UpdateFollowers(double elapsedMs)
     {
         if (_followers.Count == 0 && _scheduleUntil.Count == 0) return;
+        if (_ride is not null) return; // riding: the party is aboard, out of sight (U6GameWindow.Ride.cs)
         _followClockMs += elapsedMs;
         _followThinkMs -= elapsedMs;
         if (_followThinkMs > 0) return;

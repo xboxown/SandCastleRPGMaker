@@ -48,8 +48,11 @@ TravelUse:
         bne .wn
         jmp KegUse
 .wn:    cmp #SP_WINDOW          ; a window: its shutters (window.s)
-        bne .no
+        bne .rd
         jmp WinUse
+.rd:    cmp #SP_RIDE            ; a vehicle: boarded (ride.s)
+        bne .no
+        jmp RideUse
 .kr:
         lda ItemPtr             ; as a key: "On what?" (keys.s)
         sta GridRec

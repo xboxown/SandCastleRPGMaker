@@ -39,6 +39,7 @@ public partial class ObjectEditorWindow
             case ObjectType.CraftingStation: BuildCrafting(obj); return true;
             case ObjectType.MusicalInstrument: BuildInstrument(obj); return true;
             case ObjectType.Kite: BuildKite(obj); return true;
+            case ObjectType.Vehicle: BuildRide(obj); return true;
             case ObjectType.Explosive: BuildExplosive(obj); return true;
             case ObjectType.Bedroll: BuildBedroll(obj); return true;
             case ObjectType.Projectile: BuildProjectile(obj); return true;
@@ -107,6 +108,43 @@ public partial class ObjectEditorWindow
         }
         body.Children.Add(SpritePicker("Broken sprite (optional - its look once the glass is broken)", () => (w.BrokenSprite.SpriteGroup, w.BrokenSprite.SpriteName), (g, n) => { w.BrokenSprite.SpriteGroup = g; w.BrokenSprite.SpriteName = n; }));
         body.Children.Add(Note("Give it hit points (Durability, below) to make its glass breakable; its Destroyed sound is the glass shattering. Broken, it shows the Broken sprite and stays (still solid); without one it's gone."));
+    }
+
+    // ================= Vehicles (Ultima 6 mode, list item 64) =================
+
+    private void BuildRide(WorldObject obj)
+    {
+        var r = obj.Ride;
+        var body = Group("Vehicle (Ultima 6)");
+        body.Children.Add(Note("A ship, a skiff, a raft, a balloon, a horse. Use it beside it to board it (your party rides with you, out of sight); Use on yourself to get off - beside it (an Ocean one: onto land next to it). It stays where you left it."));
+        var kinds = new[] { MovementKind.Land, MovementKind.Sea, MovementKind.Air };
+        var kind = new ComboBox { Width = 200, ItemsSource = new[] { "Land (where one can walk)", "Ocean (over water only)", "Flight (anywhere)" }, SelectedIndex = Math.Max(0, Array.IndexOf(kinds, r.Kind)) };
+        kind.SelectionChanged += (_, _) => r.Kind = kinds[Math.Max(0, kind.SelectedIndex)];
+        body.Children.Add(Labeled("Goes", kind));
+        string[] facings = { "south", "north", "east", "west" };
+        void Looks(string title, SpriteLink[] links, string note)
+        {
+            body.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 2) });
+            body.Children.Add(Note(note));
+            var row = new WrapPanel();
+            for (int k = 0; k < 4; k++)
+            {
+                var link = links[k];
+                row.Children.Add(SpritePicker("Facing " + facings[k], () => (link.SpriteGroup, link.SpriteName), (g, n) => { link.SpriteGroup = g; link.SpriteName = n; }));
+            }
+            body.Children.Add(row);
+        }
+        Looks("Standing empty", r.Idle, "Its look on the map with no one aboard, for the way it faces (an unset one: the object's own sprite).");
+        Looks("Boarded", r.Mounted, "Your look while you ride it and stand still - it takes the party's place on the map.");
+        Looks("Moving (optional)", r.Moving, "Its animation while it goes (an animated sprite); unset: the boarded look.");
+        var deed = new WrapPanel { Margin = new Thickness(0, 8, 0, 0) };
+        deed.Children.Add(ObjectPicker("Needs this deed to board (optional)", o => o.Id != obj.Id, () => r.DeedObjectId, v => r.DeedObjectId = v, "(no deed needed)"));
+        deed.Children.Add(TextField("Without it", 260, () => r.NeedDeedText, v => r.NeedDeedText = v));
+        body.Children.Add(deed);
+        var sounds = new WrapPanel();
+        sounds.Children.Add(SoundPicker("Boarding sound", () => r.BoardSoundResourceId, v => r.BoardSoundResourceId = v));
+        sounds.Children.Add(SoundPicker("Getting off sound", () => r.LeaveSoundResourceId, v => r.LeaveSoundResourceId = v));
+        body.Children.Add(sounds);
     }
 
     // ================= Plants =================

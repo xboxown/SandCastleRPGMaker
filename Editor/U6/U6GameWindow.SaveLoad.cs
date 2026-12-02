@@ -684,6 +684,7 @@ public partial class U6GameWindow
         if (_idlePose is not null) ApplyPoseSprite(_idlePose);
         SnapPlayerPosition();
         UpdateCamera();
+        ResumeRide(); // saved while riding: riding again (U6GameWindow.Ride.cs)
 
         _execContext.LoadState(data);
         foreach (int book in data.ReadBooks) _hasBeenReadBooks.Add(book);

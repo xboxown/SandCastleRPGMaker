@@ -79,6 +79,7 @@ public partial class U6GameWindow
             case ObjectType.Stairs: UseStairs(instance, obj); return true;
             case ObjectType.CraftingStation: UseStation(instance, obj, toolKind: null); return true;
             case ObjectType.Explosive: if (!FireObjectEvent(instance, obj, BookTriggerConditionBased.ByUseItem)) LightFuse(instance, obj, byPlayer: true, forced: false); return true;
+            case ObjectType.Vehicle: BoardVehicle(instance, obj); return true; // (U6GameWindow.Ride.cs)
         }
         return UseThing(new Used(obj, new MapObjectOrigin(instance)));
     }

@@ -101,6 +101,17 @@ public partial class MainWindow
         ModeMenu.Items.Insert(ModeMenu.Items.IndexOf(ZoneModeMenuItem) + 1, _houseModeItem);
         ModeMenu.Items.Insert(ModeMenu.Items.IndexOf(_houseModeItem) + 1, _vehicleModeItem);
         RefreshHouseList();
+        ApplyVehicleTabStyle();
+    }
+
+    private TabItem? _vehiclesTab;
+
+    /// <summary>Ultima 6 mode (list item 64, the user): no Vehicles tab or mode - a vehicle is an object (Object Editor > Vehicle). Ultima 7 / 8 keep them.</summary>
+    private void ApplyVehicleTabStyle()
+    {
+        var show = IsUltima6 ? Visibility.Collapsed : Visibility.Visible;
+        if (_vehiclesTab is not null) _vehiclesTab.Visibility = show;
+        if (_vehicleModeItem is not null) _vehicleModeItem.Visibility = show;
     }
 
     /// <summary>One tab: its list, its buttons, its banner while one of its own is being edited.</summary>
@@ -162,7 +173,9 @@ public partial class MainWindow
             panel.Children.Add(top);
         }
         panel.Children.Add(list);
-        PaletteTabs.Items.Add(new TabItem { Header = vehicles ? "Vehicles" : "Houses", Content = panel });
+        var templateTab = new TabItem { Header = vehicles ? "Vehicles" : "Houses", Content = panel };
+        if (vehicles) _vehiclesTab = templateTab;
+        PaletteTabs.Items.Add(templateTab);
         return list;
     }
 

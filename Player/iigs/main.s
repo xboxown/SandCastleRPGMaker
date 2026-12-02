@@ -2237,6 +2237,8 @@ DrawAvatar:
         ldy PY
         jsr CellOnScreen
         bcc .nv
+        jsr RideLook            ; riding: the vehicle's look (ride.s)
+        bcs .spr
         lda LkAv                ; a changed look (ext.s): that one
         bne .lk
         jsr AvWalk              ; stepping: his Walking look (walk.s)
@@ -2368,8 +2370,13 @@ TryMove:
         jsr MapTile
         cmp #$FFFF
         beq .stay
-        tay                     ; its flags: bit 0 walkable
-        lda [FlagsPtr],y
+        tay
+        jsr RideMay             ; riding: an Ocean vehicle on water only, a Flight one anywhere (ride.s)
+        cmp #1
+        beq .free
+        cmp #2
+        beq .stay
+        lda [FlagsPtr],y        ; its flags: bit 0 walkable
         and #$0001
         beq .stay
         ldx NX                  ; a solid object or a character there stops it too (not a member: they follow)
@@ -2443,6 +2450,7 @@ TryMove:
         .include "hist.s"       ; game conditions: the history, op 36 (b760)
         .include "walk.s"       ; walking looks (b761)
         .include "window.s"     ; windows, shutters, breakable glass (b762)
+        .include "ride.s"       ; Ultima 6 vehicles (b766)
         .include "break.s"
         .include "fx.s"
         .include "bed.s"

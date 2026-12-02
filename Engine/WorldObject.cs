@@ -144,6 +144,8 @@ public class WorldObject
     public SpriteLink MovingLook { get; set; } = new();
     public TrapSettings Trap { get; set; } = new();
     public WindowSettings Window { get; set; } = new();
+    /// <summary>Ultima 6 mode's Vehicle type (list item 64).</summary>
+    public RideSettings Ride { get; set; } = new();
     public PlantSettings Plant { get; set; } = new();
     public KeychainSettings Keychain { get; set; } = new();
     public SextantSettings Sextant { get; set; } = new();

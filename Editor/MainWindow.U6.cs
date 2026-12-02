@@ -42,6 +42,7 @@ public partial class MainWindow
         // is its own sprite, as Ultima 5 / 6 - no Wall Designer. Ultima 7 and 8 keep it.
         var wallDesigner = IsUltima6 ? Visibility.Collapsed : Visibility.Visible;
         if (_toolButtons.TryGetValue("Wall Designer", out var wdButton)) wdButton.Visibility = wallDesigner;
+        ApplyVehicleTabStyle(); // (Ultima 6: vehicles are objects - list item 64)
         foreach (var wdItem in ToolsMenu.Items.OfType<System.Windows.Controls.MenuItem>().Where(m => m.Header as string == "Wall Designer...")) wdItem.Visibility = wallDesigner;
         // Ultima 6: no upper floors - one floor; going up or down is another map (Maps tab, Change Map).
         FloorCombo.Visibility = IsUltima6 ? Visibility.Collapsed : Visibility.Visible;

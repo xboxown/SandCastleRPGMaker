@@ -355,6 +355,14 @@ public partial class U6GameWindow
                 HudAct(name, () => PickUp(Actor, thing), W("Gets", name, Actor.Name));
                 break;
             case HudVerb.Use:
+                if (_ride is not null && cx == _playerX && cy == _playerY) // riding: Use on yourself gets off (U6GameWindow.Ride.cs)
+                {
+                    U6Say(_hudPrompt + name);
+                    EndHudVerb();
+                    SetHudFocus(HudFocus.Map);
+                    LeaveVehicle();
+                    break;
+                }
                 if (thing is null or CharacterDefinition) { FinishHudVerb(name, W("NotPossible")); break; }
                 if (thing is PlacedCharacter bodyPlaced && _mapCharacters.FirstOrDefault(m => m.Placement == bodyPlaced) is { } body && IsDead(body.Character))
                 {

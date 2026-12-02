@@ -775,7 +775,7 @@ public partial class MainWindow
         {
             if (def.Type is not (ObjectType.Plant or ObjectType.Tool or ObjectType.CraftingStation or ObjectType.MusicalInstrument or ObjectType.UseableObject or ObjectType.Potion
                 or ObjectType.Sextant or ObjectType.Clock or ObjectType.Map or ObjectType.Keychain or ObjectType.LiquidContainer or ObjectType.Bed or ObjectType.Bedroll or ObjectType.Explosive
-                or ObjectType.Window or ObjectType.BreakableGlass)) return null;
+                or ObjectType.Window or ObjectType.BreakableGlass or ObjectType.Vehicle)) return null;
             if (!specialOf.TryGetValue(def.Id, out int i)) { if (specialDefs.Count >= 256) return null; specialOf[def.Id] = i = specialDefs.Count; specialDefs.Add(def); }
             if (def.Type == ObjectType.UseableObject) ItemSpell(def, def.Useable.Effects, def.Useable.AsksForTarget);
             if (def.Type == ObjectType.Potion) ItemSpell(def, def.Potion.Effects, true);
@@ -2259,6 +2259,18 @@ public partial class MainWindow
                         int openLook = LinkSprite(wi.OpenSprite);
                         b.Add(14); b.Add((byte)((wi.HasShutters ? 1 : 0) | (wi.ClosedBlocksSight ? 4 : 0)));
                         W(b, shut); W(b, openLook == 0xFFFF ? shut : openLook); W(b, LinkSprite(wi.BrokenSprite)); W(b, Snd(wi.OpenSoundResourceId)); W(b, Snd(wi.CloseSoundResourceId));
+                        break;
+                    }
+                    // A vehicle (ride.s, Ultima 6 mode - list item 64): kind (0 land, 1 ocean, 2 flight), its 12 looks (empty, boarded,
+                    // moving: south, north, east, west), the deed's name, the words without it, board / leave sounds.
+                    case ObjectType.Vehicle:
+                    {
+                        var rd = d.Ride;
+                        b.Add(16); b.Add((byte)(rd.Kind switch { MovementKind.Sea => 1, MovementKind.Air => 2, _ => 0 }));
+                        foreach (var set in new[] { rd.Idle, rd.Mounted, rd.Moving }) for (int k = 0; k < 4; k++) W(b, LinkSprite(set[k]));
+                        W(b, rd.DeedObjectId >= 0 && talkEnv.Item("Object", rd.DeedObjectId.ToString()) is { } deedItem ? deedItem.Name : 0xFFFF);
+                        W(b, pack.NameOf(rd.NeedDeedText.Trim().Length > 0 ? rd.NeedDeedText.Trim() : "Thou dost not have the deed."));
+                        W(b, Snd(rd.BoardSoundResourceId)); W(b, Snd(rd.LeaveSoundResourceId));
                         break;
                     }
                     // Breakable glass (window.s): what its shards are (Glass > Shards), $FFFF none. (No heights on the IIgs: it breaks when struck.)

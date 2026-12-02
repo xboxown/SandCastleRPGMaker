@@ -556,3 +556,26 @@ public class LiquidContainerSettings
     /// <summary>Gone once poured into another container (a bottle thrown away); otherwise it stays, empty.</summary>
     public bool UsedUpWhenPouredOut { get; set; }
 }
+
+/// <summary>Ultima 6 mode's vehicle (Object Editor > Vehicle, list item 64 - the user): one object you board with Use and get off
+/// with Use on yourself. It goes on land, over water only, or through the air; four looks (south, north, east, west) for
+/// each state - standing empty, boarded, moving (optional: the boarded look then). A deed may be needed to board it.</summary>
+public class RideSettings
+{
+    /// <summary>Land: where one can walk. Ocean: water only (you get off onto land beside it). Flight: anywhere on the map.</summary>
+    public MovementKind Kind { get; set; } = MovementKind.Land;
+    /// <summary>Standing empty: south, north, east, west (unset ones: the object's own sprite).</summary>
+    public SpriteLink[] Idle { get; set; } = { new(), new(), new(), new() };
+    /// <summary>Boarded, standing still.</summary>
+    public SpriteLink[] Mounted { get; set; } = { new(), new(), new(), new() };
+    /// <summary>Boarded and moving - its animation (optional: the boarded look).</summary>
+    public SpriteLink[] Moving { get; set; } = { new(), new(), new(), new() };
+    /// <summary>An object someone in the party must carry to board it (a ship's deed); -1 none.</summary>
+    public int DeedObjectId { get; set; } = -1;
+    public string NeedDeedText { get; set; } = "Thou dost not have the deed.";
+    public int BoardSoundResourceId { get; set; } = -1;
+    public int LeaveSoundResourceId { get; set; } = -1;
+
+    /// <summary>A look's index for a facing: 0 south, 1 north, 2 east, 3 west.</summary>
+    public static int Index(SpriteDirection d) => d switch { SpriteDirection.North or SpriteDirection.NorthEast or SpriteDirection.NorthWest => 1, SpriteDirection.East => 2, SpriteDirection.West => 3, _ => 0 };
+}

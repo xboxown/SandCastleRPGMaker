@@ -326,6 +326,7 @@ LoadGame:
 .done:  jsr FreeSave
         lda #1
         sta LoadedOk
+        jsr RideResume          ; saved while riding: riding again (ride.s)
         stz AvDead
         stz Mode
         lda #$FFFF              ; that map, as if arriving: its cells, the cell map again
