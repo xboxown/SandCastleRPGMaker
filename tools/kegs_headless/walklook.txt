@@ -1,0 +1,29 @@
+wait 1800
+move 30 40
+move 36 50
+dbl 36 50
+wait 900
+click 163 145
+wait 1500
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/wl0.bin 0C8374 6
+kdown 3d
+wait 40
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/wl1.bin 0C8374 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/wp1.bin 800 100
+wait 60
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/wl2.bin 0C8374 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/wp2.bin 800 100
+kup 3d
+wait 30
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/wl3.bin 0C8374 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/wp3.bin 800 100
+wait 60
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/wl4.bin 0C8374 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/wp4.bin 800 100
+kdown 3e
+wait 90
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/wl5.bin 0C8374 6
+kup 3e
+wait 30
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/wl6.bin 0C8374 6
+quit

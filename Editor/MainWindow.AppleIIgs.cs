@@ -305,9 +305,12 @@ public partial class MainWindow
     }
 
     /// <summary>A character's picture files for south, north, east and west: its Idle (or Walking, or first) pose, the first frame.</summary>
-    private List<string?> LookFiles(CharacterDefinition who)
+    private List<string?> LookFiles(CharacterDefinition who) => LookSprites(who).Select(s => s?.Frames.FirstOrDefault()?.FilePath).ToList();
+
+    /// <summary>A character's sprites for south, north, east and west: its Idle (or Walking, or first) pose.</summary>
+    private List<SpriteEntry?> LookSprites(CharacterDefinition who)
     {
-        var list = new List<string?>();
+        var list = new List<SpriteEntry?>();
         var pose = _poseDatabase.Poses.FirstOrDefault(p => p.Name == "Idle" && who.PoseSprites.ContainsKey(p.Id))
                    ?? _poseDatabase.Poses.FirstOrDefault(p => p.Name == "Walking" && who.PoseSprites.ContainsKey(p.Id));
         PoseAssignment? assignment = pose is not null ? who.PoseSprites[pose.Id] : who.PoseSprites.Values.FirstOrDefault();
@@ -316,22 +319,22 @@ public partial class MainWindow
             var link = assignment?.Resolve(facing);
             var sprite = link is null ? null : _spriteDatabase.Groups.FirstOrDefault(g => g.Name == link.SpriteGroup)?.Sprites.FirstOrDefault(s => s.Name == link.SpriteName)
                                              ?? _spriteDatabase.Groups.SelectMany(g => g.Sprites).FirstOrDefault(s => s.Name == link.SpriteName);
-            list.Add(sprite?.Frames.FirstOrDefault()?.FilePath);
+            list.Add(sprite);
         }
         return list;
     }
 
-    /// <summary>A character's Walking pose's picture files for south, north, east and west, the first frame (none: all null).</summary>
-    private List<string?> WalkFiles(CharacterDefinition who)
+    /// <summary>A character's Walking pose's sprites for south, north, east and west (none: all null).</summary>
+    private List<SpriteEntry?> WalkPoseSprites(CharacterDefinition who)
     {
-        var list = new List<string?>();
+        var list = new List<SpriteEntry?>();
         var pose = _poseDatabase.Poses.FirstOrDefault(p => p.Name == "Walking" && who.PoseSprites.ContainsKey(p.Id));
         foreach (var facing in new[] { SpriteDirection.South, SpriteDirection.North, SpriteDirection.East, SpriteDirection.West })
         {
             var link = pose is null ? null : who.PoseSprites[pose.Id].Resolve(facing);
             var sprite = link is null ? null : _spriteDatabase.Groups.FirstOrDefault(g => g.Name == link.SpriteGroup)?.Sprites.FirstOrDefault(s => s.Name == link.SpriteName)
                                              ?? _spriteDatabase.Groups.SelectMany(g => g.Sprites).FirstOrDefault(s => s.Name == link.SpriteName);
-            list.Add(sprite?.Frames.FirstOrDefault()?.FilePath);
+            list.Add(sprite);
         }
         return list;
     }
@@ -713,6 +716,19 @@ public partial class MainWindow
         // same frames each keep their own speed (the user: walking played at Idle's speed). Pixels only when the file isn't known.
         var spriteFileOf = new Dictionary<int, string>();
         (uint[] Px, int W, int H) FitKept(string file) { spriteFileOf[spritePixels.Count] = file; return FitSprite(file); }
+        // A character's look (b768): the sprite it is itself - its own frames, FPS and Loop, even when another sprite (Idle's)
+        // starts with the same picture file (the user: Walking at 15 fps played at Idle's 1 fps).
+        var spriteEntryOf = new Dictionary<int, SpriteEntry>();
+        void AddLooks(List<SpriteEntry?> sprites, string? fallback = null)
+        {
+            foreach (var se in sprites)
+            {
+                var use = se?.Frames.FirstOrDefault()?.FilePath is { } sf && File.Exists(sf) ? se : null;
+                string? file = use?.Frames[0].FilePath ?? (fallback is not null && File.Exists(fallback) ? fallback : null);
+                if (use is not null) spriteEntryOf[spritePixels.Count] = use;
+                spritePixels.Add(file is not null ? FitKept(file) : (new uint[16 * 16], 16, 16));
+            }
+        }
         int SpriteOf(string? file)
         {
             if (string.IsNullOrEmpty(file) || !File.Exists(file)) return -1;
@@ -1372,12 +1388,13 @@ public partial class MainWindow
                 var lw = whoId is "" or WhoChoice.Player or WhoChoice.Activator ? PlayerCharacter() : _characterDatabase.Characters.FirstOrDefault(c => c.Id.ToString() == whoId);
                 if (lw is null) return null;
                 if (lookOf.TryGetValue(lw.Id, out var known)) return known;
-                var files = LookFiles(lw);
+                var looks = LookSprites(lw);
                 string? sleepF = PoseFile(lw, "Sleeping"), sitF = PoseFile(lw, "Sit");
                 bool poses = sleepF is not null || sitF is not null;
-                if (poses) { files.Add(sleepF ?? files[0]); files.Add(sitF ?? files[0]); }
                 int firstLook = spritePixels.Count;
-                foreach (var f in files) spritePixels.Add(f is not null && File.Exists(f) ? FitSprite(f) : (new uint[16 * 16], 16, 16));
+                AddLooks(looks);
+                var first0 = looks[0]?.Frames.FirstOrDefault()?.FilePath;
+                if (poses) foreach (var f in new[] { sleepF ?? first0, sitF ?? first0 }) spritePixels.Add(f is not null && File.Exists(f) ? FitSprite(f) : (new uint[16 * 16], 16, 16));
                 return lookOf[lw.Id] = (firstLook, poses);
             },
             OwnerOf = id => _objectDatabase.Objects.FirstOrDefault(o => o.Id == id) is { BelongToId: >= 0 } owned ? owned.BelongToId.ToString() : null,
@@ -1585,13 +1602,14 @@ public partial class MainWindow
                 var who = _characterDatabase.Characters.FirstOrDefault(c => c.Id == placed.CharacterId);
                 if (who is null || who.IsTestPlayer) continue;
                 if (placed.X < 0 || placed.Y < 0 || placed.X >= world.Width || placed.Y >= world.Height) continue;
-                var files = LookFiles(who);
+                var looks = LookSprites(who);
                 // Ultima 6: its sleeping and sitting looks after its four facings (+4, +5; flags $4000) - asleep in bed, sitting on a chair.
                 string? sleepFile = PoseFile(who, "Sleeping"), sitFile = PoseFile(who, "Sit");
                 bool poseLooks = sleepFile is not null || sitFile is not null;
-                if (poseLooks) { files.Add(sleepFile ?? files[0]); files.Add(sitFile ?? files[0]); }
                 int first = spritePixels.Count;
-                foreach (var f in files) { if (f is not null && File.Exists(f)) spritePixels.Add(FitKept(f)); else spritePixels.Add((new uint[16 * 16], 16, 16)); }
+                AddLooks(looks);
+                var look0 = looks[0]?.Frames.FirstOrDefault()?.FilePath;
+                if (poseLooks) foreach (var f in new[] { sleepFile ?? look0, sitFile ?? look0 }) { if (f is not null && File.Exists(f)) spritePixels.Add(FitKept(f)); else spritePixels.Add((new uint[16 * 16], 16, 16)); }
                 HandPoints(who, first); // where its weapon is held, each facing (inhand.s)
                 int facing = placed.Facing switch { SpriteDirection.North => 1, SpriteDirection.East => 2, SpriteDirection.West => 3, _ => 0 };
                 if (!talkOf.TryGetValue(who.Id, out int talk))
@@ -1909,7 +1927,7 @@ public partial class MainWindow
                     if (!summonOf.TryGetValue(kind.Id, out int si))
                     {
                         int first = spritePixels.Count;
-                        foreach (var f in LookFiles(kind)) { if (f is not null && File.Exists(f)) spritePixels.Add(FitKept(f)); else spritePixels.Add((new uint[16 * 16], 16, 16)); }
+                        AddLooks(LookSprites(kind));
                         var st = StatsOf(kind, 0, 0);
                         st[AppleIIgsGamePack.Stat.Food] = 0xFFFF;
                         summonOf[kind.Id] = si = pack.Summons.Count;
@@ -2064,23 +2082,31 @@ public partial class MainWindow
                     Math.Clamp(rule.ChancePercent, 0, 100), Math.Clamp(Math.Max(1, rule.CooldownSeconds) * 60, 60, 65535), reach, Math.Max(0, rule.MaxOnMap) });
             }
         pack.AvatarSprite = spritePixels.Count; // the Avatar's looks as sprites (b761: drawn so always - their frames play, as Windows' Idle pose)
-        var avatarFiles = PlayerCharacter() is { } avDef ? LookFiles(avDef) : new List<string?>();
+        var avatarLooks = PlayerCharacter() is { } avDef ? LookSprites(avDef) : new List<SpriteEntry?>();
         int avk = 0;
         foreach (var px in avatar.Take(4))
         {
-            string? af = avk < avatarFiles.Count ? avatarFiles[avk] : null;
-            spritePixels.Add(af is not null && File.Exists(af) ? FitKept(af) : (px, 16, 16));
+            var ase = avk < avatarLooks.Count ? avatarLooks[avk] : null;
+            string? af = ase?.Frames.FirstOrDefault()?.FilePath;
+            if (af is not null && File.Exists(af)) { spriteEntryOf[spritePixels.Count] = ase!; spritePixels.Add(FitKept(af)); }
+            else spritePixels.Add((px, 16, 16));
             avk++;
         }
         if (PlayerCharacter() is { } handAvatar) HandPoints(handAvatar, pack.AvatarSprite);
         // Walking looks (Windows: the Walking pose while one moves, U6GameWindow.Schedules.cs / PlayerWalk.cs): 4 facings each (walk.s).
         int WalkSprites(CharacterDefinition who)
         {
-            var files = WalkFiles(who);
-            if (files.All(f => f is null || !File.Exists(f))) return -1;
+            var sprites = WalkPoseSprites(who);
+            bool Has(SpriteEntry? s) => s?.Frames.FirstOrDefault()?.FilePath is { } f && File.Exists(f);
+            if (!sprites.Any(Has)) return -1;
             int first = spritePixels.Count;
-            string? any = files.First(f => f is not null && File.Exists(f));
-            foreach (var f in files) spritePixels.Add(FitKept(f is not null && File.Exists(f) ? f : any!));
+            var any = sprites.First(Has)!;
+            foreach (var s in sprites)
+            {
+                var use = Has(s) ? s! : any; // (a facing without one: another facing's)
+                spriteEntryOf[spritePixels.Count] = use;
+                spritePixels.Add(FitKept(use.Frames[0].FilePath));
+            }
             return first;
         }
         if (PlayerCharacter() is { } walker && WalkSprites(walker) is int aw and >= 0) pack.AvatarWalk = aw;
@@ -2142,10 +2168,11 @@ public partial class MainWindow
             foreach (var (file, index) in spriteIndex) spriteFileOf.TryAdd(index, file);
             int made = spritePixels.Count;
             var already = pack.SpriteAnims.Select(a => a.Sprite).ToHashSet(); // (scene pictures: their own frames)
-            for (int i = 0; i < made && animated.Count > 0 && pack.SpriteAnims.Count < 254; i++)
+            for (int i = 0; i < made && (animated.Count > 0 || spriteEntryOf.Count > 0) && pack.SpriteAnims.Count < 254; i++)
             {
                 if (notAnimated.Contains(i) || already.Contains(i)) continue;
-                SpriteEntry? se = spriteFileOf.TryGetValue(i, out var ownFile) && byFirstFile.TryGetValue(Path.GetFullPath(ownFile), out var own) ? own
+                SpriteEntry? se = spriteEntryOf.TryGetValue(i, out var mine) ? (mine.Frames.Count > 1 ? mine : null) // a character's look: its own sprite (b768)
+                    : spriteFileOf.TryGetValue(i, out var ownFile) && byFirstFile.TryGetValue(Path.GetFullPath(ownFile), out var own) ? own
                     : animated.TryGetValue(Key(spritePixels[i]), out var same) ? same : null;
                 if (se is null) continue;
                 var frames = se.Frames.Take(16).ToList();

@@ -55,6 +55,7 @@ class Machine:
         self.sounds = []
         self.opened = []
         self.inserted = False
+        self.held = False
 
     # ---- memory ----
     def rd(self, a):
@@ -64,6 +65,10 @@ class Machine:
             # (46667 cycles, some 3.5 a instruction), about 38000 with an 8 MHz accelerator.
             frame = 38000 if self.accelerated else 13000
             return 0x80 if self.steps % frame < frame // 8 else 0x00
+        if a in (0xE0C010, 0x00C010):
+            # any key down (bit 7): an arrow is held while the next key queued is the same arrow (its repeat) - b768
+            return 0x80 if self.held else 0x00
+        if a in (0xE0C000, 0x00C000): return 0x00  # (keys come as events)
         return self.mem[a]
     def wr(self, a, v):
         self.mem[a & 0xFFFFFF] = v & 0xFF
@@ -201,6 +206,7 @@ class Machine:
             self.key_waits += 1
             if self.keys and self.key_waits % 3 == 0:
                 k = self.keys.pop(0)
+                self.held = isinstance(k, str) and k in 'UDLR' and bool(self.keys) and self.keys[0] == k
                 if isinstance(k, tuple):  # a mouse click: mouseDown at (x, y)
                     self.wr16(rec, 1); self.wr16(rec + 2, 0); self.wr16(rec + 4, 0)
                     self.wr16(rec + 10, k[2]); self.wr16(rec + 12, k[1]); res = 0xFFFF

@@ -297,6 +297,7 @@ TimeGoesOn:
         lda SceneOn
         bne .o
         jsr AnimRun             ; (look.s)
+        jsr AvWatch             ; an arrow let go: Idle at once (walk.s)
         jsr FxRun               ; (fx.s)
         jsr ShakeRun
         jsr DsRun

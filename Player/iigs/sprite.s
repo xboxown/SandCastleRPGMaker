@@ -43,6 +43,48 @@ SprAnimSwap:
         sta SprId
 .out:   rts
 
+; A = a sprite: its animation from its first frame again, the next frame its ticks from now (Windows: a new SpriteAnimator).
+SprAnimRestart:
+        asl a
+        asl a
+        tay
+        iny
+        iny
+        lda [SprTab],y
+        and #$FF00
+        bne .anim
+        rts
+.anim:  xba
+        dec a
+        asl a
+        sta SaT2
+        asl a
+        asl a
+        clc
+        adc SaT2
+        clc
+        adc SprAnimPtr
+        sta Src
+        lda SprAnimPtr+2
+        adc #0
+        sta Src+2
+        ldy #6
+        lda #0
+        sta [Src],y
+        pha
+        pha
+        tool $2503              ; GetTick
+        pla
+        sta SaT2
+        pla
+        ldy #4
+        lda [Src],y
+        clc
+        adc SaT2
+        ldy #8
+        sta [Src],y
+        rts
+
 ; Each animated sprite's next frame when its time comes (SaTick: now); one drawn in the view: the view drawn again.
 SprAnimRun:
         lda SprAnimN

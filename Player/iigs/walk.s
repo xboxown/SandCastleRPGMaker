@@ -141,13 +141,33 @@ CharWalk:
         sta WmT
         rts
 
-; The Avatar: carry set and A = its sprite now if he has a Walking look and stepped a moment ago.
+; The Avatar: carry set and A = its sprite now if he has a Walking look and walks - as Windows (b768): an arrow held, Walking
+; (even against a wall: StepPlayerContinuous shows it before the step is tried), let go: Idle at once (_wasMovingLastFrame).
+; Moved by something else (a click, a script): Walking for WALK_TICKS after the step.
 AvWalk:
         lda WkAv
         cmp #$FFFF
-        beq .no
-        jsr WkTick
+        bne .has
+        brl .no0
+.has:   jsr WkTick
+        lda WkArrow             ; an arrow pressed (main.s TryMove)
+        beq .time
+        jsr KeyHeld
         lda PX
+        sta WkAX
+        lda PY
+        sta WkAY
+        bcc .let
+        lda WkNow               ; held: walking
+        sta WkATick
+        bra .walk
+.let:   stz WkArrow             ; let go: Idle now
+        lda WkNow
+        sec
+        sbc #WALK_TICKS
+        sta WkATick
+        bra .no
+.time:  lda PX
         cmp WkAX
         bne .moved
         lda PY
@@ -164,12 +184,60 @@ AvWalk:
         sbc WkATick
         cmp #WALK_TICKS
         bcs .no
+.walk:  lda #1
+        sta WkShowW
         lda WkAv
         clc
         adc Facing
         sec
         rts
-.no:    clc
+.no:    stz WkShowW
+.no0:   clc
+        rts
+
+; Each pass of the main loop: the Avatar shown walking and no longer walking (an arrow let go) - the view drawn again, Idle.
+AvWatch:
+        lda WkShowW
+        beq .o
+        lda Mode
+        bne .o
+        lda SceneOn
+        bne .o
+        jsr AvWalk
+        bcs .o
+        stz WkShowW
+        jmp DrawView
+.o:     rts
+
+; The Avatar's look now (A, kept): another look than the last one drawn starts at its first frame (Windows: ApplyPoseSprite,
+; a new SpriteAnimator).
+AvFresh:
+        cmp AvShown
+        beq .o
+        sta AvShown
+        pha
+        jsr SprAnimRestart      ; (sprite.s)
+        pla
+.o:     rts
+
+; Carry set if a key is down now (the keyboard's any-key-down, $C010 bit 7). A key waiting at $C000 counts as down and is left
+; for the Event Manager to take (reading $C010 clears it).
+KeyHeld:
+        php
+        sei
+        sep #$20
+        .a8
+        lda >$E0C000
+        bmi .dn
+        lda >$E0C010
+        bmi .dn
+        plp
+        .a16
+        clc
+        rts
+.dn:    plp
+        .a16
+        sec
         rts
 
 ; WkNow = the tick now; WmT kept in step with WmN.
@@ -203,3 +271,6 @@ WkATick:  .dw 0
 WmN:      .dw 0
 WmT:      .dw 0
 WmTab:    .ds WM_MAX*10
+WkArrow:  .dw 0
+WkShowW:  .dw 0
+AvShown:  .dw $FFFF

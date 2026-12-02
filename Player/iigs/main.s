@@ -339,7 +339,14 @@ MainLoop:
         brl MainLoop
 .mk2:   sta Key
         bra .disp
-.keyev: lda EvMsg
+.keyev: lda EvRec               ; an arrow's repeat after it was let go (queued while drawing): no step - Windows stops
+        cmp #5                  ; the moment the key is up (b768)
+        bne .kd
+        jsr KeyHeld
+        bcs .kd
+        brl MainLoop
+.kd:    stz WkArrow             ; (a key: an arrow sets it again - walk.s)
+        lda EvMsg
         and #$007F
         sta Key
         lda Mode                ; walking: a key pressed as the action it is now (actkeys.s: the keys can change;
@@ -2417,6 +2424,7 @@ DrawAvatar:
         clc
         adc Facing
 .spr:   sta SprId
+        jsr AvFresh             ; a new look: from its first frame (walk.s)
         jmp DrawSprite
 .av1:   lda AvDown              ; knocked out: its body look (bodies.s)
         beq .norm
@@ -2524,6 +2532,8 @@ MakeMaskTable:
 ; Walks one step: T2 = dx, T3 = dy, A = the facing (0 south, 1 north, 2 east, 3 west). Walls and the map's edge stop it.
 TryMove:
         sta Facing
+        ldx #1                  ; an arrow: Walking while it is held (walk.s AvWalk)
+        stx WkArrow
         lda PX
         clc
         adc T2
