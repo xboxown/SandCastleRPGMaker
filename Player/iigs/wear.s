@@ -149,6 +149,12 @@ WearUse:
         lda [Src],y             ; worn: back to the pack
         and #$0FFF
         sta [Src],y
+        lda Src                 ; Unequip (hist.s)
+        sta ItemPtr
+        lda Src+2
+        sta ItemPtr+2
+        lda #H_UNEQUIP
+        jsr HistWorn
         lda #W_UNREADIES
         bra .said
 .ready: ldy #10                 ; into its slot: what is there goes back to the pack
@@ -169,6 +175,8 @@ WearUse:
         lda [ItemPtr],y
         and #$0FFF
         sta [ItemPtr],y
+        lda #H_UNEQUIP          ; (hist.s)
+        jsr HistWorn
 .free:  lda WK
         xba
         asl a
@@ -179,6 +187,12 @@ WearUse:
         ldy #6
         ora [Src],y
         sta [Src],y
+        lda Src                 ; Equip (hist.s)
+        sta ItemPtr
+        lda Src+2
+        sta ItemPtr+2
+        lda #H_EQUIP
+        jsr HistWorn
         lda #W_READIES
 .said:  pha
         lda Src                 ; {0} the thing

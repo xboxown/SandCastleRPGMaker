@@ -94,6 +94,8 @@ KeyOn:
         jsr ObjFlags            ; locked -> unlocked
         and #$FFF7
         sta [ItemPtr],y
+        lda #H_KEY              ; Unlocked by key (hist.s)
+        jsr HistItem
         lda #W_UNLOCKED
         jsr PrintSaid
         jmp PromptLine
@@ -159,6 +161,8 @@ KeyOn:
         jsr ObjFlags
         and #$FFF7
         sta [ItemPtr],y
+        lda #H_PICKED           ; Picklocked (hist.s)
+        jsr HistItem
         lda #W_UNLOCKED
         jsr PrintSaid
         jmp PromptLine

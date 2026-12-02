@@ -244,6 +244,12 @@ ToggleLight:
         lda [ItemPtr],y
         eor #$0100
         sta [ItemPtr],y
+        and #$0100              ; Light lit / put out (hist.s)
+        beq .out
+        lda #H_LIT
+        bra .rec
+.out:   lda #H_PUTOUT
+.rec:   jsr HistItem
         jsr NewLine
         jsr RefreshInventory
         jsr DrawView

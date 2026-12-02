@@ -8,6 +8,8 @@
 ACT_STEP_TICKS = 6
 
 OpAct:
+        lda #1                  ; Last command succeeded (hist.s): so, unless it fails
+        sta LastOk
         jsr ReadWho
         lda [TalkPtr],y
         and #$00FF
@@ -77,19 +79,20 @@ AcGo:   lda AcA
         beq .o
         bcc .o
         dec AcLeft
-        beq .o
+        beq .fail
         jsr AcStep
         bcs .moved
         inc AcStuck
         lda AcStuck
         cmp #3
-        bcs .o
+        bcs .fail
         bra .l
 .moved: stz AcStuck
         jsr DrawView
         lda #ACT_STEP_TICKS
         jsr DoorWait            ; (door.s: waits so many ticks)
         bra .l
+.fail:  stz LastOk              ; not there (hist.s)
 .o:     rts
 
 ; AcX, AcY: where WP is (the Avatar: PX, PY).

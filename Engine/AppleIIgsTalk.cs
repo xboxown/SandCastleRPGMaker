@@ -123,6 +123,9 @@ public sealed class AppleIIgsTalk
         public Func<int, int, (int From, int To, int Rate)?>? Exchange;
         /// <summary>A variable's name by its id (page conditions name them by id - list item 50).</summary>
         public Func<int, string?>? VariableNameOf;
+        /// <summary>A character's (by id; -2 the main character) gender and age, as the Character Editor has them (list item 51).</summary>
+        public Func<int, CharacterGender?>? CharacterGender;
+        public Func<int, int?>? CharacterAge;
         /// <summary>A Money object's purse (money.s: 0 the main currency - the Avatar's gold, 1-7 the others); -1: not money.</summary>
         public Func<int, int>? PurseOfMoney;
         /// <summary>The Avatar's faction (Change Faction Relationship towards it; -1 none).</summary>
@@ -165,13 +168,26 @@ public sealed class AppleIIgsTalk
     /// <summary>One event page as the Apple IIgs runs it: its trigger (1-8), an item it waits for (a name's number, -1 none;
     /// ItemKind 0 carried, 1 not carried, 2 the one dropped / picked up), its variable conditions (variable, test, value, Or with the one before).</summary>
     public sealed record EventPage(int Trigger, int Item, int ItemKind, List<(int Variable, int Test, int Value, bool Or)> Conditions, List<EventCommand> Commands,
-        BookEventConditions? More = null);
+        BookEventConditions? More = null, int Number = 0);
+
+    /// <summary>An event's name as the IIgs knows it for Event executed / Event page executed (hist.s): a 16-bit hash ($FFFF is "any").</summary>
+    public static int NameHash(string name)
+    {
+        uint h = 2166136261;
+        foreach (char ch in name) { h ^= ch; h *= 16777619; }
+        int v = (int)((h ^ (h >> 16)) & 0xFFFF);
+        return v == 0xFFFF ? 0xFFFE : v;
+    }
+
+    /// <summary>The event being compiled (its name's hash): "this event's page N".</summary>
+    private int _eventHash = 0xFFFE;
 
     /// <summary>A map event's code: its pages in order (the first one whose trigger and conditions hold runs); mask: a bit for each trigger it has.</summary>
     public static AppleIIgsTalk CompileEvent(List<EventPage> pages, Func<string, int> variable, out byte[] code, out int mask, Func<int, int>? sound = null,
-        Func<int, int>? world = null, Func<string, (int Map, int Index)?>? who = null, Env? env = null)
+        Func<int, int>? world = null, Func<string, (int Map, int Index)?>? who = null, Env? env = null, string? eventName = null)
     {
         var talk = new AppleIIgsTalk(variable, sound, world, who) { Extra = env };
+        if (eventName is not null) talk._eventHash = NameHash(eventName);
         mask = 0;
         foreach (var page in pages)
         {
@@ -203,6 +219,12 @@ public sealed class AppleIIgsTalk
             // The other page conditions (list item 50): one formula, IFX - false: the next page.
             if (page.More is { } more) { talk.B(IfX); talk.PageTest(more, page.Trigger, page.ItemKind); talk.B(0); next.Add(talk.Hole()); }
             talk.B(Hit);
+            if (eventName is not null && page.Commands.Count > 0)
+            {
+                // Event executed, Event page executed (hist.s EXT 52), as Windows records them when a page runs
+                talk.B(Ext); talk.B(52); talk.B(16); talk.W(talk._eventHash); talk.W(0);
+                talk.B(Ext); talk.B(52); talk.B(17); talk.W(talk._eventHash); talk.W(page.Number > 0 ? page.Number : pages.IndexOf(page) + 1);
+            }
             talk.Run(page.Commands);
             foreach (int h in next) talk.Fill(h, talk.Here);
         }
@@ -522,7 +544,69 @@ public sealed class AppleIIgsTalk
                 if (c.Kind == GameConditionKind.NotHavingItem) B(17);
                 break;
             case GameConditionKind.Stat when Extra?.Stat?.Invoke(c.StatId.ToString()) is int word and >= 0:
-                B(24); B(word); B(1); W(int.TryParse(c.Value, out int sv) ? sv : 0); B(Cmp(c.Comparison));
+                B(24); B(word); B(1); W(c.Number); B(Cmp(c.Comparison)); // (Windows compares the stat with Number)
+                break;
+            // ---- list item 51: op 36 GAME (hist.s) ----
+            case GameConditionKind.Destroyed: Happened(1, ItemName(c.Item), 0, c); break;
+            case GameConditionKind.Stolen: Happened(2, ItemName(c.Item), 0, c); break;
+            case GameConditionKind.Used: Happened(3, ItemName(c.Item), 0, c); break;
+            case GameConditionKind.ExplosiveIgnited: Happened(4, ItemName(c.Item), 0, c); break;
+            case GameConditionKind.Picklocked: Happened(5, ItemName(c.Item), 0, c); break;
+            case GameConditionKind.UnlockedByKey: Happened(6, ItemName(c.Item), 0, c); break;
+            case GameConditionKind.MagicallyUnlocked: Happened(7, ItemName(c.Item), 0, c); break;
+            case GameConditionKind.LightBurnedOut: Happened(8, ItemName(c.Item), 0, c); break;
+            case GameConditionKind.LightPutOut: Happened(9, ItemName(c.Item), 0, c); break;
+            case GameConditionKind.LightLit: Happened(10, ItemName(c.Item), 0, c); break;
+            case GameConditionKind.SoundPlayed or GameConditionKind.SoundStopped:
+            {
+                int snd = c.SoundId < 0 ? 0xFFFF : _sound?.Invoke(c.SoundId) is int sn and >= 0 ? sn : 0xFFFD; // (not in the game: never)
+                Happened(c.Kind == GameConditionKind.SoundPlayed ? 12 : 13, snd, 0, c);
+                break;
+            }
+            case GameConditionKind.EquipAction or GameConditionKind.UnequipAction:
+            {
+                int person = 0xFFFF;
+                if (c.CharacterId != Engine.GameCondition.Anyone && !OwnerCodeOf(c.CharacterId, out person)) { Truth(false); break; }
+                Happened(c.Kind == GameConditionKind.EquipAction ? 14 : 15, person, ItemName(c.Item), c);
+                break;
+            }
+            case GameConditionKind.SoldTo or GameConditionKind.TradedTo or GameConditionKind.TradedWithin:
+                Truth(false); // nothing records selling or trading on Windows either (U6GameWindow.Conditions.cs): never so
+                break;
+            case GameConditionKind.EventExecuted: Happened(16, NameHash(c.EventName), 0, c); break;
+            case GameConditionKind.EventPageExecuted: Happened(17, _eventHash, c.Number, c, 1); break;
+            case GameConditionKind.EventNamePageExecuted: Happened(17, NameHash(c.EventName), c.Number, c, 1); break;
+            case GameConditionKind.Equipped or GameConditionKind.Unequipped:
+                if (!WhoOf(c.CharacterId, out int wm, out int wx)) { Truth(false); break; }
+                B(36); B(2); W(wm); W(wx); W(ItemName(c.Item)); B(c.Kind == GameConditionKind.Equipped ? 0 : 1);
+                break;
+            case GameConditionKind.Gender:
+            {
+                if (!WhoOf(c.CharacterId, out int gm, out int gx)) { Truth(false); break; }
+                var own = Extra?.CharacterGender?.Invoke(c.CharacterId) ?? CharacterGender.Male;
+                B(36); B(3); W(gm); W(gx); B(own == CharacterGender.Female ? 2 : 1); B(c.Gender == CharacterGender.Female ? 2 : 1);
+                break;
+            }
+            case GameConditionKind.Age:
+                Truth(Extra?.CharacterAge?.Invoke(c.CharacterId) is int age && GameConditions.Compare(age, c.Comparison, c.Number)); // (an age never changes in play)
+                break;
+            case GameConditionKind.SeesCharacter:
+                if (!WhoOf(c.CharacterId, out int sm, out int sx)) { Truth(false); break; }
+                B(36); B(4); W(sm); W(sx); B(c.Number == 1 ? 1 : 0);
+                break;
+            case GameConditionKind.CharacterKilled:
+                if (c.CharacterId == Engine.GameCondition.Anyone) { B(36); B(5); W(0xFFFE); W(0); W(c.Number); W(c.Number2); break; }
+                if (!WhoOf(c.CharacterId, out int km, out int kx)) { Truth(false); break; }
+                B(36); B(5); W(km); W(kx); W(c.Number); W(c.Number2);
+                break;
+            case GameConditionKind.LeverOnOff:
+                B(36); B(6); W(ItemName(c.Item)); B(c.On ? 1 : 0);
+                break;
+            case GameConditionKind.DoorOpen:
+                B(36); B(7); W(ItemName(c.Item)); B(c.On ? 1 : 0); B(c.Item is { Category: ReferencedItemCategory.Container, ItemId: >= 0 } ? 1 : 0);
+                break;
+            case GameConditionKind.LastCommandSucceeded:
+                B(36); B(8);
                 break;
             case GameConditionKind.TimeDate:
                 B(25); B(1); W(c.Number); B(14); B(25); B(1); W(c.Number2 >= c.Number ? c.Number2 : 23); B(13); B(15);
@@ -534,6 +618,33 @@ public sealed class AppleIIgsTalk
         }
         if (c.Not) B(17);
         if (end) B(0);
+    }
+
+    /// <summary>Op 36 HAPPENED (hist.s): kind, a, b at least Number times (or, page tests, once), within Number2 hours (0 ever).</summary>
+    private void Happened(int kind, int a, int b, GameCondition c, int atLeast = -1)
+    {
+        B(36); B(1); B(kind); W(a); W(b); W(atLeast >= 0 ? atLeast : Math.Max(1, c.Number)); W(Math.Max(0, c.Number2));
+    }
+
+    /// <summary>A condition's item as the IIgs knows it: its name's number; none picked: $FFFF (any).</summary>
+    private int ItemName(ItemReference? item) =>
+        item is { ItemId: >= 0 } it && Extra?.Item?.Invoke(it.Category.ToString(), it.ItemId.ToString()) is { } info ? info.Name : item is { ItemId: >= 0 } ? 0xFFFD : 0xFFFF;
+
+    /// <summary>A condition's character (the main character: the Avatar) as map, place.</summary>
+    private bool WhoOf(int characterId, out int map, out int index)
+    {
+        if (characterId == Engine.GameCondition.MainPlayer) { map = index = 0xFFFF; return true; }
+        if (characterId == Engine.GameCondition.Anyone) { map = index = 0xFFFF; return false; }
+        return WhoCode(characterId.ToString(), out map, out index) && !(map == 0xFFFF && index == 0xFFFF);
+    }
+
+    /// <summary>A condition's character's owner code (ext.s JOwner): $8000 | map << 6 | place; the Avatar $FFFE here ($FFFF is any).</summary>
+    private bool OwnerCodeOf(int characterId, out int owner)
+    {
+        owner = 0;
+        if (!WhoOf(characterId, out int m, out int x)) return false;
+        owner = m == 0xFFFF ? 0xFFFE : 0x8000 | (m << 6) | x;
+        return true;
     }
 
     // ---- A page's other conditions as one formula (list item 50), as Windows' BookEventConditionEvaluator reads them in

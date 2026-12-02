@@ -865,7 +865,12 @@ Dies:
         lda #7
         sta Mode
         rts
-.npc:   lda #10                 ; its own By Death event (ownev.s)
+.npc:   jsr DefCode             ; Character killed (hist.s)
+        sta HsA
+        stz HsB
+        lda #H_KILLED
+        jsr HistRec
+        lda #10                 ; its own By Death event (ownev.s)
         jsr FireDef
         ldy #C_FLAGS
         lda [DefP],y

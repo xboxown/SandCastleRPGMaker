@@ -52,7 +52,7 @@ EvalExpr:
         sta PTag
         pla
         rts
-.op:    cmp #36
+.op:    cmp #37
         bcs .l
         asl a
         tax
@@ -61,9 +61,10 @@ EvalExpr:
 
 ExJump:   .dw ExEnd,ExPush,ExVar,ExAdd,ExSub,ExMul,ExDiv,ExMod,ExNeg,ExEq,ExNe,ExLt,ExGt,ExLe,ExGe,ExAnd,ExOr,ExNot
           .dw ExRand,ExChance,ExMin,ExMax,ExAbs,ExClamp,ExStat,ExHour,ExHave,ExMinute,ExVBusyF
-          .dw ExText,ExList,ExGrid,ExIndex1,ExIndex2,ExFn,ExGame
+          .dw ExText,ExList,ExGrid,ExIndex1,ExIndex2,ExFn,ExGame,ExGameF
 ExEnd:  rts
 ExVBusyF: jmp ExVBusy         ; (vehicles.s is in the second code segment: through here - b752)
+ExGameF: jmp ExGameCond       ; 36 GAME: a game condition (hist.s, b760)
 
 ; the stack (32 values): A, its kind PTag
 Push:

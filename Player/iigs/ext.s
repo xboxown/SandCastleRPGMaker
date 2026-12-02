@@ -10,7 +10,11 @@ OpExt:
         and #$00FF
         cmp #EXT_COUNT
         bcs .bad
-        asl a
+        cmp #52
+        beq .nl
+        ldx #1                  ; Last command succeeded (hist.s): so, unless it fails
+        stx LastOk
+.nl:    asl a
         tax
         jmp (XtJump,x)
 .bad:   lda #2                  ; (an older player's unknown sub: its length isn't known - the code ends here)
@@ -22,7 +26,27 @@ XtJump:   .dw XtEquip,XtPose,XtAtkObj,XtAnim,XtPick,XtTakeC,XtFollow,XtBehav,XtB
           .dw XtCount,XtInside,XtCharges,XtEquipped,XtSetBox
           .dw XtAreaFind,XtAreaDel,XtAreaHurt,XtFindThing,XtThingInfo,XtCombine,XtLearn,XtCast,XtResetStat,XtStopSnd
           .dw XtLight,XtBookText,XtLog,XtKeys,XtHudFrame,XtPortrait,XtStyle,XtScene,XtHud,XtFight,XtGiveTo,XtFacRel,XtTitle,XtPurse
-EXT_COUNT = 52
+          .dw XtHist
+EXT_COUNT = 53
+
+; EXT 52 HIST kind a b (7 bytes): something happened (hist.s) - the compiler's, at an event page's start: Event executed
+; (16, its name's hash) and Event page executed (17, the hash, the page).
+XtHist:
+        iny
+        lda [TalkPtr],y
+        and #$00FF
+        pha
+        iny
+        lda [TalkPtr],y
+        sta HsA
+        iny
+        iny
+        lda [TalkPtr],y
+        sta HsB
+        pla
+        jsr HistRec
+        lda #7
+        jmp Next
 
 XtTitle:  jmp XtTitleCmd        ; EXT 50 TITLE: Title Menu Action (title.s)
 
@@ -588,17 +612,26 @@ XtPick:
         sta WP
         lda AoWho+2
         sta WP+2
+        stz LastOk              ; (hist.s: worked only if it is unlocked)
         jsr PkDoor
-        bcc .done
+        bcs .pk1
+        brl .done
+.pk1:
         ldy #6
         lda [ItemPtr],y
         and #8                  ; unlocked already
-        beq .done
+        bne .pk2
+        brl .done
+.pk2:
         lda [ItemPtr],y
         and #2048               ; magically locked: no lockpick opens it
-        bne .done
+        beq .pk3
+        brl .done
+.pk3:
         jsr PkPick              ; a lockpick of theirs
-        bcc .done
+        bcs .pk4
+        brl .done
+.pk4:
         ldy #C_DEX              ; the chance
         lda [WP],y
         sec
@@ -627,6 +660,10 @@ XtPick:
         lda [ItemPtr],y
         and #$FFF7
         sta [ItemPtr],y
+        lda #H_PICKED           ; Picklocked (hist.s)
+        jsr HistItem
+        lda #1
+        sta LastOk
         lda #W_UNLOCKED
         jsr PrintSaid
         bra .done
@@ -819,7 +856,9 @@ XtTakeC:
         bra .l
 .end:   jsr RefreshInventory
         jsr Having
-.done:  jsr DrawView
+        bra .shown
+.done:  stz LastOk              ; given up (hist.s)
+.shown: jsr DrawView
         lda #12
         jmp Next
 
@@ -3227,7 +3266,14 @@ XtStopSnd:
         beq .hit
         cmp GenSnd,x
         bne .n
-.hit:   lda #$FFFF
+.hit:   lda GenSnd,x            ; Sound stopped (hist.s)
+        cmp #$FFFF
+        beq .hf
+        sta HsA
+        stz HsB
+        lda #H_SOUNDSTOP
+        jsr HistRec
+.hf:    lda #$FFFF
         sta GenSnd,x
         txa
         lsr a

@@ -70,6 +70,8 @@ KegLight:
         lda [ItemPtr],y
         sta KgTab+6,x
         inc KgN
+        lda #H_IGNITED          ; Ignited explosive (hist.s)
+        jsr HistItem
         lda SpRec+6             ; lit
         cmp #$FFFF
         beq .s

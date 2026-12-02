@@ -914,6 +914,8 @@ BurnMinute:
         and #$FEFF
         ora #$0200
         sta [ItemPtr],y
+        lda #H_BURNTOUT         ; Light burnt out (hist.s)
+        jsr HistItem
         lda ItemPtr             ; (kept: the words and the drawing use it)
         sta FzSvI
         lda ItemPtr+2

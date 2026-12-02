@@ -1351,6 +1351,8 @@ public partial class MainWindow
             },
             OwnerOf = id => _objectDatabase.Objects.FirstOrDefault(o => o.Id == id) is { BelongToId: >= 0 } owned ? owned.BelongToId.ToString() : null,
             VariableNameOf = id => _variableDatabase.Variables.FirstOrDefault(v => v.Id == id)?.Name,
+            CharacterGender = id => (id == GameCondition.MainPlayer ? PlayerCharacter() : _characterDatabase.Characters.FirstOrDefault(ch => ch.Id == id))?.Gender,
+            CharacterAge = id => (id == GameCondition.MainPlayer ? PlayerCharacter() : _characterDatabase.Characters.FirstOrDefault(ch => ch.Id == id))?.Age,
             PurseOfMoney = id => _objectDatabase.Objects.FirstOrDefault(o => o.Id == id) is { Type: ObjectType.Money } mo && purseOf.TryGetValue(mo.Money.CurrencyId, out int mp) ? mp : -1,
             Exchange = (fromId, toId) =>
             {
@@ -1448,14 +1450,14 @@ public partial class MainWindow
         pack.DayNight = (dn.Enabled, dn.DawnStartHour, dn.DayStartHour, dn.DuskStartHour, dn.NightStartHour);
         // A character's or thing's own event pages as code (in Codes), once each.
         var ownCode = new Dictionary<string, int?>();
-        int? OwnEvents(List<BookEventPage> pages, string key)
+        int? OwnEvents(List<BookEventPage> pages, string key, string name)
         {
             if (ownCode.TryGetValue(key, out var known)) return known;
             var ps = IIgsPages(pages, true, out _);
             int? result = null;
             if (ps.Count > 0)
             {
-                AppleIIgsTalk.CompileEvent(ps, VariableOf, out var code, out _, id => soundIndex.TryGetValue(id, out int sn) ? sn : -1, WorldIndex, WhereIs, talkEnv);
+                AppleIIgsTalk.CompileEvent(ps, VariableOf, out var code, out _, id => soundIndex.TryGetValue(id, out int sn) ? sn : -1, WorldIndex, WhereIs, talkEnv, name);
                 result = pack.Codes.Count;
                 pack.Codes.Add(code);
             }
@@ -1596,7 +1598,7 @@ public partial class MainWindow
             int moves = who.Movement switch { MovementKind.Sea => 0x1000, MovementKind.Air => 0x2000, _ => 0 }; // sea / air (moves.s)
             if (poseLooks) moves |= 0x4000;
             list.Add((placed.X, placed.Y, first, 1 | (Hostile(who) ? 2 : 0) | moves, facing, talk < 0 ? 0xFFFF : talk, portrait < 0 ? 0xFFFF : portrait, pack.NameOf(who.Name), stats));
-                if (OwnEvents(who.EventPages, "c" + who.Id) is int ownCode) pack.CharEvents.Add((mapNo, list.Count - 1, ownCode));
+                if (OwnEvents(who.EventPages, "c" + who.Id, who.Name) is int ownCode) pack.CharEvents.Add((mapNo, list.Count - 1, ownCode));
                 if (eggCopy.TryGetValue(placed, out var ec))
                 {
                     // An egg's monster: not there till the egg hatches; it roams round the egg (free: anywhere).
@@ -1646,7 +1648,7 @@ public partial class MainWindow
             {
                 var pages = IIgsEventPages(ev, out _);
                 if (pages.Count == 0) continue;
-                AppleIIgsTalk.CompileEvent(pages, VariableOf, out var code, out int mask, id => soundIndex.TryGetValue(id, out int n) ? n : -1, WorldIndex, WhereIs, talkEnv);
+                AppleIIgsTalk.CompileEvent(pages, VariableOf, out var code, out int mask, id => soundIndex.TryGetValue(id, out int n) ? n : -1, WorldIndex, WhereIs, talkEnv, ev.Name);
                 list.Add((ev.X, ev.Y, code));
                 masks.Add(mask);
             }
@@ -1702,7 +1704,7 @@ public partial class MainWindow
                         conds.Add((VariableOf(v.Name), test, value, i > 0 && c.VariableConditions[i - 1].NextOperator == ConditionLogicOperator.Or));
                     }
                 pages.Add(new AppleIIgsTalk.EventPage(t.Trigger, t.Kind == 2 && t.Trigger is 1 or 2 or 3 or 4 or 5 or 9 or 10 or 11 or 12 or 14 or 15 or 16 ? -1 : item, t.Kind, conds, page.Commands,
-                    more ? c : null));
+                    more ? c : null, ownPages.IndexOf(page) + 1));
             }
             return pages;
         }
@@ -1734,9 +1736,9 @@ public partial class MainWindow
         else pack.RiseByThemselves = true;
         // Objects' and containers' own events: by the thing's name.
         foreach (var od in _objectDatabase.Objects.Where(o => o.EventPages.Any(pg => pg.Commands.Count > 0)))
-            if (OwnEvents(od.EventPages, "o" + od.Id) is int oc) pack.ObjEvents.Add((pack.NameOf(od.Name), oc));
+            if (OwnEvents(od.EventPages, "o" + od.Id, od.Name) is int oc) pack.ObjEvents.Add((pack.NameOf(od.Name), oc));
         foreach (var cd in _containerDatabase.Containers.Where(c => c.EventPages.Any(pg => pg.Commands.Count > 0)))
-            if (OwnEvents(cd.EventPages, "k" + cd.Id) is int kc) pack.ObjEvents.Add((pack.NameOf(cd.Name), kc));
+            if (OwnEvents(cd.EventPages, "k" + cd.Id, cd.Name) is int kc) pack.ObjEvents.Add((pack.NameOf(cd.Name), kc));
         // The other maps: their cells, objects, characters and events (each map its own file, MAP.n).
         for (int mi = 1; mi < worldList.Count; mi++)
         {

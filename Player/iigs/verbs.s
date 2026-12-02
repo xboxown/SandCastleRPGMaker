@@ -441,7 +441,10 @@ PickCell:
 .isth:  jsr NextToCursor          ; (things are used from beside them)
         bcs .nearev
         brl .range
-.nearev: jsr VehUse            ; a vehicle's controls or driver's seat (vehicles.s)
+.nearev: jsr ObjFlags            ; Used object (hist.s): ItemPtr = it
+        lda #H_USED
+        jsr HistItem
+        jsr VehUse              ; a vehicle's controls or driver's seat (vehicles.s)
         bcc .nveh
         rts
 .nveh:  jsr ObjFlags            ; a thing with its own Use event (ownev.s)

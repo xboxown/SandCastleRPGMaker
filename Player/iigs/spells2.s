@@ -455,6 +455,8 @@ EUnlock:
         lda [ItemPtr],y
         and #$F7F7              ; not locked, not magically locked
         sta [ItemPtr],y
+        lda #H_MAGIC            ; Magically unlocked (hist.s)
+        jsr HistItem
 .o:     rts
 ELock:
         jsr ThingOnSpot

@@ -2401,6 +2401,7 @@ TryMove:
         .include "travel.s"
         .include "liquid.s"
         .include "keg.s"        ; powder kegs (b758)
+        .include "hist.s"       ; game conditions: the history, op 36 (b760)
         .include "break.s"
         .include "fx.s"
         .include "bed.s"

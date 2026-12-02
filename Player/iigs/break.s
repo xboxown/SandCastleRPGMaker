@@ -148,7 +148,9 @@ BreakHit:
         beq .q
         ldx #255
         jsr PlaySound
-.q:     jsr BrName
+.q:     lda #H_DESTROYED        ; Destroyed object (hist.s)
+        jsr HistItem
+        jsr BrName
         lda [ItemPtr]           ; where it stood
         sta BrX
         ldy #2

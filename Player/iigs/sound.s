@@ -407,6 +407,10 @@ PlaySound:
         rts
 .ok:    sta SndNow
         stx SndVolNow
+        sta HsA                 ; Sound played (hist.s)
+        stz HsB
+        lda #H_SOUND
+        jsr HistRec
         jsr VolScale            ; Set Volume's share (music.s)
         lda SndNow
         asl a
@@ -476,7 +480,17 @@ PlaySound:
         bne .sh
 .m:     pha
         tool $0F08              ; FFStopSound
-        lda Gen                 ; generator in the high byte, free-form synthesis (1) in the low
+        lda Gen                 ; what it played: stopped (hist.s)
+        asl a
+        tax
+        lda GenSnd,x
+        cmp #$FFFF
+        beq .nst
+        sta HsA
+        stz HsB
+        lda #H_SOUNDSTOP
+        jsr HistRec
+.nst:   lda Gen                 ; generator in the high byte, free-form synthesis (1) in the low
         xba
         ora #$0001
         pha
