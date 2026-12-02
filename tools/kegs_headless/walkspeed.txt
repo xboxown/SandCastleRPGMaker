@@ -1,0 +1,62 @@
+wait 1800
+move 30 40
+move 36 50
+dbl 36 50
+wait 900
+click 163 145
+wait 1500
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/dpw0.bin 800 100
+key 3d
+key 3d
+key 3d
+key 3d
+key 3d
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/dpw1.bin 800 100
+key 3d
+key 3d
+key 3d
+key 3d
+key 3d
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/dpw2.bin 800 100
+key 3d
+key 3d
+key 3d
+key 3d
+key 3d
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/dpw3.bin 800 100
+key 3d
+key 3d
+key 3d
+key 3d
+key 3d
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/dpw4.bin 800 100
+key 3d
+key 3d
+key 3d
+key 3d
+key 3d
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/dpw5.bin 800 100
+key 3d
+key 3d
+key 3d
+key 3d
+key 3d
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/dpw6.bin 800 100
+key 3d
+key 3d
+key 3d
+key 3d
+key 3d
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/dpw7.bin 800 100
+key 3d
+key 3d
+key 3d
+key 3d
+key 3d
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/dpw8.bin 800 100
+key 3d
+key 3d
+key 3d
+key 3d
+key 3d
+quit

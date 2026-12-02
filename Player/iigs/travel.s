@@ -45,8 +45,11 @@ TravelUse:
         bne .kg
         jmp BedUse
 .kg:    cmp #SP_KEG             ; a powder keg: its fuse (keg.s)
-        bne .no
+        bne .wn
         jmp KegUse
+.wn:    cmp #SP_WINDOW          ; a window: its shutters (window.s)
+        bne .no
+        jmp WinUse
 .kr:
         lda ItemPtr             ; as a key: "On what?" (keys.s)
         sta GridRec

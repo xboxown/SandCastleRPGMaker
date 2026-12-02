@@ -310,6 +310,7 @@ start:
         tool $9104              ; ShowCursor: the mouse's pointer (mouse.s)
 MainLoop:
         jsr CurOn               ; the pointer back after drawing
+        jsr TimeGoesOn          ; animations, effects, music go on while keys are held too (combat.s, b762)
         pha
         pea $002A               ; mouse down, key down, auto-key
         pea #bank(EvRec)
@@ -347,7 +348,19 @@ MainLoop:
         jsr PanelKey
         bcc .pk
         brl MainLoop
-.pk:    lda Key
+.pk:    lda KyOff               ; Keys forbidden (cmds.s): only the arrows walk
+        beq .ka
+        lda Key
+        cmp #$08
+        beq .ka
+        cmp #$15
+        beq .ka
+        cmp #$0A
+        beq .ka
+        cmp #$0B
+        beq .ka
+        brl MainLoop
+.ka:    lda Key
         jsr MapKey
         sta Key
 .disp:
@@ -998,7 +1011,9 @@ Mul16:
         stz MulR+2
         stz MB1
         ldx #16
-.l:     lsr MulA
+.l:     lda MulA                ; (no bits left: done - b762, the walk's speed)
+        beq .e
+        lsr MulA
         bcc .s
         clc
         lda MulR
@@ -1011,6 +1026,8 @@ Mul16:
         rol MB1
         dex
         bne .l
+        rts
+.e:     ldx #0                  ; (as at the end of all 16)
         rts
 
 ; ---- the screen ----
@@ -2076,17 +2093,18 @@ MapTile:
         cpy MapH
         bcs .off
         stx T2
-        sty MulA
-        lda MapW
-        sta MB0
-        jsr Mul16               ; y * width
+        lda MapW                ; y x width from the rows' table (b762: Mul16 for every cell cost the walk)
+        cmp MtW
+        beq .t
+        jsr MakeRows
+.t:     tya
+        asl a
+        tax
+        lda RowOf,x
         clc
-        lda MulR
-        adc T2
+        adc T2                  ; (a 256 x 256 map at most: y x width + x fits in 16 bits)
         sta MulR
-        lda MulR+2
-        adc #0
-        sta MulR+2
+        stz MulR+2
         asl MulR                ; * 2: a tile number is a word
         rol MulR+2
         clc
@@ -2101,6 +2119,23 @@ MapTile:
         rts
 .off:   lda #$FFFF
         rts
+
+; RowOf: each row's start (y x MapW) for MapW = MtW.
+MakeRows:
+        lda MapW
+        sta MtW
+        ldx #0
+        lda #0
+.l:     sta RowOf,x
+        clc
+        adc MtW
+        inx
+        inx
+        cpx #512
+        bcc .l
+        rts
+MtW:      .dw $FFFF
+RowOf:    .ds 512
 
 ; Draws tile A (16 x 16) at screen offset X; $FFFF: black.
 DrawTile:
@@ -2407,6 +2442,7 @@ TryMove:
         .include "keg.s"        ; powder kegs (b758)
         .include "hist.s"       ; game conditions: the history, op 36 (b760)
         .include "walk.s"       ; walking looks (b761)
+        .include "window.s"     ; windows, shutters, breakable glass (b762)
         .include "break.s"
         .include "fx.s"
         .include "bed.s"

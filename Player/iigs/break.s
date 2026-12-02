@@ -156,12 +156,26 @@ BreakHit:
         ldy #2
         lda [ItemPtr],y
         sta BrY
-        ldy #6                  ; gone
+        ldy #6
+        lda [ItemPtr],y
+        sta BrOld
+        jsr WinBreak            ; a window that stays broken, glass that leaves its shards (window.s)
+        bcc .gone
+        ldy #6
+        lda [ItemPtr],y
+        and #1
+        bne .said               ; (still in the way)
+        lda BrOld
+        and #1
+        beq .said
+        bra .free
+.gone:  ldy #6                  ; gone
         lda [ItemPtr],y
         ora #32
         sta [ItemPtr],y
         and #1
         beq .ns
+.free:
         ldx BrX                 ; no longer in the way (the cell map: verbs.s FreeCell)
         ldy BrY
         jsr OccAt
@@ -273,6 +287,7 @@ BreakQuiet:
         jmp BreakHit
 .o:     rts
 BrQ:      .dw 0
+BrOld:    .dw 0
 
 ; Attack picked an object (combat.s): within reach, the Avatar's blow (a turn).
 AttackThing:

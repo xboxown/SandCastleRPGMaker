@@ -33,8 +33,24 @@ OpCtl:
         sta CinOn
         bra .o
 .forbid:
+        cmp #4
+        bcs .more
         eor #3                  ; 2 forbid -> 1, 3 allow -> 0
         sta CtlOff
+        bra .o
+.more:  cmp #6                  ; 4 / 5: Combat mode forbidden (combat off now) / allowed (b762, as Windows)
+        bcs .keys
+        eor #5
+        sta CbOff
+        beq .o
+        lda CombatOn
+        beq .o
+        stz CombatOn
+        jsr CombatChanged       ; (music.s)
+        jsr NextCommander       ; (solo.s)
+        bra .o
+.keys:  eor #7                  ; 6 / 7: Keys forbidden (only the arrows walk) / allowed
+        sta KyOff
 .o:     lda #2
         jmp Next
 
@@ -51,6 +67,8 @@ NoControls:
 
 CinOn:    .dw 0
 CtlOff:   .dw 0
+CbOff:    .dw 0                 ; Combat mode forbidden (B: "Not possible.")
+KyOff:    .dw 0                 ; Keys forbidden: only the arrows
 
 ; TPC += A, on with the code.
 Next:

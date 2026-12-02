@@ -17,6 +17,7 @@ class Machine:
     def __init__(self, folder, keys, accelerated=True, trace=False):
         self.mem = bytearray(1 << 24)
         self.folder = folder
+        self.prof = {} if os.environ.get('SIM_PROF') else None
         self.keys = []                      # keys, and mouse clicks written @x,y;
         i = 0
         while i < len(keys):
@@ -454,6 +455,7 @@ class Machine:
             mn, mode = table[op]
             if self.trace: print(f'{addr:06X} {mn} {mode} A={self.a:04X} X={self.x:04X} Y={self.y:04X} S={self.s:04X} P={self.p:02X}')
             if self.ring is not None: self.ring.append((addr, mn))
+            if self.prof is not None: self.prof[addr] = self.prof.get(addr, 0) + 1   # SIM_PROF: how often each address ran
             self.execute(mn, mode)
         raise Stop('too many steps (a loop that never ends?)')
 

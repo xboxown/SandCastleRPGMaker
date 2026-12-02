@@ -1,0 +1,14 @@
+wait 1800
+move 30 40
+move 36 50
+dbl 36 50
+wait 900
+click 163 145
+wait 1500
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/ram_s.bin b0000 30000
+logon
+key 3d
+key 3d
+key 3d
+logsave
+quit

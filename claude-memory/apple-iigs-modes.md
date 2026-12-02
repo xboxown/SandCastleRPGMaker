@@ -40,6 +40,7 @@ unknown tool leaves its params on the stack. LESSON: a sim stub must be checked 
 IIgs change gets a headless-KEGS run (launch.txt) as well as sim816. Also: real QuickDraw draws text over a box of BackColor
 unless SetTextMode(4 modeForeCopy) - set at start (b759). sim816 now: SIM_SHIFT/SIM_AT (load elsewhere), SIM_DIRTY (junk in
 new handles). With the F5 disk the program loads at banks $0B/$0C/$0D, DP/stack $0800-$17FF.
+b760-b762 (2026-12-01): item 51 game conditions (hist.s, op 36, EXT 52), b761 walking looks (walk.s, GAME.DAT 72, Avatar drawn as a sprite always), b762 items 53 + 55 (window.s kinds 14/15) + speed (MapTile row table RowOf, Mul16 early exit, sight x40 shifts; TimeGoesOn keeps animations/music going while keys are held). DATA SEGMENT 64.7 KB of 64 - NEARLY FULL: new tables must go in handles (as hist.s). sim816: SIM_PROF=1 (m.prof per address), SIM_SHIFT/SIM_AT/SIM_DIRTY; sim ticks run ~16x fast vs instructions (animation redraws look too frequent in sim). Profiling the user's game: _sandcastle_test_temp/prof_step.py (one key), headless KEGS logon/logsave + gamepcs mapping. Next IIgs list: 56 (U6 wall kit only, remove Wall Designer for U6), 58, 59, 60, 61, 64 (vehicles), 64 KEGS, 65-69.
 
 **Why:** the user's wish; U6 never shipped on the IIgs.
 **How to apply:** ORDER now: ports (Mac/Ubuntu/PS2 left) and this IIgs mode in between as the user asks; then Underworld 3D,

@@ -172,7 +172,25 @@ WorkLink:
         bcc .out
         jsr FlipLever
         bra .out
-.ev:    ldy #8                  ; anything else: its By Use event
+.ev:    jsr IsSpecial           ; a window: its shutters (window.s); a powder keg: lit (keg.s) - as Windows' WorkLinks
+        bcc .ev2
+        cmp #SP_WINDOW
+        bne .kg
+        lda SpRec+1
+        and #1
+        beq .out
+        jsr WinBroken
+        bcs .out
+        jsr WinToggle
+        bra .out
+.kg:    cmp #SP_KEG
+        bne .ev2
+        jsr KegFind
+        bcs .out
+        lda SpRec+1
+        jsr KegLight
+        bra .out
+.ev2:   ldy #8                  ; anything else: its By Use event
         lda [ItemPtr],y
         ldx #12
         jsr ObjEvQueue

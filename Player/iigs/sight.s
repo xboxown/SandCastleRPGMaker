@@ -76,8 +76,12 @@ FindDoors:
         sec
         sbc CurBits
         cmp #4                  ; a door on this map, shut
+        beq .near
+        and #$F000+96+256       ; on this map: a window whose shut shutters stop sight (window.s)
         bne .n
-        lda [ItemPtr]
+        jsr WinStopsSight
+        bcc .n
+.near:  lda [ItemPtr]
         sec
         sbc CvX
         jsr AbsX
@@ -380,16 +384,18 @@ SgIndex:
         lda GQY
 ; A = row A, column T4.
 SgIdxOf:
-        sta MulA
-        lda #SG_W
-        sta MB0
-        phx
-        jsr Mul16
-        plx
-        lda MulR
+        asl a                   ; x 40 (SG_W) = x 32 + x 8, by shifts (b762: Mul16 here cost the walk)
+        asl a
+        asl a
+        sta SgT8
+        asl a
+        asl a
+        clc
+        adc SgT8
         clc
         adc T4
         rts
+SgT8:     .dw 0
 
 ; The view's square Col, Row: black (in VIEWBUF).
 BlackCell:

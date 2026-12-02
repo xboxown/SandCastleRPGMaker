@@ -2048,8 +2048,11 @@ public sealed class AppleIIgsTalk
                     B(Ctl); B(0);
                     break;
                 case EventCommandType.AllowControls:
-                    if (cmd.Get("What") is "Combat mode" or "Keys") { Unsupported.Add($"Allow / Forbid Controls ({cmd.Get("What")})"); break; }
-                    B(Ctl); B(cmd.Get("Value") == "Forbidden" ? 2 : 3); // the whole player control
+                {
+                    bool forbid = cmd.Get("Value") == "Forbidden";
+                    // cmds.s OpCtl: 2 / 3 the whole player control, 4 / 5 Combat mode (b762), 6 / 7 Keys - only the arrows (b762)
+                    B(Ctl); B(cmd.Get("What") switch { "Combat mode" => forbid ? 4 : 5, "Keys" => forbid ? 6 : 7, _ => forbid ? 2 : 3 });
+                }
                     break;
                 case EventCommandType.ShowBark:
                     // Ultima 6 / Savage Empire have no barks (an Ultima 7 thing) - the user, 2026-11-24: left out on the Apple IIgs.

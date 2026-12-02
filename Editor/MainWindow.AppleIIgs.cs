@@ -774,7 +774,8 @@ public partial class MainWindow
         int? SpecialOf(WorldObject def)
         {
             if (def.Type is not (ObjectType.Plant or ObjectType.Tool or ObjectType.CraftingStation or ObjectType.MusicalInstrument or ObjectType.UseableObject or ObjectType.Potion
-                or ObjectType.Sextant or ObjectType.Clock or ObjectType.Map or ObjectType.Keychain or ObjectType.LiquidContainer or ObjectType.Bed or ObjectType.Bedroll or ObjectType.Explosive)) return null;
+                or ObjectType.Sextant or ObjectType.Clock or ObjectType.Map or ObjectType.Keychain or ObjectType.LiquidContainer or ObjectType.Bed or ObjectType.Bedroll or ObjectType.Explosive
+                or ObjectType.Window or ObjectType.BreakableGlass)) return null;
             if (!specialOf.TryGetValue(def.Id, out int i)) { if (specialDefs.Count >= 256) return null; specialOf[def.Id] = i = specialDefs.Count; specialDefs.Add(def); }
             if (def.Type == ObjectType.UseableObject) ItemSpell(def, def.Useable.Effects, def.Useable.AsksForTarget);
             if (def.Type == ObjectType.Potion) ItemSpell(def, def.Potion.Effects, true);
@@ -822,7 +823,7 @@ public partial class MainWindow
         // destroyed", not a locked or magically locked door; windows: item 55) and destructible containers.
         {
             int BrSnd(int id) => id >= 0 && soundIndex.TryGetValue(id, out int sn) ? sn : 0xFFFF;
-            foreach (var bo in _objectDatabase.Objects.Where(o => o.HitPoints > 0 && !o.CannotBeDestroyed && ObjectTypes.CanBeBroken(o.Type) && o.Type is not (ObjectType.Window or ObjectType.Explosive)
+            foreach (var bo in _objectDatabase.Objects.Where(o => o.HitPoints > 0 && !o.CannotBeDestroyed && ObjectTypes.CanBeBroken(o.Type) && o.Type is not ObjectType.Explosive
                          && !(o.Type == ObjectType.Door && (o.Door.RequiredKeyItemId >= 0 || o.Door.MagicallyLocked))))
                 if (pack.Breakables.All(b => b.Name != pack.NameOf(bo.Name))) pack.Breakables.Add((pack.NameOf(bo.Name), bo.HitPoints, bo.Defense, BrSnd(bo.DestroyedSoundResourceId), 0));
             foreach (var bc in _containerDatabase.Containers.Where(c => c.Destructible && !c.IsBodyContainer && c.RequiredKeyItemId < 0))
@@ -972,6 +973,17 @@ public partial class MainWindow
                 if (def.Type == ObjectType.Food && !def.Food.IsLiquid) other = FoodCode(def);
                 if (def.Type == ObjectType.Ammo) other = AmmoCode(def);
                 if (def.Type == ObjectType.Money) { objects.Add((instance.X, instance.Y, n, 2 | bits, pack.NameOf(def.Name), 0xFFFE, Math.Clamp(instance.Quantity, 1, 30000), -1)); continue; }
+                if (def.Type == ObjectType.Window)
+                {
+                    // Open shutters (flag 16) and their look; a broken one its broken look (window.s)
+                    string? LinkFile(SpriteLink l) => l.IsSet ? ObjectLooks.Find(_spriteDatabase, l.SpriteGroup, l.SpriteName)?.Frames.FirstOrDefault()?.FilePath : null;
+                    if (instance.IsSpentRuntime && SpriteOf(LinkFile(def.Window.BrokenSprite)) is int bl and >= 0) n = bl;
+                    else if (def.Window.HasShutters && (instance.IsOpenRuntime ?? def.Window.StartsOpen))
+                    {
+                        objFlags |= 16;
+                        if (SpriteOf(LinkFile(def.Window.OpenSprite)) is int wol and >= 0) n = wol;
+                    }
+                }
                 if (SpecialOf(def) is int spc)
                 {
                     other = spc;
@@ -2239,6 +2251,20 @@ public partial class MainWindow
                         b.Add((byte)((ex.LitByDoubleClick ? 1 : 0) | (ex.ExplodesWhenStruck ? 2 : 0)));
                         break;
                     }
+                    // A window (window.s, list item 55): flags (1 shutters, 4 shut ones stop sight), shut, open and broken looks, open / shut sounds.
+                    case ObjectType.Window:
+                    {
+                        var wi = d.Window;
+                        int shut = talkEnv.Item("Object", d.Id.ToString()) is { } wt ? wt.Sprite : 0xFFFF;
+                        int openLook = LinkSprite(wi.OpenSprite);
+                        b.Add(14); b.Add((byte)((wi.HasShutters ? 1 : 0) | (wi.ClosedBlocksSight ? 4 : 0)));
+                        W(b, shut); W(b, openLook == 0xFFFF ? shut : openLook); W(b, LinkSprite(wi.BrokenSprite)); W(b, Snd(wi.OpenSoundResourceId)); W(b, Snd(wi.CloseSoundResourceId));
+                        break;
+                    }
+                    // Breakable glass (window.s): what its shards are (Glass > Shards), $FFFF none. (No heights on the IIgs: it breaks when struck.)
+                    case ObjectType.BreakableGlass:
+                        b.Add(15); ItemDef(b, d.Glass.ShardsObjectId);
+                        break;
                     // Beds and bedrolls (bed.s): flags (1 asks the hours, 2 a bedroll, 4 till dawn), the question, fewest / most hours
                     // (typed 0-9 on the IIgs), a bedroll's own hours, the cancel line.
                     case ObjectType.Bed or ObjectType.Bedroll:

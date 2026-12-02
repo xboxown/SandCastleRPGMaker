@@ -231,7 +231,12 @@ AvatarAtk:
 
 ; B: combat mode on / off.
 ToggleCombat:
-        lda CombatOn
+        lda CbOff               ; forbidden by Allow / Forbid Controls (cmds.s): Not possible.
+        beq .ok
+        lda #9
+        jsr Format
+        jmp PromptLine
+.ok:    lda CombatOn
         eor #1
         sta CombatOn
         jsr CombatChanged       ; (music.s)
@@ -284,6 +289,19 @@ AfterTurn:
         jsr PrintMine
 .out:   jsr NextCommander       ; combat mode: the next Command member is moved (solo.s)
         jmp RunQueue
+
+; Every pass of the main loop, keys or not (an arrow held: IdleTurn never runs): what goes by time alone - animated tiles
+; and sprites, Play Animation's, shakes, fades, the music (each waits for its own ticks). (b762: the user saw the world's
+; animations stop while walking.)
+TimeGoesOn:
+        lda SceneOn
+        bne .o
+        jsr AnimRun             ; (look.s)
+        jsr FxRun               ; (fx.s)
+        jsr ShakeRun
+        jsr DsRun
+        jsr MusicRun            ; (music.s)
+.o:     rts
 
 ; Nothing pressed: out of combat mode, a turn every half second.
 IdleTurn:
