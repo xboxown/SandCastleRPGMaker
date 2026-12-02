@@ -1,0 +1,205 @@
+; Sandcastle RPG Maker - Apple IIgs player: characters' walking looks, as the Windows Ultima 6 engine (U6GameWindow.Schedules.cs
+; MoveAlongPath: the Walking pose while a character goes along its way, Idle when it stands; PlayerWalk.cs: the Avatar's
+; Walking pose while he moves). Each pose's look plays its own frames (sprite.s: animated sprites) - Idle's too. On the IIgs
+; a character steps from cell to cell: for WALK_TICKS after a step it is shown in its Walking look (the facing it has),
+; then Idle again. GAME.DAT (version 72, after the factions' pairs): the Avatar's first Walking sprite ($FFFF none), u16
+; count, each (name, first Walking sprite: south, north, east, west).
+
+WALK_TICKS = 24                 ; (0.4 s: a held arrow key steps again before it ends)
+WK_MAX = 32
+WM_MAX = 32
+
+ParseWalk:
+        lda [Ptr]
+        sta WkAv
+        ldy #2
+        lda [Ptr],y
+        cmp #WK_MAX+1
+        bcc .n
+        lda #WK_MAX
+.n:     sta WkN
+        asl a
+        asl a
+        sta WkT
+        ldx #0
+        ldy #4
+.c:     cpx WkT
+        bcs .d
+        lda [Ptr],y
+        sta WkTab,x
+        iny
+        iny
+        inx
+        inx
+        bra .c
+.d:     stz WmN
+        rts
+
+; A new map: the characters remembered are another map's.
+WalkForget:
+        stz WmN
+        rts
+
+; The character at ItemPtr (64 bytes): carry set and A = its sprite now if it has a Walking look and stepped a moment ago
+; (its Walking look + its facing).
+CharWalk:
+        ldy #C_NAME             ; its Walking look, by its name
+        lda [ItemPtr],y
+        ldx #0
+.f:     cpx WkT
+        bcc .fl
+        clc
+        rts
+.fl:    cmp WkTab,x
+        beq .has
+        inx
+        inx
+        inx
+        inx
+        bra .f
+.has:   lda WkTab+2,x
+        sta WkBase
+        jsr WkTick
+        ldx #0                  ; remembered? where it was
+.l:     cpx WmT
+        bcs .new
+        lda WmTab,x
+        cmp ItemPtr
+        bne .nx
+        lda WmTab+2,x
+        cmp ItemPtr+2
+        beq .got
+.nx:    txa
+        clc
+        adc #10
+        tax
+        bra .l
+.new:   lda WmN                 ; not yet: remembered standing
+        cmp #WM_MAX
+        bcc .add
+        stz WmN                 ; (full: from the first again)
+        lda #0
+.add:   asl a
+        sta WkI
+        asl a
+        asl a
+        clc
+        adc WkI
+        tax                     ; x 10
+        inc WmN
+        jsr .wt
+        lda ItemPtr
+        sta WmTab,x
+        lda ItemPtr+2
+        sta WmTab+2,x
+        lda [ItemPtr]
+        sta WmTab+4,x
+        ldy #2
+        lda [ItemPtr],y
+        sta WmTab+6,x
+        lda WkNow
+        sec
+        sbc #WALK_TICKS
+        sta WmTab+8,x
+        clc
+        rts
+.got:   lda [ItemPtr]           ; moved since: it steps now
+        cmp WmTab+4,x
+        bne .moved
+        ldy #2
+        lda [ItemPtr],y
+        cmp WmTab+6,x
+        beq .still
+.moved: lda [ItemPtr]
+        sta WmTab+4,x
+        ldy #2
+        lda [ItemPtr],y
+        sta WmTab+6,x
+        lda WkNow
+        sta WmTab+8,x
+.still: lda WkNow
+        sec
+        sbc WmTab+8,x
+        cmp #WALK_TICKS
+        bcs .no
+        ldy #8                  ; walking: its Walking look, its facing
+        lda [ItemPtr],y
+        and #3
+        clc
+        adc WkBase
+        sec
+        rts
+.no:    clc
+        rts
+.wt:    lda WmN                 ; (WmT = WmN x 10)
+        asl a
+        sta WkI
+        asl a
+        asl a
+        clc
+        adc WkI
+        sta WmT
+        rts
+
+; The Avatar: carry set and A = its sprite now if he has a Walking look and stepped a moment ago.
+AvWalk:
+        lda WkAv
+        cmp #$FFFF
+        beq .no
+        jsr WkTick
+        lda PX
+        cmp WkAX
+        bne .moved
+        lda PY
+        cmp WkAY
+        beq .still
+.moved: lda PX
+        sta WkAX
+        lda PY
+        sta WkAY
+        lda WkNow
+        sta WkATick
+.still: lda WkNow
+        sec
+        sbc WkATick
+        cmp #WALK_TICKS
+        bcs .no
+        lda WkAv
+        clc
+        adc Facing
+        sec
+        rts
+.no:    clc
+        rts
+
+; WkNow = the tick now; WmT kept in step with WmN.
+WkTick:
+        pha
+        pha
+        tool $2503              ; GetTick
+        pla
+        sta WkNow
+        pla
+        lda WmN
+        asl a
+        sta WkI
+        asl a
+        asl a
+        clc
+        adc WkI
+        sta WmT
+        rts
+
+WkAv:     .dw $FFFF
+WkN:      .dw 0
+WkT:      .dw 0
+WkTab:    .ds WK_MAX*4
+WkBase:   .dw 0
+WkNow:    .dw 0
+WkI:      .dw 0
+WkAX:     .dw $FFFF
+WkAY:     .dw $FFFF
+WkATick:  .dw 0
+WmN:      .dw 0
+WmT:      .dw 0
+WmTab:    .ds WM_MAX*10

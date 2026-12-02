@@ -35,7 +35,17 @@ ParseFacWar:
         inx
         inx
         bra .c
-.d:     rts
+.d:     ldy #2                  ; past them all (6 bytes each, as written), then the walking looks (walk.s)
+        lda [Ptr],y
+        asl a
+        sta FwT
+        asl a
+        clc
+        adc FwT
+        clc
+        adc #4
+        jsr AddPtr
+        jmp ParseWalk
 
 ; FwV = how faction FwA thinks of faction FwB (0-100).
 FwRel:

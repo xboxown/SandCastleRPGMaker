@@ -431,7 +431,7 @@ public static class SuperHiRes
 /// </summary>
 public sealed class AppleIIgsGamePack
 {
-    public const ushort Version = 71;
+    public const ushort Version = 72;
     public ushort[] Palette { get; set; } = new ushort[16];
     /// <summary>The 24-bit pictures reduced into it (the editor's Colour Preview and the check; not written).</summary>
     public AppleIIgsPreviewData? Preview { get; set; }
@@ -635,6 +635,9 @@ public sealed class AppleIIgsGamePack
     public List<(int Name, int Tenths, bool Bag)> Weights { get; } = new();
     /// <summary>The Avatar's four looks as sprites (south, north, east, west): solo mode draws the Avatar as a member.</summary>
     public int AvatarSprite { get; set; }
+    /// <summary>Walking looks (version 72, walk.s): the Avatar's first Walking sprite ($FFFF none); each character name's (south, north, east, west).</summary>
+    public int AvatarWalk { get; set; } = 0xFFFF;
+    public List<(int Name, int Sprite)> WalkLooks { get; } = new();
     /// <summary>Traps by name (Object Editor > Trap), 12 words each - floor.s: name, damage min, max, ailment bit (1 poisoned,
     /// 2 asleep, 4 paralyzed), flags (1 hidden, 2 one-shot), re-arm turns, sound ($FFFF none), kind (0 ground, 1 explosive,
     /// 2 shooting), radius / range in cells, the projectile's sprite ($FFFF none), 1 fires at whoever is in its line of fire,
@@ -1099,6 +1102,9 @@ public sealed class AppleIIgsGamePack
         w.Write((ushort)Math.Clamp(FacDefault, 0, 100));
         w.Write((ushort)Math.Min(FacPairs.Count, 64));
         foreach (var (fv, ft, fval) in FacPairs.Take(64)) { w.Write((ushort)fv); w.Write((ushort)ft); w.Write((ushort)Math.Clamp(fval, 0, 100)); }
+        w.Write((ushort)AvatarWalk);
+        w.Write((ushort)Math.Min(WalkLooks.Count, 32));
+        foreach (var (wn, ws) in WalkLooks.Take(32)) { w.Write((ushort)wn); w.Write((ushort)ws); }
         return ms.ToArray();
     }
 

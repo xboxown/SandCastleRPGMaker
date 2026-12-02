@@ -1,6 +1,7 @@
 ; Sandcastle RPG Maker - the Apple IIgs player (Ultima 6 Apple IIgs mode).
 ; A GS/OS S16 application in 65816 assembly (assembled by asm816.py). GS/OS and an accelerator required.
 ;
+; Version 72 (b761): characters' walking looks after the factions' pairs (walk.s).
 ; Version 71 (b750): liquid givers 8 bytes (name, liquid, milking sound, bark); words 122-126 (pouring, milking).
 ; Version 70 (b746): a title made as a HUD - its buttons after the Introduction's code (title.s).
 ; Version 69 (b745): animated sprites - the top byte of a sprite's offset, the records after the sprites (sprite.s).
@@ -722,7 +723,7 @@ ParseData:
         bne .bad
         ldy #4
         lda [DataPtr],y
-        cmp #71
+        cmp #72
         beq .known
 .bad:   sec
         rts
@@ -1754,7 +1755,9 @@ DrawCharacters:
         clc
         adc [ItemPtr],y
         bra .bs
-.face:  ldy #8
+.face:  jsr CharWalk            ; stepping: its Walking look (walk.s)
+        bcs .bs
+        ldy #8
         lda [ItemPtr],y         ; its facing
         ldy #4
         clc
@@ -2193,19 +2196,20 @@ DrawAvatar:
         jsr CellOnScreen
         bcc .nv
         jmp DrawSprite
-.av2:   lda CamOn               ; the view elsewhere, or a changed look: the Avatar drawn where it stands, as a sprite (ext.s)
-        ora LkAv
-        beq .av1
-        lda AvDown
+.av2:   lda AvDown              ; the Avatar drawn where it stands, as a sprite (b761: always - its looks' frames play)
         bne .av1
         ldx PX
         ldy PY
         jsr CellOnScreen
         bcc .nv
-        lda AvRec+4
+        lda LkAv                ; a changed look (ext.s): that one
+        bne .lk
+        jsr AvWalk              ; stepping: his Walking look (walk.s)
+        bcs .spr
+.lk:    lda AvRec+4
         clc
         adc Facing
-        sta SprId
+.spr:   sta SprId
         jmp DrawSprite
 .av1:   lda AvDown              ; knocked out: its body look (bodies.s)
         beq .norm
@@ -2402,6 +2406,7 @@ TryMove:
         .include "liquid.s"
         .include "keg.s"        ; powder kegs (b758)
         .include "hist.s"       ; game conditions: the history, op 36 (b760)
+        .include "walk.s"       ; walking looks (b761)
         .include "break.s"
         .include "fx.s"
         .include "bed.s"

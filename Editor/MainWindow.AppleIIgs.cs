@@ -321,6 +321,21 @@ public partial class MainWindow
         return list;
     }
 
+    /// <summary>A character's Walking pose's picture files for south, north, east and west, the first frame (none: all null).</summary>
+    private List<string?> WalkFiles(CharacterDefinition who)
+    {
+        var list = new List<string?>();
+        var pose = _poseDatabase.Poses.FirstOrDefault(p => p.Name == "Walking" && who.PoseSprites.ContainsKey(p.Id));
+        foreach (var facing in new[] { SpriteDirection.South, SpriteDirection.North, SpriteDirection.East, SpriteDirection.West })
+        {
+            var link = pose is null ? null : who.PoseSprites[pose.Id].Resolve(facing);
+            var sprite = link is null ? null : _spriteDatabase.Groups.FirstOrDefault(g => g.Name == link.SpriteGroup)?.Sprites.FirstOrDefault(s => s.Name == link.SpriteName)
+                                             ?? _spriteDatabase.Groups.SelectMany(g => g.Sprites).FirstOrDefault(s => s.Name == link.SpriteName);
+            list.Add(sprite?.Frames.FirstOrDefault()?.FilePath);
+        }
+        return list;
+    }
+
     /// <summary>A character's picture in a pose, facing south, the first frame (null: it has none).</summary>
     private string? PoseFile(CharacterDefinition who, string poseName)
     {
@@ -2032,9 +2047,34 @@ public partial class MainWindow
                 pack.JoinRules.Add(new[] { pack.NameOf(jc.Name), pack.NameOf(partner.Name), pack.NameOf(result.Name), rule.Fuses ? 1 : 0,
                     Math.Clamp(rule.ChancePercent, 0, 100), Math.Clamp(Math.Max(1, rule.CooldownSeconds) * 60, 60, 65535), reach, Math.Max(0, rule.MaxOnMap) });
             }
-        pack.AvatarSprite = spritePixels.Count; // the Avatar's looks as sprites too (solo mode)
-        foreach (var px in avatar.Take(4)) spritePixels.Add((px, 16, 16));
-        if (PlayerCharacter() is { } handAvatar) HandPoints(handAvatar, pack.AvatarSprite, sixteen: true);
+        pack.AvatarSprite = spritePixels.Count; // the Avatar's looks as sprites (b761: drawn so always - their frames play, as Windows' Idle pose)
+        var avatarFiles = PlayerCharacter() is { } avDef ? LookFiles(avDef) : new List<string?>();
+        int avk = 0;
+        foreach (var px in avatar.Take(4))
+        {
+            string? af = avk < avatarFiles.Count ? avatarFiles[avk] : null;
+            spritePixels.Add(af is not null && File.Exists(af) ? FitSprite(af) : (px, 16, 16));
+            avk++;
+        }
+        if (PlayerCharacter() is { } handAvatar) HandPoints(handAvatar, pack.AvatarSprite);
+        // Walking looks (Windows: the Walking pose while one moves, U6GameWindow.Schedules.cs / PlayerWalk.cs): 4 facings each (walk.s).
+        int WalkSprites(CharacterDefinition who)
+        {
+            var files = WalkFiles(who);
+            if (files.All(f => f is null || !File.Exists(f))) return -1;
+            int first = spritePixels.Count;
+            string? any = files.First(f => f is not null && File.Exists(f));
+            foreach (var f in files) spritePixels.Add(FitSprite(f is not null && File.Exists(f) ? f : any!));
+            return first;
+        }
+        if (PlayerCharacter() is { } walker && WalkSprites(walker) is int aw and >= 0) pack.AvatarWalk = aw;
+        var walkNames = new HashSet<int>();
+        foreach (var wc in _characterDatabase.Characters.Where(c => !c.IsTestPlayer))
+        {
+            int wn = pack.NameOf(wc.Name);
+            if (walkNames.Contains(wn) || pack.WalkLooks.Count >= 32) continue;
+            if (WalkSprites(wc) is int ws and >= 0) { pack.WalkLooks.Add((wn, ws)); walkNames.Add(wn); }
+        }
         // Weapons' held looks (Sprite Editor > Weapon in hand: frame 1), as is and mirrored, their grips (inhand.s).
         foreach (var wd in _objectDatabase.Objects.Where(o => o.Type == ObjectType.Weapon && o.Weapon.InHandSprite.SpriteName.Length > 0))
         {
