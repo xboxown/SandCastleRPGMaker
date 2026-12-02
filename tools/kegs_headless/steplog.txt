@@ -1,0 +1,15 @@
+wait 1800
+move 30 40
+move 36 50
+dbl 36 50
+wait 900
+click 163 145
+wait 1500
+logon
+tap 3d
+tap 3d
+tap 3d
+tap 3d
+tap 3d
+logsave
+quit

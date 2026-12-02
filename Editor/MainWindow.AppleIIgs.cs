@@ -709,6 +709,10 @@ public partial class MainWindow
         // Objects and characters on the starting map, each picture once (Engine/AppleIIgs.cs: sprites).
         var spriteIndex = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         var spritePixels = new List<(uint[] Px, int W, int H)>();
+        // Each picture's file (b767): its animation is the sprite whose first frame it is - an Idle and a Walking sprite with the
+        // same frames each keep their own speed (the user: walking played at Idle's speed). Pixels only when the file isn't known.
+        var spriteFileOf = new Dictionary<int, string>();
+        (uint[] Px, int W, int H) FitKept(string file) { spriteFileOf[spritePixels.Count] = file; return FitSprite(file); }
         int SpriteOf(string? file)
         {
             if (string.IsNullOrEmpty(file) || !File.Exists(file)) return -1;
@@ -1587,7 +1591,7 @@ public partial class MainWindow
                 bool poseLooks = sleepFile is not null || sitFile is not null;
                 if (poseLooks) { files.Add(sleepFile ?? files[0]); files.Add(sitFile ?? files[0]); }
                 int first = spritePixels.Count;
-                foreach (var f in files) { if (f is not null && File.Exists(f)) spritePixels.Add(FitSprite(f)); else spritePixels.Add((new uint[16 * 16], 16, 16)); }
+                foreach (var f in files) { if (f is not null && File.Exists(f)) spritePixels.Add(FitKept(f)); else spritePixels.Add((new uint[16 * 16], 16, 16)); }
                 HandPoints(who, first); // where its weapon is held, each facing (inhand.s)
                 int facing = placed.Facing switch { SpriteDirection.North => 1, SpriteDirection.East => 2, SpriteDirection.West => 3, _ => 0 };
                 if (!talkOf.TryGetValue(who.Id, out int talk))
@@ -1905,7 +1909,7 @@ public partial class MainWindow
                     if (!summonOf.TryGetValue(kind.Id, out int si))
                     {
                         int first = spritePixels.Count;
-                        foreach (var f in LookFiles(kind)) { if (f is not null && File.Exists(f)) spritePixels.Add(FitSprite(f)); else spritePixels.Add((new uint[16 * 16], 16, 16)); }
+                        foreach (var f in LookFiles(kind)) { if (f is not null && File.Exists(f)) spritePixels.Add(FitKept(f)); else spritePixels.Add((new uint[16 * 16], 16, 16)); }
                         var st = StatsOf(kind, 0, 0);
                         st[AppleIIgsGamePack.Stat.Food] = 0xFFFF;
                         summonOf[kind.Id] = si = pack.Summons.Count;
@@ -2065,7 +2069,7 @@ public partial class MainWindow
         foreach (var px in avatar.Take(4))
         {
             string? af = avk < avatarFiles.Count ? avatarFiles[avk] : null;
-            spritePixels.Add(af is not null && File.Exists(af) ? FitSprite(af) : (px, 16, 16));
+            spritePixels.Add(af is not null && File.Exists(af) ? FitKept(af) : (px, 16, 16));
             avk++;
         }
         if (PlayerCharacter() is { } handAvatar) HandPoints(handAvatar, pack.AvatarSprite);
@@ -2076,7 +2080,7 @@ public partial class MainWindow
             if (files.All(f => f is null || !File.Exists(f))) return -1;
             int first = spritePixels.Count;
             string? any = files.First(f => f is not null && File.Exists(f));
-            foreach (var f in files) spritePixels.Add(FitSprite(f is not null && File.Exists(f) ? f : any!));
+            foreach (var f in files) spritePixels.Add(FitKept(f is not null && File.Exists(f) ? f : any!));
             return first;
         }
         if (PlayerCharacter() is { } walker && WalkSprites(walker) is int aw and >= 0) pack.AvatarWalk = aw;
@@ -2132,13 +2136,18 @@ public partial class MainWindow
         {
             static string Key((uint[] Px, int W, int H) p) => p.W + "x" + p.H + ":" + Convert.ToHexString(System.Security.Cryptography.SHA1.HashData(System.Runtime.InteropServices.MemoryMarshal.AsBytes(p.Px.AsSpan())));
             var animated = new Dictionary<string, SpriteEntry>();
+            var byFirstFile = new Dictionary<string, SpriteEntry>(StringComparer.OrdinalIgnoreCase);
             foreach (var se in _spriteDatabase.Groups.SelectMany(g => g.Sprites).Where(se => se.Frames.Count > 1))
-                if (se.Frames[0].FilePath is { } f0 && File.Exists(f0)) animated.TryAdd(Key(FitSprite(f0)), se);
+                if (se.Frames[0].FilePath is { } f0 && File.Exists(f0)) { animated.TryAdd(Key(FitSprite(f0)), se); byFirstFile.TryAdd(Path.GetFullPath(f0), se); }
+            foreach (var (file, index) in spriteIndex) spriteFileOf.TryAdd(index, file);
             int made = spritePixels.Count;
             var already = pack.SpriteAnims.Select(a => a.Sprite).ToHashSet(); // (scene pictures: their own frames)
             for (int i = 0; i < made && animated.Count > 0 && pack.SpriteAnims.Count < 254; i++)
             {
-                if (notAnimated.Contains(i) || already.Contains(i) || !animated.TryGetValue(Key(spritePixels[i]), out var se)) continue;
+                if (notAnimated.Contains(i) || already.Contains(i)) continue;
+                SpriteEntry? se = spriteFileOf.TryGetValue(i, out var ownFile) && byFirstFile.TryGetValue(Path.GetFullPath(ownFile), out var own) ? own
+                    : animated.TryGetValue(Key(spritePixels[i]), out var same) ? same : null;
+                if (se is null) continue;
                 var frames = se.Frames.Take(16).ToList();
                 int firstExtra = spritePixels.Count;
                 foreach (var fr in frames.Skip(1)) spritePixels.Add(File.Exists(fr.FilePath) ? FitSprite(fr.FilePath) : spritePixels[i]);

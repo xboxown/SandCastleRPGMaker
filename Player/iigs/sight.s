@@ -24,15 +24,14 @@ CellMarks:
 StopsSight:
         stx SX0
         sty SY0
-        jsr CellMarks
-        and #$8000
-        bne .yes
-        ldx SX0
-        ldy SY0
-        jsr MapTile
+        jsr MapTile             ; (once: the marks and the tile from it - b767; over a wrapping map's seam too)
         cmp #$FFFF
         beq .yes
-        tay
+        sta SgTl
+        lda [Ptr]
+        and #$8000
+        bne .yes
+        ldy SgTl
         lda [FlagsPtr],y
         and #$0003              ; walkable or water: sight goes on
         beq .yes
@@ -119,7 +118,11 @@ DrawSight:
         beq .on
 .off:   rts
 .on:    jsr FindDoors
-        lda VCols               ; the grid: the view and a square round it
+        jsr ViewEye
+        jsr SgSame              ; nothing changed since the last fill (an animation's redraw): its Seen as it is (b767)
+        bcc .fill
+        brl .black
+.fill:  lda VCols               ; the grid: the view and a square round it
         clc
         adc #2
         cmp #SG_W
@@ -445,6 +448,74 @@ GNX:      .dw 0
 GNY:      .dw 0
 GHead:    .dw 0
 GTail:    .dw 0
+; Carry set if the sight's fill would come out as last time: the view, the eye, the map, the shut doors and shutters the
+; same (an animation's redraw - b767, the user's speed). The key kept for the next time.
+SgSame:
+        lda DoorN               ; the doors' places added up
+        sta SgT
+        ldx #0
+.d:     cpx DoorN
+        bcs .k
+        lda DoorX,x
+        asl a
+        asl a
+        asl a
+        clc
+        adc DoorY,x
+        clc
+        adc SgT
+        sta SgT
+        inx
+        inx
+        bra .d
+.k:     lda CvX                 ; what the fill depends on, now
+        sta SgNow
+        lda CvY
+        sta SgNow+2
+        lda EyeX
+        sta SgNow+4
+        lda EyeY
+        sta SgNow+6
+        lda CurMap
+        sta SgNow+8
+        lda VCols
+        sta SgNow+10
+        lda VRows
+        sta SgNow+12
+        lda SgT
+        sta SgNow+14
+        lda MapW
+        sta SgNow+16
+        lda MapPtr
+        sta SgNow+18
+        ldx #0
+        stz SgDiff
+.c:     lda SgNow,x             ; each part against what was kept
+        cmp SgKey,x
+        beq .s
+        inc SgDiff
+.s:     sta SgKey,x
+        inx
+        inx
+        cpx #20
+        bcc .c
+        lda SgDiff
+        bne .no
+        lda SgValid
+        beq .no
+        sec
+        rts
+.no:    lda #1
+        sta SgValid
+        clc
+        rts
+SgNow:    .ds 20
+SgTl:     .dw 0
+SgT:      .dw 0
+SgDiff:   .dw 0
+SgValid:  .dw 0
+SgKey:    .ds 20
+
 DoorN:    .dw 0
 DoorX:    .ds 64
 DoorY:    .ds 64

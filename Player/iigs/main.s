@@ -2140,7 +2140,9 @@ RowOf:    .ds 512
 ; Draws tile A (16 x 16) at screen offset X; $FFFF: black.
 DrawTile:
         cmp #$FFFF
-        beq .blank
+        bne .tl
+        brl .blank
+.tl:
         phx                     ; an animated tile: its frame now (look.s)
         asl a
         tax
@@ -2160,31 +2162,199 @@ DrawTile:
         lda TilesPtr+2
         adc T1
         sta Src+2
-        lda #16
-        sta Count
+        ; 16 rows of 4 words, unrolled (b767: the view's speed)
         ldy #0
-.r:     lda [Src],y
-        sta >VIEWBUF,x
-        iny
-        iny
+        lda [Src],y
+        sta >VIEWBUF+0,x
+        ldy #2
         lda [Src],y
         sta >VIEWBUF+2,x
-        iny
-        iny
+        ldy #4
         lda [Src],y
         sta >VIEWBUF+4,x
-        iny
-        iny
+        ldy #6
         lda [Src],y
         sta >VIEWBUF+6,x
-        iny
-        iny
-        txa
-        clc
-        adc #160
-        tax
-        dec Count
-        bne .r
+        ldy #8
+        lda [Src],y
+        sta >VIEWBUF+160,x
+        ldy #10
+        lda [Src],y
+        sta >VIEWBUF+162,x
+        ldy #12
+        lda [Src],y
+        sta >VIEWBUF+164,x
+        ldy #14
+        lda [Src],y
+        sta >VIEWBUF+166,x
+        ldy #16
+        lda [Src],y
+        sta >VIEWBUF+320,x
+        ldy #18
+        lda [Src],y
+        sta >VIEWBUF+322,x
+        ldy #20
+        lda [Src],y
+        sta >VIEWBUF+324,x
+        ldy #22
+        lda [Src],y
+        sta >VIEWBUF+326,x
+        ldy #24
+        lda [Src],y
+        sta >VIEWBUF+480,x
+        ldy #26
+        lda [Src],y
+        sta >VIEWBUF+482,x
+        ldy #28
+        lda [Src],y
+        sta >VIEWBUF+484,x
+        ldy #30
+        lda [Src],y
+        sta >VIEWBUF+486,x
+        ldy #32
+        lda [Src],y
+        sta >VIEWBUF+640,x
+        ldy #34
+        lda [Src],y
+        sta >VIEWBUF+642,x
+        ldy #36
+        lda [Src],y
+        sta >VIEWBUF+644,x
+        ldy #38
+        lda [Src],y
+        sta >VIEWBUF+646,x
+        ldy #40
+        lda [Src],y
+        sta >VIEWBUF+800,x
+        ldy #42
+        lda [Src],y
+        sta >VIEWBUF+802,x
+        ldy #44
+        lda [Src],y
+        sta >VIEWBUF+804,x
+        ldy #46
+        lda [Src],y
+        sta >VIEWBUF+806,x
+        ldy #48
+        lda [Src],y
+        sta >VIEWBUF+960,x
+        ldy #50
+        lda [Src],y
+        sta >VIEWBUF+962,x
+        ldy #52
+        lda [Src],y
+        sta >VIEWBUF+964,x
+        ldy #54
+        lda [Src],y
+        sta >VIEWBUF+966,x
+        ldy #56
+        lda [Src],y
+        sta >VIEWBUF+1120,x
+        ldy #58
+        lda [Src],y
+        sta >VIEWBUF+1122,x
+        ldy #60
+        lda [Src],y
+        sta >VIEWBUF+1124,x
+        ldy #62
+        lda [Src],y
+        sta >VIEWBUF+1126,x
+        ldy #64
+        lda [Src],y
+        sta >VIEWBUF+1280,x
+        ldy #66
+        lda [Src],y
+        sta >VIEWBUF+1282,x
+        ldy #68
+        lda [Src],y
+        sta >VIEWBUF+1284,x
+        ldy #70
+        lda [Src],y
+        sta >VIEWBUF+1286,x
+        ldy #72
+        lda [Src],y
+        sta >VIEWBUF+1440,x
+        ldy #74
+        lda [Src],y
+        sta >VIEWBUF+1442,x
+        ldy #76
+        lda [Src],y
+        sta >VIEWBUF+1444,x
+        ldy #78
+        lda [Src],y
+        sta >VIEWBUF+1446,x
+        ldy #80
+        lda [Src],y
+        sta >VIEWBUF+1600,x
+        ldy #82
+        lda [Src],y
+        sta >VIEWBUF+1602,x
+        ldy #84
+        lda [Src],y
+        sta >VIEWBUF+1604,x
+        ldy #86
+        lda [Src],y
+        sta >VIEWBUF+1606,x
+        ldy #88
+        lda [Src],y
+        sta >VIEWBUF+1760,x
+        ldy #90
+        lda [Src],y
+        sta >VIEWBUF+1762,x
+        ldy #92
+        lda [Src],y
+        sta >VIEWBUF+1764,x
+        ldy #94
+        lda [Src],y
+        sta >VIEWBUF+1766,x
+        ldy #96
+        lda [Src],y
+        sta >VIEWBUF+1920,x
+        ldy #98
+        lda [Src],y
+        sta >VIEWBUF+1922,x
+        ldy #100
+        lda [Src],y
+        sta >VIEWBUF+1924,x
+        ldy #102
+        lda [Src],y
+        sta >VIEWBUF+1926,x
+        ldy #104
+        lda [Src],y
+        sta >VIEWBUF+2080,x
+        ldy #106
+        lda [Src],y
+        sta >VIEWBUF+2082,x
+        ldy #108
+        lda [Src],y
+        sta >VIEWBUF+2084,x
+        ldy #110
+        lda [Src],y
+        sta >VIEWBUF+2086,x
+        ldy #112
+        lda [Src],y
+        sta >VIEWBUF+2240,x
+        ldy #114
+        lda [Src],y
+        sta >VIEWBUF+2242,x
+        ldy #116
+        lda [Src],y
+        sta >VIEWBUF+2244,x
+        ldy #118
+        lda [Src],y
+        sta >VIEWBUF+2246,x
+        ldy #120
+        lda [Src],y
+        sta >VIEWBUF+2400,x
+        ldy #122
+        lda [Src],y
+        sta >VIEWBUF+2402,x
+        ldy #124
+        lda [Src],y
+        sta >VIEWBUF+2404,x
+        ldy #126
+        lda [Src],y
+        sta >VIEWBUF+2406,x
         rts
 .blank: lda #16
         sta Count

@@ -52,6 +52,9 @@ main(int argc, char **argv)
 		else if(sscanf(line, "dbl %d %d", &x, &y) == 2) { mx = x * 2; my = y * 2; frames(4); mb = 1; frames(3); mb = 0; frames(3); mb = 1; frames(3); mb = 0; frames(4); }
 		else if(strncmp(line, "down", 4) == 0) { mb = 1; frames(2); }
 		else if(strncmp(line, "up", 2) == 0) { mb = 0; frames(2); }
+		else if(sscanf(line, "tap %x", &n) == 1) { adb_physical_key_update(&g_mainwin_kimage, n, 0, 0); frames(2); adb_physical_key_update(&g_mainwin_kimage, n, 0, 1); frames(2); }
+		else if(sscanf(line, "kdown %x", &n) == 1) adb_physical_key_update(&g_mainwin_kimage, n, 0, 0);	/* held (it repeats) */
+		else if(sscanf(line, "kup %x", &n) == 1) adb_physical_key_update(&g_mainwin_kimage, n, 0, 1);
 		else if(sscanf(line, "key %x", &n) == 1) { adb_physical_key_update(&g_mainwin_kimage, n, 0, 0); frames(4); adb_physical_key_update(&g_mainwin_kimage, n, 0, 1); frames(4); }
 		else if(sscanf(line, "shot %255s", a) == 1) { dump(a, 0xe12000, 0x8000); printf("shot %s\n", a); fflush(stdout); }
 		else if(sscanf(line, "mem %255s %x %x", a, &x, &y) == 3) dump(a, (word32)x, (word32)y);
