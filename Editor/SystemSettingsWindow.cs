@@ -723,8 +723,8 @@ public partial class SystemSettingsWindow : Window
         section.Children.Add(new TextBlock { Text = "Ultima 6 pointers", FontWeight = FontWeights.Bold, FontSize = 14 });
         section.Children.Add(new TextBlock
         {
-            Text = "As Ultima 6, Savage Empire and Martian Dreams: over the map the pointer is an arrow pointing from the avatar toward it (eight directions - up is up the screen); " +
-                   "on the avatar, or while a verb asks for its target (Look, Get, Attack, Cast...), the crosshairs; over the HUD and the view's edge, the arrow. No other pointers - refusals are told in the text area.",
+            Text = "Ultima 6 mode has two pointers: the arrow (over the map, the HUD, the view's edge) and the crosshairs (on the avatar, or while a verb asks for its target - Look, Get, Attack, Cast...). " +
+                   "No direction arrows - the game is played with the keyboard. No other pointers - refusals are told in the text area.",
             TextWrapping = TextWrapping.Wrap, Opacity = 0.75, Margin = new Thickness(0, 2, 0, 8)
         });
         UIElement Picker(string key, string label)
@@ -746,24 +746,6 @@ public partial class SystemSettingsWindow : Window
         top.Children.Add(Picker("U6.Arrow", "Arrow (the HUD, the view's edge)"));
         top.Children.Add(Picker("U6.Crosshair", "Crosshairs (on the avatar, choosing a target)"));
         section.Children.Add(top);
-        section.Children.Add(new TextBlock { Text = "Direction arrows (over the map)", FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 8, 0, 4) });
-        var place = new Dictionary<SpriteDirection, (int Row, int Column)>
-        {
-            [SpriteDirection.NorthWest] = (0, 0), [SpriteDirection.North] = (0, 1), [SpriteDirection.NorthEast] = (0, 2),
-            [SpriteDirection.West] = (1, 0), [SpriteDirection.East] = (1, 2),
-            [SpriteDirection.SouthWest] = (2, 0), [SpriteDirection.South] = (2, 1), [SpriteDirection.SouthEast] = (2, 2)
-        };
-        var grid = new Grid();
-        for (int i = 0; i < 3; i++) { grid.RowDefinitions.Add(new RowDefinition()); grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); }
-        foreach (var direction in MousePointerCatalog.ArrowDirections)
-        {
-            var cell = Picker(MousePointerCatalog.ArrowKey("U6", direction), MousePointerCatalog.ArrowLabel(direction));
-            var (row, column) = place[direction];
-            Grid.SetRow(cell, row);
-            Grid.SetColumn(cell, column);
-            grid.Children.Add(cell);
-        }
-        section.Children.Add(grid);
         return section;
     }
 

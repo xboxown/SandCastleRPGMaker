@@ -122,7 +122,7 @@ public partial class U6GameWindow
     private bool U6Pointers => Hud.First(HudPieceKind.GameView) is not null;
     private string? _u6PointerShown;
 
-    /// <summary>The arrow over the HUD and the view's edge (and over the title or a scene); the crosshairs on the avatar or while a verb waits for its target; else an arrow from the avatar toward the mouse.</summary>
+    /// <summary>The crosshairs on the avatar or while a verb waits for its target; else the arrow (over the map too - no direction arrows, list item 59).</summary>
     private string U6PointerKey(Point position)
     {
         if (_u6Title is not null || _scene is not null || _pointer is { IsDragging: true }) return "U6.Arrow";
@@ -132,8 +132,7 @@ public partial class U6GameWindow
         var world = PointerCanvas.TranslatePoint(position, GameCanvas);
         int dx = (int)Math.Floor(world.X / _tileWidth) - _playerX, dy = (int)Math.Floor(world.Y / _tileHeight) - _playerY;
         if (dx == 0 && dy == 0) return "U6.Crosshair";
-        int sector = ((int)Math.Round(Math.Atan2(dx, -dy) / (Math.PI / 4)) % 8 + 8) % 8; // 0 north, clockwise - SpriteDirection's order
-        return MousePointerCatalog.ArrowKey("U6", (SpriteDirection)sector);
+        return "U6.Arrow"; // (list item 59, the user: no direction arrows in Ultima 6 mode - the arrow and the crosshairs only; played with the keyboard)
     }
 
     private void ShowU6Pointer(string key)
