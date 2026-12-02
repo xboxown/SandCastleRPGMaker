@@ -222,8 +222,19 @@ public partial class SpriteEditorWindow : Window
     /// <summary>Ultima 6 projects: the Blood folder has its one sprite only - nothing added, renamed or deleted there (frames may be).</summary>
     private bool U6BloodFolder => ProjectSession.IsUltima6 && _currentGroup?.Name == SpriteDatabase.BloodGroupName;
 
+    /// <summary>Ultima 6 (Windows and Apple IIgs, list item 58 - the user): one font, InGameFont, for every word of the game.</summary>
+    private bool U6FontsFolder => ProjectSession.IsUltima6 && _currentGroup?.Name == SpriteDatabase.FontsGroupName;
+
+    private bool RefuseU6Font()
+    {
+        if (!U6FontsFolder) return false;
+        MessageBox.Show(this, "Ultima 6: the game has one font, InGameFont - every word of the game is written in it (the text area, the HUD, books, the title...). It can't be renamed or deleted, and no other font can be added; draw its letters in its frames.", "Fonts", MessageBoxButton.OK, MessageBoxImage.Information);
+        return true;
+    }
+
     private bool RefuseU6Blood()
     {
+        if (RefuseU6Font()) return true;
         if (!U6BloodFolder) return false;
         MessageBox.Show(this, "Ultima 6: the Blood folder has one sprite, Blood - the blood a death leaves under the body. It can't be renamed or deleted, and no other sprite can be added; give it as many frames as you like (each death picks one).", "Blood", MessageBoxButton.OK, MessageBoxImage.Information);
         return true;
@@ -259,7 +270,7 @@ public partial class SpriteEditorWindow : Window
     private void RefreshSprites()
     {
         SpriteListView.ItemsSource = null;
-        SpriteListView.ItemsSource = _currentGroup?.Sprites;
+        SpriteListView.ItemsSource = U6FontsFolder ? _currentGroup!.Sprites.Where(s => s.Name == SpriteDatabase.InGameFontName).ToList() : _currentGroup?.Sprites; // (Ultima 6: one font)
     }
 
     private void NewGroup_Click(object sender, RoutedEventArgs e)

@@ -425,7 +425,7 @@ public partial class U6GameWindow
         return image;
     }
 
-    private SpriteFont? HudFont(string name) => name.Length > 0 ? SpriteFont.For(_sprites, name) ?? InGameFont : InGameFont;
+    private SpriteFont? HudFont(string name) => InGameFont; // Ultima 6: one font for every word (list item 58)
 
     private int HudLineHeight(string fontName) =>
         HudFont(fontName)?.RenderText("Ag", 1, null) is { } probe ? Math.Max(6, probe.PixelHeight + 1) : 8;

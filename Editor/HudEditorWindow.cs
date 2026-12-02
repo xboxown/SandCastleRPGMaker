@@ -613,9 +613,9 @@ public sealed class HudEditorWindow : Window
         var row = new WrapPanel();
         var fonts = new List<string> { "(InGameFont)" };
         fonts.AddRange(_sprites.Groups.Where(g => g.Name == SpriteDatabase.FontsGroupName).SelectMany(g => g.Sprites.Select(s => s.Name)).Where(n => n != SpriteDatabase.InGameFontName).OrderBy(n => n));
-        var font = new ComboBox { Width = 170, ItemsSource = fonts, SelectedItem = fonts.Contains(piece.FontName) ? piece.FontName : fonts[0] };
-        font.SelectionChanged += (_, _) => { piece.FontName = font.SelectedIndex <= 0 ? string.Empty : (string)font.SelectedItem; Redraw(); };
-        row.Children.Add(Labeled("Font (Sprite Editor > Fonts)", font));
+        // Ultima 6 (list item 58, the user): one font for everything - InGameFont; no font to pick.
+        piece.FontName = string.Empty;
+        row.Children.Add(Labeled("Font", new TextBlock { Text = "InGameFont (Ultima 6: one font for every word)", VerticalAlignment = VerticalAlignment.Center, Opacity = 0.7 }));
         var swatch = new Button { Width = 40, Height = 20 };
         void Show() => swatch.Background = piece.TextColor.Length > 0 && ColorConverter.ConvertFromString(piece.TextColor) is Color c ? new SolidColorBrush(c) : Brushes.Transparent;
         swatch.Click += (_, _) =>

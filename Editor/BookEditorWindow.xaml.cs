@@ -276,8 +276,10 @@ public partial class BookEditorWindow : Window
         languageChoices.AddRange(ProjectSession.SettingsProvider?.Invoke()?.Languages ?? new List<LanguageDefinition>());
         LanguageCombo.ItemsSource = languageChoices;
         LanguageCombo.SelectedItem = languageChoices.FirstOrDefault(l => l.Id == _current.LanguageId) ?? languageChoices[0];
-        if (ProjectSession.IsUltima6) // Ultima 6: no languages built in (the label before the box too)
+        if (ProjectSession.IsUltima6) // Ultima 6: no languages built in (the label before the box too); one font - InGameFont (list item 58)
         {
+            TextFontCombo.Visibility = Visibility.Collapsed;
+            if (TextFontCombo.Parent is Panel fontHolder && fontHolder.Children.IndexOf(TextFontCombo) is int fi and > 0) fontHolder.Children[fi - 1].Visibility = Visibility.Collapsed;
             LanguageCombo.Visibility = Visibility.Collapsed;
             if (LanguageCombo.Parent is Panel holder && holder.Children.IndexOf(LanguageCombo) is int li and > 0) holder.Children[li - 1].Visibility = Visibility.Collapsed;
         }

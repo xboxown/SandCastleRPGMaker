@@ -2526,7 +2526,7 @@ public partial class U6GameWindow : Window
                 string xaml = _execContext.GetContentOverride(book.Id, pageIndex, frame.Id)
                     ?? (page.FrameTexts.TryGetValue(frame.Id, out var t) ? t : string.Empty);
 
-                var result = FormattedContentRenderer.Render(xaml, bbox.Width, bbox.Height, _sprites, LanguageFont(book.LanguageId) ?? book.TextFontSpriteName); // in a language not understood: its font
+                var result = FormattedContentRenderer.Render(xaml, bbox.Width, bbox.Height, _sprites, SpriteDatabase.InGameFontName); // Ultima 6: one font for every word (list item 58)
 
                 var container = new Canvas
                 {
