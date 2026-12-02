@@ -1,0 +1,6 @@
+# screen / memory dumps from test runs (the user's game): never committed
+*.raw
+*.bin
+*.png
+mkdisk/bin/
+mkdisk/obj/
