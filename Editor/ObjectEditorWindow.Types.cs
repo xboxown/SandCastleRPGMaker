@@ -515,6 +515,13 @@ public partial class ObjectEditorWindow
     {
         var w = obj.Wall;
         var body = Group("Wall");
+        if (ProjectSession.IsUltima6)
+        {
+            // Ultima 6 (list item 56, the user): a wall is its own sprite - a window or a doorway in a wall is its own sprite too,
+            // as Ultima 5 / 6 drew them; walls are drawn with the Wall Kit (Map Editor > Wall Kits). No Wall Designer sets.
+            body.Children.Add(Note("A wall: its own sprite. In Ultima 6 a wall with a window or a doorway in it is its own sprite (a Window or a Door object), as Ultima 6 drew them. Draw walls on the map with a Wall Kit (Map Editor > Wall Kits)."));
+            return;
+        }
         var none = new WallDesign { Id = -1, Name = "(none - a plain wall, its own sprite)" };
         var choices = new List<WallDesign> { none };
         choices.AddRange(_db.WallDesigns);

@@ -120,7 +120,8 @@ public partial class MainWindow
     {
         if (_wallDoorCombo is null) return;
         int keep = (_wallDoorCombo.SelectedItem as WorldObject)?.Id ?? -1;
-        var list = _objectDatabase.Objects.Where(o => o.Type is ObjectType.Door or ObjectType.Window || o is { Type: ObjectType.Wall, Wall.DesignId: >= 0 }).OrderBy(o => o.Name).ToList();
+        // (Ultima 6: no Wall Designer sets - list item 56)
+        var list = _objectDatabase.Objects.Where(o => o.Type is ObjectType.Door or ObjectType.Window || (!IsUltima6 && o is { Type: ObjectType.Wall, Wall.DesignId: >= 0 })).OrderBy(o => o.Name).ToList();
         _wallDoorCombo.ItemsSource = list;
         _wallDoorCombo.SelectedItem = list.FirstOrDefault(o => o.Id == keep) ?? list.FirstOrDefault();
     }

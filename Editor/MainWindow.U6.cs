@@ -38,6 +38,11 @@ public partial class MainWindow
             ToolsMenu.Items.Insert(0, _spellMenuItem);
         }
         _spellMenuItem.Visibility = IsUltima6 ? Visibility.Visible : Visibility.Collapsed;
+        // Ultima 6 (Windows and Apple IIgs - list item 56, the user): walls are the Wall Kit's only; a wall with a window or a door
+        // is its own sprite, as Ultima 5 / 6 - no Wall Designer. Ultima 7 and 8 keep it.
+        var wallDesigner = IsUltima6 ? Visibility.Collapsed : Visibility.Visible;
+        if (_toolButtons.TryGetValue("Wall Designer", out var wdButton)) wdButton.Visibility = wallDesigner;
+        foreach (var wdItem in ToolsMenu.Items.OfType<System.Windows.Controls.MenuItem>().Where(m => m.Header as string == "Wall Designer...")) wdItem.Visibility = wallDesigner;
         // Ultima 6: no upper floors - one floor; going up or down is another map (Maps tab, Change Map).
         FloorCombo.Visibility = IsUltima6 ? Visibility.Collapsed : Visibility.Visible;
         if (MainToolBar.Items.IndexOf(FloorCombo) is int fi && fi > 0 && MainToolBar.Items[fi - 1] is UIElement floorLabel) floorLabel.Visibility = FloorCombo.Visibility;
