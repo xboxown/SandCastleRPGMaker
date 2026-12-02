@@ -161,7 +161,8 @@ FontSetUp:
         pea 0
         lda FontLen
         pha
-        tool $2828              ; PtrToHand
+        tool $2802              ; PtrToHand (Memory Manager: $28 of tool set $02 - $2828 was no tool at all, so the real
+                                ; IIgs left its 12 bytes on the stack: the crash at the start of a game with its own font)
 .set:   lda FontHdl+2
         pha
         lda FontHdl

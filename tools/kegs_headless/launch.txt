@@ -1,0 +1,10 @@
+wait 1800
+move 30 40
+move 36 50
+dbl 36 50
+wait 900
+shot /mnt/h/SandcastleRpgMaker/tools/kegs_headless/title.raw
+click 163 145
+wait 1500
+shot /mnt/h/SandcastleRpgMaker/tools/kegs_headless/game.raw
+quit

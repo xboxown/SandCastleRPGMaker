@@ -32,6 +32,15 @@ Done: b620 objects + characters (GAME.DAT v2), b621 HUD composed by the editor (
 Items 1-14 DONE b630-b643 (2026-11-18): save/load, combat, schedules, stats/levels/rest, party, event triggers, more commands (cmds.s), keys/lockpicks, wearing, magic, books/money/shops, night/light/anim tiles/roofs/upper floors (floors untested with a real project), title menu, mouse. GAME.DAT v24. Files: Player/iigs/*.s (save, combat, schedule, stats, party, events, cmds, keys, wear, magic, read, look, title, mouse). sim816: @x,y; clicks, SIM_STEPS, SIM_TICK, file writes. Release helper: H:/_sandcastle_test_temp/release.py spec.json. Nothing after b621 tested in real KEGS yet.
 b644 flicker fix (view drawn in $01/2000, shadow off, MVN blit; InitCursor). b645 per-member inventories (owner.s). USER 2026-11-18: IIgs must match ALL Windows U6 features. DONE b646 ailments+hunger, b647 line of sight, b648 ranged/missiles/ammo, b649 all spell effects, b650 formulas+loops+AdvancedIf, b651 char/object own events+use item on+ShowBark, b652 haggling, b653 music (gens 4-7 looping), b654 weather (gen 8 rain, palette flash/overcast, dark Caves). b655 houses+vehicles+Colour Preview (user request 2026-11-19: 24-bit art, preview + Check colour notes, IIgs mode only), b656 two segments (asm816: code seg + data seg own bank, jump tables stay in code; MyBank = data bank) + Rest as Windows. b657 U6 leveling (levels.s: RiseBy/earned, Meditate/RiseLevel/RunLevelEvent, level events via queue QA/QB/QC, SAYF/RISE/PICK ops, Scene Text/Choice in text area). TODO: text vars/formulas + number lists, crafting/work activities, wand charges, HUD compass/sun-moon/date/combat-mode check; THEN weather, vehicles/ships, crafting/work schedules, rest food/guards. Then only testing.
 
+b759 (2026-12-01) FIRST REAL-KEGS RUN SINCE b621 - user's F5 froze with wrong colours. I now run KEGS myself: tools/kegs_headless
+(KEGS 1.38 core + our hdriver.c in WSL ~/kegshl, real ROM 03 + the user's System.po COPY + the F5 test.2mg COPY; scripted
+mouse/keys, screen dumps -> shot2png.py, regs, PC log, watch/watchcode on memory; README.txt there). Cause found: tool $2828
+used as PtrToHand (really $2802) - sim816's stub had the same wrong number, so the sim never saw it; on real hardware an
+unknown tool leaves its params on the stack. LESSON: a sim stub must be checked against the real toolbox number, and every
+IIgs change gets a headless-KEGS run (launch.txt) as well as sim816. Also: real QuickDraw draws text over a box of BackColor
+unless SetTextMode(4 modeForeCopy) - set at start (b759). sim816 now: SIM_SHIFT/SIM_AT (load elsewhere), SIM_DIRTY (junk in
+new handles). With the F5 disk the program loads at banks $0B/$0C/$0D, DP/stack $0800-$17FF.
+
 **Why:** the user's wish; U6 never shipped on the IIgs.
 **How to apply:** ORDER now: ports (Mac/Ubuntu/PS2 left) and this IIgs mode in between as the user asks; then Underworld 3D,
 Ultima 5, Ultima 5 Apple IIgs mode. See [[plan-from-nov-10]], [[platform-ports]], [[u6-mode-requirements]].

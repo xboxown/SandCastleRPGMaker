@@ -50,7 +50,7 @@
 - [Commands only from now](commands-only-from-now.md) — from 2026-11-07 every new feature (all engines) is a command + CommandList.docx; editor UI only if impossible
 - [Plan from Nov 10](plan-from-nov-10.md) — ports left: Mac, Ubuntu, PS2 (Vampire awaiting test); THEN Underworld 3D (any 3D genre), then U6 Apple IIgs, U5, U5 Apple IIgs
 - [Commands first, push for it](commands-first-push.md) — check if commands can do it; push commands first; small editor change + LOTS of commands + CommandList tutorial
-- [Apple IIgs modes](apple-iigs-modes.md) — U6 Apple IIgs mode STARTED b618 (pulled forward); Player/iigs (asm816 + sim816), GS/OS + accelerator, editor limits, KEGS test; U5 IIgs later
+- [Apple IIgs modes](apple-iigs-modes.md) — U6 Apple IIgs mode STARTED b618 (pulled forward); Player/iigs (asm816 + sim816), GS/OS + accelerator, editor limits; headless KEGS harness tools/kegs_headless (b759: wrong tool number lesson); U5 IIgs later
 - [Mac CI + remote machines](mac-ci-and-remote-machines.md) — Apple silicon built/tested by GitHub Actions; PPC/Intel Mac/Ubuntu over SSH per mac instruction.txt; .gitattributes binary lesson
 - [IIgs vs Windows audit](iigs-audit.md) — 2026-11-19: ~40 Windows U6 parts still missing on the IIgs, in work order; then issues.odt at once
 - [issues.odt #4](issues-odt-2026-11-23.md) — b666-b671 done (PERMISSIONS: wall kits, pickers, formulas, Find Thing, spell caster/target, AI Artist); next sprite generator A, then IIgs audit item 3

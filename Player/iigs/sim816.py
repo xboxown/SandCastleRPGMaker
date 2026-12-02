@@ -93,7 +93,8 @@ class Machine:
     def fetch24(self): lo = self.fetch16(); return lo | self.fetch8() << 16
 
     # ---- loading ----
-    def load_omf(self, path, at=0x020000):
+    def load_omf(self, path, at=None):
+        if at is None: at = int(os.environ.get('SIM_AT', '20000'), 16)  # SIM_AT (hex): the first segment's bank, as GS/OS may pick another
         data = open(path, 'rb').read()
         pos, segs = 0, []
         place = at
@@ -101,8 +102,11 @@ class Machine:
         while pos < len(data):   # where each segment goes
             (bytecnt, resspc, length, _, lablen, numlen, version, banksize, kind, _, org, align, numsex, _, segnum, entry,
              dispname, dispdata) = struct.unpack_from('<IIIBBBBIHHIIBBHIHH', data, pos)
-            base = 0x000800 if (kind & 0x1F) == 0x12 else place
-            if (kind & 0x1F) != 0x12: place += (length + 0xFFFF) & ~0xFFFF
+            # SIM_SHIFT (hex): start each segment that far into its bank, as GS/OS may (a reference left unrelocated shows then)
+            shift = int(os.environ.get('SIM_SHIFT', '0'), 16)
+            if length + shift > 0x10000: shift = 0x10000 - ((length + 0xFF) & ~0xFF) if length < 0x10000 else 0
+            base = 0x000800 if (kind & 0x1F) == 0x12 else place + shift
+            if (kind & 0x1F) != 0x12: place += (length + shift + 0xFFFF) & ~0xFFFF
             found.append((pos, bytecnt, length, kind, segnum, dispdata, base))
             pos += bytecnt
         bases = {f[4]: f[6] for f in found}
@@ -175,9 +179,11 @@ class Machine:
             handle = self.heap; ptr = self.heap + 16
             self.heap = (ptr + size + 0xFF) & ~0xFF
             self.wr16(handle, ptr); self.wr16(handle + 2, ptr >> 16)
+            if os.environ.get('SIM_DIRTY'):  # as a real IIgs: a new block holds what was there before, not zeros
+                for k in range(size): self.mem[ptr + k] = (0xA5 + k * 37) & 0xFF
             res = handle
         elif n == 0x1002: pb, rb = 4, 0                                    # DisposeHandle
-        elif n == 0x2828:                                                  # PtrToHand
+        elif n == 0x2802:                                                  # PtrToHand
             pb, rb = 12, 0
             cnt, h, src = long(0), long(4), long(8); dst = self.rd24(h)
             for k in range(cnt): self.mem[dst + k] = self.mem[src + k]
@@ -218,6 +224,7 @@ class Machine:
                 self.pset(left, y); self.pset(right - 1, y)
         elif n == 0xA004: pb, rb = 2, 0; self.fore = word(0)               # SetForeColor
         elif n == 0xA204: pb, rb = 2, 0                                    # SetBackColor
+        elif n == 0x9C04: pb, rb = 2, 0                                    # SetTextMode (here words are always letters only)
         elif n == 0x3A04: pb, rb = 4, 0; self.penpos = (word(2), word(0))  # MoveTo
         elif n == 0xA804: pb, rb = 2, 2; res = self.qd_width(bytes([word(0) & 0xFF]))  # CharWidth: 6 pixels a letter here (or the font's)
         elif n == 0xAA04:                                                  # CStringWidth

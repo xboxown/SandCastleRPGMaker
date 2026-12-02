@@ -275,6 +275,8 @@ start:
         jmp Quit
 .fast:
         tool $CA04              ; InitCursor: the arrow, not the watch
+        pea 4                   ; words drawn letters only (modeForeCopy), no box of the background colour round them -
+        tool $9C04              ; SetTextMode: as on Windows, on the HUD's picture (seen in KEGS, b759)
         jsr ViewBuffer          ; bank $01's screen-sized memory for the view, shadowing off
         jsr LoadData
         bcc .loaded
