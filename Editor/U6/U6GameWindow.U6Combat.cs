@@ -107,11 +107,35 @@ public partial class U6GameWindow
     {
         if (!TurnByTurn) return false;
         if (_turnRunMs > 0) return true; // the round is still being played
+        if (ProjectSession.IsUltima5 && !U5SquareFree(arrows)) return true; // Ultima 5: the whole square ahead, or no step at all
         foreach (var arrow in arrows) _heldDirectionKeys.Add(arrow);
         _lastDirectionKeyPressed = arrows[^1];
         _turnStepFrom = (_playerX, _playerY);
         StartRound(U5Peaceful ? U5RoundMs : StepRoundMs);
         return true;
+    }
+
+    /// <summary>
+    /// Ultima 5 walks a whole square a step (ultima5.txt): the square ahead is asked first - the avatar standing in its middle - and
+    /// a blocked one is no step at all, the avatar kept in the middle of its own square (issues.odt 2026-12-03: walking along a wall
+    /// slid part-way into it, then right inside it - the feet are smaller than a square). Off the map's edge goes on as before
+    /// (a combat map's escape, a map that wraps).
+    /// </summary>
+    private bool U5SquareFree(Key[] arrows)
+    {
+        int dx = 0, dy = 0;
+        foreach (var arrow in arrows) { var (x, y) = DirectionFor(arrow); dx += x; dy += y; }
+        int tx = _playerX + dx, ty = _playerY + dy;
+        _playerPixelX = CellCenterX(_playerX); _playerPixelY = CellCenterY(_playerY); SnapPlayerPosition(); // from the middle of its square
+        if (!InsideMap(tx, ty) || (dx == 0 && dy == 0)) return true;
+        if (_ride is not null) return true; // a horse, a ship: their own rules (RideAllows)
+        bool ok = PlayerLevitating
+            ? TryFlyStep(PlayerFootprintAt(CellCenterX(tx), CellCenterY(ty)), _playerZ, _playerSize.Z, null, null, out _, out _)
+            : TryStepActor(PlayerFootprintAt(CellCenterX(tx), CellCenterY(ty)), _playerZ, _playerSize.Z, out _, out _);
+        if (ok) return true;
+        if (CharacterInTheWay(PlayerFootprintAt(CellCenterX(tx), CellCenterY(ty)), _playerZ, _playerSize.Z, null) is { } blocker) { MoveAside(blocker, dx, dy, walker: null); return false; }
+        U6Say(W("DungeonBlocked"));
+        return false;
     }
 
     /// <summary>A verb done in turn-by-turn combat: its round is played (Attack: long enough for a blow).</summary>
