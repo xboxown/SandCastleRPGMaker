@@ -83,6 +83,12 @@ public class MapData
     public int Height { get; set; }
     /// <summary>Wraps around (Maps tab): walk off one edge and you come back on the other, as in Ultima V and VI. Off: the edges are the end of the world.</summary>
     public bool WrapsAround { get; set; }
+    /// <summary>Ultima 5's combat kit (ultima5.txt item 22): a combat map - fights move here; its start squares in CombatStarts.</summary>
+    public bool IsCombatMap { get; set; }
+    /// <summary>Ultima 5: the combat map a fight on this map moves to (a map's Id; -1: the fight stays where it is). A zone may pick its own.</summary>
+    public int CombatMapId { get; set; } = -1;
+    /// <summary>A combat map's start squares: the party's and the foes'.</summary>
+    public List<CombatStart> CombatStarts { get; set; } = new();
     public TilesetDefinition Tileset { get; set; } = new();
     public List<MapLayer> Layers { get; set; } = new();
 
@@ -459,4 +465,12 @@ public class SpawnEntry
     public int CharacterId { get; set; } = -1;
     public int Percent { get; set; } = 100;
     public int Count { get; set; } = 1;
+}
+
+/// <summary>A combat map's start square (Mode > Combat Starts): a party member's, or a foe's.</summary>
+public class CombatStart
+{
+    public int X { get; set; }
+    public int Y { get; set; }
+    public bool Foe { get; set; }
 }

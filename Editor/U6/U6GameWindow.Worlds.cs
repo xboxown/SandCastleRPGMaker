@@ -54,6 +54,7 @@ public partial class U6GameWindow
         // The world left keeps what of its events' and objects' pages has fired; the one arrived in gets its own back.
         leaving.FiredPagesRuntime = data.FiredPages.Where(f => f.Owner.StartsWith("Event:") || f.Owner.StartsWith("Object:")).ToList();
         data.FiredPages.RemoveAll(f => f.Owner.StartsWith("Event:") || f.Owner.StartsWith("Object:"));
+        if (_map.IsCombatMap) states.Remove(_map.Id); // Ultima 5: a combat map isn't kept - built fresh for each fight
         var arriving = states.Remove(world.Id, out var kept) ? kept : JsonCopy(world);
         if (arriving.FiredPagesRuntime is { } own) { data.FiredPages.AddRange(own); arriving.FiredPagesRuntime = null; }
 
@@ -75,6 +76,7 @@ public partial class U6GameWindow
             n++;
         }
 
+        MoveCombatants(leaving, arriving, data, partyPlacements); // Ultima 5's combat maps (U6GameWindow.U5Combat.cs)
         var (bitmap, tileWidth, tileHeight, columns) = TilesetFor(arriving);
         data.Map = arriving;
         data.WorldStates = states;
@@ -82,7 +84,7 @@ public partial class U6GameWindow
         data.PlayerPixelX = x * tileWidth + tileWidth / 2.0;
         data.PlayerPixelY = y * tileHeight + tileHeight / 2.0;
         data.PlayerLift = MapFloors.BaseLift(floor);
-        data.CombatMode = false;
+        data.CombatMode = data.CombatReturn is not null; // (a combat map: the fight goes on)
 
         U6GameWindow next;
         try

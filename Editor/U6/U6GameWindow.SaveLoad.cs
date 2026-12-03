@@ -571,6 +571,7 @@ public partial class U6GameWindow
             Day = _clock.Day, Hour = _clock.Hour, Minute = _clock.Minute, Ticks = _clock.Ticks,
             PlayerPixelX = _playerPixelX, PlayerPixelY = _playerPixelY, PlayerLift = _playerZ, PlayerFacing = _playerFacing,
             CombatMode = _combatMode,
+            CombatReturn = _combatReturn, // Ultima 5: on a combat map (U6GameWindow.U5Combat.cs)
             U6HudFrame = _hudFrameOverride, // Change HUD Frame (U6GameWindow.U6Hud.cs)
             U6HudPieces = SavedHudPieces(), // the HUD commands' changes (U6GameWindow.HudPanels.cs)
             U6TalkStyle = _talkStyle, // Conversation Style (U6GameWindow.U6TalkStyle.cs)
@@ -681,6 +682,7 @@ public partial class U6GameWindow
         _playerVisualLiftZ = data.PlayerLift;
         _playerFacing = data.PlayerFacing;
         _combatMode = data.CombatMode;
+        _combatReturn = data.CombatReturn;
         if (_idlePose is not null) ApplyPoseSprite(_idlePose);
         SnapPlayerPosition();
         UpdateCamera();

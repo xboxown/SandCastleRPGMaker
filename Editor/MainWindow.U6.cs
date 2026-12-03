@@ -89,6 +89,7 @@ public partial class MainWindow
         if (IsUltima6 && _currentFloor != 1) { _settingFloorCombo = true; FloorCombo.SelectedIndex = 0; _settingFloorCombo = false; _currentFloor = 1; if (_map is not null && _tileset is not null) BuildMapCanvas(); }
         ApplyMachineToTools(); // Ultima 6 Apple IIgs mode: Convert Audio for the Sound Mixer, no Video Library (MainWindow.AppleIIgs.cs)
         ApplyUltima5Tools(); // Ultima 5: no Mountain Kits, Staircase Designer, Video Library, Animation Scenes
+        ApplyCombatKitVisibility(); // Ultima 5: Mode > Combat Starts (MainWindow.CombatKit.cs)
         SortToolsMenu(); // its new name in its A-Z place
         if (_paperDollToolButton is null) return;
         var tip = new System.Windows.Controls.StackPanel { MaxWidth = 280 };

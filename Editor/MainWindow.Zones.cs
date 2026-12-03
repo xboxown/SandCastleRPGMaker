@@ -219,6 +219,16 @@ public partial class MainWindow
         darkRow.Children.Add(dark); darkRow.Children.Add(darkValue);
         rows.Children.Add(Label("Darkness (a Cave only): 0 none - 1 complete darkness only a light source lifts, day or night"));
         rows.Children.Add(darkRow);
+        // Ultima 5's combat kit: this zone's fights move to their own combat map.
+        var combatChoices = new List<KeyValuePair<int, string>> { new(-1, "(the map's own choice)") };
+        combatChoices.AddRange(_worlds.Where(w => w.IsCombatMap).Select(w => new KeyValuePair<int, string>(w.Id, w.MapName)));
+        var combatBox = new ComboBox { ItemsSource = combatChoices, DisplayMemberPath = "Value", SelectedValuePath = "Key", SelectedValue = zone.CombatMapId };
+        if (combatBox.SelectedItem is null) combatBox.SelectedIndex = 0;
+        if (IsUltima5)
+        {
+            rows.Children.Add(Label("Fights in this zone use (combat map)"));
+            rows.Children.Add(combatBox);
+        }
         rows.Children.Add(Label($"Cells (floor {zone.Floor})"));
         rows.Children.Add(cells);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 12, 0, 0) };
@@ -233,6 +243,7 @@ public partial class MainWindow
             zone.Purpose = purpose.Text.Trim();
             zone.AmbientSoundId = ambient.SelectedItem is ResourceEntry picked ? picked.Id : -1;
             zone.Darkness = Math.Round(dark.Value, 2);
+            if (IsUltima5) zone.CombatMapId = combatBox.SelectedValue is int cm ? cm : -1;
             zone.Color = color.SelectedItem as string ?? zone.Color;
             zone.X = Math.Clamp(x, 0, _map.Width - 1);
             zone.Y = Math.Clamp(y, 0, _map.Height - 1);

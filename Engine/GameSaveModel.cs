@@ -34,6 +34,8 @@ public class GameSaveData
     public int PlayerLift { get; set; }
     public SpriteDirection PlayerFacing { get; set; } = SpriteDirection.South;
     public bool CombatMode { get; set; }
+    /// <summary>Ultima 5: on a combat map - where the party goes back to and the foes' homes (U6GameWindow.U5Combat.cs).</summary>
+    public U5CombatReturn? CombatReturn { get; set; }
     /// <summary>Ultima 8: the character the player controls (its place in the game's character list), -1: the main character. The save itself is written as if the main character were controlled.</summary>
     public int ControlledCharacterIndex { get; set; } = -1;
     public bool ControlLocked { get; set; }
@@ -206,4 +208,25 @@ public static class GameSaveStore
     {
         if (Directory.Exists(save.Folder)) Directory.Delete(save.Folder, recursive: true);
     }
+}
+
+/// <summary>Ultima 5's combat map (ultima5.txt item 22): the world and square the party came from, and the foes brought along.</summary>
+public class U5CombatReturn
+{
+    public int WorldId { get; set; }
+    public int X { get; set; }
+    public int Y { get; set; }
+    public List<U5FoeHome> Foes { get; set; } = new();
+    /// <summary>Leaving: the foes still standing (a flight) - they go back home; the others are gone.</summary>
+    public List<int> Survivors { get; set; } = new();
+}
+
+/// <summary>A foe brought to a combat map: who, and where it stood.</summary>
+public class U5FoeHome
+{
+    public int PlacementId { get; set; }
+    public int CharacterId { get; set; }
+    public int X { get; set; }
+    public int Y { get; set; }
+    public int Floor { get; set; } = 1;
 }

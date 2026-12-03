@@ -91,6 +91,7 @@ public partial class U6GameWindow
         SoakLog($"turn: round over, the avatar at {_playerX},{_playerY}");
         if (_wasMovingLastFrame) { ApplyPoseSprite(_idlePose); _wasMovingLastFrame = false; }
         NextCommander(); // the next Command member's turn (U6GameWindow.U6CombatModes.cs)
+        if (U5CombatWon() || U5CombatBegins()) return; // Ultima 5: the fight is over on its combat map / moves to one (U6GameWindow.U5Combat.cs)
         AskTurn();
     }
 

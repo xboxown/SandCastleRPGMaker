@@ -51,6 +51,7 @@ public partial class MainWindow
         });
         menu.Opened += (_, _) => wraps.IsChecked = _worldList.SelectedItem is WorldRow { Map.WrapsAround: true };
         Item("Make it the starting world", MakeStartingWorld);
+        AddCombatKitWorldMenu(menu, () => (_worldList.SelectedItem as WorldRow)?.Map); // Ultima 5: combat maps (MainWindow.CombatKit.cs)
         menu.Items.Add(new Separator());
         Item("Delete...", DeleteWorld);
         _worldList.ContextMenu = menu;
@@ -81,11 +82,12 @@ public partial class MainWindow
         AddWallPlotMode(); // Mode > Wall Plot, the Wall Kits tab (MainWindow.WallPlot.cs)
         AddMountainPlotMode(); // Mode > Mountain Plot, the Mountain Kits tab (MainWindow.MountainPlot.cs)
         AddTilePlotMode(); // Mode > Tile Plot, the Tile Kits tab (MainWindow.TilePlot.cs)
+        AddCombatStartsMode(); // Mode > Combat Starts, Ultima 5 (MainWindow.CombatKit.cs)
     }
 
     private sealed record WorldRow(MapData Map, bool Starting)
     {
-        public override string ToString() => $"{(Starting ? "★ " : "")}{Map.MapName}   ({Map.Width} x {Map.Height}{(Map.WrapsAround ? ", wraps" : "")})";
+        public override string ToString() => $"{(Starting ? "★ " : "")}{Map.MapName}   ({Map.Width} x {Map.Height}{(Map.WrapsAround ? ", wraps" : "")}{(Map.IsCombatMap ? ", combat map" : "")})";
     }
 
     /// <summary>The project's worlds as loaded: its map (the starting world) and the others; each with its own id.</summary>

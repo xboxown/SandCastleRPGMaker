@@ -1962,6 +1962,7 @@ public partial class U6GameWindow : Window
         int newLift = _playerZ;
         string blockReason = "";
         bool tileOffMap = prospectiveTileX < 0 || prospectiveTileY < 0 || prospectiveTileX >= _map.Width || prospectiveTileY >= _map.Height;
+        if (tileOffMap && U5CombatFlee()) return; // Ultima 5: off a combat map's edge - the party flees (U6GameWindow.U5Combat.cs)
         // Riding (U6GameWindow.Ride.cs): an Ocean vehicle over water only, a Flight one anywhere; a Land one walks.
         bool? rideOk = !tileOffMap && PlayerFootprintAt(newPixelX, newPixelY) != PlayerFootprint() ? RideAllows(prospectiveTileX, prospectiveTileY) : null;
         if (rideOk == false) return;

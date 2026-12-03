@@ -23,6 +23,8 @@ public class MapZone
     public string Color { get; set; } = "#3FA7FF";
     /// <summary>The sound looping while the main character is in it, instead of the map's ambient sounds (-1: none). A Cave silences the world's ambient sounds always - quiet if it has none of its own. Each house's zones keep their own (one cave drips, another howls).</summary>
     public int AmbientSoundId { get; set; } = -1;
+    /// <summary>Ultima 5: the combat map a fight in this zone moves to (-1: the map's own choice).</summary>
+    public int CombatMapId { get; set; } = -1;
     /// <summary>A Cave's darkness, 0 (none) to 1 (complete - only a light source lifts it), day or night alike.</summary>
     public double Darkness { get; set; } = 1.0;
 

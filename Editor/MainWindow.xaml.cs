@@ -63,7 +63,7 @@ public partial class MainWindow : Window
     private StatDatabase _statDatabase = StatDatabase.CreateDefault();
     private PoseDatabase _poseDatabase = PoseDatabase.CreateDefault();
 
-    private enum EditMode { Map, Event, StartPosition, Item, Character, Object, Free, Zone, House, Spawn, WallPlot, MountainPlot, TilePlot }
+    private enum EditMode { Map, Event, StartPosition, Item, Character, Object, Free, Zone, House, Spawn, WallPlot, MountainPlot, TilePlot, CombatStarts }
     private EditMode _editMode = EditMode.Map;
 
     private enum DrawShape { Single, Line, Rectangle, Circle }
@@ -1199,6 +1199,7 @@ public partial class MainWindow : Window
         if (_wallPlotModeItem is not null) _wallPlotModeItem.IsChecked = false; // MainWindow.WallPlot.cs
         if (_mountainPlotModeItem is not null) _mountainPlotModeItem.IsChecked = false; // MainWindow.MountainPlot.cs
         if (_tilePlotModeItem is not null) _tilePlotModeItem.IsChecked = false; // MainWindow.TilePlot.cs
+        if (_combatStartsModeItem is not null) _combatStartsModeItem.IsChecked = false; // MainWindow.CombatKit.cs
         HideMountainPreview();
         _mountainStroking = false;
         HideWallRect();
@@ -1736,6 +1737,7 @@ public partial class MainWindow : Window
             PlaceEventVisual(gameEvent);
         DrawSpawnPoints(); // MainWindow.Spawns.cs
         DrawCaveMarkers(); // Ultima 6 cave mouths (MainWindow.CaveMarkers.cs)
+        DrawCombatStarts(); // Ultima 5 combat maps' start squares (MainWindow.CombatKit.cs)
 
         // Restore the Start Position marker, if this map already has one.
         if (_map.StartX >= 0 && _map.StartY >= 0 && _map.StartFloor == _currentFloor)
@@ -1800,6 +1802,7 @@ public partial class MainWindow : Window
         if (_editMode == EditMode.MountainPlot && e.ClickCount >= 2 && _mountainTool == MountainTool.Mouth && EditCaveMouth(x, y)) return; // where a cave leads (MainWindow.CaveMarkers.cs)
         if (_editMode == EditMode.MountainPlot) { MountainPlot_MouseLeftButtonDown(x, y); return; } // MainWindow.MountainPlot.cs
         if (_editMode == EditMode.TilePlot) { TilePlot_MouseLeftButtonDown(x, y); return; } // MainWindow.TilePlot.cs
+        if (_editMode == EditMode.CombatStarts) { CombatStarts_Click(x, y, Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)); return; } // MainWindow.CombatKit.cs
 
         if (_editMode == EditMode.Zone)
         {
