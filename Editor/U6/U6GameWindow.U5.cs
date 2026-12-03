@@ -16,4 +16,26 @@ public partial class U6GameWindow
         PreviewMouseMove += (_, e) => e.Handled = true;
         PreviewMouseWheel += (_, e) => e.Handled = true;
     }
+
+    /// <summary>Ultima 5's command keys (System Settings > Ultima 5 Command Keys; ultima5.txt C7): the key's Common Event runs as the
+    /// main character, its name said first (as Ultima 5's "Search..."); it is a turn. True when the key was one.</summary>
+    private bool U5CommandKeyTook(Key key)
+    {
+        if (!ProjectSession.IsUltima5) return false;
+        var now = Keyboard.Modifiers;
+        foreach (var ck in _systemSettings.Ultima6.U5CommandKeys)
+        {
+            if (ck.Key.Trim().Length == 0) continue;
+            var (bound, held) = U8KeyCapture.Parse(ck.Key.Trim());
+            if (bound != key || (held != ModifierKeys.None ? (now & held) != held : now != ModifierKeys.None && now != ModifierKeys.Shift)) continue;
+            if (ck.Name.Trim().Length > 0) U6Say(ck.Name.Trim());
+            if (_systemSettings.CommonEvents.FirstOrDefault(c => c.Id == ck.CommonEventId) is { } common)
+            {
+                PassTurnIfFighting(); // its turn: the world moves on
+                RunHudButtonCommands(common.Commands, () => { });
+            }
+            return true;
+        }
+        return false;
+    }
 }

@@ -15,6 +15,8 @@ public class Ultima6Settings
     /// <summary>The game's screen: its frame and every piece on it (HUD Editor) - the DEFAULT HUD, the one the game plays on.
     /// Change HUD Frame swaps its frame in play.</summary>
     public HudDesign Hud { get; set; } = new();
+    /// <summary>An Ultima 5 project's command keys (System Settings > Ultima 5 Command Keys; ultima5.txt C7): a key runs a Common Event.</summary>
+    public List<U5CommandKey> U5CommandKeys { get; set; } = new();
     /// <summary>The project's other HUDs (HUD Editor > New HUD; issues.odt 2026-11-30): a title screen, ... - each with its name.
     /// Make Default swaps one with Hud.</summary>
     public List<HudDesign> OtherHuds { get; set; } = new();
@@ -434,4 +436,12 @@ public class DiskSwapScreen
 
     /// <summary>Disk n's name (1 = the first).</summary>
     public string NameOf(int disk, string game) => disk - 1 < DiskNames.Count && DiskNames[disk - 1].Trim().Length > 0 ? DiskNames[disk - 1].Trim() : $"{game} {disk}";
+}
+
+/// <summary>An Ultima 5 command key (ultima5.txt C7 / D5): the key ("S", "Ctrl+S", "F5"), its name, the Common Event it runs.</summary>
+public class U5CommandKey
+{
+    public string Key { get; set; } = "";
+    public string Name { get; set; } = "New command";
+    public int CommonEventId { get; set; } = -1;
 }
