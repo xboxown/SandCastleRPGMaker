@@ -17,6 +17,7 @@ public partial class MainWindow
 
     /// <summary>Ultima 6 projects: the HUD Editor takes the PaperDoll Editor's place, in the Tools menu and on the toolbar.</summary>
     private System.Windows.Controls.MenuItem? _levelingMenuItem;
+    private System.Windows.Controls.MenuItem? _animScenesMenuItem; // Tools > Animation Scenes (AnimationScenesWindow.cs)
     /// <summary>Ultima 6 projects: the Spell Editor - the magic as spell systems (SpellEditorWindow.cs).</summary>
     private System.Windows.Controls.MenuItem? _spellMenuItem;
 
@@ -31,6 +32,13 @@ public partial class MainWindow
             ToolsMenu.Items.Insert(0, _levelingMenuItem);
         }
         _levelingMenuItem.Visibility = IsUltima6 ? Visibility.Visible : Visibility.Collapsed;
+        if (_animScenesMenuItem is null)
+        {
+            _animScenesMenuItem = new System.Windows.Controls.MenuItem { Header = "Animation Scenes...", ToolTip = "Cutscenes made of pictures, each with its time and sound - played by Play Animation Scene (Ultima 6 tab), on Windows and the Apple IIgs" };
+            _animScenesMenuItem.Click += (_, _) => new AnimationScenesWindow(_spriteDatabase, _resourceDatabase) { Owner = this }.ShowDialog();
+            ToolsMenu.Items.Insert(1, _animScenesMenuItem);
+        }
+        _animScenesMenuItem.Visibility = IsUltima6 ? Visibility.Visible : Visibility.Collapsed;
         if (_spellMenuItem is null)
         {
             _spellMenuItem = new System.Windows.Controls.MenuItem { Header = "Spell Editor..." };

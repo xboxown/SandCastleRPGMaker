@@ -529,6 +529,8 @@ MapName:
 ; FileName + 4 = A in figures.
 NumName:
         ldx #4
+; FileName + X = A in figures.
+NumNameX:
         sta T4
         stz T5                  ; a figure written yet
         ldy #100

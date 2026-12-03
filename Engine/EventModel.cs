@@ -146,7 +146,9 @@ public enum EventCommandType
     // ---- Ultima 6: a title made as a HUD (issues.odt 2026-11-30) ----
     U6TitleAction,
     // ---- Ultima 6: caves (b770, Nuvie's enter_dungeon) ----
-    U6EnterCave
+    U6EnterCave,
+    // ---- Ultima 6: animation scenes (b770, IIgs list item 69) ----
+    U6PlayAnimScene
 }
 
 /// <summary>

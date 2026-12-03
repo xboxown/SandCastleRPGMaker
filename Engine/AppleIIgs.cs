@@ -770,6 +770,46 @@ public sealed class AppleIIgsGamePack
     /// <summary>Custom panels (hudlive.s): their place, key (the IIgs's key code; 0 none), open at the start - and their pictures (HUDP.n).</summary>
     public List<(int X, int Y, int W, int H, int Key, bool Open)> HudPanels { get; } = new();
     public List<byte[]> PanelPictures { get; } = new();
+
+    /// <summary>Animation scenes (Play Animation Scene, IIgs list item 69): each its place on the screen (X even), size, and frames -
+    /// the picture (ARGB, W x H), its ticks (60ths of a second), its sound ($FFFF none). Written as ANIM.n (AnimFile).</summary>
+    public List<(int X, int Y, int W, int H, List<(uint[] Px, int Ticks, int Sound)> Frames)> AnimScenes { get; } = new();
+
+    /// <summary>ANIM.n: "SCAN", u16 frames; each frame: u16 ticks, u16 sound, u16 runs; each run: u16 the screen's offset (from
+    /// $E1/2000), u16 length, its bytes - only the bytes that differ from the frame before (the first: all), in the game's palette.</summary>
+    public byte[] AnimFile((int X, int Y, int W, int H, List<(uint[] Px, int Ticks, int Sound)> Frames) scene)
+    {
+        var o = new List<byte> { (byte)'S', (byte)'C', (byte)'A', (byte)'N' };
+        void W(int v) { o.Add((byte)v); o.Add((byte)(v >> 8)); }
+        W(scene.Frames.Count);
+        int rowBytes = scene.W / 2;
+        byte[]? prev = null;
+        foreach (var (px, ticks, sound) in scene.Frames)
+        {
+            var now = SuperHiRes.Pack(px, scene.W, scene.H, Palette, spriteZeroIsClear: false);
+            var runs = new List<(int Off, int Start, int Len)>();
+            for (int y = 0; y < scene.H; y++)
+            {
+                int row = y * rowBytes, x = 0;
+                while (x < rowBytes)
+                {
+                    if (prev is not null && prev[row + x] == now[row + x]) { x++; continue; }
+                    int start = x, same = 0;
+                    while (x < rowBytes && same < 4) // a run, bridging gaps of under 4 unchanged bytes
+                    {
+                        if (prev is not null && prev[row + x] == now[row + x]) same++; else same = 0;
+                        x++;
+                    }
+                    int len = x - start - same;
+                    runs.Add(((scene.Y + y) * 160 + scene.X / 2 + start, row + start, len));
+                }
+            }
+            W(Math.Clamp(ticks, 1, 65535)); W(sound); W(runs.Count);
+            foreach (var (off, start, len) in runs) { W(off); W(len); for (int i = 0; i < len; i++) o.Add(now[start + i]); }
+            prev = now;
+        }
+        return o.ToArray();
+    }
     /// <summary>Live HUD pieces (hudlive.s): kind (1 picture, 2 label, 3 button), its panel + 1 (0 none), place, size, sprite ($FFFF none),
     /// a button's key, a label's colour (ARGB; 0 the text's) and words.</summary>
     public List<(int Kind, int Panel, int X, int Y, int W, int H, int Sprite, int Key, uint Argb, string Text)> LivePieces { get; } = new();
@@ -1117,6 +1157,7 @@ public sealed class AppleIIgsGamePack
         for (int i = 0; i < Sounds.Count; i++) files.Add(($"SND.{i + 1}", 0xD8, 0x0000, Sounds[i].Data));
         for (int i = 0; i < OtherMaps.Count; i++) files.Add(($"MAP.{i + 1}", 0x06, 0x0000, OtherMaps[i].Write()));
         for (int i = 0; i < PanelPictures.Count && i < 8; i++) files.Add(($"HUDP.{i + 1}", 0x06, 0x0000, PanelPictures[i])); // a custom panel's picture (hudlive.s)
+        for (int i = 0; i < AnimScenes.Count; i++) files.Add(($"ANIM.{i + 1}", 0x06, 0x0000, AnimFile(AnimScenes[i]))); // Play Animation Scene (ext.s XtAnim)
         return files;
     }
 

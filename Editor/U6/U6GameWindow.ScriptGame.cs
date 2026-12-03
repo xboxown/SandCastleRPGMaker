@@ -70,6 +70,7 @@ public partial class U6GameWindow
         h[EventCommandType.SetTime] = SetTimeCommand;
         a[EventCommandType.ChangeMap] = ChangeMapCommand;
         a[EventCommandType.U6EnterCave] = EnterCaveCommand; // (U6GameWindow.Cave.cs)
+        a[EventCommandType.U6PlayAnimScene] = PlayAnimSceneCommand; // (U6GameWindow.AnimScene.cs)
         a[EventCommandType.ShowError] = ShowErrorCommand;
 
         h[EventCommandType.StopMusic] = c => { SoundPlayback.Fade(BookEventPreviewExecutionContext.MusicOwner, Math.Max(0, FormulaNumber(c, "Seconds")), fadeIn: false); return true; };

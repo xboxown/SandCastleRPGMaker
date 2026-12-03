@@ -72,12 +72,14 @@ public sealed class AppleIIgsTalk
     public const byte End = 0, Say = 1, Ask = 2, Jump = 3, SetV = 4, IfV = 5, Play = 6, Map = 7, Party = 8, Trig = 9, ItemOp = 10, Hit = 11,
         Give = 12, Take = 13, Hp = 14, StatOp = 15, WaitOp = 16, Place = 17, Kill = 18, Sched = 19, Time = 20, Door = 21, Pic = 22, Erase = 23, GameOp = 24, Pay = 25, Sell = 26, More = 27, Ail = 28, Calc = 29, IfX = 30, Haggle = 31, PayV = 32, Music = 33, Volume = 34, Resume = 35, Weather = 36, Vehicle = 37, SayF = 38, Rise = 39, Pick = 40, Input = 41, ListOp = 42, GridOp = 43, Ctl = 44, Act = 45, Fac = 46, Xchg = 47, Ext = 48;
     /// <summary>Op 48 EXT's sub-commands (Player/iigs/ext.s).</summary>
-    private enum ExtOp : byte { Equip = 0, Pose = 1, AttackObject = 2, Animation = 3, Picklock = 4, TakeFromContainer = 5, Follow = 6, Behavior = 7, SleepOnBed = 8, Shake = 9, Fade = 10, Flash = 11, DayNight = 12, Camera = 13, CameraFollow = 14, Look = 15, Name = 16, Resurrect = 17, CreateObject = 18, DeleteObject = 19, DeleteSelf = 20, MoveObject = 21, ObjectLook = 22, Count = 23, Inside = 24, Charges = 25, Equipped = 26, SetBox = 27, AreaFind = 28, AreaDelete = 29, AreaHurt = 30, FindThing = 31, ThingInfo = 32, Combine = 33, Learn = 34, Cast = 35, ResetStat = 36, StopSound = 37, Light = 38, BookText = 39, Log = 40, Keys = 41, HudFrame = 42, Portrait = 43, Style = 44, Scene = 45, Hud = 46, Fight = 47, GiveTo = 48, FacRel = 49, Title = 50, Purse = 51, Cave = 53 }
+    private enum ExtOp : byte { Equip = 0, Pose = 1, AttackObject = 2, Animation = 3, Picklock = 4, TakeFromContainer = 5, Follow = 6, Behavior = 7, SleepOnBed = 8, Shake = 9, Fade = 10, Flash = 11, DayNight = 12, Camera = 13, CameraFollow = 14, Look = 15, Name = 16, Resurrect = 17, CreateObject = 18, DeleteObject = 19, DeleteSelf = 20, MoveObject = 21, ObjectLook = 22, Count = 23, Inside = 24, Charges = 25, Equipped = 26, SetBox = 27, AreaFind = 28, AreaDelete = 29, AreaHurt = 30, FindThing = 31, ThingInfo = 32, Combine = 33, Learn = 34, Cast = 35, ResetStat = 36, StopSound = 37, Light = 38, BookText = 39, Log = 40, Keys = 41, HudFrame = 42, Portrait = 43, Style = 44, Scene = 45, Hud = 46, Fight = 47, GiveTo = 48, FacRel = 49, Title = 50, Purse = 51, Cave = 53, Anim = 54 }
     /// <summary>What the commands need from the game being built (all optional).</summary>
     public sealed class Env
     {
         /// <summary>A character (an id, or "Player" / "Activator" / "": the Avatar) -> its name (Enter Cave's speaker).</summary>
         public Func<string, string?>? CharacterName;
+        /// <summary>An animation scene (sprite group, name; the Game View or the whole screen) -> its file's number (ANIM.n), -1 none.</summary>
+        public Func<string, string, bool, int>? AnimScene;
         /// <summary>An item (Category, ItemId) -> its name, sprite, icon and object flags in the game.</summary>
         public Func<string, string, (int Name, int Sprite, int Icon, int Flags, int Other)?>? Item;
         /// <summary>A sprite (group, name) -> its picture's sprite number.</summary>
@@ -1349,6 +1351,14 @@ public sealed class AppleIIgsTalk
                 {
                     if (!WhoCode(cmd.Get("Who"), out int m, out int x)) { Unsupported.Add("Change HP (someone not on a map)"); break; }
                     B(Hp); W(m); W(x); B(cmd.Get("Operation") switch { "Subtract" => 1, "Set" => 2, _ => 0 }); W(Number(cmd.Get("Amount"))); B(cmd.Get("CanKill") == "True" ? 1 : 0);
+                    break;
+                }
+                case EventCommandType.U6PlayAnimScene:
+                {
+                    // EXT 54 ANIM file area skip (ext.s XtAnim): ANIM.file from the disk, played on the screen.
+                    int file = Extra?.AnimScene?.Invoke(cmd.Get("SpriteGroup"), cmd.Get("SpriteName"), cmd.Get("Area") == "The Game View") ?? -1;
+                    if (file < 0) { Unsupported.Add("Play Animation Scene (a scene with no frames, or not found)"); break; }
+                    B(Ext); B((int)ExtOp.Anim); W(file); B(cmd.Get("Area") == "The Game View" ? 1 : 0); B(cmd.Get("Skip") == "False" ? 0 : 1);
                     break;
                 }
                 case EventCommandType.U6EnterCave:

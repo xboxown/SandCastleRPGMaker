@@ -1282,6 +1282,7 @@ public partial class MainWindow
             Who = n => _characterDatabase.Characters.FirstOrDefault(c => string.Equals(c.Name, n.Trim(), StringComparison.OrdinalIgnoreCase)) is { } wc ? WhereIs(wc.Id.ToString()) : null
         };
         var lookOf = new Dictionary<int, (int Sprite, bool PoseLooks)>();
+        var animFiles = new Dictionary<string, int>(); // Play Animation Scene's files (ANIM.n)
         // [COLOR=...] in the game's words: the palette's nearest colour (AppleIIgsTalk.ColourMarks).
         AppleIIgsTalk.Colours.Clear(); // (slots: GAME.DAT makes them the palette's nearest - AppleIIgsGamePack.Write)
         AppleIIgsTalk.ColourArgb = name =>
@@ -1352,6 +1353,23 @@ public partial class MainWindow
                 return boxPic;
             },
             ViewSize = _systemSettings.Ultima6.Hud.First(HudPieceKind.GameView) is { } gvp ? (Math.Clamp(gvp.Width / 16, 1, 20) * 16, Math.Clamp(gvp.Height / 16, 1, 12) * 16) : (320, 192),
+            // Play Animation Scene (IIgs list item 69): the scene's frames fitted to the screen or the Game View, kept as ANIM.n.
+            AnimScene = (group, name, view) =>
+            {
+                string key = group + "/" + name + (view ? "/view" : "/screen");
+                if (animFiles.TryGetValue(key, out int known)) return known;
+                var sp = _spriteDatabase.Groups.FirstOrDefault(g => g.Name == group)?.Sprites.FirstOrDefault(s => s.Name == name) ?? _spriteDatabase.Groups.SelectMany(g => g.Sprites).FirstOrDefault(s => s.Name == name);
+                var frames = sp?.Frames.Where(f => File.Exists(f.FilePath)).ToList();
+                if (frames is null || frames.Count == 0) return animFiles[key] = -1;
+                var gv = _systemSettings.Ultima6.Hud.First(HudPieceKind.GameView);
+                var (ax, ay, aw, ah) = view && gv is not null
+                    ? (gv.X & ~1, gv.Y, Math.Clamp(gv.Width / 16, 1, 20) * 16, Math.Clamp(gv.Height / 16, 1, 12) * 16)
+                    : (0, 0, 320, 200);
+                var list = frames.Select(f => (FitPicture(f.FilePath, aw, ah), Math.Max(1, (int)Math.Round(Math.Max(1, f.DurationMs) * 60 / 1000.0)),
+                    f.SoundResourceId >= 0 && soundIndex.TryGetValue(f.SoundResourceId, out int sn) ? sn : 0xFFFF)).ToList();
+                pack.AnimScenes.Add((ax, ay, aw, ah, list));
+                return animFiles[key] = pack.AnimScenes.Count;
+            },
             GroupSprites = g => _spriteDatabase.Groups.FirstOrDefault(x => string.Equals(x.Name, g, StringComparison.OrdinalIgnoreCase))?.Sprites.Where(s => s.Frames.Count > 0).Select(s => s.Name).ToList() ?? new List<string>(),
             OwnPortrait = whoName =>
             {

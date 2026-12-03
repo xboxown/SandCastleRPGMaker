@@ -2643,6 +2643,7 @@ TryMove:
         .include "walk.s"       ; walking looks (b761)
         .include "window.s"     ; windows, shutters, breakable glass (b762)
         .include "ride.s"       ; Ultima 6 vehicles (b766)
+        .include "anim.s"       ; Play Animation Scene (b770)
         .include "break.s"
         .include "fx.s"
         .include "bed.s"

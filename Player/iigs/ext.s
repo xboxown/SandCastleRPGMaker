@@ -26,8 +26,8 @@ XtJump:   .dw XtEquip,XtPose,XtAtkObj,XtAnim,XtPick,XtTakeC,XtFollow,XtBehav,XtB
           .dw XtCount,XtInside,XtCharges,XtEquipped,XtSetBox
           .dw XtAreaFind,XtAreaDel,XtAreaHurt,XtFindThing,XtThingInfo,XtCombine,XtLearn,XtCast,XtResetStat,XtStopSnd
           .dw XtLight,XtBookText,XtLog,XtKeys,XtHudFrame,XtPortrait,XtStyle,XtScene,XtHud,XtFight,XtGiveTo,XtFacRel,XtTitle,XtPurse
-          .dw XtHist,XtCave
-EXT_COUNT = 54
+          .dw XtHist,XtCave,XtAnimScene
+EXT_COUNT = 55
 
 ; EXT 52 HIST kind a b (7 bytes): something happened (hist.s) - the compiler's, at an event page's start: Event executed
 ; (16, its name's hash) and Event page executed (17, the hash, the page).
@@ -89,6 +89,8 @@ XtCave:
 .no:    stz LastOk
         jmp EndTalk
 CvSkip:   .dw 0
+
+XtAnimScene: jmp XtAnimCmd       ; EXT 54 ANIM: Play Animation Scene (anim.s)
 
 XtTitle:  jmp XtTitleCmd        ; EXT 50 TITLE: Title Menu Action (title.s)
 
