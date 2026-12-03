@@ -242,7 +242,7 @@ C1. Commodore 64 and Mega65 (your platform note). Each is a NEW player written i
     (6502 for the C64, 45GS02 for the Mega65) - each about as big a job as the whole IIgs player (months). Plan rule 5:
     I must say the cost. My proposal: Windows first, then the C player, then the IIgs, then the C64, then the Mega65 -
     each platform once Windows has the item. Agreed, or another order?
-ANSWER:
+ANSWER: Yes. I want to perfect All the platforms priority number#1 (Windows, then Amiga(s), MorphOS, PlayStation 2, PlayStation 3, Linux, Mac all need to be finished and allow use Windows as the main guide...windows first and all branch under it). When all these big platforms are completed. If it takes a month to finish Apple //gs, so be it. Again, same spec requirement as Ultima 6..no exception. When that is finished 100%...then we open a new can of worm..which is C64 and Mega65. The editor of the C64 gets more limited in map size, etc.
 
 C2. The C64's limits, up front (plan rule 4). The C64 has 64 KB of memory, a fixed palette of 16 colours, and its
     pictures are made of 8 x 8 cells with few colours each (hi-res: 2 colours a cell; multicolour: 4 colours a cell at
@@ -254,52 +254,112 @@ C2. The C64's limits, up front (plan rule 4). The C64 has 64 KB of memory, a fix
       - maps read from the disk a piece at a time (the D81 holds 800 KB);
       - line of sight and darkness kept, simpler.
     Agreed, or what do you want different?
-ANSWER:
+ANSWER:AGREED THOUSAND TIME OVER and like Apple //gs we have our own custom flip disk screen again.
 
 C3. "Encrypted" D81: LOAD"$",8 must not show the game's files. I can do it two ways (both can be combined):
       a) the directory shows only the boot program (the data sits in sectors the directory doesn't list);
       b) the data itself is scrambled (anyone with a disk tool sees only noise).
     Neither stops a determined hacker with a monitor, as on the original disks. Is a) + b) what you mean?
-ANSWER:
+ANSWER: combine both.
 
 C4. The BASIC boot loader (C64 and Mega65): its words set in Settings (default "Sand Castle RPG Maker Game"), a border
     of * in green, the words inside, PETSCII colours. Do you want: the screen black, the border light green, the
     words white - or you pick the colours in the settings? And should the loader wait for a key ("PRESS ANY KEY")
     or start at once?
-ANSWER:
+ANSWER:What you described above is what I want..but I can write whatever I want in the booter screen and then even press any key I can change the verbose of it and then it ALWAYS USES THE FASTLOADER..HERE IS WHAT I ANT ..I WANT THE PROGRAM TO MARRY THE 1581 DISK DRIVE. I WANT IT TO USE THE FAST LOADER OF THE 1581 AND THE ENGINE cannot understand 1541 or 1541-II faster loader. I want it to use the CPU AND RAM of the 1581 IN THE GAME ITSELF..giving it a dual CPU and more RAM for the game that if somone decides to turn off the disk drive it crashes with a bang..because it is uses the OS/CPU/RAM of the 1581 ...COMPLETE MARRIAGE to the 1581 in ASSEMBLY FORCE POSSIBLE..and yes i want the game to use the RAM and CPU for game performance and enhancement of the 1581 as if it is an expansion card even if it is 1 KB RAM of the 1581.
 
 C5. Mega65: its own native mode (40 MHz, 256 colours from 4096, 80 columns, bigger memory) - so Ultima 5 games look
     better there than on the C64 - or the C64 version run in its C64 mode?
-ANSWER:
+ANSWER: I wANT IT TO USE MEG65 MODE.....IT CAN ONLY RUN ON MEGA65 MODE and it marries and bangs the hardware of the mega65.
 
 C6. Keyboard only: you said Ubuntu, PS2 and PS3 are 100% keyboard (no mouse, no pointer) for Ultima 5. Amiga, MorphOS,
     AmigaOS 4, Mac, the IIgs, C64, Mega65 - keyboard only too? And Windows: keyboard only as well, or the mouse too?
-ANSWER:
+ANSWER: there is no MOUSE PERIOD for ultima 5 for ALL PLATFORMS
 
 C7. Commands, not hard-coded (items 12 and 18): my design - System Settings > Ultima 5 > Command Keys: each key (S, P,
     J, K, H, Y, V, Z... any key you add, any name) runs a Common Event. A new Ultima 5 project comes with those
     Common Events made of event commands (Search, Push, Jimmy, Klimb, Hole up, Yell, View, Ztats) as a template you can
     change, rename or delete. New commands are added only where the existing ones can't do it. Is that what you want?
-ANSWER:
+ANSWER: Yes. Except for walking of course using the arrow keys naturally but looking, search etc..because not everyone want look, search, klimb otherwise it feels like adventure construction set for apple //. Not everyone want it in th eright screen or left screen it is a full rpg maker ..so it needs to hold that name. You can if you like have search, push, jimmy as integrated into the system like arrow keys but I still want to be able to add my own custom commands using event and reason I wanted to do it this way it is a form of tutorial to show people what they can do and how to do it and that we have all the commands to do it.
 
 C8. Templates in a new Ultima 5 project (items 3, 21, 25, 26, 27, 28): the Ultima 5 HUD, the gypsy character creation,
     the leveling table, the reagents, the spells (8 circles), shrines - all put in when the project is made, all
     yours to change or delete. Agreed? And with Ultima 5's own names (In Lor, Sulfurous Ash...) or neutral ones?
-ANSWER:
+ANSWER: YES all templates use event commands to make it happen etc....and add commands missing if you think we need it.
 
 C9. The party (item 17): at most 10 - the Avatar plus 9, or 10 besides the Avatar?
-ANSWER:
+ANSWER:yes
 
 C10. Combat maps (item 22): my design - any map can be marked "Combat map" with its party and foe starting places; each
      map (or each kind of ground in it: grass, forest, swamp, dungeon room) says which combat map a fight there uses.
      The maker draws them in the Map Editor. Agreed?
-ANSWER:
+ANSWER: Sure......you can do it this way. I agree, show tutorial in commandlis how to do it.
 
 C11. Show Text (item 14): no portrait choice in Ultima 5 mode. Yes/No in Show Text - I will check whether the choices we
      have already do it; if not, it is added for Ultima 5 to 8 as you said. Anything else Show Text should do for
      Ultima 5's talk?
-ANSWER:
+ANSWER: for yes and no, add for ultima 5 only now I will see if we need it for ultima 6 to 8.
 
 C12. Things as tiles with no facings (item 5) but you allowed animation: two frames flipping as Ultima 5, or any number
      of frames at any speed (the Sprite Editor's)?
+ANSWER:  There is only one pose for character pointing south....and that is idle pose. When I drop items in the floor they are dropped on the floor and appear on the floor like ultima 6 and above and I can move or pick them or look at them..I can only use items after been picked up not on floor.
+
+
+PART D - LAST QUESTIONS (Claude, 2026-12-03, after your Part C answers)
+------------------------------------------------------------------------
+
+Part B is still empty. Your Part A and C answers already settle these, so I take them as answered unless you say
+otherwise:
+  Q1  the original Ultima 5: one square a step, turn by turn (item 4: DO)
+  Q2  on the Ultima 6 engine (item 2: DO)
+  Q5  combat maps: yes (C10)
+  Q7  no mouse at all, on every platform (C6)
+  Q8  one pose: Idle, facing south (C12)
+  Q9  the platform order: Windows, then Amiga(s), MorphOS, PS2, PS3, Linux, Mac, then the IIgs, then C64 and Mega65 (C1)
+  Q10 time passes when you act (item 4)
+  Q11 food: on (item 20: DO)
+  Q12 reagents: templates with the ingredient objects and the Spell Editor (item 26)
+  Q13 karma: none built in - a global variable if a game wants it (item 15: SKIP)
+  Q14 the law: events only, with a tutorial (item 16)
+  Q15 party: 10 (item 17)
+  Q16 levels: the Leveling Editor, with an Ultima 5 template (item 25)
+  Q17 Shadowlords: not built in - a tutorial if the commands can do it (item 24)
+  Q18 Ztats: made with event commands (item 18, C7)
+  Q19 character creation: a template (item 21)
+Still open in Part B - please answer these: Q3 (dungeons: a, b or c - you said "check issues.odt": I will read it
+there and plan from it), Q4 (which edition), Q6 (11 x 11 view, or the Game View's size from the HUD Editor), Q20
+(Enter with E, or walk onto it), Q21 (doors, chests, furniture: tiles or objects), Q22 (a starter placeholder tileset),
+Q23 (the order), Q24 (testing), Q25 (anything else).
+
+D1. Yes / No (C11: "for Ultima 5 only"): today a yes / no question is a Show Text with two replies, Yes and No, that the
+    player types or picks. Ultima 5 asks with a single key press - Y or N, no Enter. Do you want that: a Show Text
+    setting "Answer with one key (Y / N)" for Ultima 5?
+ANSWER:
+
+D2. One pose (C12): the Idle pose facing south. May it animate (its sprite's frames, as now), or one still picture?
+ANSWER:
+
+D3. Things on the floor (C12): you drop them and they lie there as in Ultima 6; you pick them up, look at them, move them -
+    with no mouse, how? My proposal: Get (G) then a direction, Drop from the inventory list, Look (L) then a direction
+    or a cursor moved with the arrows, Move (M) then a direction - all as Command Keys running Common Events (C7), so
+    the maker can rename or change them. Agreed?
+ANSWER:
+
+D4. No mouse (C6): the inventory, Ready (equip) and Ztats are lists you move through with the arrow keys and Enter, and
+    the HUD has no buttons to click (its pieces only show things). Agreed?
+ANSWER:
+
+D5. "Integrated like the arrow keys" (C7): walking (the arrows) is built in. You said Search, Push, Jimmy may be built in
+    too, but you also want them as Common Events to show what the commands can do. My plan: they are Common Events
+    (a template), not built in - the engine only knows "a key runs a Common Event". OK?
+ANSWER:
+
+D6. The 1581 marriage (C4, for later - the C64 phase): the game uploads its own code into the 1581's 6502 (2 MHz) and
+    8 KB of RAM and uses it as a second processor and memory, with its own fast loader; no 1541 / 1571 support; switching
+    the drive off crashes the game. Testing it needs VICE with "True Drive Emulation" (and later your real C64 and 1581).
+    Agreed? Do you have a real C64 and 1581 for the final tests?
+ANSWER:
+
+D7. Mega65 (C5): native Mega65 mode only, its own hardware (45GS02 at 40 MHz, its 256 colours, its big memory, its own
+    disk drive). Same answers as the C64 for the disk (D81, hidden directory, scrambled data, BASIC 65 loader)?
 ANSWER:
