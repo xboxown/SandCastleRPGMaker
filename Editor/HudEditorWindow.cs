@@ -329,6 +329,15 @@ public sealed class HudEditorWindow : Window
             Add(HudPieceKind.Stats, "Stats", 196, 44, 112, 52);
             Add(HudPieceKind.TextArea, "Text Area", 192, 104, 120, 88);
             Add(HudPieceKind.DateText, "Date And Wind", 8, 188, 176, 8);
+            // Ztats: a panel of its own over the view, closed till the Z command key (the template's Common Event) opens it -
+            // the member's name, stats and what they carry (Ready from it with the keys).
+            Add(HudPieceKind.Panel, "Ztats", 8, 8, 176, 176);
+            if (_hud.Pieces.FirstOrDefault(p => p.Name == "Ztats") is { } ztats)
+            {
+                Add(HudPieceKind.MemberName, "Ztats Name", 16, 14, 160, 8, p => p.PanelId = ztats.Id);
+                Add(HudPieceKind.Stats, "Ztats Stats", 16, 28, 160, 72, p => p.PanelId = ztats.Id);
+                Add(HudPieceKind.CarriedItems, "Ztats Carried", 24, 108, 128, 64, p => { p.PanelId = ztats.Id; p.Columns = 8; p.Rows = 4; p.CellSize = 16; });
+            }
             _hud.Width = 320;
             _hud.Height = 200;
             ShowHudProps();

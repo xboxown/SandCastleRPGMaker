@@ -38,6 +38,8 @@ public static class U5Template
         Add("Search", "S", AskThen("Search-", new() { C(EventCommandType.ThingInfo, 1, ("Value", "Found"), ("NameVariable", "FoundName")), Say("You find {FoundName}.") }, "Nothing."));
         Add("Look", "L", AskThen("Look-", new() { C(EventCommandType.ThingInfo, 1, ("Value", "Found"), ("NameVariable", "FoundName")), Say("Thou dost see {FoundName}.") }, "Nothing of note."));
         Add("Get", "G", AskThen("Get-", new() { C(EventCommandType.PickupItem, 1, ("Who", "Player"), ("Thing", "Var:Found")) }, "Nothing to get."));
+        Add("Ztats", "Z", new() { C(EventCommandType.U6ShowHidePanel, 0, ("Piece", "Ztats"), ("Value", "Toggled")) }); // the Ultima 5 starter layout's Ztats panel (HUD Editor)
+        settings.Ultima6.PartySize = 10;          // Ultima 5: a party of up to 10 (ultima5.txt Q15)
         Add("Jimmy", "J", AskThen("Jimmy-", new() { C(EventCommandType.PicklockDoor, 1, ("Who", "Player"), ("Thing", "Var:Found")) }, "Nothing to jimmy."));
     }
 }

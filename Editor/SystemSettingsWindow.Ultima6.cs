@@ -17,10 +17,12 @@ public partial class SystemSettingsWindow
         panel.Children.Add(new TextBlock { Text = "The party", FontWeight = FontWeights.Bold });
         var party = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 2) };
         party.Children.Add(new TextBlock { Text = "Most who can join (with the main character):", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) });
-        var partyBox = new TextBox { Width = 40, Text = u6.PartySize.ToString(), ToolTip = "0 to 9 - never more than Ultima 6's 9" };
-        partyBox.LostFocus += (_, _) => { if (int.TryParse(partyBox.Text, out int n)) u6.PartySize = n; partyBox.Text = u6.PartySize.ToString(); };
+        int most = ProjectSession.IsUltima5 ? Ultima6Settings.MaxPartyMembersUltima5 : Ultima6Settings.MaxPartyMembers; // Ultima 5: 10
+        if (u6.PartySize > most) u6.PartySize = most;
+        var partyBox = new TextBox { Width = 40, Text = u6.PartySize.ToString(), ToolTip = $"0 to {most}" };
+        partyBox.LostFocus += (_, _) => { if (int.TryParse(partyBox.Text, out int n)) u6.PartySize = Math.Clamp(n, 0, most); partyBox.Text = u6.PartySize.ToString(); };
         party.Children.Add(partyBox);
-        party.Children.Add(new TextBlock { Text = "  0 to 9 (more: back to 9, as Ultima 6)", VerticalAlignment = VerticalAlignment.Center, Opacity = 0.7 });
+        party.Children.Add(new TextBlock { Text = ProjectSession.IsUltima5 ? "  0 to 10 (Ultima 5)" : "  0 to 9 (more: back to 9, as Ultima 6)", VerticalAlignment = VerticalAlignment.Center, Opacity = 0.7 });
         panel.Children.Add(party);
         panel.Children.Add(new TextBlock { Text = "One member shows in the HUD's panel at a time - the player picks them with 1 to 9. A character asked to join a full party says its Party is full words (Character Editor > Verbose).", TextWrapping = TextWrapping.Wrap, Opacity = 0.7, FontSize = 11, Margin = new Thickness(0, 0, 0, 10) });
 

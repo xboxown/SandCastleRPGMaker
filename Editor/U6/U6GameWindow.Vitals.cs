@@ -235,7 +235,7 @@ public partial class U6GameWindow
 
     /// <summary>Actor::mend_wounds.</summary>
     /// <summary>Ultima 6's food (System Settings > Ultima 6 > Food): eaten at Rest only - no hunger, no healing by the hour.</summary>
-    private bool U6Food => !_systemSettings.Ultima6.UseUltima7Food;
+    private bool U6Food => !ProjectSession.IsUltima5 && !_systemSettings.Ultima6.UseUltima7Food; // Ultima 5: food is eaten, starving hurts (ultima5.txt Q11)
 
     private void MendWounds(CharacterDefinition character)
     {

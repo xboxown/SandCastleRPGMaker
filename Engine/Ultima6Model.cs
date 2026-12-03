@@ -9,7 +9,9 @@ public class Ultima6Settings
     /// <summary>The most who can be in the party, the main character with them - as Ultima 6: fixed, not a setting.</summary>
     public const int MaxPartyMembers = 9;
     /// <summary>The most in the party, the main character with them: 0-9 (never more than Ultima 6's 9). 0 or 1: nobody joins.</summary>
-    public int PartySize { get => Math.Clamp(_partySize, 0, MaxPartyMembers); set => _partySize = Math.Clamp(value, 0, MaxPartyMembers); }
+    public int PartySize { get => Math.Clamp(_partySize, 0, MaxPartyMembersUltima5); set => _partySize = Math.Clamp(value, 0, MaxPartyMembersUltima5); } // (the editor keeps an Ultima 6 project to 9)
+    /// <summary>Ultima 5 (ultima5.txt Q15): up to 10 with the main character.</summary>
+    public const int MaxPartyMembersUltima5 = 10;
     private int _partySize = MaxPartyMembers;
 
     /// <summary>The game's screen: its frame and every piece on it (HUD Editor) - the DEFAULT HUD, the one the game plays on.
