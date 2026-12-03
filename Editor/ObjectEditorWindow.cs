@@ -324,6 +324,12 @@ public partial class ObjectEditorWindow : Window
         states.Children.Add(Check("Starts locked", () => d.StartsLocked, v => d.StartsLocked = v));
         states.Children.Add(Check("Magically locked (no key or lockpick opens it; can't be broken)", () => d.MagicallyLocked, v => d.MagicallyLocked = v));
         body.Children.Add(states);
+        if (ProjectSession.IsAppleIIgs)
+            body.Children.Add(Check("Apple IIgs: the open door hangs from its hinge, as on Windows (off: in its own square, as before)", () => d.IIgsHinge, v => d.IIgsHinge = v));
+        var vertical = new Button { Content = "Make vertical copy", HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 4, 0, 4),
+            ToolTip = "A new door object with everything of this one - key, lock, sounds, how it opens - its size turned (Size X and Size Y swapped) and its hinge turned (the open offset's X and Y swapped). Then pick its vertical sprites and drag its hinge." };
+        vertical.Click += (_, _) => MakeVerticalCopy(obj);
+        body.Children.Add(vertical);
         var keyRow = new WrapPanel();
         var keys = new List<object> { new WorldObject { Id = -1, Name = "(No key - a lockpick or force opens it)" } };
         keys.AddRange(_db.Objects.Where(o => o.Type == ObjectType.Key));
@@ -343,6 +349,23 @@ public partial class ObjectEditorWindow : Window
         sounds.Children.Add(SoundPicker("Lockpick broke sound", () => d.LockpickBrokeSoundResourceId, v => d.LockpickBrokeSoundResourceId = v));
         sounds.Children.Add(SoundPicker("Locked rattle", () => d.LockedRattleSoundResourceId, v => d.LockedRattleSoundResourceId = v));
         body.Children.Add(sounds);
+    }
+
+    /// <summary>A door the other way (b773, the user): a copy with its size and hinge turned, its own sprites to pick.</summary>
+    private void MakeVerticalCopy(WorldObject source)
+    {
+        var made = _db.CreateNew();
+        var copy = System.Text.Json.JsonSerializer.Deserialize<WorldObject>(System.Text.Json.JsonSerializer.Serialize(source))!;
+        copy.Id = made.Id;
+        copy.Name = source.Name + " (vertical)";
+        (copy.SizeX, copy.SizeY) = (source.SizeY, source.SizeX);
+        (copy.Door.OpenOffsetX, copy.Door.OpenOffsetY) = (source.Door.OpenOffsetY, source.Door.OpenOffsetX);
+        int at = _db.Objects.IndexOf(made);
+        if (at >= 0) _db.Objects[at] = copy; else _db.Objects.Add(copy);
+        _current = copy;
+        RefreshList(copy);
+        ShowCurrent();
+        MessageBox.Show(this, $"\"{copy.Name}\" made: everything of \"{source.Name}\", its size and hinge turned. Now pick its vertical sprites (its own sprite: closed; Open sprite; Locked sprite) and drag its open sprite to where it hangs.", "Make vertical copy");
     }
 
     private void BuildLight(WorldObject obj)

@@ -729,6 +729,31 @@ public partial class MainWindow
                 spritePixels.Add(file is not null ? FitKept(file) : (new uint[16 * 16], 16, 16));
             }
         }
+        // A door's open picture moved by its hinge offset (Windows' pixels, scaled as the picture is): wider by twice the sideways
+        // shift (the IIgs centres a picture on its square), taller by an upward shift (it stands on the square's bottom); a downward
+        // one is cut at the square's bottom.
+        var hingedLooks = new Dictionary<(string, int, int), int>();
+        int HingedOpenLook(string? file, int offX, int offY)
+        {
+            if (string.IsNullOrEmpty(file) || !File.Exists(file)) return -1;
+            if (hingedLooks.TryGetValue((file, offX, offY), out int known)) return known;
+            var (px, w, h) = FitSprite(file);
+            int srcW;
+            using (var fs = File.OpenRead(file)) srcW = BitmapDecoder.Create(fs, BitmapCreateOptions.DelayCreation, BitmapCacheOption.None).Frames[0].PixelWidth;
+            double k = (double)w / Math.Max(1, srcW);
+            int dx = (int)Math.Round(offX * k / 2.0) * 2, dy = (int)Math.Round(offY * k);
+            int nw = w + 2 * Math.Abs(dx), nh = h + Math.Max(0, -dy);
+            var np = new uint[nw * nh];
+            int left = Math.Abs(dx) + dx, top = dy > 0 ? dy : 0;
+            for (int y = 0; y < h; y++)
+            {
+                int ty = top + y;
+                if (ty < 0 || ty >= nh) continue;
+                for (int x = 0; x < w; x++) np[ty * nw + left + x] = px[y * w + x];
+            }
+            spritePixels.Add((np, nw, nh));
+            return hingedLooks[(file, offX, offY)] = spritePixels.Count - 1;
+        }
         int SpriteOf(string? file)
         {
             if (string.IsNullOrEmpty(file) || !File.Exists(file)) return -1;
@@ -981,6 +1006,12 @@ public partial class MainWindow
                     var otherState = state with { Open = !open, Locked = false };
                     string? otherFile = ObjectLooks.SpriteFor(def, otherState, _spriteDatabase)?.Frames.FirstOrDefault()?.FilePath;
                     other = SpriteOf(otherFile) is int o and >= 0 ? o : n;
+                    // Apple IIgs, an option (b773): the open look hanging from its hinge, as on Windows - the offset made part of its picture.
+                    if (def.Door.IIgsHinge && def.Door.Opening is DoorOpening.Swing or DoorOpening.Animation && (def.Door.OpenOffsetX != 0 || def.Door.OpenOffsetY != 0))
+                    {
+                        string? openFile = open ? file : otherFile;
+                        if (HingedOpenLook(openFile, def.Door.OpenOffsetX, def.Door.OpenOffsetY) is int hinged and >= 0) { if (open) n = hinged; else other = hinged; }
+                    }
                     objFlags = 4 | (open ? 16 : 1) | (locked ? 8 : 0) | (def.Door.MagicallyLocked ? 2048 : 0);
                     objects.Add((instance.X, instance.Y, n, objFlags | bits, pack.NameOf(def.Name), other, Math.Clamp(def.Door.PickLockDifficulty, 0, 255), def.Door.RequiredKeyItemId >= 0 ? def.Door.RequiredKeyItemId : 0xFFFF));
                     continue;

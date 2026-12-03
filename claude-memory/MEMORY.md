@@ -62,3 +62,4 @@
 - [Mountain Kit answers](mountain-kit-answers.md) — 2026-12-01 Mountkit.txt answers: U6 kit spec, caves teleport only, order: kit -> issues.odt -> IIgs list -> stop
 - [Plan rules 2026-12-01](plan-rules-2026-12-01.md) — finish before starting; order U5-U8 100% -> Underworld 3D -> JRPG/Mana/tactics; shared core; limits up front; push back when a request breaks them
 - [Queue after speed work](queue-after-speed-2026-12-02.md) — 2026-12-02: speed -> caves -> item 69 -> Tile Kit for U6-U8 (issues.odt last page); U7/U8 already have Wall/Mountain Kit
+- [Ultima 6 closed](u6-closed-2026-12-03.md) — after b773 U6 (+IIgs) closed until the user's full game; next Ultima 5 via ultima5.txt (items + questions, then do them)

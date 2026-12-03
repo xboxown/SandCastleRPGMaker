@@ -291,6 +291,9 @@ public class DoorSettings
     /// <summary>Where the open sprite is drawn, in pixels from where the closed one is (so it swings on its hinge, not its middle).</summary>
     public int OpenOffsetX { get; set; }
     public int OpenOffsetY { get; set; }
+    /// <summary>Apple IIgs (b773, an option - off: as before): the open door hangs from its hinge as on Windows (its open picture
+    /// made with the offset in it). Off: the open picture in the door's own square.</summary>
+    public bool IIgsHinge { get; set; }
     /// <summary>How it looks closed and locked (optional - empty: like closed).</summary>
     public SpriteLink LockedSprite { get; set; } = new();
 
