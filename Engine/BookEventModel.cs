@@ -53,7 +53,10 @@ public enum BookTriggerConditionBased
     /// <summary>This character left the screen.</summary>
     ByLeaveView,
     /// <summary>Something of this character's was stolen.</summary>
-    ByStolen
+    ByStolen,
+
+    // ---- Set off only by the Run Event Here command (Ultima 5's Enter, Klimb...: a town's square does nothing when walked on) ----
+    ByRunEventHere
 }
 
 /// <summary>What By Hitting Target waits for.</summary>

@@ -26,6 +26,22 @@ public partial class U6GameWindow
         _execContext.GameActions[EventCommandType.U6AskKey] = AskKeyCommand;
         _execContext.GameActions[EventCommandType.U6AskDirection] = AskDirectionCommand; // (U6GameWindow.U5.cs)
         h[EventCommandType.U6DungeonWall] = DungeonWallCommand; // (U6GameWindow.Dungeon3D.cs)
+        h[EventCommandType.U6RunEventHere] = c =>
+        {
+            int x = _playerX, y = _playerY;
+            if (c.Get("Where") == "The square X, Y") { x = (int)Math.Round(FormulaNumber(c, "X")); y = (int)Math.Round(FormulaNumber(c, "Y")); }
+            if (EventAt(x, y, _playerZ) is not { } here) return false;
+            var (previous, previousStep) = (_activator, _activatedByCharacterStep);
+            _activator = null; _activatedByCharacterStep = false; // the main character set it off
+            try { return TryFireEventPages(here, here.EventPages, BookTriggerConditionBased.ByRunEventHere, selfBookId: -1, $"\"{here.Name}\" set off (Run Event Here)."); }
+            finally { (_activator, _activatedByCharacterStep) = (previous, previousStep); }
+        };
+        h[EventCommandType.U6DoVerb] = c =>
+        {
+            if (!Enum.TryParse<HudVerb>(c.Get("Verb"), out var verb)) return false;
+            StartU6Verb(verb);
+            return true;
+        };
         h[EventCommandType.U6SetKey] = c =>
         {
             if (U6Keys.ByName(c.Get("Action")) is not { } action || U8Keys.FromWords(c.Get("Key")) is not { } key) return false;

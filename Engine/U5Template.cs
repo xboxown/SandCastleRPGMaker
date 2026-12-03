@@ -32,6 +32,13 @@ public static class U5Template
             return c;
         }
         static EventCommand Say(string words) => C(EventCommandType.ShowText, 1, ("Text", words));
+        List<EventCommand> RunHere(string nothing)
+        {
+            var run = C(EventCommandType.U6RunEventHere, 0, ("Where", "The party's square"));
+            var notRun = C(EventCommandType.AdvancedIf, 0);
+            GameConditions.ToCommand(notRun, new GameCondition { Kind = GameConditionKind.LastCommandSucceeded, Not = true });
+            return new() { run, notRun, Say(nothing), C(EventCommandType.EndBranch, 0) };
+        }
         List<EventCommand> AskThen(string prompt, List<EventCommand> found, string nothing) =>
             new List<EventCommand> { Ask(prompt), IfDone() }.Concat(found).Concat(new[] { C(EventCommandType.Else, 0), Say(nothing), C(EventCommandType.EndBranch, 0) }).ToList();
 
@@ -48,6 +55,9 @@ public static class U5Template
             settings.Ultima6.DungeonWallSlots.Add(new DungeonWallSlot { Slot = 3, Name = "Locked door", Kind = DungeonObstruction.Locked, Colour = "#8A5A20" });
             settings.Ultima6.DungeonWallSlots.Add(new DungeonWallSlot { Slot = 4, Name = "False door", Kind = DungeonObstruction.FalseDoor, Colour = "#8A5A20" });
         }
+        Add("Enter", "E", RunHere("Enter what?"));   // the town's square: a page By Run Event Here with Change Map (ultima5.txt item 7)
+        Add("Klimb", "K", RunHere("What?"));         // a ladder's square: a page By Run Event Here with Teleport (a floor up or down)
+        Add("Hole up", "H", new() { C(EventCommandType.U6DoVerb, 0, ("Verb", "Rest")) }); // camp: Rest's hours, the guard
         Add("Jimmy", "J", AskThen("Jimmy-", new() { C(EventCommandType.PicklockDoor, 1, ("Who", "Player"), ("Thing", "Var:Found")) }, "Nothing to jimmy."));
     }
 }

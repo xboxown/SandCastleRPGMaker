@@ -152,7 +152,9 @@ public enum EventCommandType
     // ---- Ultima 5 / 6: a direction asked (b778, ultima5.txt C7 - Search, Push, Jimmy, Look...) ----
     U6AskDirection,
     // ---- Ultima 5: the 3D dungeons' walls (ultima5.txt items 29-30) ----
-    U6DungeonWall
+    U6DungeonWall,
+    // ---- Ultima 5: Enter, Klimb, Hole up as Common Events (ultima5.txt items 7, 12) ----
+    U6RunEventHere, U6DoVerb
 }
 
 /// <summary>
