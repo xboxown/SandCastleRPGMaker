@@ -22,6 +22,7 @@ Key decisions:
 - 3D dungeons: "check issues.odt" for the user's 3D dungeon system.
 - Platforms: Windows first, then Amiga(s), MorphOS, PS2, PS3, Linux, Mac; then U5 Apple IIgs (same spec as U6 IIgs); THEN C64 and Mega65 (D81 only, hidden directory + scrambled data, BASIC loader with green * border text set in settings, C64 "married" to the 1581: its CPU/RAM used, own fast loader, no 1541/1571; Mega65 native mode only, bangs its hardware). Custom disk-flip screen like the IIgs.
 
+Part B (2026-12-03): mimic ORIGINAL U5; references: Ultima V Redux + https://github.com/drcarademono/impera (fallback); recycle the U6 engine; edition = the platform targeted; combat maps via a COMBAT KIT (design combat maps; Map properties pick one; Zone editor can override); view size set in the HUD; one-letter keys; no facings; food as U5; Ztats in the HUD Editor; creation via scenes + HUD (nothing fixed); E to enter; doors/chests/furniture = OBJECTS; NO AI art; the user tests.
 Done so far: b774 (mode, no Wall Kit), b775 (Show Text: no portraits in U5; yes/no = replies).
 
 **Why:** the user's ultima5.txt answers; plan rule 2 (U5 before U7/U8 polish, Underworld after).

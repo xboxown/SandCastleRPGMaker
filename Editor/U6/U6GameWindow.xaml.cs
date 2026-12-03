@@ -1612,6 +1612,7 @@ public partial class U6GameWindow : Window
     private void GameCanvas_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (VideoKey(e.Key)) { e.Handled = true; return; } // a video playing: only its skip keys (U6GameWindow.Video.cs)
+        if (DirAskTook(e)) return; // Ask For Direction waiting (U6GameWindow.U5.cs)
         if (KeyAskTook(e)) return; // Ask For Key waiting: the key is its (U6GameWindow.U6Keys.cs)
         if (LetterAskTook(e)) return; // Rest's hours or guard, a dream's choice (U6GameWindow.U6Levels.cs)
         if (SceneKey(e)) return; // a scene waiting for a key or a choice (U6GameWindow.U6Scene.cs)

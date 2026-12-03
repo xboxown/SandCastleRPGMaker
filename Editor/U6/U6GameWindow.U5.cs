@@ -17,6 +17,43 @@ public partial class U6GameWindow
         PreviewMouseWheel += (_, e) => e.Handled = true;
     }
 
+    private (Action<bool> Done, (Func<double, bool?> Tick, Action<bool> Done) Wait, EventCommand Command)? _dirAsk;
+
+    /// <summary>Ask For Direction (b778): the words said, then the event waits for a walking key (Escape: cancelled).</summary>
+    private bool AskDirectionCommand(EventCommand c, Action<bool> done)
+    {
+        if (_dirAsk is { } old) { _scriptWaits.Remove(old.Wait); _dirAsk = null; old.Done(false); }
+        if (c.Get("Prompt").Trim() is { Length: > 0 } words) U6Say(words);
+        (Func<double, bool?> Tick, Action<bool> Done) wait = (_ => null, done);
+        _scriptWaits.Add(wait);
+        _dirAsk = (done, wait, c);
+        _heldDirectionKeys.Clear();
+        return true;
+    }
+
+    /// <summary>Ask For Direction takes the key press first: a direction (the square that way into the variables), or Cancel.</summary>
+    private bool DirAskTook(KeyEventArgs e)
+    {
+        if (_dirAsk is not { } ask) return false;
+        e.Handled = true;
+        if (e.IsRepeat) return true;
+        var key = U8KeyCapture.RealKey(e);
+        (int Dx, int Dy, string Name)? way = KeyIs(key, "Up") ? (0, -1, "North") : KeyIs(key, "Down") ? (0, 1, "South")
+            : KeyIs(key, "Left") ? (-1, 0, "West") : KeyIs(key, "Right") ? (1, 0, "East") : null;
+        bool cancel = KeyIs(key, "Cancel") || key == Key.Escape;
+        if (way is null && !cancel) return true;
+        _scriptWaits.Remove(ask.Wait);
+        _dirAsk = null;
+        if (way is not { } d) { ask.Done(false); return true; }
+        U6Say(d.Name);
+        var c = ask.Command;
+        if (c.Get("XVariable").Trim() is { Length: > 0 } xv) SetScriptVariable(xv, (double)(_playerX + d.Dx));
+        if (c.Get("YVariable").Trim() is { Length: > 0 } yv) SetScriptVariable(yv, (double)(_playerY + d.Dy));
+        if (c.Get("DirVariable").Trim() is { Length: > 0 } dv) SetScriptVariable(dv, d.Name);
+        ask.Done(true);
+        return true;
+    }
+
     /// <summary>Ultima 5's command keys (System Settings > Ultima 5 Command Keys; ultima5.txt C7): the key's Common Event runs as the
     /// main character, its name said first (as Ultima 5's "Search..."); it is a turn. True when the key was one.</summary>
     private bool U5CommandKeyTook(Key key)

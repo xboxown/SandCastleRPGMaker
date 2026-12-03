@@ -148,7 +148,9 @@ public enum EventCommandType
     // ---- Ultima 6: caves (b770, Nuvie's enter_dungeon) ----
     U6EnterCave,
     // ---- Ultima 6: animation scenes (b770, IIgs list item 69) ----
-    U6PlayAnimScene
+    U6PlayAnimScene,
+    // ---- Ultima 5 / 6: a direction asked (b778, ultima5.txt C7 - Search, Push, Jimmy, Look...) ----
+    U6AskDirection
 }
 
 /// <summary>
