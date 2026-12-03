@@ -45,6 +45,7 @@ public partial class ShowTextCommandWindow : Window
         SpeakerCombo.ItemsSource = speakers;
         SpeakerCombo.SelectedItem = speakers.FirstOrDefault(s => s.Key == (existing?.Get("SpeakerId") ?? "")) ?? speakers[0];
         if (existing?.Get("FaceSide") == "Right") FaceSideCombo.SelectedIndex = 1;
+        if (ProjectSession.IsUltima5) FacePanel.Visibility = Visibility.Collapsed; // Ultima 5: no portraits (ultima5.txt item 14)
 
         var frameNames = ProjectSession.Sprites.Groups.FirstOrDefault(g => g.Name == SpriteDatabase.DialogFrameGroupName)?.Sprites.Select(s => s.Name).ToList() ?? new List<string>();
         var frames = new List<FrameChoice>

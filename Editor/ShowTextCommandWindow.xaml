@@ -34,7 +34,7 @@
                             <TextBlock Text="Speaker" ToolTip="Who is talking: their face shows in the box. A character must be in sight (on screen) for their line to show."/>
                             <ComboBox x:Name="SpeakerCombo" SelectionChanged="Any_Changed"/>
                         </StackPanel>
-                        <StackPanel Grid.Column="2">
+                        <StackPanel Grid.Column="2" x:Name="FacePanel">
                             <TextBlock Text="Face"/>
                             <ComboBox x:Name="FaceSideCombo" SelectedIndex="0" SelectionChanged="Any_Changed">
                                 <ComboBoxItem Content="Left"/>

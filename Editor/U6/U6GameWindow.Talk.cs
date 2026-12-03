@@ -335,7 +335,7 @@ public partial class U6GameWindow
         }
         if (U6Talking) { ShowU6Message(message!); return; } // Ultima 6: the portrait in the panel, the words in the text area, typed answers
         BitmapSource? face = null;
-        if (message!.Speaker is { } speaker && FindSprite(speaker.FaceSpriteGroup, speaker.FaceSpriteName) is { } faceSprite) face = FirstFrameOf(faceSprite);
+        if (!ProjectSession.IsUltima5 && message!.Speaker is { } speaker && FindSprite(speaker.FaceSpriteGroup, speaker.FaceSpriteName) is { } faceSprite) face = FirstFrameOf(faceSprite); // Ultima 5: no portraits
         if (!isPage)
         {
             // Too long for one box: four lines at a time, each a click (Enter) for the next - the replies come with the last page.
@@ -371,7 +371,7 @@ public partial class U6GameWindow
             WordsFont = message.WordsFont,
             // System Settings > Conversations: as Exult, the main character answers - the replies in a box of their own with its face.
             RepliesApart = _systemSettings.Conversation.RepliesUnderMainCharacter,
-            ReplyFace = _player is { } player && FindSprite(player.FaceSpriteGroup, player.FaceSpriteName) is { } playerFace ? FirstFrameOf(playerFace) : null
+            ReplyFace = !ProjectSession.IsUltima5 && _player is { } player && FindSprite(player.FaceSpriteGroup, player.FaceSpriteName) is { } playerFace ? FirstFrameOf(playerFace) : null
         };
         _messageDrawing = DialogBoxBuilder.Draw(MessageLayer, content, _sprites, _resources);
         _replyPage = _messageDrawing.ReplyPage;

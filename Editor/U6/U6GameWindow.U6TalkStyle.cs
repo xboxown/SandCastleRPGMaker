@@ -59,7 +59,7 @@ public partial class U6GameWindow
     }
 
     private SpriteEntry? TalkFace() =>
-        _hudTalker is { } t && t.FaceSpriteName.Length > 0 ? FindSprite(t.FaceSpriteGroup, t.FaceSpriteName) : null;
+        !ProjectSession.IsUltima5 && _hudTalker is { } t && t.FaceSpriteName.Length > 0 ? FindSprite(t.FaceSpriteGroup, t.FaceSpriteName) : null; // Ultima 5: no portraits in talk (ultima5.txt item 14)
 
     /// <summary>The keywords' colour now: the style's, else System Settings > Ultima 6's.</summary>
     private string KeywordColour => _talkStyle is { KeywordColor.Length: > 0 } s ? (s.KeywordColor.StartsWith('#') ? s.KeywordColor : "#" + s.KeywordColor) : _systemSettings.Ultima6.KeywordColor;
