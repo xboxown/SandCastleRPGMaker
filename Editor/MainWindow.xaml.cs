@@ -887,6 +887,7 @@ public partial class MainWindow : Window
         _projectStyle = dialog.Style; // Ultima 7 or Ultima 8 (MainWindow.U8.cs)
         _projectMachine = dialog.Machine; // Ultima 6 Apple IIgs mode (MainWindow.AppleIIgs.cs)
         if (IsUltima8) _poseDatabase.EnsureUltima8Poses(); // as the new project was saved
+        if (IsUltima5) U5Template.Apply(_systemSettings); // Ultima 5's commands as Common Events on Command Keys (Engine/U5Template.cs)
         SetActiveProject(dialog.ProjectFilePath, dialog.ProjectId, dialog.ProjectName, dialog.Platform, dialog.CreatedAtUtc);
     }
 

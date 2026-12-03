@@ -251,6 +251,7 @@ public partial class U6GameWindow
     private GameMessage? BuildMessage(EventCommand command, List<DialogChoice>? replies = null, Action<int>? onChosen = null)
     {
         string text = command.Get("Text");
+        if (ProjectSession.IsUltima5) text = SceneWords(text); // Ultima 5: {variables} and {formulas} in its words ("You find {FoundName}.")
         string title = command.Get(DialogBoxBuilder.TitleKey);
         if (string.IsNullOrEmpty(text) && string.IsNullOrEmpty(title) && (replies is null || replies.Count == 0)) return null;
         string key = command.Get("SpeakerId");

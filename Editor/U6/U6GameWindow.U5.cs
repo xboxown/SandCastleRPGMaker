@@ -50,7 +50,18 @@ public partial class U6GameWindow
         if (c.Get("XVariable").Trim() is { Length: > 0 } xv) SetScriptVariable(xv, (double)(_playerX + d.Dx));
         if (c.Get("YVariable").Trim() is { Length: > 0 } yv) SetScriptVariable(yv, (double)(_playerY + d.Dy));
         if (c.Get("DirVariable").Trim() is { Length: > 0 } dv) SetScriptVariable(dv, d.Name);
-        ask.Done(true);
+        bool ok = true;
+        if (c.Get("ThingVariable").Trim() is { Length: > 0 } tv)
+        {
+            int tx = _playerX + d.Dx, ty = _playerY + d.Dy, floor = MapFloors.FloorOfLift(_playerZ);
+            var found = _map.Objects.Where(o => o.ContainerInstanceId < 0).Cast<object>().Concat(_map.Items)
+                .Where(t => WhereIsThing(t).X == tx && WhereIsThing(t).Y == ty && MapFloors.FloorOfLift(WhereIsThing(t).Z) == floor)
+                .Where(t => t is not ObjectInstance o || ObjectDef(o.ObjectId)?.Type is not (ObjectType.Tile or ObjectType.Roof))
+                .OrderByDescending(t => WhereIsThing(t).Z).FirstOrDefault(); // the one on top, as Find Thing's "the thing at a spot"
+            SetScriptVariable(tv, (double)(found is null ? -1 : HandleOf(found)));
+            if (found is null && c.Get("NeedThing") == "True") ok = false;
+        }
+        ask.Done(ok);
         return true;
     }
 
@@ -65,8 +76,10 @@ public partial class U6GameWindow
             if (ck.Key.Trim().Length == 0) continue;
             var (bound, held) = U8KeyCapture.Parse(ck.Key.Trim());
             if (bound != key || (held != ModifierKeys.None ? (now & held) != held : now != ModifierKeys.None && now != ModifierKeys.Shift)) continue;
-            if (ck.Name.Trim().Length > 0) U6Say(ck.Name.Trim());
-            if (_systemSettings.CommonEvents.FirstOrDefault(c => c.Id == ck.CommonEventId) is { } common)
+            var common = _systemSettings.CommonEvents.FirstOrDefault(c => c.Id == ck.CommonEventId);
+            bool asksWithWords = common?.Commands.FirstOrDefault() is { Type: EventCommandType.U6AskDirection } first && first.Get("Prompt").Trim().Length > 0;
+            if (ck.Name.Trim().Length > 0 && !asksWithWords) U6Say(ck.Name.Trim()); // (a direction asked with its own words says them)
+            if (common is not null)
             {
                 PassTurnIfFighting(); // its turn: the world moves on
                 RunHudButtonCommands(common.Commands, () => { });

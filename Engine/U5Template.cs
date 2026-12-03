@@ -1,0 +1,43 @@
+namespace SandcastleRpgMaker.Engine;
+
+/// <summary>
+/// What a new Ultima 5 project starts with (ultima5.txt C7 / C8 / D5, the user): Ultima 5's commands made of event commands - a
+/// tutorial of what the commands can do - as Common Events on Command Keys: Search (S), Look (L), Get (G), Jimmy (J). Each asks
+/// a direction (Ask For Direction, the thing there into Found), then acts on it. All yours to change, rename or delete. The
+/// rest (Push, Klimb, Enter, Hole up, Yell, Ztats) depend on a game's own maps and HUD - recipes in CommandList.docx.
+/// </summary>
+public static class U5Template
+{
+    public static void Apply(SystemSettings settings)
+    {
+        int next = settings.CommonEvents.Count == 0 ? 1 : settings.CommonEvents.Max(c => c.Id) + 1;
+        void Add(string name, string key, List<EventCommand> commands)
+        {
+            var common = new CommonEventDefinition { Id = next++, Name = "Ultima 5: " + name, Commands = commands };
+            settings.CommonEvents.Add(common);
+            settings.Ultima6.U5CommandKeys.Add(new U5CommandKey { Key = key, Name = name, CommonEventId = common.Id });
+        }
+        static EventCommand C(EventCommandType type, int indent, params (string Key, string Value)[] p)
+        {
+            var c = new EventCommand { Type = type, IndentLevel = indent };
+            foreach (var (k, v) in p) c.Parameters[k] = v;
+            return c;
+        }
+        static EventCommand Ask(string prompt) => C(EventCommandType.U6AskDirection, 0, ("Prompt", prompt), ("XVariable", "TargetX"), ("YVariable", "TargetY"),
+            ("DirVariable", "TargetDir"), ("ThingVariable", "Found"), ("NeedThing", "True"));
+        static EventCommand IfDone()
+        {
+            var c = C(EventCommandType.AdvancedIf, 0);
+            GameConditions.ToCommand(c, new GameCondition { Kind = GameConditionKind.LastCommandSucceeded });
+            return c;
+        }
+        static EventCommand Say(string words) => C(EventCommandType.ShowText, 1, ("Text", words));
+        List<EventCommand> AskThen(string prompt, List<EventCommand> found, string nothing) =>
+            new List<EventCommand> { Ask(prompt), IfDone() }.Concat(found).Concat(new[] { C(EventCommandType.Else, 0), Say(nothing), C(EventCommandType.EndBranch, 0) }).ToList();
+
+        Add("Search", "S", AskThen("Search-", new() { C(EventCommandType.ThingInfo, 1, ("Value", "Found"), ("NameVariable", "FoundName")), Say("You find {FoundName}.") }, "Nothing."));
+        Add("Look", "L", AskThen("Look-", new() { C(EventCommandType.ThingInfo, 1, ("Value", "Found"), ("NameVariable", "FoundName")), Say("Thou dost see {FoundName}.") }, "Nothing of note."));
+        Add("Get", "G", AskThen("Get-", new() { C(EventCommandType.PickupItem, 1, ("Who", "Player"), ("Thing", "Var:Found")) }, "Nothing to get."));
+        Add("Jimmy", "J", AskThen("Jimmy-", new() { C(EventCommandType.PicklockDoor, 1, ("Who", "Player"), ("Thing", "Var:Found")) }, "Nothing to jimmy."));
+    }
+}
