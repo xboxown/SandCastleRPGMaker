@@ -45,6 +45,7 @@ public partial class U6GameWindow
         _scriptWaits.Remove(ask.Wait);
         _dirAsk = null;
         if (way is not { } d) { ask.Done(false); return true; }
+        d = DungeonRelative(d.Dx, d.Dy, d.Name); // a 3D dungeon: Up is ahead (U6GameWindow.Dungeon3D.cs)
         U6Say(d.Name);
         var c = ask.Command;
         if (c.Get("XVariable").Trim() is { Length: > 0 } xv) SetScriptVariable(xv, (double)(_playerX + d.Dx));

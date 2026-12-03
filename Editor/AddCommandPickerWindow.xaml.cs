@@ -114,7 +114,8 @@ public partial class AddCommandPickerWindow : Window
     {
         foreach (var tab in ScriptCommands.All.Where(s => s.Tab.Length > 0 && (!ScriptCommands.IsUltima8Only(s.Tab) || ProjectSession.IsUltima8) && (!ScriptCommands.IsUltima6Only(s.Tab) || ProjectSession.IsUltima6)
                                                      && !(ProjectSession.IsUltima6 && ScriptCommands.NotInUltima6.Contains(s.Type))
-                                                     && !(ProjectSession.IsUltima5 && s.Type == EventCommandType.U6PlayAnimScene)).GroupBy(s => s.Tab)) // Ultima 5: no Animation Scenes
+                                                     && !(ProjectSession.IsUltima5 && s.Type == EventCommandType.U6PlayAnimScene) // Ultima 5: no Animation Scenes
+                                                     && !(!ProjectSession.IsUltima5 && s.Type == EventCommandType.U6DungeonWall)).GroupBy(s => s.Tab)) // the 3D dungeons: Ultima 5 only
         {
             var grid = new System.Windows.Controls.Grid { Margin = new Thickness(0, 10, 8, 0) };
             grid.ColumnDefinitions.Add(new System.Windows.Controls.ColumnDefinition());

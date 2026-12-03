@@ -90,6 +90,7 @@ public partial class MainWindow
         ApplyMachineToTools(); // Ultima 6 Apple IIgs mode: Convert Audio for the Sound Mixer, no Video Library (MainWindow.AppleIIgs.cs)
         ApplyUltima5Tools(); // Ultima 5: no Mountain Kits, Staircase Designer, Video Library, Animation Scenes
         ApplyCombatKitVisibility(); // Ultima 5: Mode > Combat Starts (MainWindow.CombatKit.cs)
+        ApplyDungeonVisibility(); // Ultima 5: Mode > Dungeon Walls (MainWindow.Dungeon.cs)
         SortToolsMenu(); // its new name in its A-Z place
         if (_paperDollToolButton is null) return;
         var tip = new System.Windows.Controls.StackPanel { MaxWidth = 280 };

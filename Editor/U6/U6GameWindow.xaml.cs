@@ -1868,6 +1868,7 @@ public partial class U6GameWindow : Window
         UpdateGamePause(); // Exult: the first gump to open pauses the game, the last to close resumes it
         SoakTest(deltaSeconds * 1000); // only when measuring (U6GameWindow.Perf.cs)
         using (Measure("StreamWorldVisuals")) StreamWorldVisuals(); // only what's near the view is drawn (U6GameWindow.Perf.cs)
+        using (Measure("DrawDungeon3D")) DrawDungeon3D(); // Ultima 5: a 3D dungeon's view over the Game View (U6GameWindow.Dungeon3D.cs)
         using (Measure("UpdateScripts")) UpdateScripts(deltaSeconds * 1000); // long loops go on, Wait Until checks - paused or not (U6GameWindow.Script.cs)
         if (_isReadingBook || _gamePaused) return; // paused: nothing in the world moves, the avatar included
         if (TurnFrozenFrame(deltaSeconds * 1000)) return; // Ultima 6 combat: the world waits for the avatar's turn (U6GameWindow.U6Combat.cs)
@@ -1963,6 +1964,7 @@ public partial class U6GameWindow : Window
         string blockReason = "";
         bool tileOffMap = prospectiveTileX < 0 || prospectiveTileY < 0 || prospectiveTileX >= _map.Width || prospectiveTileY >= _map.Height;
         if (tileOffMap && U5CombatFlee()) return; // Ultima 5: off a combat map's edge - the party flees (U6GameWindow.U5Combat.cs)
+        if (!tileOffMap && (prospectiveTileX, prospectiveTileY) != (_playerX, _playerY) && DungeonWallStops(_playerX, _playerY, prospectiveTileX, prospectiveTileY, player: true) is not null) { _heldDirectionKeys.Clear(); return; } // a 3D dungeon's wall (U6GameWindow.Dungeon3D.cs)
         // Riding (U6GameWindow.Ride.cs): an Ocean vehicle over water only, a Flight one anywhere; a Land one walks.
         bool? rideOk = !tileOffMap && PlayerFootprintAt(newPixelX, newPixelY) != PlayerFootprint() ? RideAllows(prospectiveTileX, prospectiveTileY) : null;
         if (rideOk == false) return;

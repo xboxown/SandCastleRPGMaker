@@ -40,6 +40,14 @@ public static class U5Template
         Add("Get", "G", AskThen("Get-", new() { C(EventCommandType.PickupItem, 1, ("Who", "Player"), ("Thing", "Var:Found")) }, "Nothing to get."));
         Add("Ztats", "Z", new() { C(EventCommandType.U6ShowHidePanel, 0, ("Piece", "Ztats"), ("Value", "Toggled")) }); // the Ultima 5 starter layout's Ztats panel (HUD Editor)
         settings.Ultima6.PartySize = 10;          // Ultima 5: a party of up to 10 (ultima5.txt Q15)
+        // The 3D dungeons' first wall slots (Mode > Dungeon Walls): flat colours, as Ultima 5's - give them pictures when the art is made.
+        if (settings.Ultima6.DungeonWallSlots.Count == 0)
+        {
+            settings.Ultima6.DungeonWallSlots.Add(new DungeonWallSlot { Slot = 1, Name = "Wall", Kind = DungeonObstruction.Blocked, Colour = "#808090" });
+            settings.Ultima6.DungeonWallSlots.Add(new DungeonWallSlot { Slot = 2, Name = "Secret passage", Kind = DungeonObstruction.OpenSecret, Colour = "#808090" });
+            settings.Ultima6.DungeonWallSlots.Add(new DungeonWallSlot { Slot = 3, Name = "Locked door", Kind = DungeonObstruction.Locked, Colour = "#8A5A20" });
+            settings.Ultima6.DungeonWallSlots.Add(new DungeonWallSlot { Slot = 4, Name = "False door", Kind = DungeonObstruction.FalseDoor, Colour = "#8A5A20" });
+        }
         Add("Jimmy", "J", AskThen("Jimmy-", new() { C(EventCommandType.PicklockDoor, 1, ("Who", "Player"), ("Thing", "Var:Found")) }, "Nothing to jimmy."));
     }
 }

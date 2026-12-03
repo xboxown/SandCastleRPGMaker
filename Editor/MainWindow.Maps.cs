@@ -52,6 +52,7 @@ public partial class MainWindow
         menu.Opened += (_, _) => wraps.IsChecked = _worldList.SelectedItem is WorldRow { Map.WrapsAround: true };
         Item("Make it the starting world", MakeStartingWorld);
         AddCombatKitWorldMenu(menu, () => (_worldList.SelectedItem as WorldRow)?.Map); // Ultima 5: combat maps (MainWindow.CombatKit.cs)
+        AddDungeonWorldMenu(menu, () => (_worldList.SelectedItem as WorldRow)?.Map); // Ultima 5: 3D dungeon levels (MainWindow.Dungeon.cs)
         menu.Items.Add(new Separator());
         Item("Delete...", DeleteWorld);
         _worldList.ContextMenu = menu;
@@ -83,6 +84,7 @@ public partial class MainWindow
         AddMountainPlotMode(); // Mode > Mountain Plot, the Mountain Kits tab (MainWindow.MountainPlot.cs)
         AddTilePlotMode(); // Mode > Tile Plot, the Tile Kits tab (MainWindow.TilePlot.cs)
         AddCombatStartsMode(); // Mode > Combat Starts, Ultima 5 (MainWindow.CombatKit.cs)
+        AddDungeonMode(); // Mode > Dungeon Walls, Ultima 5 (MainWindow.Dungeon.cs)
     }
 
     private sealed record WorldRow(MapData Map, bool Starting)

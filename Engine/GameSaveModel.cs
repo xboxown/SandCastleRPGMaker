@@ -38,6 +38,8 @@ public class GameSaveData
     public U5CombatReturn? CombatReturn { get; set; }
     /// <summary>Ultima 5: after an escape, the turns before the foe can start the fight again.</summary>
     public int FleeGrace { get; set; }
+    /// <summary>Ultima 5's 3D dungeons: which way the party looks (0 north, 1 east, 2 south, 3 west).</summary>
+    public int DungeonFacing { get; set; }
     /// <summary>Ultima 8: the character the player controls (its place in the game's character list), -1: the main character. The save itself is written as if the main character were controlled.</summary>
     public int ControlledCharacterIndex { get; set; } = -1;
     public bool ControlLocked { get; set; }

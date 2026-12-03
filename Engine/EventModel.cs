@@ -150,7 +150,9 @@ public enum EventCommandType
     // ---- Ultima 6: animation scenes (b770, IIgs list item 69) ----
     U6PlayAnimScene,
     // ---- Ultima 5 / 6: a direction asked (b778, ultima5.txt C7 - Search, Push, Jimmy, Look...) ----
-    U6AskDirection
+    U6AskDirection,
+    // ---- Ultima 5: the 3D dungeons' walls (ultima5.txt items 29-30) ----
+    U6DungeonWall
 }
 
 /// <summary>

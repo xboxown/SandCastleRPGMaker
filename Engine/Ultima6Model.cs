@@ -19,6 +19,8 @@ public class Ultima6Settings
     public HudDesign Hud { get; set; } = new();
     /// <summary>An Ultima 5 project's command keys (System Settings > Ultima 5 Command Keys; ultima5.txt C7): a key runs a Common Event.</summary>
     public List<U5CommandKey> U5CommandKeys { get; set; } = new();
+    /// <summary>Ultima 5's 3D dungeons: the project's wall slots (1-48; Mode > Dungeon Walls), used by every dungeon level.</summary>
+    public List<DungeonWallSlot> DungeonWallSlots { get; set; } = new();
     /// <summary>The project's other HUDs (HUD Editor > New HUD; issues.odt 2026-11-30): a title screen, ... - each with its name.
     /// Make Default swaps one with Hud.</summary>
     public List<HudDesign> OtherHuds { get; set; } = new();

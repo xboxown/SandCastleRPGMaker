@@ -63,7 +63,7 @@ public partial class MainWindow : Window
     private StatDatabase _statDatabase = StatDatabase.CreateDefault();
     private PoseDatabase _poseDatabase = PoseDatabase.CreateDefault();
 
-    private enum EditMode { Map, Event, StartPosition, Item, Character, Object, Free, Zone, House, Spawn, WallPlot, MountainPlot, TilePlot, CombatStarts }
+    private enum EditMode { Map, Event, StartPosition, Item, Character, Object, Free, Zone, House, Spawn, WallPlot, MountainPlot, TilePlot, CombatStarts, DungeonWalls }
     private EditMode _editMode = EditMode.Map;
 
     private enum DrawShape { Single, Line, Rectangle, Circle }
@@ -1200,6 +1200,7 @@ public partial class MainWindow : Window
         if (_mountainPlotModeItem is not null) _mountainPlotModeItem.IsChecked = false; // MainWindow.MountainPlot.cs
         if (_tilePlotModeItem is not null) _tilePlotModeItem.IsChecked = false; // MainWindow.TilePlot.cs
         if (_combatStartsModeItem is not null) _combatStartsModeItem.IsChecked = false; // MainWindow.CombatKit.cs
+        if (_dungeonModeItem is not null) _dungeonModeItem.IsChecked = false; // MainWindow.Dungeon.cs
         HideMountainPreview();
         _mountainStroking = false;
         HideWallRect();
@@ -1738,6 +1739,8 @@ public partial class MainWindow : Window
         DrawSpawnPoints(); // MainWindow.Spawns.cs
         DrawCaveMarkers(); // Ultima 6 cave mouths (MainWindow.CaveMarkers.cs)
         DrawCombatStarts(); // Ultima 5 combat maps' start squares (MainWindow.CombatKit.cs)
+        DrawDungeonWalls(); // Ultima 5 3D dungeon levels' walls (MainWindow.Dungeon.cs)
+        _dungeonWindow?.MapChanged(true);
 
         // Restore the Start Position marker, if this map already has one.
         if (_map.StartX >= 0 && _map.StartY >= 0 && _map.StartFloor == _currentFloor)
@@ -1803,6 +1806,7 @@ public partial class MainWindow : Window
         if (_editMode == EditMode.MountainPlot) { MountainPlot_MouseLeftButtonDown(x, y); return; } // MainWindow.MountainPlot.cs
         if (_editMode == EditMode.TilePlot) { TilePlot_MouseLeftButtonDown(x, y); return; } // MainWindow.TilePlot.cs
         if (_editMode == EditMode.CombatStarts) { CombatStarts_Click(x, y, Keyboard.Modifiers.HasFlag(ModifierKeys.Shift)); return; } // MainWindow.CombatKit.cs
+        if (_editMode == EditMode.DungeonWalls) { DungeonMode_Click(erase: false); return; } // MainWindow.Dungeon.cs
 
         if (_editMode == EditMode.Zone)
         {
@@ -1971,6 +1975,7 @@ public partial class MainWindow : Window
         if (_editMode == EditMode.WallPlot) { WallPlot_MouseMove(hoverX, hoverY, e); return; } // MainWindow.WallPlot.cs
         if (_editMode == EditMode.MountainPlot) { MountainPlot_MouseMove(hoverX, hoverY, e); return; } // MainWindow.MountainPlot.cs
         if (_editMode == EditMode.TilePlot) { TilePlot_MouseMove(hoverX, hoverY, e); return; } // MainWindow.TilePlot.cs
+        if (_editMode == EditMode.DungeonWalls) { DungeonMode_MouseMove(e); return; } // MainWindow.Dungeon.cs
         if (_editMode == EditMode.Free) { FreeMode_MouseMove(rawPoint, e.LeftButton); return; }
         if (_editMode == EditMode.Zone) { ZoneMode_MouseMove(hoverX, hoverY, e.LeftButton); return; }
 
@@ -2063,6 +2068,7 @@ public partial class MainWindow : Window
         if (_editMode == EditMode.WallPlot) { WallPlot_MouseRightButtonDown(x, y); return; } // MainWindow.WallPlot.cs
         if (_editMode == EditMode.MountainPlot) { MountainPlot_MouseRightButtonDown(x, y); return; } // MainWindow.MountainPlot.cs
         if (_editMode == EditMode.TilePlot) { TilePlot_MouseRightButtonDown(x, y); return; } // MainWindow.TilePlot.cs
+        if (_editMode == EditMode.DungeonWalls) { DungeonMode_Click(erase: true); return; } // MainWindow.Dungeon.cs
 
         if (_editMode == EditMode.Event)
         {

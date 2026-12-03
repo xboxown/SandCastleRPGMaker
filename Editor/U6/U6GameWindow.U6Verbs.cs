@@ -124,6 +124,7 @@ public partial class U6GameWindow
         {
             if (IsGamePaused) return true;
             if (e.IsRepeat) return true;
+            if (DungeonKeyTook(arrows)) return true; // Ultima 5's 3D dungeon: ahead, back, turn (U6GameWindow.Dungeon3D.cs)
             if (TurnStep(arrows)) return true; // turn-by-turn combat: one cell, one round
             foreach (var arrow in arrows) _heldDirectionKeys.Add(arrow);
             _lastDirectionKeyPressed = arrows[^1];

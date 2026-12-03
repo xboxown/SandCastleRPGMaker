@@ -247,6 +247,10 @@ public static class U6Words
         ("TempFreezing", "{1} is freezing!", "Apple IIgs: badly cold"),
         ("TempHot", "{1} is hot.", "Apple IIgs: in a Hot zone"),
         ("TempBurning", "{1} is burning up!", "Apple IIgs: badly hot"),
+        ("DungeonBlocked", "Blocked!", "Ultima 5's 3D dungeons: a wall in the way"),
+        ("DungeonLocked", "Locked!", "Ultima 5's 3D dungeons: a locked door in the way"),
+        ("DungeonTurnLeft", "Turn left", "Ultima 5's 3D dungeons: Left turns"),
+        ("DungeonTurnRight", "Turn right", "Ultima 5's 3D dungeons: Right turns"),
     };
 
     public static string Of(Ultima6Settings settings, string id) =>
