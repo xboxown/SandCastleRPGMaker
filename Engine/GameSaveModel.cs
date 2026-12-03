@@ -36,6 +36,8 @@ public class GameSaveData
     public bool CombatMode { get; set; }
     /// <summary>Ultima 5: on a combat map - where the party goes back to and the foes' homes (U6GameWindow.U5Combat.cs).</summary>
     public U5CombatReturn? CombatReturn { get; set; }
+    /// <summary>Ultima 5: after an escape, the turns before the foe can start the fight again.</summary>
+    public int FleeGrace { get; set; }
     /// <summary>Ultima 8: the character the player controls (its place in the game's character list), -1: the main character. The save itself is written as if the main character were controlled.</summary>
     public int ControlledCharacterIndex { get; set; } = -1;
     public bool ControlLocked { get; set; }
@@ -217,8 +219,8 @@ public class U5CombatReturn
     public int X { get; set; }
     public int Y { get; set; }
     public List<U5FoeHome> Foes { get; set; } = new();
-    /// <summary>Leaving: the foes still standing (a flight) - they go back home; the others are gone.</summary>
-    public List<int> Survivors { get; set; } = new();
+    /// <summary>Leaving: escaped (the foe stays) or won (it is gone).</summary>
+    public bool Fled { get; set; }
 }
 
 /// <summary>A foe brought to a combat map: who, and where it stood.</summary>

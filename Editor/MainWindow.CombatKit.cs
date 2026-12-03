@@ -7,8 +7,8 @@ namespace SandcastleRpgMaker.Editor;
 
 /// <summary>
 /// Ultima 5's combat kit (ultima5.txt item 22, Q5 / C10 - the user): a fight in the open moves to a combat map. Any map (Maps tab,
-/// right-click) can be a Combat map - drawn as any map, its party and foe start squares put with Mode > Combat Starts (a click: a
-/// party start, Shift+click: a foe start, again: taken away). A map's fights use the combat map picked for it (Maps tab > Fights
+/// right-click) can be a Combat map - drawn as any map, its party start squares put with Mode > Combat Starts (a click: a party start,
+/// again: taken away); its monsters - the encounter, which and how many - are characters put on it as on any map. A map's fights use the combat map picked for it (Maps tab > Fights
 /// here use); a zone may pick its own (Zones > the zone > Fights in this zone use). Ultima 5 projects only.
 /// </summary>
 public partial class MainWindow
@@ -20,7 +20,7 @@ public partial class MainWindow
     private void AddCombatKitWorldMenu(ContextMenu menu, Func<MapData?> picked)
     {
         var sep = new Separator();
-        var isCombat = new MenuItem { Header = "Combat map (fights are played here)", IsCheckable = true, ToolTip = "Its party and foe start squares: Mode > Combat Starts" };
+        var isCombat = new MenuItem { Header = "Combat map (fights are played here)", IsCheckable = true, ToolTip = "Its party start squares: Mode > Combat Starts; its monsters: characters put on it" };
         isCombat.Click += (_, _) =>
         {
             if (picked() is not { } world) return;
@@ -54,14 +54,14 @@ public partial class MainWindow
     private void AddCombatStartsMode()
     {
         if (_combatStartsModeItem is not null) return;
-        _combatStartsModeItem = new MenuItem { Header = "Combat Starts (a combat map's start squares)", IsCheckable = true, ToolTip = "Ultima 5: on a combat map, click a square for a party start, Shift+click for a foe start; click it again to take it away" };
+        _combatStartsModeItem = new MenuItem { Header = "Combat Starts (a combat map's start squares)", IsCheckable = true, ToolTip = "Ultima 5: on a combat map, click a square for a party start; click it again to take it away. The monsters you fight there: put them on it as characters." };
         _combatStartsModeItem.Click += (_, _) =>
         {
             _editMode = EditMode.CombatStarts;
             ClearModeChecks();
             _combatStartsModeItem.IsChecked = true;
             StatusText.Text = _map is { IsCombatMap: true }
-                ? "Combat Starts: click a square for a party start (blue P), Shift+click for a foe start (red F); click one again to take it away."
+                ? "Combat Starts: click a square for a party start (blue P; the first is the avatar's); click one again to take it away. The encounter: put its monsters on this map as characters (Character mode)."
                 : "Combat Starts: this map isn't a combat map - Maps tab, right-click it > Combat map.";
         };
         ModeMenu.Items.Add(_combatStartsModeItem);
@@ -81,8 +81,8 @@ public partial class MainWindow
         if (at is not null) { _map.CombatStarts.Remove(at); StatusText.Text = $"Start square ({x}, {y}) taken away."; }
         else
         {
-            _map.CombatStarts.Add(new CombatStart { X = x, Y = y, Foe = foe });
-            StatusText.Text = $"{(foe ? "Foe" : "Party")} start at ({x}, {y}) - {_map.CombatStarts.Count(s => !s.Foe)} party, {_map.CombatStarts.Count(s => s.Foe)} foe.";
+            _map.CombatStarts.Add(new CombatStart { X = x, Y = y });
+            StatusText.Text = $"Party start at ({x}, {y}) - {_map.CombatStarts.Count(s => !s.Foe)} in all.";
         }
         DrawCombatStarts();
     }
