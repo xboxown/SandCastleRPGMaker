@@ -157,6 +157,7 @@ public partial class U6GameWindow
         mapCharacter.PoseName = poseName;
         if (mapCharacter.Visual is not Image image) return; // the no-art marker has no poses to show
         if (_joinedFrame.ContainsKey(mapCharacter)) return; // its look is its joined frame (.Joining.cs)
+        if (ProjectSession.IsUltima5) (poseName, facing) = ("Idle", SpriteDirection.South); // Ultima 5: one look, Idle facing south (ultima5.txt C12)
         var sprite = ResolveCharacterSprite(mapCharacter.Character, PoseByName(poseName), facing, out double volume, out string? key)
                      ?? ResolveCharacterSprite(mapCharacter.Character, PoseByName("Idle"), facing, out volume, out key);
         if (sprite is null || key == mapCharacter.ShownSprite) return;

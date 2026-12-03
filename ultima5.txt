@@ -334,32 +334,32 @@ Q23 (the order), Q24 (testing), Q25 (anything else).
 D1. Yes / No (C11: "for Ultima 5 only"): today a yes / no question is a Show Text with two replies, Yes and No, that the
     player types or picks. Ultima 5 asks with a single key press - Y or N, no Enter. Do you want that: a Show Text
     setting "Answer with one key (Y / N)" for Ultima 5?
-ANSWER:
+ANSWER: No keep it like that with show text.
 
 D2. One pose (C12): the Idle pose facing south. May it animate (its sprite's frames, as now), or one still picture?
-ANSWER:
+ANSWER: animate
 
 D3. Things on the floor (C12): you drop them and they lie there as in Ultima 6; you pick them up, look at them, move them -
     with no mouse, how? My proposal: Get (G) then a direction, Drop from the inventory list, Look (L) then a direction
     or a cursor moved with the arrows, Move (M) then a direction - all as Command Keys running Common Events (C7), so
     the maker can rename or change them. Agreed?
-ANSWER:
+ANSWER: yes
 
 D4. No mouse (C6): the inventory, Ready (equip) and Ztats are lists you move through with the arrow keys and Enter, and
     the HUD has no buttons to click (its pieces only show things). Agreed?
-ANSWER:
+ANSWER:yes
 
 D5. "Integrated like the arrow keys" (C7): walking (the arrows) is built in. You said Search, Push, Jimmy may be built in
     too, but you also want them as Common Events to show what the commands can do. My plan: they are Common Events
     (a template), not built in - the engine only knows "a key runs a Common Event". OK?
-ANSWER:
+ANSWER:yes
 
 D6. The 1581 marriage (C4, for later - the C64 phase): the game uploads its own code into the 1581's 6502 (2 MHz) and
     8 KB of RAM and uses it as a second processor and memory, with its own fast loader; no 1541 / 1571 support; switching
     the drive off crashes the game. Testing it needs VICE with "True Drive Emulation" (and later your real C64 and 1581).
     Agreed? Do you have a real C64 and 1581 for the final tests?
-ANSWER:
+ANSWER:Yes and yes for both.
 
 D7. Mega65 (C5): native Mega65 mode only, its own hardware (45GS02 at 40 MHz, its 256 colours, its big memory, its own
     disk drive). Same answers as the C64 for the disk (D81, hidden directory, scrambled data, BASIC 65 loader)?
-ANSWER:
+ANSWER: yes

@@ -151,6 +151,7 @@ public partial class U6GameWindow : Window
         VariableDatabase variables, StatDatabase stats, ContainerDatabase containers, SystemSettings systemSettings, FactionDatabase factions)
     {
         InitializeComponent();
+        if (ProjectSession.IsUltima5) NoMouse(); // Ultima 5: keyboard only, no pointer (ultima5.txt C6 - U6GameWindow.U5.cs)
         Title += $" [{BuildInfo.CurrentBuild}]";
         // CRITICAL data-safety fix: _map must be an independent deep clone, never the same MapData instance the Map Editor itself holds. MapData is a reference type, so without this, any runtime change here (drag-and-drop repositioning today; deletion or anything else added later) would silently mutate the SAME object the editor shows and eventually saves - exactly the bug reported. Same proven JSON round-trip technique already used elsewhere in this project (CloneEventPages) for exactly this reason: safer than hand-cloning a type with this many nested fields, where missing just one would quietly leave a shared reference behind.
         _map = CloneMapData(map);
@@ -512,10 +513,11 @@ public partial class U6GameWindow : Window
     {
         volume = 0;
         if (_ride is not null) { volume = 1; return RideSprite(pose == _walkingPose); } // riding: the vehicle's looks (U6GameWindow.Ride.cs)
+        if (ProjectSession.IsUltima5) pose = _idlePose; // Ultima 5: one look, Idle facing south (ultima5.txt C12)
         if (_player is null || pose is null) return null;
         if (!_player.PoseSprites.TryGetValue(pose.Id, out var assignment)) return null;
         volume = assignment.Muted ? 0 : assignment.Volume / 100.0;
-        var link = assignment.Resolve(Cardinal(_playerFacing)); // four directions (Ultima 6)
+        var link = assignment.Resolve(ProjectSession.IsUltima5 ? SpriteDirection.South : Cardinal(_playerFacing)); // four directions (Ultima 6); Ultima 5: south
         return link is null ? null : _sprites.Groups.FirstOrDefault(g => g.Name == link.SpriteGroup)?.Sprites.FirstOrDefault(s => s.Name == link.SpriteName);
     }
 

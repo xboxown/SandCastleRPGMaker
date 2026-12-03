@@ -24,7 +24,12 @@ public partial class U6GameWindow
     private bool _turnIsAttack;
 
     /// <summary>Turn by turn: in combat mode with the HUD's screen (an Ultima 6 game).</summary>
-    private bool TurnByTurn => (_combatMode || FightOn) && Hud.First(HudPieceKind.GameView) is not null;
+    private bool TurnByTurn => (ProjectSession.IsUltima5 || _combatMode || FightOn) && Hud.First(HudPieceKind.GameView) is not null; // Ultima 5: always (ultima5.txt item 4)
+
+    /// <summary>Ultima 5 out of a fight (ultima5.txt item 4): a step's or a verb's round as long as a step at Windows' walking pace
+    /// (4.5 squares a second) - time passes only as you act; in a fight, Ultima 6's rounds.</summary>
+    private bool U5Peaceful => ProjectSession.IsUltima5 && !_combatMode && !FightOn;
+    private const double U5RoundMs = 1000 / 4.5;
 
     /// <summary>A fight on within 8 cells of the avatar: someone fighting (hostile, or two at each other) or fleeing - worked out once a frame.</summary>
     private bool FightOn
@@ -47,7 +52,11 @@ public partial class U6GameWindow
         if (!TurnByTurn) { _turnRunMs = 0; _turnStepFrom = null; _wasTurnByTurn = false; return false; }
         if (!_wasTurnByTurn) { _wasTurnByTurn = true; if (_turnRunMs <= 0) AskTurn(); } // a fight began: the world waits for the avatar's turn
         if (_turnRunMs <= 0) return true;
-        if (_turnStepFrom is { } from && (_playerX, _playerY) != from) { _heldDirectionKeys.Clear(); _turnStepFrom = null; } // one cell a step
+        if (_turnStepFrom is { } from && (_playerX, _playerY) != from)
+        {
+            _heldDirectionKeys.Clear(); _turnStepFrom = null; // one cell a step
+            if (ProjectSession.IsUltima5) { _playerPixelX = CellCenterX(_playerX); _playerPixelY = CellCenterY(_playerY); SnapPlayerPosition(); } // Ultima 5: in the square's middle
+        }
         _turnRunMs -= elapsedMs;
         if (_turnRunMs <= 0) EndRound();
         return false;
@@ -100,14 +109,14 @@ public partial class U6GameWindow
         foreach (var arrow in arrows) _heldDirectionKeys.Add(arrow);
         _lastDirectionKeyPressed = arrows[^1];
         _turnStepFrom = (_playerX, _playerY);
-        StartRound(StepRoundMs);
+        StartRound(U5Peaceful ? U5RoundMs : StepRoundMs);
         return true;
     }
 
     /// <summary>A verb done in turn-by-turn combat: its round is played (Attack: long enough for a blow).</summary>
     private void PassTurnIfFighting(bool attack = false)
     {
-        if (TurnByTurn && _turnRunMs <= 0) StartRound(attack ? AttackRoundMs : RoundMs, attack);
+        if (TurnByTurn && _turnRunMs <= 0) StartRound(attack ? AttackRoundMs : U5Peaceful ? U5RoundMs : RoundMs, attack);
     }
 
     /// <summary>Pass (Space with no verb): the round goes by.</summary>
