@@ -80,6 +80,7 @@ public partial class MainWindow
         AddSpawnMode(); // Mode > Spawn (MainWindow.Spawns.cs)
         AddWallPlotMode(); // Mode > Wall Plot, the Wall Kits tab (MainWindow.WallPlot.cs)
         AddMountainPlotMode(); // Mode > Mountain Plot, the Mountain Kits tab (MainWindow.MountainPlot.cs)
+        AddTilePlotMode(); // Mode > Tile Plot, the Tile Kits tab (MainWindow.TilePlot.cs)
     }
 
     private sealed record WorldRow(MapData Map, bool Starting)

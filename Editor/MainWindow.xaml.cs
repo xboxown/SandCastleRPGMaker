@@ -63,7 +63,7 @@ public partial class MainWindow : Window
     private StatDatabase _statDatabase = StatDatabase.CreateDefault();
     private PoseDatabase _poseDatabase = PoseDatabase.CreateDefault();
 
-    private enum EditMode { Map, Event, StartPosition, Item, Character, Object, Free, Zone, House, Spawn, WallPlot, MountainPlot }
+    private enum EditMode { Map, Event, StartPosition, Item, Character, Object, Free, Zone, House, Spawn, WallPlot, MountainPlot, TilePlot }
     private EditMode _editMode = EditMode.Map;
 
     private enum DrawShape { Single, Line, Rectangle, Circle }
@@ -1197,6 +1197,7 @@ public partial class MainWindow : Window
         if (_spawnModeItem is not null) _spawnModeItem.IsChecked = false; // MainWindow.Spawns.cs
         if (_wallPlotModeItem is not null) _wallPlotModeItem.IsChecked = false; // MainWindow.WallPlot.cs
         if (_mountainPlotModeItem is not null) _mountainPlotModeItem.IsChecked = false; // MainWindow.MountainPlot.cs
+        if (_tilePlotModeItem is not null) _tilePlotModeItem.IsChecked = false; // MainWindow.TilePlot.cs
         HideMountainPreview();
         _mountainStroking = false;
         HideWallRect();
@@ -1797,6 +1798,7 @@ public partial class MainWindow : Window
         if (_editMode == EditMode.WallPlot) { WallPlot_MouseLeftButtonDown(x, y); return; } // MainWindow.WallPlot.cs
         if (_editMode == EditMode.MountainPlot && e.ClickCount >= 2 && _mountainTool == MountainTool.Mouth && EditCaveMouth(x, y)) return; // where a cave leads (MainWindow.CaveMarkers.cs)
         if (_editMode == EditMode.MountainPlot) { MountainPlot_MouseLeftButtonDown(x, y); return; } // MainWindow.MountainPlot.cs
+        if (_editMode == EditMode.TilePlot) { TilePlot_MouseLeftButtonDown(x, y); return; } // MainWindow.TilePlot.cs
 
         if (_editMode == EditMode.Zone)
         {
@@ -1964,6 +1966,7 @@ public partial class MainWindow : Window
         if (_editMode == EditMode.Object) { ObjectMode_MouseMove(hoverX, hoverY, e.LeftButton); return; }
         if (_editMode == EditMode.WallPlot) { WallPlot_MouseMove(hoverX, hoverY, e); return; } // MainWindow.WallPlot.cs
         if (_editMode == EditMode.MountainPlot) { MountainPlot_MouseMove(hoverX, hoverY, e); return; } // MainWindow.MountainPlot.cs
+        if (_editMode == EditMode.TilePlot) { TilePlot_MouseMove(hoverX, hoverY, e); return; } // MainWindow.TilePlot.cs
         if (_editMode == EditMode.Free) { FreeMode_MouseMove(rawPoint, e.LeftButton); return; }
         if (_editMode == EditMode.Zone) { ZoneMode_MouseMove(hoverX, hoverY, e.LeftButton); return; }
 
@@ -1999,6 +2002,7 @@ public partial class MainWindow : Window
 
         if (WallPlot_MouseLeftButtonUp(x, y)) return; // MainWindow.WallPlot.cs
         if (MountainPlot_MouseLeftButtonUp(x, y)) { FlushTileStroke(); return; } // MainWindow.MountainPlot.cs: a line / rectangle is one step
+        if (TilePlot_MouseLeftButtonUp(x, y)) { FlushTileStroke(); return; } // MainWindow.TilePlot.cs
         if (ZoneMode_MouseLeftButtonUp(x, y)) return;
         if (FreeMode_MouseLeftButtonUp(e.GetPosition(MapCanvas))) return;
         if (CharacterMode_MouseLeftButtonUp(x, y)) return;
@@ -2054,6 +2058,7 @@ public partial class MainWindow : Window
         if (_editMode == EditMode.Spawn) { SpawnMode_RightClick(x, y); return; } // MainWindow.Spawns.cs
         if (_editMode == EditMode.WallPlot) { WallPlot_MouseRightButtonDown(x, y); return; } // MainWindow.WallPlot.cs
         if (_editMode == EditMode.MountainPlot) { MountainPlot_MouseRightButtonDown(x, y); return; } // MainWindow.MountainPlot.cs
+        if (_editMode == EditMode.TilePlot) { TilePlot_MouseRightButtonDown(x, y); return; } // MainWindow.TilePlot.cs
 
         if (_editMode == EditMode.Event)
         {

@@ -12,7 +12,7 @@ Order the user set on 2026-12-02:
 1. IIgs speed work (b769: far data segment, near lists, sight/dark first, step pace 4.5/s as Windows) - finish and push.
 2. Cave entrances - DONE b770 (Enter Cave command + map markers red ?/orange !/gold); b769 speed DONE (user: A+++).
 3. IIgs list item 69 (animation scenes) - DONE b771 (Tools > Animation Scenes = sprites of group 'Animation Scenes'; Play Animation Scene; IIgs ANIM.n delta files, EXT 54).
-4. Then issues.odt, LAST page: a Tile Kit request - add it for Ultima 6, 7 and 8.
+4. Then issues.odt, LAST page: a Tile Kit request - DONE b772 (Engine/TileKitModel.cs, TileKitWindow, TileKitGuideWindow, MainWindow.TilePlot.cs; Edge 13/47, Road 16, Cliff, CountsAlso). Queue finished: wait for the user's next instructions.
 The user found U7 and U8 already have the Mountain Kit and Wall Kit - do NOT add those.
 
 **Why:** the user's plan rule 1 (finish before starting); they said "after you have finished everything here first".

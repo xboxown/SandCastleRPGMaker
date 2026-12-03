@@ -380,6 +380,8 @@ public class ObjectDatabase
     /// <summary>Mountain kits (Tools > Mountain Kits; Mode > Mountain Plot) - tiles, saved with the objects as the wall kits are.</summary>
     public List<MountainKit> MountainKits { get; set; } = new();
     public int NextMountainKitId() => MountainKits.Count == 0 ? 1 : MountainKits.Max(k => k.Id) + 1;
+    /// <summary>Tile kits (Tools > Tile Kits; Mode > Tile Plot - Engine/TileKitModel.cs): water and shores, roads, cliffs.</summary>
+    public List<TileKit> TileKits { get; set; } = new();
     /// <summary>Circles added after Exult's nine (Linear, First to Eighth - fixed): Ninth, Necromancy... numbered 9 and up.</summary>
     public List<SpellCircle> CustomCircles { get; set; } = new();
 
