@@ -40,6 +40,7 @@ public partial class MainWindow
     {
         foreach (var m in _caveMarkers) MapCanvas.Children.Remove(m);
         _caveMarkers.Clear();
+        DrawUltima5Unsupported();
         if (!ProjectSession.IsUltima6 || _map is null || _tileset is null) return;
         var mouths = CaveMouthTiles();
         if (mouths.Count == 0) return;
@@ -82,6 +83,28 @@ public partial class MainWindow
                 MapCanvas.Children.Add(marker);
                 _caveMarkers.Add(marker);
             }
+    }
+
+    /// <summary>Ultima 5 (the user, 2026-12-03): a staircase made with the Staircase Designer (hidden in Ultima 5) still on the map gets a
+    /// grey "?" - the game passes it over; nothing is broken.</summary>
+    private void DrawUltima5Unsupported()
+    {
+        if (!ProjectSession.IsUltima5 || _map is null || _tileset is null) return;
+        foreach (var o in _map.Objects.Where(o => o.ContainerInstanceId < 0))
+        {
+            if (_objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId) is not { } def || StairLook.DesignOf(def, _objectDatabase) is null) continue;
+            var marker = new Border
+            {
+                Width = CellW, Height = CellH, Background = new SolidColorBrush(Color.FromArgb(170, 90, 90, 90)), BorderBrush = Brushes.LightGray, BorderThickness = new Thickness(1),
+                IsHitTestVisible = false, ToolTip = $"\"{def.Name}\": a Staircase Designer staircase - not in Ultima 5, the game passes it over.",
+                Child = new TextBlock { Text = "?", Foreground = Brushes.White, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
+            };
+            Canvas.SetLeft(marker, o.X * CellW);
+            Canvas.SetTop(marker, o.Y * CellH);
+            Panel.SetZIndex(marker, MarkerZIndex + 1);
+            MapCanvas.Children.Add(marker);
+            _caveMarkers.Add(marker);
+        }
     }
 
     /// <summary>A double-click on a cave mouth: the Enter Cave window itself; OK makes (or changes) the By Enter event on the cell.</summary>

@@ -18,6 +18,7 @@ public partial class U6GameWindow
 {
     private bool PlayAnimSceneCommand(EventCommand c, Action<bool> done)
     {
+        if (ProjectSession.IsUltima5) { done(true); return true; } // Ultima 5: no Animation Scenes - passed over
         var sprite = _sprites.Groups.FirstOrDefault(g => g.Name == c.Get("SpriteGroup"))?.Sprites.FirstOrDefault(s => s.Name == c.Get("SpriteName"))
                      ?? _sprites.Groups.SelectMany(g => g.Sprites).FirstOrDefault(s => s.Name == c.Get("SpriteName"));
         if (sprite is null || sprite.Frames.Count == 0) { done(false); return true; }

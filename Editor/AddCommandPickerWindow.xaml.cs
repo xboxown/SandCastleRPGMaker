@@ -11,7 +11,7 @@ public partial class AddCommandPickerWindow : Window
     {
         InitializeComponent();
         AddScriptTabs();
-        if (ProjectSession.IsAppleIIgs) Loaded += (_, _) => HideForAppleIIgs(this); // Ultima 6 Apple IIgs mode: no videos on the IIgs
+        if (ProjectSession.IsAppleIIgs || ProjectSession.IsUltima5) Loaded += (_, _) => HideForAppleIIgs(this); // Ultima 6 Apple IIgs mode, Ultima 5: no videos
         if (ProjectSession.IsUltima6) Loaded += (_, _) => HideTags(this, ScriptCommands.NotInUltima6.Select(t => t.ToString()).ToHashSet()); // Ultima 7's own commands: not in Ultima 6
         Loaded += (_, _) => { CollectCommands(); SearchBox.Focus(); };
         SearchBox.TextChanged += (_, _) => Search();
@@ -113,7 +113,8 @@ public partial class AddCommandPickerWindow : Window
     private void AddScriptTabs()
     {
         foreach (var tab in ScriptCommands.All.Where(s => s.Tab.Length > 0 && (!ScriptCommands.IsUltima8Only(s.Tab) || ProjectSession.IsUltima8) && (!ScriptCommands.IsUltima6Only(s.Tab) || ProjectSession.IsUltima6)
-                                                     && !(ProjectSession.IsUltima6 && ScriptCommands.NotInUltima6.Contains(s.Type))).GroupBy(s => s.Tab))
+                                                     && !(ProjectSession.IsUltima6 && ScriptCommands.NotInUltima6.Contains(s.Type))
+                                                     && !(ProjectSession.IsUltima5 && s.Type == EventCommandType.U6PlayAnimScene)).GroupBy(s => s.Tab)) // Ultima 5: no Animation Scenes
         {
             var grid = new System.Windows.Controls.Grid { Margin = new Thickness(0, 10, 8, 0) };
             grid.ColumnDefinitions.Add(new System.Windows.Controls.ColumnDefinition());

@@ -2257,6 +2257,8 @@ public partial class U6GameWindow : Window
             if (worldObject is null) return (false, false, 1, 1, 1);
             bool flat = worldObject.Type == ObjectType.Trap || (worldObject.Type == ObjectType.Tile && !worldObject.IsSolid); // Exult: a flat shape is 0 lifts high
             var (sx, sy) = TurnedSize(worldObject, obj.Facing, worldObject.SizeX, worldObject.SizeY); // a vehicle's piece turned a quarter: width and depth swapped
+            // Ultima 5 (the user: a flat 2D world, X and Y only): solid blocks its squares - too tall to step onto, nothing stacks on it; not solid is flat.
+            if (ProjectSession.IsUltima5) return (false, false, Math.Max(1, sx), Math.Max(1, sy), worldObject.IsSolid ? 64 : 0);
             if (worldObject.Type == ObjectType.Tile && worldObject.IsSolid) // a floor slab: things put on it rest on top
                 return (true, true, Math.Max(1, sx), Math.Max(1, sy), Math.Max(1, worldObject.SizeZ));
             return (worldObject.IsCellStackable || flat, worldObject.AllowCellElevation && !flat, Math.Max(1, sx), Math.Max(1, sy), flat ? 0 : Math.Max(1, worldObject.SizeZ));

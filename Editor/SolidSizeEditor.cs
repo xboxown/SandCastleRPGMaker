@@ -65,6 +65,9 @@ public class SolidSizeEditor : UserControl
     private char _dragging;     // 'X', 'Y', 'Z', 'M' (move) or '\0'
     private Vector _moveGrab;   // pointer position relative to the box's anchor when a move started
 
+    /// <summary>Ultima 5 (the user, 2026-12-03): a flat 2D world - the solid is X and Y only, drawn flat over the sprite, no height.</summary>
+    private static bool Flat => ProjectSession.IsUltima5;
+
     public SolidSizeEditor()
     {
         RenderOptions.SetBitmapScalingMode(_canvas, BitmapScalingMode.NearestNeighbor);
@@ -76,12 +79,14 @@ public class SolidSizeEditor : UserControl
         automated.Click += (_, _) => Automate();
 
         var panel = new StackPanel();
-        panel.Children.Add(new TextBlock { Text = "Solid size (Ultima 7 / Exult)", FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 2) });
-        panel.Children.Add(new TextBlock { Text = "Drag the handles: red = width X, green = depth Y, blue = height Z. Drag the box (or the yellow handle) to move it under the art.", FontSize = 11, Opacity = 0.7, Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap, MaxWidth = CanvasWidth });
+        panel.Children.Add(new TextBlock { Text = Flat ? "Solid size (Ultima 5)" : "Solid size (Ultima 7 / Exult)", FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 2) });
+        panel.Children.Add(new TextBlock { Text = Flat ? "A flat 2D world: the solid is the shape it covers, width X and height Y. Drag the handles: red = width X, green = Y. Drag the shape (or the yellow handle) to move it over the art. Automated: the sprite's own shape." : "Drag the handles: red = width X, green = depth Y, blue = height Z. Drag the box (or the yellow handle) to move it under the art.", FontSize = 11, Opacity = 0.7, Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap, MaxWidth = CanvasWidth });
         panel.Children.Add(new Border { BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1), Child = _canvas, HorizontalAlignment = HorizontalAlignment.Left });
         panel.Children.Add(BuildRow(_xText, Brushes.IndianRed, ("-", () => Change(dx: -1)), ("+", () => Change(dx: +1))));
         panel.Children.Add(BuildRow(_yText, Brushes.MediumSeaGreen, ("-", () => Change(dy: -1)), ("+", () => Change(dy: +1))));
-        panel.Children.Add(BuildRow(_zText, Brushes.CornflowerBlue, ("-", () => Change(dz: -1)), ("+", () => Change(dz: +1))));
+        var zRow = BuildRow(_zText, Brushes.CornflowerBlue, ("-", () => Change(dz: -1)), ("+", () => Change(dz: +1)));
+        if (Flat) zRow.Visibility = Visibility.Collapsed; // Ultima 5: no height
+        panel.Children.Add(zRow);
         panel.Children.Add(BuildRow(_positionText, Brushes.Gold,
             ("←", () => Change(ox: -1)), ("→", () => Change(ox: +1)), ("↑", () => Change(oy: -1)), ("↓", () => Change(oy: +1)),
             ("Center", () => SetBox(SizeX, SizeY, SizeZ, 0, 0, refit: true))));
@@ -181,6 +186,11 @@ public class SolidSizeEditor : UserControl
         double visibleHeight = visible.Value.Height * scale;
 
         int x = Math.Max(1, (int)Math.Round(visibleWidth / UnitPixels));
+        if (Flat) // Ultima 5: the shape the sprite covers, flat
+        {
+            SetBox(x, Math.Max(1, (int)Math.Round(visibleHeight / UnitPixels)), SizeZ, (int)Math.Round((visibleLeft + visibleWidth / 2) / UnitPixels), (int)Math.Round((visibleTop + visibleHeight) / UnitPixels), refit: true);
+            return;
+        }
         int y = Math.Max(1, (int)Math.Round(Math.Min(visibleHeight / 2, x * UnitPixels) / UnitPixels));
         int z = Math.Max(1, (int)Math.Round((visibleHeight - y * UnitPixels) / LiftPixels));
         int ox = (int)Math.Round((visibleLeft + visibleWidth / 2) / UnitPixels);
@@ -217,7 +227,7 @@ public class SolidSizeEditor : UserControl
     // The box's own anchor (bottom-center of its floor) is that plus the offset.
     private double FootWidth => SizeX * UnitPixels;
     private double FootDepth => SizeY * UnitPixels;
-    private double Lift => SizeZ * LiftPixels;
+    private double Lift => Flat ? 0 : SizeZ * LiftPixels;
     private double AnchorX => OffsetX * UnitPixels;
     private double AnchorY => OffsetY * UnitPixels;
 
@@ -265,9 +275,12 @@ public class SolidSizeEditor : UserControl
         var dash = _solid ? null : new DoubleCollection { 3, 2 };
         Point[] floor = { ToScreen(fl, ft), ToScreen(fr, ft), ToScreen(fr, fb), ToScreen(fl, fb) };
         Point[] topFace = { ToScreen(fl - Lift, ft - Lift), ToScreen(fr - Lift, ft - Lift), ToScreen(fr - Lift, fb - Lift), ToScreen(fl - Lift, fb - Lift) };
-        for (int i = 0; i < 4; i++)
-            _canvas.Children.Add(new Line { X1 = floor[i].X, Y1 = floor[i].Y, X2 = topFace[i].X, Y2 = topFace[i].Y, Stroke = stroke, StrokeThickness = 1, StrokeDashArray = dash, IsHitTestVisible = false });
-        _canvas.Children.Add(new Polygon { Points = new PointCollection(topFace), Stroke = stroke, StrokeThickness = 1.5, StrokeDashArray = dash, Fill = new SolidColorBrush(Color.FromArgb(70, 255, 200, 80)), IsHitTestVisible = false });
+        if (!Flat) // (Ultima 5: flat - no top face)
+        {
+            for (int i = 0; i < 4; i++)
+                _canvas.Children.Add(new Line { X1 = floor[i].X, Y1 = floor[i].Y, X2 = topFace[i].X, Y2 = topFace[i].Y, Stroke = stroke, StrokeThickness = 1, StrokeDashArray = dash, IsHitTestVisible = false });
+            _canvas.Children.Add(new Polygon { Points = new PointCollection(topFace), Stroke = stroke, StrokeThickness = 1.5, StrokeDashArray = dash, Fill = new SolidColorBrush(Color.FromArgb(70, 255, 200, 80)), IsHitTestVisible = false });
+        }
         // The floor is drawn last and is the grab area for moving the whole box.
         var floorPolygon = new Polygon { Points = new PointCollection(floor), Stroke = stroke, StrokeThickness = 1.5, StrokeDashArray = dash, Fill = new SolidColorBrush(Color.FromArgb(60, 255, 165, 0)), Cursor = Cursors.SizeAll, ToolTip = "Drag to move the box (8px steps)" };
         floorPolygon.MouseLeftButtonDown += (_, e) => BeginMove(e);
@@ -276,14 +289,16 @@ public class SolidSizeEditor : UserControl
         // Handles: X on the floor's front-right corner (drag sideways), Y on the floor's back-right corner (drag up/down), Z on the top face's back-left corner (drag up/down), move in the floor's middle.
         AddHandle('X', ToScreen(fr, fb), Brushes.IndianRed, Cursors.SizeWE, "Drag sideways: width X (8px steps)");
         AddHandle('Y', ToScreen(fr, ft), Brushes.MediumSeaGreen, Cursors.SizeNS, "Drag up/down: depth Y (8px steps)");
-        AddHandle('Z', ToScreen(fl - Lift, ft - Lift), Brushes.CornflowerBlue, Cursors.SizeNS, "Drag up/down: height Z (4px steps = 1 lift)");
+        if (!Flat) AddHandle('Z', ToScreen(fl - Lift, ft - Lift), Brushes.CornflowerBlue, Cursors.SizeNS, "Drag up/down: height Z (4px steps = 1 lift)");
         AddHandle('M', ToScreen(AnchorX, AnchorY - FootDepth / 2), Brushes.Gold, Cursors.SizeAll, "Drag to move the box (8px steps)");
 
         _xText.Text = $"Width X: {SizeX * UnitPixels} px ({SizeX} unit{(SizeX == 1 ? "" : "s")})";
-        _yText.Text = $"Depth Y: {SizeY * UnitPixels} px ({SizeY} unit{(SizeY == 1 ? "" : "s")})";
+        _yText.Text = $"{(Flat ? "Height Y" : "Depth Y")}: {SizeY * UnitPixels} px ({SizeY} unit{(SizeY == 1 ? "" : "s")})";
         _zText.Text = $"Height Z: {SizeZ * LiftPixels} px ({SizeZ} lift{(SizeZ == 1 ? "" : "s")})";
         _positionText.Text = $"Position: {Signed(OffsetX * UnitPixels)} px, {Signed(OffsetY * UnitPixels)} px";
-        _climbText.Text = !_solid
+        _climbText.Text = Flat
+            ? (_solid ? "Solid: blocks every square it covers - nothing walks onto it." : "Not solid: walked over.")
+            : !_solid
             ? "Not solid: never blocks anyone - walked through, never stood on."
             : SizeZ <= 1
                 ? "Solid, 4px tall (1 lift): a walker can step up onto it."

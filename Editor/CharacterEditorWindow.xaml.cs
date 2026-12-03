@@ -268,14 +268,16 @@ public partial class CharacterEditorWindow : Window
 
         // Ultima 6: only Idle, Walking, Sleeping, Unconscious and Body (dead) - no attack poses; poses of your own stay.
         var u6Poses = new[] { "Idle", "Walking", "Sleeping", "Unconscious", "Body" };
-        foreach (var pose in _poses.Poses.Where(p => !ProjectSession.IsUltima6 || !p.IsBuiltIn || u6Poses.Contains(p.Name)))
+        // Ultima 5 (ultima5.txt C12, the user): one pose, Idle, one direction, south.
+        AddCustomPoseButton.Visibility = ProjectSession.IsUltima5 ? Visibility.Collapsed : Visibility.Visible;
+        foreach (var pose in _poses.Poses.Where(p => ProjectSession.IsUltima5 ? p.IsBuiltIn && p.Name == "Idle" : !ProjectSession.IsUltima6 || !p.IsBuiltIn || u6Poses.Contains(p.Name)))
         {
             if (!character.PoseSprites.TryGetValue(pose.Id, out var assignment))
             {
                 assignment = new PoseAssignment();
                 character.PoseSprites[pose.Id] = assignment;
             }
-            if (!_poseSelectedDirection.TryGetValue(pose.Id, out var selectedDirection))
+            if (!_poseSelectedDirection.TryGetValue(pose.Id, out var selectedDirection) || ProjectSession.IsUltima5 && selectedDirection != SpriteDirection.South)
             {
                 selectedDirection = SpriteDirection.South;
                 _poseSelectedDirection[pose.Id] = selectedDirection;
@@ -440,6 +442,7 @@ public partial class CharacterEditorWindow : Window
 
         foreach (SpriteDirection direction in Enum.GetValues<SpriteDirection>())
         {
+            if (ProjectSession.IsUltima5 && direction != SpriteDirection.South) continue; // Ultima 5: south only
             if (!ProjectSession.IsUltima8 && direction is SpriteDirection.NorthEast or SpriteDirection.SouthEast or SpriteDirection.SouthWest or SpriteDirection.NorthWest) continue; // Ultima 6 and 7: four directions (only Ultima 8 has eight)
             var (x, y) = PointFor(direction);
             bool hasSprite = assignment.Directions.ContainsKey(direction);

@@ -14,6 +14,30 @@ public partial class MainWindow
     private bool IsUltima6 => _projectStyle is GameStyle.Ultima6 or GameStyle.Ultima5;
     private bool IsUltima5 => _projectStyle == GameStyle.Ultima5;
 
+    /// <summary>Ultima 5 (the user, 2026-12-03 - older platforms): no Mountain Kits (Tools, Mode > Mountain Plot, its tab), Staircase
+    /// Designer, Video Library or Animation Scenes - hidden, never an error: what a project already has of them stays, the game passes
+    /// over it. Ultima 6, 7 and 8 keep them all.</summary>
+    private void ApplyUltima5Tools()
+    {
+        if (!IsUltima5)
+        {
+            if (_mountainPlotModeItem is not null) _mountainPlotModeItem.Visibility = Visibility.Visible;
+            if (_mountainKitsTab is not null) _mountainKitsTab.Visibility = Visibility.Visible;
+            foreach (var item in ToolsMenu.Items.OfType<System.Windows.Controls.MenuItem>().Where(m => m.Header as string is "Staircase Designer..." or "Mountain Kits..."))
+                item.Visibility = Visibility.Visible;
+            foreach (var name in new[] { "Staircase Designer", "Mountain Kits" }) if (_toolButtons.TryGetValue(name, out var b)) b.Visibility = Visibility.Visible;
+            return;
+        }
+        if (_mountainPlotModeItem is not null) _mountainPlotModeItem.Visibility = Visibility.Collapsed;
+        if (_mountainKitsTab is not null) _mountainKitsTab.Visibility = Visibility.Collapsed;
+        if (_editMode == EditMode.MountainPlot) _editMode = EditMode.Map;
+        foreach (var item in ToolsMenu.Items.OfType<System.Windows.Controls.MenuItem>().Where(m => m.Header as string is "Staircase Designer..." or "Mountain Kits..."))
+            item.Visibility = Visibility.Collapsed;
+        VideoLibraryMenuItem.Visibility = Visibility.Collapsed;
+        if (_animScenesMenuItem is not null) _animScenesMenuItem.Visibility = Visibility.Collapsed;
+        foreach (var name in new[] { "Staircase Designer", "Mountain Kits", "Video Library" }) if (_toolButtons.TryGetValue(name, out var b)) b.Visibility = Visibility.Collapsed;
+    }
+
     /// <summary>The toolbar's PaperDoll Editor button (MainWindow.Toolbar.cs) - the HUD Editor's in an Ultima 6 project.</summary>
     private System.Windows.Controls.Button? _paperDollToolButton;
 
@@ -64,6 +88,7 @@ public partial class MainWindow
         if (MainToolBar.Items.IndexOf(FloorCombo) is int fi && fi > 0 && MainToolBar.Items[fi - 1] is UIElement floorLabel) floorLabel.Visibility = FloorCombo.Visibility;
         if (IsUltima6 && _currentFloor != 1) { _settingFloorCombo = true; FloorCombo.SelectedIndex = 0; _settingFloorCombo = false; _currentFloor = 1; if (_map is not null && _tileset is not null) BuildMapCanvas(); }
         ApplyMachineToTools(); // Ultima 6 Apple IIgs mode: Convert Audio for the Sound Mixer, no Video Library (MainWindow.AppleIIgs.cs)
+        ApplyUltima5Tools(); // Ultima 5: no Mountain Kits, Staircase Designer, Video Library, Animation Scenes
         SortToolsMenu(); // its new name in its A-Z place
         if (_paperDollToolButton is null) return;
         var tip = new System.Windows.Controls.StackPanel { MaxWidth = 280 };
@@ -129,7 +154,7 @@ public partial class MainWindow
     private bool U6DefaultHudReady(string doing)
     {
         if (!IsUltima6 || _systemSettings.Ultima6.Hud.First(HudPieceKind.GameView) is not null) return true;
-        MessageBox.Show(this, "There is no default HUD - the game's screen. Open the HUD Editor, make a HUD with a Game View on it (Ultima 6 starter layout does it) and Make Default it (it shows in bold, with a star).\n\n" + doing + " is cancelled.",
+        MessageBox.Show(this, "There is no default HUD - the game's screen. Open the HUD Editor, make a HUD with a Game View on it (" + (IsUltima5 ? "Ultima 5" : "Ultima 6") + " starter layout does it) and Make Default it (it shows in bold, with a star).\n\n" + doing + " is cancelled.",
             "No default HUD", MessageBoxButton.OK, MessageBoxImage.Error);
         return false;
     }

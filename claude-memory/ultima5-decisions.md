@@ -25,5 +25,13 @@ Key decisions:
 Part B (2026-12-03): mimic ORIGINAL U5; references: Ultima V Redux + https://github.com/drcarademono/impera (fallback); recycle the U6 engine; edition = the platform targeted; combat maps via a COMBAT KIT (design combat maps; Map properties pick one; Zone editor can override); view size set in the HUD; one-letter keys; no facings; food as U5; Ztats in the HUD Editor; creation via scenes + HUD (nothing fixed); E to enter; doors/chests/furniture = OBJECTS; NO AI art; the user tests.
 Done so far: b774 (mode, no Wall Kit), b775 (Show Text: no portraits in U5; yes/no = replies).
 
+
+DONE b780 (the user's go after testing, 2026-12-03), Ultima 5 ONLY:
+1. Hide Mountain Kits (Tools, Mode > Mountain Plot, tab), Staircase Designer, Video Library (+ intro video options), Animation Scenes (Tools + Play Animation Scene command). Engine ignores them silently (no errors, no corruption); anything already plotted on a map from them shows a ? marker. Keep Scene commands, Tile Kits (my advice, user hasn't objected).
+2. Object Editor, every object type: 'Solid Size (Ultima 7 / Exult)' becomes 'Solid Size (Ultima 5)' - X and Y only, no Z (no height: a flat 2D world); the solid preview is a flat 2D shape taking the sprite's shape.
+3. HUD Editor (Ultima 5 only): the 'Ultima 6 starter layout' button becomes 'Ultima 5 starter layout' and makes an Ultima 5 default layout built with the HUD Editor's existing pieces (11x11 view, party list, text scroll, date, moons, wind). NOTHING else in the HUD Editor changes - the user: everything else is perfect.
+4. Character Editor (Ultima 5 only): one pose (Idle) and one direction (south) only - the other poses and directions hidden.
+User tested the S/L/G/J template 2026-12-03: works 100%.
+
 **Why:** the user's ultima5.txt answers; plan rule 2 (U5 before U7/U8 polish, Underworld after).
 **How to apply:** follow ultima5.txt item order; ask new questions by adding them to ultima5.txt. See [[u6-closed-2026-12-03]], [[plan-rules-2026-12-01]].

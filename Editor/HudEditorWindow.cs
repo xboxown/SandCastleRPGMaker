@@ -89,7 +89,7 @@ public sealed class HudEditorWindow : Window
         left.Children.Add(new TextBlock { Text = "The HUD", FontWeight = FontWeights.Bold, Margin = new Thickness(0, 10, 0, 0) });
         left.Children.Add(Note("The whole screen: its frame is a picture you draw in the Sprite Editor (any Paperdoll folder), the size of the screen. Pieces go on it. The event command Change HUD Frame swaps the game HUD's frame in play."));
         left.Children.Add(_hudProps);
-        left.Children.Add(MakeButton("Ultima 6 starter layout", StarterLayout));
+        left.Children.Add(MakeButton(ProjectSession.IsUltima5 ? "Ultima 5 starter layout" : "Ultima 6 starter layout", StarterLayout));
         left.Children.Add(Note("Puts the pieces where Ultima 6 has them (Nuvie): the world at 8,8 (160 x 160), the panel at 176,8, the messages at 176,112, the ten command buttons at 8,176 with the date over them. Pieces already there stay; move anything anywhere."));
         if (ProjectSession.IsAppleIIgs) // Ultima 6 Apple IIgs mode: the screen that asks for another floppy
             left.Children.Add(MakeButton("Disk Swap screen (Apple IIgs)...", () => new DiskSwapScreenWindow(_u6.Hud.DiskSwap, _sprites, _resources) { Owner = this }.ShowDialog()));
@@ -316,6 +316,25 @@ public sealed class HudEditorWindow : Window
             also?.Invoke(piece);
             if (kind == HudPieceKind.CustomButton) piece.EventPages.Add(NewButtonPage());
             _hud.Pieces.Add(piece);
+        }
+        if (ProjectSession.IsUltima5)
+        {
+            // Ultima 5's screen (the user, 2026-12-03 - made of the HUD Editor's own pieces): the 11 x 11 view on the left, the moons
+            // over the party member's name and stats on the right, the text scroll under them, the date and wind under the view.
+            // No buttons (Ultima 5 has no mouse), no portrait or body slots.
+            Add(HudPieceKind.GameView, "Game View", 8, 8, 176, 176);
+            Add(HudPieceKind.SunMoon, "Moons", 192, 8, 120, 16);
+            Add(HudPieceKind.Panel, "Panel", 192, 28, 120, 72);
+            Add(HudPieceKind.MemberName, "Member Name", 196, 32, 112, 8);
+            Add(HudPieceKind.Stats, "Stats", 196, 44, 112, 52);
+            Add(HudPieceKind.TextArea, "Text Area", 192, 104, 120, 88);
+            Add(HudPieceKind.DateText, "Date And Wind", 8, 188, 176, 8);
+            _hud.Width = 320;
+            _hud.Height = 200;
+            ShowHudProps();
+            RefreshList();
+            Redraw();
+            return;
         }
         Add(HudPieceKind.GameView, "Game View", 8, 8, 160, 160);
         Add(HudPieceKind.Panel, "Panel", 176, 8, 136, 96);

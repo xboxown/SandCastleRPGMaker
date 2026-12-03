@@ -80,7 +80,7 @@ public partial class U6GameWindow
         a[EventCommandType.OrderOnTarget] = OrderOnTargetCommand;
         a[EventCommandType.SniffAndLead] = SniffAndLeadCommand;
         a[EventCommandType.WalkToFloorLocation] = WalkToFloorLocationCommand;
-        a[EventCommandType.PlayVideo] = PlayVideoCommand;
+        a[EventCommandType.PlayVideo] = (c, done) => { if (ProjectSession.IsUltima5) { done(true); return true; } return PlayVideoCommand(c, done); }; // Ultima 5: no videos - passed over
         a[EventCommandType.OpenPaperdoll] = OpenPaperdollCommand;
         a[EventCommandType.PickupItem] = PickupItemCommand;
         a[EventCommandType.DropItem] = DropItemCommand;
