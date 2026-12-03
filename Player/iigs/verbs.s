@@ -307,9 +307,9 @@ NameNumber:
 .n:     asl a
         asl a
         tax
-        lda NameTab,x
+        lda >NameTab,x
         sta FmtName
-        lda NameTab+2,x
+        lda >NameTab+2,x
         sta FmtName+2
         rts
 

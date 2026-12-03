@@ -30,12 +30,13 @@ ParseSounds:
         tax
         ldy #2
         lda [Ptr],y             ; the length
-        sta SndLen,x
+        sta >SndLen,x
         ldy #4
         lda [Ptr],y
-        sta SndLen+2,x
-        stz SndAddr,x
-        stz SndAddr+2,x
+        sta >SndLen+2,x
+        lda #0
+        sta >SndAddr,x
+        sta >SndAddr+2,x
         lda T4
         asl a
         tax
@@ -416,8 +417,8 @@ PlaySound:
         asl a
         asl a
         tax
-        lda SndAddr,x
-        ora SndAddr+2,x
+        lda >SndAddr,x
+        ora >SndAddr+2,x
         bne .loaded
         jsr SoundName           ; FileName = SND.n
         jsr FindFile
@@ -428,25 +429,25 @@ PlaySound:
         asl a
         tax
         lda LoadAddr
-        sta SndAddr,x
+        sta >SndAddr,x
         lda LoadAddr+2
-        sta SndAddr+2,x
+        sta >SndAddr+2,x
 .loaded:
         lda SndNow
         asl a
         asl a
         tax
-        lda SndAddr,x
+        lda >SndAddr,x
         sta SndBlock            ; waveStart
-        lda SndAddr+2,x
+        lda >SndAddr+2,x
         sta SndBlock+2
-        lda SndLen,x            ; waveSize: its pages, the last one partly (a page of zeros after it ends it)
+        lda >SndLen,x            ; waveSize: its pages, the last one partly (a page of zeros after it ends it)
         and #$00FF
         beq .whole
-        lda SndLen+1,x
+        lda >SndLen+1,x
         inc a
         bra .size
-.whole: lda SndLen+1,x
+.whole: lda >SndLen+1,x
 .size:  sta SndBlock+4
         lda SndNow
         asl a
@@ -652,8 +653,8 @@ SwapFor:
         asl a
         asl a
         tax
-        lda SndAddr,x
-        ora SndAddr+2,x
+        lda >SndAddr,x
+        ora >SndAddr+2,x
         beq .wait
         lda SwapSnd
         ldx #255

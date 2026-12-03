@@ -19,6 +19,9 @@ Source syntax:
   .code2 / .code1   the code that follows goes into the second code segment (its own bank) / back into the first. A jsr to
                     a routine in the other code segment becomes a jsl to a stub there (jsr routine / rtl); a jmp to one
                     (a tail call) becomes that jsl and an rts. Data stays in the data segment either way.
+  .far / .near      the data that follows goes into the far data segment (segment 4, its own bank: room when the data
+                    segment is full) / back into the data segment. A far label is reached only with long addresses
+                    (lda >Table,x) or bank() / a .dl - an absolute operand naming one is an error (b769).
   tool $xxxx        a toolbox call: ldx #$xxxx / jsl $E10000
   gsos $xxxx,label  a GS/OS call: jsl $E100A8 / .dw $xxxx / .dl label
 Operands: #imm  <dp  !abs  >long  (dp) (dp,x) (dp),y [dp] [dp],y  n,s (n,s),y  (abs) (abs,x) [abs]  src,dst (mvn/mvp)
@@ -149,6 +152,7 @@ class Assembler:
         self.code_tables = set()   # tables jmp (t,x) / jsr (t,x) read: they stay with the code
         self.codesec = 1           # where code goes: 1 the first code segment, 3 the second (.code2)
         self.far = set()           # routines called from the other code segment: each gets a stub (jsr it / rtl) in its own
+        self.fardata = False       # .far: data into segment 4
 
     def expr(self, text, scope, line):
         out = []
@@ -206,9 +210,10 @@ class Assembler:
         lines = self.read(path)
         for self.pass_no in range(1, 10):
             self.changed = False
-            self.outs = {1: bytearray(), 2: bytearray(), 3: bytearray()}
-            self.rels = {1: [], 2: [], 3: []}
+            self.outs = {1: bytearray(), 2: bytearray(), 3: bytearray(), 4: bytearray()}
+            self.rels = {1: [], 2: [], 3: [], 4: []}
             self.codesec = 1
+            self.fardata = False
             self.section(1)
             self.listing = []
             self.run(lines)
@@ -276,9 +281,12 @@ class Assembler:
                     self.codesec = 1 if op == '.code1' else 3
                     self.section(self.codesec)
                     continue
+                if op in ('.far', '.near'):
+                    self.fardata = op == '.far'
+                    continue
                 if op in self.DATA:
                     if pending: table = any(p in self.code_tables for p in pending)
-                    self.section(self.codesec if table else 2)
+                    self.section(self.codesec if table else 4 if self.fardata else 2)
                 else:
                     self.section(self.codesec)
                     table = False
@@ -368,6 +376,9 @@ class Assembler:
             self.value(stub if stub is not None else Val(0, v.reloc), 3)
             if op == 'jmp': self.emit(0x60)
             return
+        for val in (v, v2):
+            if val is not None and val.reloc == 4 and not val.fn and mode not in ('long', 'longx', 'bm', 'imm', 'immx'):
+                raise AsmError(f'a far label needs a long address (>label), not {mode}')
         code_byte = modes[mode]
         self.emit(code_byte)
         if mode in ('imp', 'acc'): return
@@ -538,9 +549,12 @@ def omf_file(outs, rels, stack_size=0x1000):
     seg2 = omf_segment(2, 0x0001, 'data', omf_body(2, outs[2], rels[2]), len(outs[2]))
     segs = seg1 + seg2
     n = 3
-    if outs.get(3):  # the second code segment (.code2)
+    if outs.get(3) or outs.get(4):  # the second code segment (.code2)
         segs += omf_segment(3, 0x0000, 'main2', omf_body(3, outs[3], rels[3]), len(outs[3]))
         n = 4
+    if outs.get(4):  # the far data segment (.far)
+        segs += omf_segment(4, 0x0001, 'data2', omf_body(4, outs[4], rels[4]), len(outs[4]))
+        n = 5
     # The direct page / stack segment (KIND $12): zeroes, a page-aligned bank-0 block the loader gives the program.
     ds = bytes([0xF1]) + struct.pack('<I', stack_size) + b'\0'
     return segs + omf_segment(n, 0x0012, '~Direct', ds, stack_size, banksize=0, align=0)
@@ -559,7 +573,7 @@ def main(argv):
         outs, rels = asm.assemble(src)
     except AsmError as e:
         print('error:', e); return 1
-    for k, what in ((1, 'code'), (2, 'data'), (3, 'second code segment')):
+    for k, what in ((1, 'code'), (2, 'data'), (3, 'second code segment'), (4, 'far data')):
         if len(outs[k]) > 0xFFFF:
             print(f'error: the program\'s {what} is {len(outs[k])} bytes - a segment holds 64 KB'); return 1
     try:
@@ -571,8 +585,8 @@ def main(argv):
     if lst:
         with open(lst, 'w') as f:
             for name, v in sorted(asm.symbols.items(), key=lambda kv: (kv[1].reloc, kv[1].v)):
-                f.write(f'{v.v:06X} {"R" if v.reloc == 1 else "D" if v.reloc == 2 else "S" if v.reloc == 3 else " "} {name}\n')
-    print(f'{out}: {len(outs[1])} bytes of code, {len(outs[3])} in the second code segment, {len(outs[2])} of data, {len(rels[1]) + len(rels[2]) + len(rels[3])} relocations')
+                f.write(f'{v.v:06X} {"R" if v.reloc == 1 else "D" if v.reloc == 2 else "S" if v.reloc == 3 else "F" if v.reloc == 4 else " "} {name}\n')
+    print(f'{out}: {len(outs[1])} bytes of code, {len(outs[3])} in the second code segment, {len(outs[2])} of data, {len(outs[4])} of far data, {len(rels[1]) + len(rels[2]) + len(rels[3]) + len(rels[4])} relocations')
     return 0
 
 if __name__ == '__main__':

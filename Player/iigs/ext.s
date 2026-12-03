@@ -1488,12 +1488,12 @@ AvNameWord:
         beq .o
         asl a
         asl a
-        tay
-        ldx AvatarW
-        lda NameTab,y
-        sta WordTab,x
-        lda NameTab+2,y
-        sta WordTab+2,x
+        tax
+        ldy AvatarW
+        lda >NameTab,x
+        sta WordTab,y
+        lda >NameTab+2,x
+        sta WordTab+2,y
 .o:     rts
 
 ; EXT 17 RES who resurrect where x y hp (14 bytes): Resurrect / Heal Fully, as U6GameWindow.ScriptWorld.cs ResurrectCommand.

@@ -1135,11 +1135,21 @@ FindBright:
 ; The world around the Avatar: 10 x 10 tiles, the Avatar in the middle.
 DrawView:
         jsr ViewCenter          ; the Avatar, or where Move Camera / Camera Follows has the view (ext.s)
+        jsr BuildNear           ; the objects near the view, for this redraw's walks (near.s)
+        jsr CoverClear          ; what will be black, worked out first: no tile drawn under it (b769 - sight.s, look.s)
+        jsr DrawSight
+        jsr DarkCompute
         stz AnimVisible
         stz SprAnimSeen         ; (sprite.s)
+        stz CvI
         stz Row
 .row:   stz Col
-.col:   lda CvX
+.col:   ldx CvI
+        lda CoverTab,x
+        and #$00FF
+        beq .cl
+        brl .skip
+.cl:    lda CvX
         clc
         adc Col
         sec
@@ -1174,6 +1184,7 @@ DrawView:
         tax
         pla
         jsr DrawTile
+.skip:  inc CvI
         inc Col
         lda Col
         cmp VCols
@@ -1193,10 +1204,11 @@ DrawView:
         jsr DrawAvatar
         jsr HandAfter
         jsr DrawRoofs           ; (look.s)
-        jsr DrawSight           ; what can't be seen: black (sight.s)
-        jsr DrawDark
+        jsr SightPaint          ; what can't be seen: black (sight.s)
+        jsr DarkPaint           ; the darkness (look.s)
         jsr DrawWeather         ; (weather.s)
         jsr DrawFx              ; Play Animation's, over everything (fx.s)
+        stz NearLive            ; (walks out of a redraw: every object - near.s)
         lda NoBlit              ; (a missile's flight draws over it first - missile.s)
         bne .nb
         jsr BlitView            ; the finished view onto the screen at once
@@ -1332,10 +1344,10 @@ ParseTalk:
         lda Ptr
         clc
         adc #1
-        sta NameTab,x
+        sta >NameTab,x
         lda Ptr+2
         adc #0
-        sta NameTab+2,x
+        sta >NameTab+2,x
 .nmskip:
         lda [Ptr]
         and #$00FF
@@ -1670,15 +1682,12 @@ OccAt:
 ; Every object in or next to the view, top to bottom.
 DrawObjects:
         jsr ViewCorner
-        lda ObjPtr
-        sta ItemPtr
-        lda ObjPtr+2
-        sta ItemPtr+2
-        lda ObjCount
-        sta Item
-.l:     lda Item
-        beq .end
-        lda [ItemPtr]
+        stz DoI                 ; the objects near the view in a redraw (near.s)
+.l:     ldx DoI
+        jsr ViewAt
+        bcs .go
+        brl .end
+.go:    lda [ItemPtr]
         tax
         ldy #2
         lda [ItemPtr],y
@@ -1705,10 +1714,11 @@ DrawObjects:
         lda [ItemPtr],y
         sta SprId
         jsr DrawSprite
-.n:     lda #16
-        jsr NextItem
-        dec Item
-        bra .l
+.n:     lda DoI
+        clc
+        adc #4
+        sta DoI
+        brl .l
 .end:   rts
 
 DrawCharacters:
@@ -2531,6 +2541,7 @@ MakeMaskTable:
 
 ; Walks one step: T2 = dx, T3 = dy, A = the facing (0 south, 1 north, 2 east, 3 west). Walls and the map's edge stop it.
 TryMove:
+        jsr StepPace            ; Windows' pace: 4.5 squares a second at most (walk.s, b769)
         sta Facing
         ldx #1                  ; an arrow: Walking while it is held (walk.s AvWalk)
         stx WkArrow
@@ -2622,6 +2633,7 @@ TryMove:
         .include "money.s"      ; (op 47)
         .include "pets.s"       ; (ACT 9-12)
         .include "ext.s"        ; (op 48: EXT and its subs)
+        .include "near.s"       ; the objects near the view (b769)
         .code2                  ; the second code segment (its own bank - asm816 makes the calls between them)
         .include "haggle.s"
         .include "travel.s"
@@ -2679,9 +2691,9 @@ PreloadSwapSound:
         asl a
         tax
         lda LoadAddr
-        sta SndAddr,x
+        sta >SndAddr,x
         lda LoadAddr+2
-        sta SndAddr+2,x
+        sta >SndAddr+2,x
 .out:   rts
 
 ; ---- data ----
@@ -2838,8 +2850,10 @@ SndCount: .dw 0
 SndNow:   .dw 0
 SndVolNow: .dw 0
 Gen:      .dw 0
+        .far                    ; (far data: its own bank - long addresses only, b769)
 SndLen:   .ds 1024              ; 256 sounds: their lengths (4 bytes)
 SndAddr:  .ds 1024              ;   where they are once loaded (0: not yet)
+        .near
 SndFreq:  .ds 512               ;   the Sound Tool Set's frequency offset
 SndVol:   .ds 512               ;   their volume
 SndBlock: .ds 18                ; FFStartSound's parameters: waveStart, waveSize, freqOffset, docBuffer, bufferSize, nextWavePtr, volSetting
@@ -2870,7 +2884,9 @@ DisksName:
         .cstr "DISKS.DAT"
 AvatarW:  .dw 0
 WordTab:  .ds 640                ; up to 160 words (b752: 128 were full)
+        .far                    ; (far data: its own bank - long addresses only, b769)
 NameTab:  .ds 2048
+        .near
 Verb:     .dw 0
 Kind:     .dw 0
 CurX:     .dw 0

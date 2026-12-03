@@ -1,0 +1,12 @@
+wait 1800
+move 30 40
+move 36 50
+dbl 36 50
+wait 900
+click 163 145
+wait 1800
+logon
+wait 40
+logsave
+shot /mnt/h/SandcastleRpgMaker/tools/kegs_headless/measure.raw
+quit

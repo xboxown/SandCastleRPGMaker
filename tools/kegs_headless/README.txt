@@ -23,3 +23,5 @@ prodos_extract.py / prodos_replace.py: files off a disk image, or a new SANDCAST
 Found with it (b759): tool $2828 was called as PtrToHand (it is $2802) - the stub in sim816.py had the same wrong number,
 so only the real IIgs left 12 bytes on the stack; and QuickDraw draws words in a box of the background colour unless the
 text mode is modeForeCopy.
+
+b769: measure.sh DISK [lines] [script] - KEGS logs the CPU (steplog.txt: five steps; standlog.txt: standing), timeprof.py times each redraw (DrawView to the copy) and its routines, and the steps apart. pace.sh DISK - the walking pace (ten taps queued, the row every 0.1 s). A held key (kdown) doesn't repeat here: KEGS repeats only for the host's key events.

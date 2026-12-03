@@ -1,0 +1,78 @@
+wait 1800
+move 30 40
+move 36 50
+dbl 36 50
+wait 900
+click 163 145
+wait 1500
+tap 3d
+tap 3d
+tap 3d
+tap 3d
+tap 3d
+tap 3d
+tap 3d
+tap 3d
+tap 3d
+tap 3d
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/ps00.bin 800 100
+wait 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/ps01.bin 800 100
+wait 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/ps02.bin 800 100
+wait 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/ps03.bin 800 100
+wait 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/ps04.bin 800 100
+wait 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/ps05.bin 800 100
+wait 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/ps06.bin 800 100
+wait 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/ps07.bin 800 100
+wait 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/ps08.bin 800 100
+wait 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/ps09.bin 800 100
+wait 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/ps10.bin 800 100
+wait 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/ps11.bin 800 100
+wait 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/ps12.bin 800 100
+wait 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/ps13.bin 800 100
+wait 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/ps14.bin 800 100
+wait 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/ps15.bin 800 100
+wait 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/ps16.bin 800 100
+wait 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/ps17.bin 800 100
+wait 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/ps18.bin 800 100
+wait 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/ps19.bin 800 100
+wait 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/ps20.bin 800 100
+wait 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/ps21.bin 800 100
+wait 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/ps22.bin 800 100
+wait 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/ps23.bin 800 100
+wait 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/ps24.bin 800 100
+wait 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/ps25.bin 800 100
+wait 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/ps26.bin 800 100
+wait 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/ps27.bin 800 100
+wait 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/ps28.bin 800 100
+wait 6
+mem /mnt/h/SandcastleRpgMaker/tools/kegs_headless/ps29.bin 800 100
+wait 6
+quit

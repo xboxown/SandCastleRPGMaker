@@ -62,14 +62,12 @@ ClosedDoorAt:
 ; The closed doors on this map near the Avatar (32 at most).
 FindDoors:
         stz DoorN
-        lda ObjPtr
-        sta ItemPtr
-        lda ObjPtr+2
-        sta ItemPtr+2
-        lda ObjCount
-        sta T4
-        beq .d
-.l:     ldy #6
+        stz FdI                 ; the objects near the view in a redraw (near.s)
+.l:     ldx FdI
+        jsr NearAt
+        bcs .go
+        brl .d
+.go:    ldy #6
         lda [ItemPtr],y
         and #$F000+96+256+4+16
         sec
@@ -104,13 +102,15 @@ FindDoors:
         sta DoorY,x
         inc DoorN
         inc DoorN
-.n:     lda #16
-        jsr NextItem
-        dec T4
-        bne .l
+.n:     lda FdI
+        clc
+        adc #4
+        sta FdI
+        brl .l
 .d:     rts
 
-; The fill and the black (after everything is drawn, before the darkness).
+; The fill (b769: before the tiles are drawn - the view's squares it blacks are marked in CoverTab, bit 0: no tile drawn
+; there; SightPaint blacks them after everything else is drawn, before the darkness).
 DrawSight:
         lda SightOn
         beq .off
@@ -146,6 +146,7 @@ DrawSight:
         sbc HalfR
         dec a
         sta SGY
+        jsr StopFill            ; each square's "stops sight" once (b769: the fill and the corners asked up to 9 times a square)
         ldx #0                  ; nothing seen yet
         lda #0
 .z:     sta Seen,x
@@ -181,164 +182,196 @@ DrawSight:
         rep #$20
         .a16
         stz GHead
-        lda #2
+        lda #4
         sta GTail
-        lda GQX
-        sta FQ
+        lda GQX                 ; the queue: x, y bytes and the square's index (b769: neighbours by index, StopG)
+        sep #$20
+        .a8
+        sta >FQ
         lda GQY
-        sta FQ+1
+        sta >FQ+1
+        rep #$20
+        .a16
+        txa
+        sta >FQ+2
 .q:     lda GHead               ; the queue of squares to look from
         cmp GTail
         bcc .take
         brl .corners
 .take:  tax
-        lda FQ,x
+        lda >FQ,x
         and #$00FF
         sta GQX
-        lda FQ+1,x
+        lda >FQ+1,x
         and #$00FF
         sta GQY
-        inc GHead
-        inc GHead
+        lda >FQ+2,x
+        sta GI
+        txa
+        clc
+        adc #4
+        sta GHead
         lda GQX                  ; a square that stops sight (not the eye's): seen, not seen through
         cmp SgEX
         bne .chk
         lda GQY
         cmp SgEY
         beq .spread
-.chk:   jsr SgStops
+.chk:   ldx GI
+        lda StopG,x
+        lsr a
         bcs .q
-.spread: ldx #0
-.dir:   lda GQX
-        clc
-        adc SgDX,x
+.spread:
+        lda GQX                 ; left
+        beq .r
+        dec a
         sta GNX
         lda GQY
-        clc
-        adc SgDY,x
         sta GNY
-        lda GNX
+        lda GI
+        dec a
+        jsr SgVisit
+.r:     lda GQX                 ; right
+        inc a
         cmp SGW
-        bcs .nd
-        lda GNY
+        bcs .u
+        sta GNX
+        lda GQY
+        sta GNY
+        lda GI
+        inc a
+        jsr SgVisit
+.u:     lda GQY                 ; up
+        beq .dn
+        dec a
+        sta GNY
+        lda GQX
+        sta GNX
+        lda GI
+        sec
+        sbc #SG_W
+        jsr SgVisit
+.dn:    lda GQY                 ; down
+        inc a
         cmp SGH
-        bcs .nd
-        phx
-        lda GNX
-        sta T4
-        lda GNY
-        jsr SgIdxOf
-        tax
-        lda Seen,x
-        and #$00FF
-        bne .been
-        sep #$20
-        .a8
-        lda #1
-        sta Seen,x
-        rep #$20
-        .a16
-        ldx GTail               ; on the queue
-        cpx #SG_W*SG_W*2
-        bcs .been
-        lda GNX
-        sep #$20
-        .a8
-        sta FQ,x
-        lda GNY
-        sta FQ+1,x
-        rep #$20
-        .a16
-        inc GTail
-        inc GTail
-.been:  plx
-.nd:    inx
-        inx
-        cpx #8
-        bcc .dir
-        brl .q
-.corners:                       ; walls at the corners of what is seen show too
-        stz GQY
+        bcs .qq
+        sta GNY
+        lda GQX
+        sta GNX
+        lda GI
+        clc
+        adc #SG_W
+        jsr SgVisit
+.qq:    brl .q
+.corners:                       ; walls at the corners of what is seen show too: an unseen square that stops sight, next to
+        stz GQY                 ; (8 ways) a seen one that doesn't
+        stz GI
 .cy:    stz GQX
-.cx:    lda GQX
-        sta T4
-        lda GQY
-        jsr SgIdxOf
-        tax
-        lda Seen,x
+        lda GI
+        sta GJ
+.cx:    ldx GJ
+        lda StopG,x
         and #$00FF
-        cmp #1
-        bne .cn
-        jsr SgStops
-        bcs .cn
-        ldx #8
-.dg:    lda GQX
-        clc
-        adc SgDX,x
-        sta GNX
+        bne .s1
+        brl .cn
+.s1:    lda Seen,x
+        and #$00FF
+        beq .s2
+        brl .cn
+.s2:
+        lda GQX                 ; which neighbours lie in the grid
+        beq .nl
+        txa                     ; left column
+        dec a
+        jsr SgOpen
+        bcs .mark
         lda GQY
-        clc
-        adc SgDY,x
-        sta GNY
-        lda GNX
-        cmp SGW
-        bcs .dn
-        lda GNY
+        beq .nul
+        txa
+        sec
+        sbc #SG_W+1
+        jsr SgOpen
+        bcs .mark
+.nul:   lda GQY
+        inc a
         cmp SGH
-        bcs .dn
-        phx
-        lda GQX
-        pha
+        bcs .nl
+        txa
+        clc
+        adc #SG_W-1
+        jsr SgOpen
+        bcs .mark
+.nl:    lda GQY                 ; up, down
+        beq .nu
+        txa
+        sec
+        sbc #SG_W
+        jsr SgOpen
+        bcs .mark
+.nu:    lda GQY
+        inc a
+        cmp SGH
+        bcs .nd
+        txa
+        clc
+        adc #SG_W
+        jsr SgOpen
+        bcs .mark
+.nd:    lda GQX                 ; right column
+        inc a
+        cmp SGW
+        bcs .cn
+        txa
+        inc a
+        jsr SgOpen
+        bcs .mark
         lda GQY
-        pha
-        lda GNX
-        sta GQX
-        lda GNY
-        sta GQY
-        jsr SgStops
-        pla
-        sta GQY
-        pla
-        sta GQX
-        bcc .dp
-        lda GNX
-        sta T4
-        lda GNY
-        jsr SgIdxOf
-        tax
-        sep #$20
+        beq .nur
+        txa
+        sec
+        sbc #SG_W-1
+        jsr SgOpen
+        bcs .mark
+.nur:   lda GQY
+        inc a
+        cmp SGH
+        bcs .cn
+        txa
+        clc
+        adc #SG_W+1
+        jsr SgOpen
+        bcc .cn
+.mark:  sep #$20                ; (2: a corner wall - not spread from)
         .a8
-        lda Seen,x
-        bne .dk
-        lda #2                  ; (2: a corner wall - not spread from)
+        lda #2
         sta Seen,x
-.dk:    rep #$20
+        rep #$20
         .a16
-.dp:    plx
-.dn:    inx
-        inx
-        cpx #16
-        bcc .dg
-.cn:    inc GQX
+.cn:    inc GJ
+        inc GQX
         lda GQX
         cmp SGW
-        bcs .cyn
+        bcs .cxe
         brl .cx
-.cyn:
+.cxe:
+        lda GI
+        clc
+        adc #SG_W
+        sta GI
         inc GQY
         lda GQY
         cmp SGH
         bcs .black
         brl .cy
-.black: stz Row                 ; the view's squares not seen (and not walls): black
+.black: stz Row                 ; the view's squares not seen (and not walls): marked black
+        stz CvI
+        lda #SG_W+1             ; (the view's square Col, Row: the fill's Col + 1, Row + 1)
+        sta GI
 .row:   stz Col
-.col:   lda Col
-        inc a
-        sta T4
-        lda Row
-        inc a
-        jsr SgIdxOf
-        tax
+        lda GI
+        sta GJ
+.col:   ldx GJ
+        inc GJ
         lda Seen,x
         and #$00FF
         bne .next
@@ -357,8 +390,90 @@ DrawSight:
         jsr CellMarks
         and #$4000
         bne .next
+        ldx CvI
+        sep #$20
+        .a8
+        lda #1
+        sta CoverTab,x
+        rep #$20
+        .a16
+.next:  inc CvI
+        inc Col
+        lda Col
+        cmp VCols
+        bcc .col
+        lda GI
+        clc
+        adc #SG_W
+        sta GI
+        inc Row
+        lda Row
+        cmp VRows
+        bcc .row
+        rts
+
+; The fill's square A (index; GNX, GNY its place): not seen yet - seen, on the queue. X kept.
+SgVisit:
+        tay
+        lda Seen,y
+        and #$00FF
+        bne .o
+        sep #$20
+        .a8
+        lda #1
+        sta Seen,y
+        rep #$20
+        .a16
+        phx
+        ldx GTail
+        cpx #SG_W*SG_W*2
+        bcs .f
+        lda GNX
+        sep #$20
+        .a8
+        sta >FQ,x
+        lda GNY
+        sta >FQ+1,x
+        rep #$20
+        .a16
+        tya
+        sta >FQ+2,x
+        txa
+        clc
+        adc #4
+        sta GTail
+.f:     plx
+.o:     rts
+
+; Carry set if the fill's square A (index) is seen and doesn't stop sight (corners). X kept.
+SgOpen:
+        tay
+        lda Seen,y
+        and #$00FF
+        cmp #1
+        bne .no
+        lda StopG,y
+        lsr a
+        bcs .no
+        sec
+        rts
+.no:    clc
+        rts
+GI:       .dw 0
+GJ:       .dw 0
+
+; The squares DrawSight marked: black (after everything is drawn, before the darkness).
+SightPaint:
+        stz CvI
+        stz Row
+.row:   stz Col
+.col:   ldx CvI
+        lda CoverTab,x
+        and #1
+        beq .next
         jsr BlackCell
-.next:  inc Col
+.next:  inc CvI
+        inc Col
         lda Col
         cmp VCols
         bcc .col
@@ -368,17 +483,69 @@ DrawSight:
         bcc .row
         rts
 
-; Carry set if the fill's square GQX, GQY stops sight.
+; Each redraw: no square covered yet (bit 0 black by sight, bit 1 dark - no tile drawn under either).
+CoverClear:
+        ldx #254
+.z:     stz CoverTab,x
+        dex
+        dex
+        bpl .z
+        rts
+CoverTab: .ds 256
+CvI:      .dw 0
+
+; Carry set if the fill's square GQX, GQY stops sight (StopG, made for this fill).
 SgStops:
-        lda SGX
+        jsr SgIndex
+        tax
+        lda StopG,x
+        lsr a
+        rts
+
+; StopG: each square of the fill's grid, 1 if it stops sight (StopsSight), at its Seen index.
+StopFill:
+        stz SfR
+        stz SfRow
+.r:     stz SfC
+.c:     lda SGX
         clc
-        adc GQX
+        adc SfC
         tax
         lda SGY
         clc
-        adc GQY
+        adc SfR
         tay
-        jmp StopsSight
+        jsr StopsSight
+        lda #0
+        rol a
+        pha
+        lda SfRow
+        clc
+        adc SfC
+        tax
+        pla
+        sep #$20
+        .a8
+        sta StopG,x
+        rep #$20
+        .a16
+        inc SfC
+        lda SfC
+        cmp SGW
+        bcc .c
+        lda SfRow
+        clc
+        adc #SG_W
+        sta SfRow
+        inc SfR
+        lda SfR
+        cmp SGH
+        bcc .r
+        rts
+SfR:      .dw 0
+SfC:      .dw 0
+SfRow:    .dw 0
+StopG:    .ds SG_W*SG_W+2
 
 ; A = the fill's index of square GQX, GQY (row x SG_W + column).
 SgIndex:
@@ -420,19 +587,71 @@ BlackCell:
         clc
         adc T0
         tax
-        lda #16
-        sta T5
-.b:     lda #0
-        sta >VIEWBUF,x
+        lda #0                  ; (unrolled - b769)
+        sta >VIEWBUF+0,x
         sta >VIEWBUF+2,x
         sta >VIEWBUF+4,x
         sta >VIEWBUF+6,x
-        txa
-        clc
-        adc #160
-        tax
-        dec T5
-        bne .b
+        sta >VIEWBUF+160,x
+        sta >VIEWBUF+162,x
+        sta >VIEWBUF+164,x
+        sta >VIEWBUF+166,x
+        sta >VIEWBUF+320,x
+        sta >VIEWBUF+322,x
+        sta >VIEWBUF+324,x
+        sta >VIEWBUF+326,x
+        sta >VIEWBUF+480,x
+        sta >VIEWBUF+482,x
+        sta >VIEWBUF+484,x
+        sta >VIEWBUF+486,x
+        sta >VIEWBUF+640,x
+        sta >VIEWBUF+642,x
+        sta >VIEWBUF+644,x
+        sta >VIEWBUF+646,x
+        sta >VIEWBUF+800,x
+        sta >VIEWBUF+802,x
+        sta >VIEWBUF+804,x
+        sta >VIEWBUF+806,x
+        sta >VIEWBUF+960,x
+        sta >VIEWBUF+962,x
+        sta >VIEWBUF+964,x
+        sta >VIEWBUF+966,x
+        sta >VIEWBUF+1120,x
+        sta >VIEWBUF+1122,x
+        sta >VIEWBUF+1124,x
+        sta >VIEWBUF+1126,x
+        sta >VIEWBUF+1280,x
+        sta >VIEWBUF+1282,x
+        sta >VIEWBUF+1284,x
+        sta >VIEWBUF+1286,x
+        sta >VIEWBUF+1440,x
+        sta >VIEWBUF+1442,x
+        sta >VIEWBUF+1444,x
+        sta >VIEWBUF+1446,x
+        sta >VIEWBUF+1600,x
+        sta >VIEWBUF+1602,x
+        sta >VIEWBUF+1604,x
+        sta >VIEWBUF+1606,x
+        sta >VIEWBUF+1760,x
+        sta >VIEWBUF+1762,x
+        sta >VIEWBUF+1764,x
+        sta >VIEWBUF+1766,x
+        sta >VIEWBUF+1920,x
+        sta >VIEWBUF+1922,x
+        sta >VIEWBUF+1924,x
+        sta >VIEWBUF+1926,x
+        sta >VIEWBUF+2080,x
+        sta >VIEWBUF+2082,x
+        sta >VIEWBUF+2084,x
+        sta >VIEWBUF+2086,x
+        sta >VIEWBUF+2240,x
+        sta >VIEWBUF+2242,x
+        sta >VIEWBUF+2244,x
+        sta >VIEWBUF+2246,x
+        sta >VIEWBUF+2400,x
+        sta >VIEWBUF+2402,x
+        sta >VIEWBUF+2404,x
+        sta >VIEWBUF+2406,x
         rts
 
 SightOn:  .dw 1
@@ -522,7 +741,9 @@ DoorY:    .ds 64
 SgDX:     .dw 1,$FFFF,0,0,1,1,$FFFF,$FFFF
 SgDY:     .dw 0,0,1,$FFFF,1,$FFFF,1,$FFFF
 Seen:     .ds SG_W*SG_W+2
+        .far                    ; (far data: its own bank - long addresses only, b769)
 FQ:       .ds SG_W*SG_W*2+4
+        .near
 SgEX:     .dw 0
 SgEY:     .dw 0
 

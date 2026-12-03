@@ -691,7 +691,9 @@ ShadeRow:
         sta WB1
 .b:     lda WB0
         cmp WB1
-        bcs .o
+        bcc .ok
+        rts
+.ok:
         lda WY
         asl a
         asl a
@@ -712,33 +714,52 @@ ShadeRow:
         sec
         sbc WB0
         tay
-        lda WY
+        lda WY                  ; (two bytes at a time, an odd one last - b769)
         and #2
         bne .lo
-        sep #$20
-        .a8
-.lh:    lda >VIEWBUF,x
-        and #$0F
-        ora WShH
+        lda WShH
+        and #$00FF
+        sta WT
+        xba
+        ora WT
+        sta WT                  ; both bytes' high pixel
+        lda #$0F0F
+        bra .go
+.lo:    lda WSh
+        and #$00FF
+        sta WT
+        xba
+        ora WT
+        sta WT                  ; both bytes' low pixel
+        lda #$F0F0
+.go:    sta WMk
+        tya
+        lsr a
+        tay
+        beq .one
+.w:     lda >VIEWBUF,x
+        and WMk
+        ora WT
         sta >VIEWBUF,x
         inx
+        inx
         dey
-        bne .lh
+        bne .w
+.one:   lda WB1
+        sec
+        sbc WB0
+        lsr a
+        bcc .o
+        sep #$20
+        .a8
+        lda >VIEWBUF,x
+        and WMk
+        ora WT
+        sta >VIEWBUF,x
         rep #$20
         .a16
 .o:     rts
-.lo:    sep #$20
-        .a8
-.ll:    lda >VIEWBUF,x
-        and #$F0
-        ora WSh
-        sta >VIEWBUF,x
-        inx
-        dey
-        bne .ll
-        rep #$20
-        .a16
-        rts
+WMk:      .dw 0
 
 CloudHW:  .db 4,7,9,10,11,12,13,14,14,15,15,15,16,16,16,16,16,16,16,16,15,15,15,14,14,13,12,11,10,9,7,4
 

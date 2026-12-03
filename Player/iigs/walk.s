@@ -240,6 +240,39 @@ KeyHeld:
         sec
         rts
 
+; An arrow's step: no sooner than STEP_TICKS after the last one - Windows walks 4.5 squares a second
+; (U6GameWindow PlayerTilesPerSecond); the world's animations go on meanwhile. A (the facing), T2, T3 (the way) kept.
+STEP_TICKS = 13
+StepPace:
+        pha
+        lda T2
+        pha
+        lda T3
+        pha
+.w:     pha
+        pha
+        tool $2503              ; GetTick
+        pla
+        sta SpNow
+        pla
+        lda SpNow
+        sec
+        sbc SpLast
+        cmp #STEP_TICKS
+        bcs .go
+        jsr TimeGoesOn          ; (combat.s)
+        bra .w
+.go:    lda SpNow
+        sta SpLast
+        pla
+        sta T3
+        pla
+        sta T2
+        pla
+        rts
+SpNow:    .dw 0
+SpLast:   .dw $8000
+
 ; WkNow = the tick now; WmT kept in step with WmN.
 WkTick:
         pha

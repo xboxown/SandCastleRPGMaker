@@ -19,7 +19,8 @@ ParseHands:
 .h:     cpy T4
         bcs .hd
         lda [Ptr],y
-        sta HhTab,y
+        tyx
+        sta >HhTab,x
         iny
         iny
         bra .h
@@ -63,7 +64,7 @@ HandFind:
         ldy HhN
 .l:     cpy #0
         beq .no
-        lda HhTab,x
+        lda >HhTab,x
         cmp HhLook
         beq .f
         txa
@@ -74,11 +75,11 @@ HandFind:
         bra .l
 .no:    clc
         rts
-.f:     lda HhTab+2,x
+.f:     lda >HhTab+2,x
         sta HhX
-        lda HhTab+4,x
+        lda >HhTab+4,x
         sta HhY
-        lda HhTab+6,x
+        lda >HhTab+6,x
         sta HwBack
         lda ObjPtr              ; what it holds: a weapon in a hand slot (10, 11)
         sta HhP
@@ -262,7 +263,9 @@ HandAfter:
 .o:     rts
 
 HhN:      .dw 0
+        .far                    ; (far data: its own bank - long addresses only, b769)
 HhTab:    .ds 8*128
+        .near
 HwN:      .dw 0
 HwTab:    .ds 10*32
 HhLook:   .dw 0

@@ -55,7 +55,7 @@ ParseLook:
         sep #$20
         .a8
         lda #1
-        sta AnimMark,x
+        sta >AnimMark,x
         rep #$20
         .a16
         plx
@@ -77,7 +77,7 @@ NoteAnim:
         cmp #1024
         bcs .o
         tax
-        lda AnimMark,x
+        lda >AnimMark,x
         and #$00FF
         beq .o
         sta AnimVisible
@@ -262,7 +262,9 @@ ToggleLight:
 ; Avatar's (the hour's level: night 4, dusk and dawn stepping it; a lit light in the party, worn magic light or the Light
 ; spell: 8) and each lit light on the map's (a candle-sized one 2, brighter 3). A cell's 0-4: black, three quarters, half,
 ; a quarter dark, lit - Ultima 6's shading as a 2 x 2 dither (ShMask).
-DrawDark:
+; (b769: worked out before the tiles - DarkCompute; DarkPaint shades the drawn view.)
+DarkCompute:
+        stz DkOn
         lda CamOn               ; the camera elsewhere (ext.s): a cutscene - full light (the user, 2026-11-25)
         beq .dl
         rts
@@ -332,14 +334,43 @@ DrawDark:
         inc ShI
         inc ShI
         bra .lt
-.draw:  stz Row
+.draw:  lda #1                  ; the squares black with no light (0, 1): no tile drawn there (main.s DrawView)
+        sta DkOn
+        ldx #0
+        ldy #0
+.cv:    lda Shade,y
+        and #$00FF
+        cmp #2
+        bcs .cn
+        sep #$20
+        .a8
+        lda CoverTab,x
+        ora #2
+        sta CoverTab,x
+        rep #$20
+        .a16
+.cn:    inx
+        iny
+        cpy #240
+        bcc .cv
+        rts
+
+DarkPaint:
+        lda DkOn
+        bne .go
+        rts
+.go:    stz Row
         stz ShRow
 .row:   stz Col
 .col:   lda ShRow
         clc
         adc Col
         tay
-        lda Shade,y
+        lda CoverTab,y          ; blacked by the sight already
+        and #1
+        beq .sh
+        brl .next
+.sh:    lda Shade,y
         and #$00FF
         cmp #4
         bcc .fb4
@@ -372,6 +403,76 @@ DrawDark:
         tax
         lda #8
         sta T5
+        lda ShEven              ; no light: black, no masking
+        ora ShOdd
+        beq .zb
+        brl .blk
+.zb:
+        sta >VIEWBUF+0,x
+        sta >VIEWBUF+2,x
+        sta >VIEWBUF+4,x
+        sta >VIEWBUF+6,x
+        sta >VIEWBUF+160,x
+        sta >VIEWBUF+162,x
+        sta >VIEWBUF+164,x
+        sta >VIEWBUF+166,x
+        sta >VIEWBUF+320,x
+        sta >VIEWBUF+322,x
+        sta >VIEWBUF+324,x
+        sta >VIEWBUF+326,x
+        sta >VIEWBUF+480,x
+        sta >VIEWBUF+482,x
+        sta >VIEWBUF+484,x
+        sta >VIEWBUF+486,x
+        sta >VIEWBUF+640,x
+        sta >VIEWBUF+642,x
+        sta >VIEWBUF+644,x
+        sta >VIEWBUF+646,x
+        sta >VIEWBUF+800,x
+        sta >VIEWBUF+802,x
+        sta >VIEWBUF+804,x
+        sta >VIEWBUF+806,x
+        sta >VIEWBUF+960,x
+        sta >VIEWBUF+962,x
+        sta >VIEWBUF+964,x
+        sta >VIEWBUF+966,x
+        sta >VIEWBUF+1120,x
+        sta >VIEWBUF+1122,x
+        sta >VIEWBUF+1124,x
+        sta >VIEWBUF+1126,x
+        sta >VIEWBUF+1280,x
+        sta >VIEWBUF+1282,x
+        sta >VIEWBUF+1284,x
+        sta >VIEWBUF+1286,x
+        sta >VIEWBUF+1440,x
+        sta >VIEWBUF+1442,x
+        sta >VIEWBUF+1444,x
+        sta >VIEWBUF+1446,x
+        sta >VIEWBUF+1600,x
+        sta >VIEWBUF+1602,x
+        sta >VIEWBUF+1604,x
+        sta >VIEWBUF+1606,x
+        sta >VIEWBUF+1760,x
+        sta >VIEWBUF+1762,x
+        sta >VIEWBUF+1764,x
+        sta >VIEWBUF+1766,x
+        sta >VIEWBUF+1920,x
+        sta >VIEWBUF+1922,x
+        sta >VIEWBUF+1924,x
+        sta >VIEWBUF+1926,x
+        sta >VIEWBUF+2080,x
+        sta >VIEWBUF+2082,x
+        sta >VIEWBUF+2084,x
+        sta >VIEWBUF+2086,x
+        sta >VIEWBUF+2240,x
+        sta >VIEWBUF+2242,x
+        sta >VIEWBUF+2244,x
+        sta >VIEWBUF+2246,x
+        sta >VIEWBUF+2400,x
+        sta >VIEWBUF+2402,x
+        sta >VIEWBUF+2404,x
+        sta >VIEWBUF+2406,x
+        brl .next
 .blk:   lda >VIEWBUF,x
         and ShEven
         sta >VIEWBUF,x
@@ -667,14 +768,12 @@ LightsCarried:
 ; The lit lights on this map (16 at most): their cells and reach.
 LightsOnMap:
         stz LCount
-        lda ObjPtr
-        sta ItemPtr
-        lda ObjPtr+2
-        sta ItemPtr+2
-        lda ObjCount
-        sta T4
-        beq .d
-.l:     ldy #6
+        stz LmI                 ; the objects near the view in a redraw (near.s)
+.l:     ldx LmI
+        jsr NearAt
+        bcs .go
+        brl .d
+.go:    ldy #6
         lda [ItemPtr],y
         and #$F000+96+256
         cmp CurBits
@@ -700,10 +799,11 @@ LightsOnMap:
         and #$000F
         sta LR,x
         inc LCount
-.n:     lda #16
-        jsr NextItem
-        dec T4
-        bne .l
+.n:     lda LmI
+        clc
+        adc #4
+        sta LmI
+        brl .l
 .d:     rts
 
 ; Carry set if the cell DX, DY is lit: within AvLight of the Avatar, or of a lit light within its reach.
@@ -761,14 +861,12 @@ DrawRoofs:
         bcc .draw
         rts
 .draw:  jsr ViewCorner
-        lda ObjPtr
-        sta ItemPtr
-        lda ObjPtr+2
-        sta ItemPtr+2
-        lda ObjCount
-        sta RN
-        beq .d
-.l:     ldy #10
+        stz RfI                 ; the objects near the view in a redraw (near.s)
+.l:     ldx RfI
+        jsr NearAt
+        bcs .go
+        brl .d
+.go:    ldy #10
         lda [ItemPtr],y
         cmp #$FFFD
         bne .n
@@ -796,22 +894,21 @@ DrawRoofs:
         sta ItemPtr+2
         pla
         sta ItemPtr
-.n:     lda #16
-        jsr NextItem
-        dec RN
-        bne .l
+.n:     lda RfI
+        clc
+        adc #4
+        sta RfI
+        brl .l
 .d:     rts
 
 ; Carry set if a roof on this map covers the Avatar's cell (its picture's cells, up and left of where it stands).
 UnderRoof:
-        lda ObjPtr
-        sta ItemPtr
-        lda ObjPtr+2
-        sta ItemPtr+2
-        lda ObjCount
-        sta RN
-        beq .no
-.l:     ldy #10
+        stz UrI                 ; the objects near the view in a redraw (near.s)
+.l:     ldx UrI
+        jsr NearAt
+        bcs .go
+        brl .no
+.go:    ldy #10
         lda [ItemPtr],y
         cmp #$FFFD
         bne .n
@@ -859,10 +956,11 @@ UnderRoof:
         bpl .n
         sec
         rts
-.n:     lda #16
-        jsr NextItem
-        dec RN
-        bne .l
+.n:     lda UrI
+        clc
+        adc #4
+        sta UrI
+        brl .l
 .no:    clc
         rts
 
@@ -881,6 +979,7 @@ DkDay:    .dw 0
 DkDusk:   .dw 0
 DkNight:  .dw 0
 Shade:    .ds 256               ; each view cell's light 0-4 (DrawDark)
+DkOn:     .dw 0
 ShI:      .dw 0
 ShRow:    .dw 0
 ShEven:   .dw 0
@@ -927,7 +1026,9 @@ LR:       .ds 32
 RN:       .dw 0
 AnimCount: .dw 0
 AnimVisible: .dw 0
+        .far                    ; (far data: its own bank - long addresses only, b769)
 AnimMark: .ds 1024              ; 1: an animated tile
+        .near
 AnimPtr:  .dd 0
 AnimTick: .dw 0
 AnimFrame: .dw 0

@@ -43,7 +43,8 @@ ParseMoves:
 .tl:    cpy T4
         bcs .td
         lda [Ptr],y
-        sta MvWtTab,y
+        tyx
+        sta >MvWtTab,x
         iny
         iny
         bra .tl
@@ -759,7 +760,7 @@ NameWt:
         ldy MvWtN
 .l:     cpy #0
         beq .none
-        lda MvWtTab,x
+        lda >MvWtTab,x
         cmp MvWName
         beq .f
         txa
@@ -768,9 +769,9 @@ NameWt:
         tax
         dey
         bra .l
-.f:     lda MvWtTab+4,x
+.f:     lda >MvWtTab+4,x
         sta MvWtBag
-        lda MvWtTab+2,x
+        lda >MvWtTab+2,x
         rts
 .none:  lda #0
         rts
@@ -863,7 +864,9 @@ MvWkDY:     .dw 0
 MvWkNX:     .dw 0
 MvWkNY:     .dw 0
 MvWtN:      .dw 0
+        .far                    ; (far data: its own bank - long addresses only, b769)
 MvWtTab:    .ds 6*256
+        .near
 MvWIdx:     .dw 0
 MvWOwner:   .dw 0
 MvWMax:     .dw 0

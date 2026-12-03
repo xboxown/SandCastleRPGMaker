@@ -119,9 +119,9 @@ AcOrder:
         asl a
         asl a
         tax
-        lda NameTab,x
+        lda >NameTab,x
         sta TP
-        lda NameTab+2,x
+        lda >NameTab+2,x
         sta TP+2
         lda TxtColor
         jsr SetColor

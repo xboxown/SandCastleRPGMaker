@@ -61,3 +61,4 @@
 - [issues.odt #5](issues-odt-2026-11-30.md) — b745-746 done (IIgs animation/font/cursor/sight/joining; title as a HUD everywhere); Mountkit.txt awaits answers; NEXT IIgs list item 40
 - [Mountain Kit answers](mountain-kit-answers.md) — 2026-12-01 Mountkit.txt answers: U6 kit spec, caves teleport only, order: kit -> issues.odt -> IIgs list -> stop
 - [Plan rules 2026-12-01](plan-rules-2026-12-01.md) — finish before starting; order U5-U8 100% -> Underworld 3D -> JRPG/Mana/tactics; shared core; limits up front; push back when a request breaks them
+- [Queue after speed work](queue-after-speed-2026-12-02.md) — 2026-12-02: speed -> caves -> item 69 -> Tile Kit for U6-U8 (issues.odt last page); U7/U8 already have Wall/Mountain Kit

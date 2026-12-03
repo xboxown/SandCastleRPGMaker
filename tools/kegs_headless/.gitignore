@@ -4,3 +4,5 @@
 *.png
 mkdisk/bin/
 mkdisk/obj/
+measure.tmp
+*.tmp

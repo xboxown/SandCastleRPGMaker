@@ -58,7 +58,8 @@ ParseEggs:
 .c:     cpy EgT
         bcs .e
         lda [Ptr],y
-        sta EggCTab,y
+        tyx
+        sta >EggCTab,x
         iny
         iny
         bra .c
@@ -418,19 +419,19 @@ EggMonsters:
         asl a
         asl a
         tax
-        lda EggCTab,x
+        lda >EggCTab,x
         cmp CurMap
         beq .fb1
         brl .n
 .fb1:
-        lda EggCTab+4,x
+        lda >EggCTab+4,x
         cmp EgI
         bne .n
-        lda EggCTab+2,x
+        lda >EggCTab+2,x
         cmp ChrCount
         bcs .n
         sta EgIdx
-        lda EggCTab+6,x
+        lda >EggCTab+6,x
         sta EgPct
         lda EgIdx               ; its record
         asl a
@@ -920,7 +921,9 @@ EgDYT:    .dw $FFFF,$FFFF,0,1,1,1,0,$FFFF
 EggN:     .dw 0
 EggCN:    .dw 0
 EggTab:   .ds 64*E_SIZE
+        .far                    ; (far data: its own bank - long addresses only, b769)
 EggCTab:  .ds 128*8
+        .near
 EggLT:    .ds 128
 EggRec:   .ds 64                ; where a missile comes from
 EggTgt:   .ds 64                ; where a missile that struck no one ends
