@@ -34,10 +34,20 @@ public partial class MainWindow
             DrawDungeonWalls();
         };
         menu.Items.Add(item);
+        var minutes = new MenuItem { Header = "Minutes a turn (Ultima 5)", ToolTip = "The game minutes each turn takes here - Ultima 5: 1 in towns and dungeons, 2 on the overworld and the underworld" };
+        menu.Items.Add(minutes);
         menu.Opened += (_, _) =>
         {
-            item.Visibility = IsUltima5 ? Visibility.Visible : Visibility.Collapsed;
-            if (picked() is { } world) item.IsChecked = world.IsDungeon3D;
+            item.Visibility = minutes.Visibility = IsUltima5 ? Visibility.Visible : Visibility.Collapsed;
+            if (picked() is not { } world) return;
+            item.IsChecked = world.IsDungeon3D;
+            minutes.Items.Clear();
+            foreach (var (n, words) in new[] { (1, "1 (a town, a dungeon)"), (2, "2 (the overworld)"), (3, "3"), (4, "4"), (5, "5"), (6, "6"), (10, "10"), (15, "15") })
+            {
+                var choice = new MenuItem { Header = words, IsCheckable = true, IsChecked = world.U5MinutesPerTurn == n };
+                choice.Click += (_, _) => { world.U5MinutesPerTurn = n; StatusText.Text = $"\"{world.MapName}\": a turn is {n} minute{(n == 1 ? "" : "s")}."; };
+                minutes.Items.Add(choice);
+            }
         };
     }
 

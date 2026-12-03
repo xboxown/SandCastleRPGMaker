@@ -65,6 +65,7 @@ public partial class U6GameWindow
     private void StartRound(double ms, bool attack = false)
     {
         if (!TurnByTurn) return;
+        if (ProjectSession.IsUltima5) U5TurnTime(); // Ultima 5: each turn is its minutes of the game's clock
         // Nuvie's movement points: each its Dexterity's worth, a step for each of the avatar's Dexterity in it (the rest kept, none hoarded).
         int avatarDex = Math.Max(1, _player is null ? 10 : Stat(_player, BuiltInStatKind.Dexterity, 10));
         foreach (var mc in _mapCharacters)
@@ -79,6 +80,22 @@ public partial class U6GameWindow
         SoakLog($"turn: a round of {ms} ms from {_playerX},{_playerY}");
         _hudPrompt = string.Empty;
         RefreshHudText();
+    }
+
+    /// <summary>
+    /// Ultima 5's time (Ultima Codex, Time in Ultima): the clock moves by the turn, not by the real time spent - a turn is the map's
+    /// minutes (Maps tab: 1 in towns and dungeons, 2 outside). Minute by minute: the hour's schedules, hunger, healing as they fall.
+    /// </summary>
+    private void U5TurnTime()
+    {
+        int minutes = Math.Clamp(_map.U5MinutesPerTurn, 0, 60);
+        for (int i = 0; i < minutes; i++)
+        {
+            int hourChanges = _clock.AdvanceMinutes(1);
+            if (hourChanges > 0) ScheduleNpcs(_clock.Hour);
+            UpdateVitals(0, hourChanges);
+        }
+        ShowClock();
     }
 
     /// <summary>The round is over: the avatar stops, and its turn is asked for.</summary>

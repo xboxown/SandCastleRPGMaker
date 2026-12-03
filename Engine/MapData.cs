@@ -92,6 +92,9 @@ public class MapData
     /// <summary>Ultima 5 (ultima5.txt items 29-30): a first-person 3D dungeon level - played from the party's eyes, its walls on the
     /// edges between squares (DungeonWalls; Mode > Dungeon Walls), its look in DungeonLook.</summary>
     public bool IsDungeon3D { get; set; }
+    /// <summary>Ultima 5: the game minutes each turn takes on this map (Maps tab) - Ultima 5's: 1 in towns and dungeons, 2 on the
+    /// overworld and the underworld. Slow ground: a tile event's Set Time / Advance Time adds more.</summary>
+    public int U5MinutesPerTurn { get; set; } = 1;
     /// <summary>A 3D dungeon's walls: each edge's wall slot (System Settings' Ultima6.DungeonWallSlots).</summary>
     public List<DungeonEdge> DungeonWalls { get; set; } = new();
     public DungeonLook DungeonLook { get; set; } = new();
