@@ -14,115 +14,122 @@ WHAT ULTIMA 5 IS (so we mean the same game)
   - A top-down tile world seen through an 11 x 11 window of 16 x 16 tiles (the rest of the screen: the party, the text
     scroll, the date, the moons, the wind). Everything on the map - people, monsters, chests, ships - is ONE tile with
     (usually) two animation frames. No pixel-by-pixel walking: one square a step, turn by turn.
+-- Now to clarify, the HUD editor in Ultima 6 is moved to Ultima 5 here...when it comes to the HUD and screen view all are customized like Ultima 6 but remember how you had a template of Ultima 6 button and I replaced the objects with graphics...I want one like that for Ultima 5 style. but this is an RPG Maker, any person can make the game and interface and HUD look anyway they want.
   - Britannia (a 256 x 256 overworld) and the Underworld beneath it (another 256 x 256), towns, castles, keeps,
-    villages and lighthouses (32 x 32 maps with several floors, ladders and stairs), and 8 dungeons of 8 levels.
+    villages and lighthouses (32 x 32 maps with several floors, ladders and stairs), and 8 dungeons of 8 levels. Sure. For windows version maximum is 512 x 512 and let us be honest for Ultima 5 this is OUTRAGEROUSLY HUGE...but for Apple //gs 256 x 256 is maximum.
   - Dungeons are FIRST-PERSON 3D corridors (like Ultima 4's) - fights in them, and in the open, are on a separate
-    11 x 11 combat map (the party on one side, the enemies on the other).
-  - People keep schedules (Ultima 5 was the first), talk by keywords (NAME, JOB, BYE...), and Blackthorn's laws.
-  - Magic: reagents MIXED into spells ahead of time (Mix), then cast by syllables (In Lor, Vas Flam...).
+    11 x 11 combat map (the party on one side, the enemies on the other). Correct! Now how you make the level of the dungeon I want to mimic it like Dungeon Craft..and the walls been blocked, passable, etc I want to mimic with the same idea as Dungeon Craft: Look at issue.odt. NOTE: I DON'T WANT TO MIMIC IT 100% but I am showing you to give YOU AN IDEA, i is our own editor and interface but concept is that...is what I mean by it.
+
+
+  - People keep schedules (Ultima 5 was the first), talk by keywords (NAME, JOB, BYE...), and Blackthorn's laws. <-- we inherit from Ultima 6 the conversation...we already have it in Ultima 8 to Ultima 6, we no longer comparing it to Ultima 7 and 8 anymore for ultima 5, we compare it to Ultima 6. Just inherit 100% the conversational system of Ultima 6 without picture portrait, but color code of keyword is replaced by UPPER case instead.
+  - Magic: reagents MIXED into spells ahead of time (Mix), then cast by syllables (In Lor, Vas Flam...). <-- all of that are customizeable just like Ultima 6, inherit from Ultima 6 mechanics and bring it to Ultima 5..so it should be easy.
   - Commands are letters: Attack, Board, Cast, Enter, Fire, Get, Hole up, Ignite, Jimmy, Klimb, Look, Mix, New order,
-    Open, Push, Quit, Ready, Search, Talk, Use, View, Wait, X-it, Yell, Ztats.
-  - Party up to 6; food is eaten as time passes; torches light the dark; moongates follow the two moons.
+    Open, Push, Quit, Ready, Search, Talk, Use, View, Wait, X-it, Yell, Ztats. <-- all of these are in the settings and can be replaced in the settings.
+  - Party up to 6; food is eaten as time passes; torches light the dark; moongates follow the two moons. <-- party limit is assigned in the settings, we can set 1 to 10 as party member...we cannot fit 99 in a combat screen..
+
 
 THE REFERENCE ENGINE
   Exult is our reference for Ultima 7, Pentagram for 8, Nuvie for 6. Nuvie does NOT do Ultima 5. The open-source
   remake I would follow is "Ultima V Redux" (C#, on GitHub) - I will check it really covers each mechanic before I rely
   on it, and fall back to the original game's documented behaviour (the manuals, the Codex of Ultima Wisdom) where it
-  doesn't.
+  doesn't. You can also fall back on this one: https://github.com/drcarademono/impera/releases/ this is very beautiful
+
 
 PLATFORM LIMITS, UP FRONT (plan rule 4) - my proposal, see question 9
   - Windows: everything.
   - The C player (Amiga, MorphOS, AmigaOS 4, Ubuntu, PS2, PS3, Mac): everything; the 3D dungeons drawn the simple
-    Ultima 4/5 way (flat walls, no textures) so the 68k Amiga keeps up.
+    Ultima 4/5 way (flat walls, no textures) so the 68k Amiga keeps up. look at issue.odt for 3D dungeon system. For ubuntu, ps2, p3 it is keyboard driven only. THERE IS NO MOUSE SUPPORT, NO MOUSE POINTER IT IS 100% KEYBOARD DRIVEN.
   - Ultima 5 Apple IIgs: 16 colours, 16 x 16 tiles, maps up to 256 x 256, SND sounds, no videos - as the Ultima 6 IIgs
+-- Ultima 5 support //GS NO VIDEO, NO CUTSCENE, just slideshow for title or cutscene only that is it or ending...all done through the command in the event of course the famous title editor that we inherit from ultima 6 and the hud editor we inherit from Ultima 6.
     mode; the 3D dungeons in wireframe or flat colour; the same 65816 player grown, not a new one.
 
+-- Platform I want to target for Ultima 5: Windows, Apple //gs, Commodore 64c (d81 disk only not d64 or d71..just d81)...the disk is encrypted you cannot see the files and it is in assembly (SYS) however the only bootable program is written in BASIC like the way of curse of azure bound...you can list it an dsee the basic code..what you put in the loader can be changed in the settings for c64..put a default value "Sand Castle RPG Maker Game" or something, make it pretty an dcolorful, use the famous ASCII of commodore 64 and put * border with green color and put the text inside that * border....all done in PURE BASIC 64...but if yo type load "$",8 for d81 it is encrypted yo ucannot see the file.... and the last platform to target for Ultima 5 is mega65. Mega65 is also d81, also encrypted and like c64 we basic65 for boot loader same as c64 that you can change the content in settings. You start doing Ultima 5 in windows first as that the base the other platforms will support.
 
 PART A - THE LIST  (mark DO / SKIP / LATER)
 --------------------------------------------
 
 The mode itself
- 1. [    ] "Ultima 5" project mode (New Project > Ultima 5) and "Ultima 5 Apple IIgs". The editor shows only what Ultima 5
-           has (as Ultima 6 mode hides the PaperDoll Editor, roofs, the Wall Designer...). M. Advice: DO.
- 2. [    ] Shared core (plan rule 3): Ultima 5 mode built ON the Ultima 6 engine - the same maps, events, characters,
+ 1. [  DO  ] "Ultima 5" project mode (New Project > Ultima 5) and "Ultima 5 Apple IIgs". The editor shows only what Ultima 5
+           has (as Ultima 6 mode hides the PaperDoll Editor, roofs, the Wall Designer...). M. Advice: DO. <-- there is no more paperdoll or roofs or wall designer for ultima 5 just wall kit and there is no even wall kit period just when you draw walls in ultima 5 it is like pencil you don't have to keep left clicking yo ucan hold on the left mouse button and draw while holding the left mouse button for ULTIMA 5...DON'T TOUCH ULTIMA 6, 7 AND 8.
+ 2. [   DO ] Shared core (plan rule 3): Ultima 5 mode built ON the Ultima 6 engine - the same maps, events, characters,
            objects, schedules, conversations, HUD Editor - with Ultima 5's own rules on top (one tile a step, one
            frame look per thing, turn-based time). Not a copy of the Ultima 6 engine. L. Advice: DO.
- 3. [    ] The screen: the HUD Editor's Ultima 5 layout - the 11 x 11 view, the party list, the text scroll, the date,
+ 3. [  DO AND ALL DONE IN HUD EDITOR..I may not want moon in my game etc...it is an editor after all yo ucan make the game however you like. Just want to make sure I have all the tools I need that is all  ] The screen: the HUD Editor's Ultima 5 layout - the 11 x 11 view, the party list, the text scroll, the date,
            the moons and the wind - as a starting HUD you can change. M. Advice: DO.
 
 The world and moving
- 4. [    ] One square a step, turn by turn (time passes only when you act; a pause passes a turn), as Ultima 5. S-M.
+ 4. [  DO  ] One square a step, turn by turn (time passes only when you act; a pause passes a turn), as Ultima 5. S-M.
            Advice: DO.
- 5. [    ] Things as tiles: a character, a monster, a chest is one 16 x 16 picture (two frames, flipping); no facings
+ 5. [  DO  ] Things as tiles: a character, a monster, a chest is one 16 x 16 picture (two frames, flipping); no facings
            needed (Ultima 5 has none). S. Advice: DO.
- 6. [    ] Surface and Underworld as two big maps joined by holes/ladders; towns and castles as their own maps with
+ 6. [ DO   ] Surface and Underworld as two big maps joined by holes/ladders; towns and castles as their own maps with
            floors (Klimb ladders, stairs). Uses the Maps tab and floors we have. M. Advice: DO.
- 7. [    ] Enter: walking onto a town, castle, dungeon or shrine icon on the overworld and pressing E (Enter) takes you
+ 7. [  DO - WARP MAP  ] Enter: walking onto a town, castle, dungeon or shrine icon on the overworld and pressing E (Enter) takes you
            in; leaving the edge of a town takes you back out. M. Advice: DO.
- 8. [    ] The view: what you can't see is black (line of sight, as Ultima 6's), and the dark at night with a torch's
+ 8. [  DO  ] The view: what you can't see is black (line of sight, as Ultima 6's), and the dark at night with a torch's
            or a light spell's circle. S (reuse Ultima 6's). Advice: DO.
- 9. [    ] Moongates: they rise and set with the two moons' phases and send you to the gate the phases say. M.
+ 9. [  there is no moongate hardcoded, moongate can be done in commands in the event editor and it is not even called moongate..it is called "create" object or add object, delete object etc.. do we have enough commands and feature right now to make our moongate stuff, if yes, update commandlist with tutorial to how to do it  ] Moongates: they rise and set with the two moons' phases and send you to the gate the phases say. M.
            Advice: DO.
-10. [    ] Vehicles: horse, skiff, frigate (with cannons - Fire), magic carpet. M (reuse Ultima 6's vehicles).
+10. [ DO   ] Vehicles: horse, skiff, frigate (with cannons - Fire), magic carpet. M (reuse Ultima 6's vehicles).
            Advice: DO.
-11. [    ] Wind: its direction (shown on screen) moves ships and changes with time. S. Advice: DO.
-12. [    ] Search (S), Push (P), Jimmy locks (J), Klimb (K), Hole up and camp (H), Yell (Y), View a gem's map (V). M.
+11. [  DO  ] Wind: its direction (shown on screen) moves ships and changes with time. S. Advice: DO.
+12. [  DO and they can be renamed and have different functions as well. Please add all the necessary commands in the event editor to make whatever command we need and in fact have search, push, jimmy lock, klimb, hole up, camp, yell,view etc be coded to function using the event commands in the event editor...this way it is not hard coded in the engine but the source code is in the event editor's command themselves, and this way it become a real editor where the limitation is in the person who is making the game  ] Search (S), Push (P), Jimmy locks (J), Klimb (K), Hole up and camp (H), Yell (Y), View a gem's map (V). M.
            Advice: DO.
 
 People
-13. [    ] Schedules: each person's place and job by the hour (the Ultima 6 schedules we have, Ultima 5's 4 periods a
+13. [  DO  ] Schedules: each person's place and job by the hour (the Ultima 6 schedules we have, Ultima 5's 4 periods a
            day). S. Advice: DO.
-14. [    ] Talk by keywords: NAME, JOB, BYE and the person's own words, yes/no questions, a keyword that teaches a
+14. [  we already have show text that does the job, if we missing yes/no in the show text or in the command editor then add for all utlimas: ultima 5 to Ultima 8. There is no reason to redo what we already have with showtext.  The only thing we need to focus on showtext for Ultima 5 there is no choice to select portrait so that is invisible for ultma 5 only ] Talk by keywords: NAME, JOB, BYE and the person's own words, yes/no questions, a keyword that teaches a
            new one; words that change Karma. S-M (the Ultima 6 keyword talk we have). Advice: DO.
-15. [    ] Karma: a hidden number your deeds raise and lower (stealing, lying, killing the innocent, giving to
+15. [  there is no such thing as karama and if you want to add something that determines stealing and you have your reputation ruined we can use global variable and code it in the event editor..SKIP   ] Karma: a hidden number your deeds raise and lower (stealing, lying, killing the innocent, giving to
            beggars), checked by events and conversations. S. Advice: DO.
-16. [    ] Blackthorn's laws and the guards: crimes seen by a guard make the town hostile, jail. M. Advice: your
+16. [  There is no such thing as blackthorn's law...but having guards attack for crimes committed we can use event command, if the command needed is missing then add then and make tutorial for it in the commandlist  ] Blackthorn's laws and the guards: crimes seen by a guard make the town hostile, jail. M. Advice: your
            choice (question 14).
-17. [    ] The party: up to 6, join and leave by talking; New order (N) changes who walks first. S. Advice: DO.
-18. [    ] Ztats (Z): each member's stats, equipment and the party's things in text pages, as Ultima 5 (no paperdoll).
+17. [   DO - BUT MAX PARTY IS 10 ] The party: up to 6, join and leave by talking; New order (N) changes who walks first. S. Advice: DO.
+18. [   DO and commands like zstats (z) should be written using the event editor's command so if you need to add things to make it happen or modify things, do it, and code the necessary codes in the event editor to make pressing Z show the Zstats. Update the commandlist with further tutorials. ] Ztats (Z): each member's stats, equipment and the party's things in text pages, as Ultima 5 (no paperdoll). <-- ULTIMA 5 HAVE NO PAPERDOLL
            M. Advice: DO.
-19. [    ] Ready (R): weapons, armour, shield, helmet, amulet, ring - by slot, from a list. S. Advice: DO.
-20. [    ] Food eaten as time passes; starving hurts. S. Advice: DO.
-21. [    ] Character creation: the gypsy's questions as in Ultima 4/5 (the Scene commands we made can do it). S.
+19. [   DO ] Ready (R): weapons, armour, shield, helmet, amulet, ring - by slot, from a list. S. Advice: DO.
+20. [ DO   ] Food eaten as time passes; starving hurts. S. Advice: DO.
+21. [ DO - THIS SHOULD BE DONE IN THE HUD EDITOR, BUILD THIS AS TEMPLATE DEMO IN THE HUD EDITOR ... add or update commands in the command list if needed to make it work, and update the commandlist tutorial list as well   ] Character creation: the gypsy's questions as in Ultima 4/5 (the Scene commands we made can do it). S.
            Advice: DO (as an example game's event, not wired).
 
 Fighting
-22. [    ] Combat maps: meeting monsters in the open (or in a dungeon room) switches to an 11 x 11 combat map of that
+22. [   DO ] Combat maps: meeting monsters in the open (or in a dungeon room) switches to an 11 x 11 combat map of that
            ground (grass, forest, swamp...), the party on one side, the foes on the other; the winners return to
            the world. L. Advice: DO.
-23. [    ] Turn-based fights: each member's turn by speed; Attack a direction, Fire ranged (bows, crossbows, slings,
+23. [ DO   ] Turn-based fights: each member's turn by speed; Attack a direction, Fire ranged (bows, crossbows, slings,
            wands), Cast; flee by leaving the map's edge. M (much from Ultima 6's turn combat). Advice: DO.
-24. [    ] Monsters as Ultima 5's: their own spells, poison, sleep, splitting, stealing, invisibility; the
+24. [   Do not do shadowlords, shadowlord is not part of the ultima 5 engine it is part of a game they made for a story. If I want shadowlord I can make a character shadowlord and put events and dialog and story and make my own game using the editor to include shadowlord, not a feature in the game. Now if we are missing event commands to do such conceptual game then add those commands instead..avoid redundant commands..check first if what we have is enough to mak eit..if we do..then make a tutorial if someone want shadowlord like game. ] Monsters as Ultima 5's: their own spells, poison, sleep, splitting, stealing, invisibility; the
            Shadowlords who walk the towns. M. Advice: DO (the Shadowlords as events - question 17).
-25. [    ] Experience and levels by the original table; a level gained at Lord British's... or as you set it (the
+25. [  DO - LEVELING EDITOR and make a template like you did with Ultima 6. Ultima 6 have a level editor and yo did one for shrine or like savage empire, remember, so do one for Ultima 5 as well. The same level editor in ultima 6 is moved to ultima 5.  ] Experience and levels by the original table; a level gained at Lord British's... or as you set it (the
            Leveling Editor we made). S. Advice: DO.
 
 Magic
-26. [    ] Reagents and Mix (M): mixing a spell's reagents makes doses of it ahead of time; Cast uses a dose. M.
+26. [  We already have that with the object tyoe-ingriedent and we have a spell editor from ultima 6...So if this feature is missing in ultima 5 do it..yes DO it and if we already have it from Ultima 6, then make a template and add through the template when you make an ultima 5 project to fill up all the spells of ultima 5 and the ingredients needed for them.  ] Reagents and Mix (M): mixing a spell's reagents makes doses of it ahead of time; Cast uses a dose. M.
            Advice: DO.
-27. [    ] The 8 circles of spells by syllables (In Lor, Grav Por...), the spell list as Ultima 5's, made in the
+27. [   Do..but remember we can customize our spell list and spell system also..if person does not want to be limited to 8 circles and do differen tthen they can do that, so in this case for the spell editor like hud editor add a template that have this and use commands in the event editor for scripting the spells etc....and someone can delete this template and make their own spells or learn from them and if there is missing features that cannot be done by adding commands add them then. ] The 8 circles of spells by syllables (In Lor, Grav Por...), the spell list as Ultima 5's, made in the
            Spell Editor we have. M. Advice: DO.
-28. [    ] Shrines and mantras: meditating at a shrine with its mantra (the Ultima 6 Meditate command). S. Advice: DO.
+28. [  DO - again shrines are objects we can put in the object editor and interact with them, using command events etc...if you want..to add object type for shrines and do all that yo ucan use it as a template when a person make a new ultima 5 project and fill it all...but we can make any game we want using our commands and should no tbe confined by hard coding...so all of these can be build using the editor..just add commands or features that allow this and put tutorials for people who wan to make them.  ] Shrines and mantras: meditating at a shrine with its mantra (the Ultima 6 Meditate command). S. Advice: DO.
 
 Dungeons
-29. [    ] First-person 3D dungeons, Ultima 5 style: 8 x 8 levels drawn as corridors in perspective, ladders up and
+29. [  Do - check issue.odt  ] First-person 3D dungeons, Ultima 5 style: 8 x 8 levels drawn as corridors in perspective, ladders up and
            down, doors, traps, fountains, chests, messages on walls; the rooms as combat maps. XL. Advice: see
            question 3 - this touches the Underworld 3D plan.
-30. [    ] A Dungeon Editor for those levels (paint the 8 x 8 grid: walls, doors, ladders, rooms, traps). L.
+30. [ DO - check issue.odt   ] A Dungeon Editor for those levels (paint the 8 x 8 grid: walls, doors, ladders, rooms, traps). L.
            Advice: DO if 29 is DO.
 
 Sound and look
-31. [    ] Music by place (towns, the overworld, dungeons, combat) - the music settings we have, set per map. S.
+31. [  DO  ] Music by place (towns, the overworld, dungeons, combat) - the music settings we have, set per map. S.
            Advice: DO.
-32. [    ] An Ultima 5 example: a small sample game (a town, a bit of overworld, a dungeon level, a fight) made with
+32. [  DO  ] An Ultima 5 example: a small sample game (a town, a bit of overworld, a dungeon level, a fight) made with
            the editor, to test everything and show how. M. Advice: DO, last.
 
 Platforms
-33. [    ] The C player (Amiga, MorphOS, AmigaOS 4, Ubuntu, PS2, PS3, Mac) plays Ultima 5 games, as Windows. L.
+33. [   DO ] The C player (Amiga, MorphOS, AmigaOS 4, Ubuntu, PS2, PS3, Mac) plays Ultima 5 games, as Windows. L.
            Advice: DO, alongside each item (plan rule: every platform together).
-34. [    ] Ultima 5 Apple IIgs mode: the Ultima 6 IIgs player grown for Ultima 5's rules. L-XL. Advice: DO, after
-           Windows and the C player have each part.
-35. [    ] CommandList.docx: an Ultima 5 page - which commands and settings Ultima 5 mode uses. S. Advice: DO.
+34. [  DO  ] Ultima 5 Apple IIgs mode: the Ultima 6 IIgs player grown for Ultima 5's rules. L-XL. Advice: DO, after
+           Windows and the C player have each part. Also support Commodore 64 and Mega65 for Ultima 5.
+35. [  DO   ] CommandList.docx: an Ultima 5 page - which commands and settings Ultima 5 mode uses. S. Advice: DO.
 
 
 PART B - THE QUESTIONS  (write after ANSWER:)
@@ -225,4 +232,74 @@ ANSWER:
 
 Q25. Anything Ultima 5 has that I left out, or anything you want that Ultima 5 never had? (New ideas go on a "later"
      list - plan rule 2 - unless you say they belong in Ultima 5 mode.)
+ANSWER:
+
+
+PART C - NEW QUESTIONS FROM YOUR PART A ANSWERS  (Claude, 2026-12-03 - write after ANSWER:)
+---------------------------------------------------------------------------------------------
+
+C1. Commodore 64 and Mega65 (your platform note). Each is a NEW player written in assembly, as the Apple IIgs one was
+    (6502 for the C64, 45GS02 for the Mega65) - each about as big a job as the whole IIgs player (months). Plan rule 5:
+    I must say the cost. My proposal: Windows first, then the C player, then the IIgs, then the C64, then the Mega65 -
+    each platform once Windows has the item. Agreed, or another order?
+ANSWER:
+
+C2. The C64's limits, up front (plan rule 4). The C64 has 64 KB of memory, a fixed palette of 16 colours, and its
+    pictures are made of 8 x 8 cells with few colours each (hi-res: 2 colours a cell; multicolour: 4 colours a cell at
+    half the width). My proposal:
+      - tiles drawn as 16 x 16 in multicolour (each 8 x 8 quarter: 3 colours + the background), the editor converts
+        and warns;
+      - the view smaller than 11 x 11 if speed needs it (the C64 is 1 MHz);
+      - SID music (3 voices) instead of SND samples; short sound effects as SID sounds;
+      - maps read from the disk a piece at a time (the D81 holds 800 KB);
+      - line of sight and darkness kept, simpler.
+    Agreed, or what do you want different?
+ANSWER:
+
+C3. "Encrypted" D81: LOAD"$",8 must not show the game's files. I can do it two ways (both can be combined):
+      a) the directory shows only the boot program (the data sits in sectors the directory doesn't list);
+      b) the data itself is scrambled (anyone with a disk tool sees only noise).
+    Neither stops a determined hacker with a monitor, as on the original disks. Is a) + b) what you mean?
+ANSWER:
+
+C4. The BASIC boot loader (C64 and Mega65): its words set in Settings (default "Sand Castle RPG Maker Game"), a border
+    of * in green, the words inside, PETSCII colours. Do you want: the screen black, the border light green, the
+    words white - or you pick the colours in the settings? And should the loader wait for a key ("PRESS ANY KEY")
+    or start at once?
+ANSWER:
+
+C5. Mega65: its own native mode (40 MHz, 256 colours from 4096, 80 columns, bigger memory) - so Ultima 5 games look
+    better there than on the C64 - or the C64 version run in its C64 mode?
+ANSWER:
+
+C6. Keyboard only: you said Ubuntu, PS2 and PS3 are 100% keyboard (no mouse, no pointer) for Ultima 5. Amiga, MorphOS,
+    AmigaOS 4, Mac, the IIgs, C64, Mega65 - keyboard only too? And Windows: keyboard only as well, or the mouse too?
+ANSWER:
+
+C7. Commands, not hard-coded (items 12 and 18): my design - System Settings > Ultima 5 > Command Keys: each key (S, P,
+    J, K, H, Y, V, Z... any key you add, any name) runs a Common Event. A new Ultima 5 project comes with those
+    Common Events made of event commands (Search, Push, Jimmy, Klimb, Hole up, Yell, View, Ztats) as a template you can
+    change, rename or delete. New commands are added only where the existing ones can't do it. Is that what you want?
+ANSWER:
+
+C8. Templates in a new Ultima 5 project (items 3, 21, 25, 26, 27, 28): the Ultima 5 HUD, the gypsy character creation,
+    the leveling table, the reagents, the spells (8 circles), shrines - all put in when the project is made, all
+    yours to change or delete. Agreed? And with Ultima 5's own names (In Lor, Sulfurous Ash...) or neutral ones?
+ANSWER:
+
+C9. The party (item 17): at most 10 - the Avatar plus 9, or 10 besides the Avatar?
+ANSWER:
+
+C10. Combat maps (item 22): my design - any map can be marked "Combat map" with its party and foe starting places; each
+     map (or each kind of ground in it: grass, forest, swamp, dungeon room) says which combat map a fight there uses.
+     The maker draws them in the Map Editor. Agreed?
+ANSWER:
+
+C11. Show Text (item 14): no portrait choice in Ultima 5 mode. Yes/No in Show Text - I will check whether the choices we
+     have already do it; if not, it is added for Ultima 5 to 8 as you said. Anything else Show Text should do for
+     Ultima 5's talk?
+ANSWER:
+
+C12. Things as tiles with no facings (item 5) but you allowed animation: two frames flipping as Ultima 5, or any number
+     of frames at any speed (the Sprite Editor's)?
 ANSWER:

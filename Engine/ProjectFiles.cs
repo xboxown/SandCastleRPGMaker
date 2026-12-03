@@ -23,6 +23,10 @@ public static class GameStyle
     public const string Ultima8 = "Ultima8";
     /// <summary>Ultima 6 (and Savage Empire, Martian Dreams): its own engine, the HUD Editor in place of the PaperDoll Editor.</summary>
     public const string Ultima6 = "Ultima6";
+    /// <summary>Ultima 5 (b774, ultima5.txt): built ON the Ultima 6 engine (the shared core) - its own rules on top. Every
+    /// "Ultima 6 engine" check (ProjectSession.IsUltima6) is true for it too; Ultima 5's own: ProjectSession.IsUltima5.</summary>
+    public const string Ultima5 = "Ultima5";
+
 }
 
 /// <summary>

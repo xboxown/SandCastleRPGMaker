@@ -30,7 +30,10 @@ internal static class ProjectSession
     public static Func<string>? StyleProvider;
     public static bool IsUltima8 => StyleProvider?.Invoke() == GameStyle.Ultima8;
     /// <summary>An Ultima 6 project (Savage Empire, Martian Dreams): its HUD Editor, its own engine (Editor/U6).</summary>
-    public static bool IsUltima6 => StyleProvider?.Invoke() == GameStyle.Ultima6;
+    /// <summary>The Ultima 6 engine runs this project: an Ultima 6 project - or an Ultima 5 one, built on it (ultima5.txt item 2).</summary>
+    public static bool IsUltima6 => StyleProvider?.Invoke() is GameStyle.Ultima6 or GameStyle.Ultima5;
+    /// <summary>An Ultima 5 project (on the Ultima 6 engine, with Ultima 5's own rules on top).</summary>
+    public static bool IsUltima5 => StyleProvider?.Invoke() == GameStyle.Ultima5;
     /// <summary>The project's machine (GameMachine): Ultima 6 Apple IIgs mode keeps everything inside the IIgs's limits. MainWindow sets it.</summary>
     public static Func<string>? MachineProvider;
     public static bool IsAppleIIgs => MachineProvider?.Invoke() == GameMachine.AppleIIgs;

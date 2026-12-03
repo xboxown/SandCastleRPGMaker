@@ -947,8 +947,8 @@ public partial class MainWindow : Window
                 try { _objectDatabase = ObjectDatabaseSerializer.Load(oldMap.ObjectDatabasePath); } catch { /* unreadable: start with none */ }
             }
             // Its style before its map is drawn: an Ultima 8 map shows in the diamond view (MainWindow.U8.cs).
-            _projectStyle = manifest.Style is GameStyle.Ultima8 or GameStyle.Ultima6 ? manifest.Style : GameStyle.Ultima7; // none: Ultima 7, as every project before styles
-            _projectMachine = _projectStyle == GameStyle.Ultima6 && manifest.Machine == GameMachine.AppleIIgs ? GameMachine.AppleIIgs : GameMachine.Any;
+            _projectStyle = manifest.Style is GameStyle.Ultima8 or GameStyle.Ultima6 or GameStyle.Ultima5 ? manifest.Style : GameStyle.Ultima7; // none: Ultima 7, as every project before styles
+            _projectMachine = _projectStyle is GameStyle.Ultima6 or GameStyle.Ultima5 && manifest.Machine == GameMachine.AppleIIgs ? GameMachine.AppleIIgs : GameMachine.Any;
             LoadWorlds(payload.Map, payload.Worlds); // the starting world and the others (Maps tab)
             LoadHouses(payload.Houses); // the House Editor's houses (MainWindow.Houses.cs)
             _map = payload.Map;

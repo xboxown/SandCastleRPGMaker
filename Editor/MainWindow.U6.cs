@@ -10,7 +10,9 @@ namespace SandcastleRpgMaker.Editor;
 /// </summary>
 public partial class MainWindow
 {
-    private bool IsUltima6 => _projectStyle == GameStyle.Ultima6;
+    /// <summary>The Ultima 6 engine: an Ultima 6 project, or an Ultima 5 one (built on it - ultima5.txt item 2).</summary>
+    private bool IsUltima6 => _projectStyle is GameStyle.Ultima6 or GameStyle.Ultima5;
+    private bool IsUltima5 => _projectStyle == GameStyle.Ultima5;
 
     /// <summary>The toolbar's PaperDoll Editor button (MainWindow.Toolbar.cs) - the HUD Editor's in an Ultima 6 project.</summary>
     private System.Windows.Controls.Button? _paperDollToolButton;
@@ -50,6 +52,11 @@ public partial class MainWindow
         // is its own sprite, as Ultima 5 / 6 - no Wall Designer. Ultima 7 and 8 keep it.
         var wallDesigner = IsUltima6 ? Visibility.Collapsed : Visibility.Visible;
         if (_toolButtons.TryGetValue("Wall Designer", out var wdButton)) wdButton.Visibility = wallDesigner;
+        // Ultima 5 (ultima5.txt item 1, the user): no Wall Kit either - walls are tiles, drawn with the pencil (hold the left button). Ultima 6, 7, 8 keep it.
+        var wallKit = IsUltima5 ? Visibility.Collapsed : Visibility.Visible;
+        if (_wallPlotModeItem is not null) _wallPlotModeItem.Visibility = wallKit;
+        if (_wallKitsTab is not null) _wallKitsTab.Visibility = wallKit;
+        if (IsUltima5 && _editMode == EditMode.WallPlot) _editMode = EditMode.Map;
         ApplyVehicleTabStyle(); // (Ultima 6: vehicles are objects - list item 64)
         foreach (var wdItem in ToolsMenu.Items.OfType<System.Windows.Controls.MenuItem>().Where(m => m.Header as string == "Wall Designer...")) wdItem.Visibility = wallDesigner;
         // Ultima 6: no upper floors - one floor; going up or down is another map (Maps tab, Change Map).
