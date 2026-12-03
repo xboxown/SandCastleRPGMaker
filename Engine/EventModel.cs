@@ -154,7 +154,9 @@ public enum EventCommandType
     // ---- Ultima 5: the 3D dungeons' walls (ultima5.txt items 29-30) ----
     U6DungeonWall,
     // ---- Ultima 5: Enter, Klimb, Hole up as Common Events (ultima5.txt items 7, 12) ----
-    U6RunEventHere, U6DoVerb
+    U6RunEventHere, U6DoVerb,
+    // ---- Ultima 5: words into the text area, no waiting (the user, 2026-12-03) ----
+    U6SayText
 }
 
 /// <summary>

@@ -31,7 +31,7 @@ public static class U5Template
             GameConditions.ToCommand(c, new GameCondition { Kind = GameConditionKind.LastCommandSucceeded });
             return c;
         }
-        static EventCommand Say(string words) => C(EventCommandType.ShowText, 1, ("Text", words));
+        static EventCommand Say(string words) => C(EventCommandType.U6SayText, 1, ("Text", words)); // into the text area, the game going on (no Enter to press)
         List<EventCommand> RunHere(string nothing)
         {
             var run = C(EventCommandType.U6RunEventHere, 0, ("Where", "The party's square"));
