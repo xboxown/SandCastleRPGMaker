@@ -1292,6 +1292,7 @@ public partial class MainWindow
         var talkEnv = new AppleIIgsTalk.Env
         {
             AvatarFaction = avatarDef?.FactionId ?? -1,
+            CharacterName = id => id is "" or "Player" or "Activator" ? PlayerCharacter()?.Name : _characterDatabase.Characters.FirstOrDefault(c => c.Id.ToString() == id)?.Name,
             NameOf = n => pack.NameOf(n),
             // Play Pose (ext.s): the pose's frames for that character, facing as the command says (else south), at most 8.
             PoseFrames = (whoId, poseName, facingName) =>

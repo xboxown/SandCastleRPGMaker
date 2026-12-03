@@ -72,10 +72,12 @@ public sealed class AppleIIgsTalk
     public const byte End = 0, Say = 1, Ask = 2, Jump = 3, SetV = 4, IfV = 5, Play = 6, Map = 7, Party = 8, Trig = 9, ItemOp = 10, Hit = 11,
         Give = 12, Take = 13, Hp = 14, StatOp = 15, WaitOp = 16, Place = 17, Kill = 18, Sched = 19, Time = 20, Door = 21, Pic = 22, Erase = 23, GameOp = 24, Pay = 25, Sell = 26, More = 27, Ail = 28, Calc = 29, IfX = 30, Haggle = 31, PayV = 32, Music = 33, Volume = 34, Resume = 35, Weather = 36, Vehicle = 37, SayF = 38, Rise = 39, Pick = 40, Input = 41, ListOp = 42, GridOp = 43, Ctl = 44, Act = 45, Fac = 46, Xchg = 47, Ext = 48;
     /// <summary>Op 48 EXT's sub-commands (Player/iigs/ext.s).</summary>
-    private enum ExtOp : byte { Equip = 0, Pose = 1, AttackObject = 2, Animation = 3, Picklock = 4, TakeFromContainer = 5, Follow = 6, Behavior = 7, SleepOnBed = 8, Shake = 9, Fade = 10, Flash = 11, DayNight = 12, Camera = 13, CameraFollow = 14, Look = 15, Name = 16, Resurrect = 17, CreateObject = 18, DeleteObject = 19, DeleteSelf = 20, MoveObject = 21, ObjectLook = 22, Count = 23, Inside = 24, Charges = 25, Equipped = 26, SetBox = 27, AreaFind = 28, AreaDelete = 29, AreaHurt = 30, FindThing = 31, ThingInfo = 32, Combine = 33, Learn = 34, Cast = 35, ResetStat = 36, StopSound = 37, Light = 38, BookText = 39, Log = 40, Keys = 41, HudFrame = 42, Portrait = 43, Style = 44, Scene = 45, Hud = 46, Fight = 47, GiveTo = 48, FacRel = 49, Title = 50, Purse = 51 }
+    private enum ExtOp : byte { Equip = 0, Pose = 1, AttackObject = 2, Animation = 3, Picklock = 4, TakeFromContainer = 5, Follow = 6, Behavior = 7, SleepOnBed = 8, Shake = 9, Fade = 10, Flash = 11, DayNight = 12, Camera = 13, CameraFollow = 14, Look = 15, Name = 16, Resurrect = 17, CreateObject = 18, DeleteObject = 19, DeleteSelf = 20, MoveObject = 21, ObjectLook = 22, Count = 23, Inside = 24, Charges = 25, Equipped = 26, SetBox = 27, AreaFind = 28, AreaDelete = 29, AreaHurt = 30, FindThing = 31, ThingInfo = 32, Combine = 33, Learn = 34, Cast = 35, ResetStat = 36, StopSound = 37, Light = 38, BookText = 39, Log = 40, Keys = 41, HudFrame = 42, Portrait = 43, Style = 44, Scene = 45, Hud = 46, Fight = 47, GiveTo = 48, FacRel = 49, Title = 50, Purse = 51, Cave = 53 }
     /// <summary>What the commands need from the game being built (all optional).</summary>
     public sealed class Env
     {
+        /// <summary>A character (an id, or "Player" / "Activator" / "": the Avatar) -> its name (Enter Cave's speaker).</summary>
+        public Func<string, string?>? CharacterName;
         /// <summary>An item (Category, ItemId) -> its name, sprite, icon and object flags in the game.</summary>
         public Func<string, string, (int Name, int Sprite, int Icon, int Flags, int Other)?>? Item;
         /// <summary>A sprite (group, name) -> its picture's sprite number.</summary>
@@ -1347,6 +1349,34 @@ public sealed class AppleIIgsTalk
                 {
                     if (!WhoCode(cmd.Get("Who"), out int m, out int x)) { Unsupported.Add("Change HP (someone not on a map)"); break; }
                     B(Hp); W(m); W(x); B(cmd.Get("Operation") switch { "Subtract" => 1, "Set" => 2, _ => 0 }); W(Number(cmd.Get("Amount"))); B(cmd.Get("CanKill") == "True" ? 1 : 0);
+                    break;
+                }
+                case EventCommandType.U6EnterCave:
+                {
+                    // EXT 53 CAVE who skip (ext.s XtCave): the checks, then the name's SAY (skipped when the one to say it isn't in the
+                    // party or is dead), then the MAP.
+                    int map = 0xFFFF;
+                    if (int.TryParse(cmd.Get("World"), out int worldId) && worldId > 0)
+                    {
+                        int n = _world?.Invoke(worldId) ?? -1;
+                        if (n < 0) { Unsupported.Add("Enter Cave (to a map that isn't in the game)"); break; }
+                        map = n;
+                    }
+                    if (!int.TryParse(cmd.Get("X"), out int cx) || !int.TryParse(cmd.Get("Y"), out int cy)) { Unsupported.Add("Enter Cave (no spot to arrive at)"); break; }
+                    string words = cmd.Get("Name").Trim();
+                    int sm = 0xFFFF, sx = 0xFFFF;
+                    if (words.Length > 0 && cmd.Get("BySomeone") == "True")
+                    {
+                        if (!WhoCode(cmd.Get("Speaker"), out sm, out sx)) { Unsupported.Add("Enter Cave (its speaker not on a map)"); break; }
+                        words = $"{Extra?.CharacterName?.Invoke(cmd.Get("Speaker")) ?? "?"}: \"{words}\"";
+                    }
+                    B(Ext); B((int)ExtOp.Cave); W(sm); W(sx);
+                    int skipAt = _code.Count; W(0);
+                    int before = _code.Count;
+                    if (words.Length > 0) SayLine(words);
+                    int len = _code.Count - before;
+                    _code[skipAt] = (byte)len; _code[skipAt + 1] = (byte)(len >> 8);
+                    B(Map); W(map); W(cx); W(cy);
                     break;
                 }
                 case EventCommandType.U6SetCombatMode:

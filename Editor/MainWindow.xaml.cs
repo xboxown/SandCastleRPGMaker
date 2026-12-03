@@ -1733,6 +1733,7 @@ public partial class MainWindow : Window
         foreach (var gameEvent in _map.Events)
             PlaceEventVisual(gameEvent);
         DrawSpawnPoints(); // MainWindow.Spawns.cs
+        DrawCaveMarkers(); // Ultima 6 cave mouths (MainWindow.CaveMarkers.cs)
 
         // Restore the Start Position marker, if this map already has one.
         if (_map.StartX >= 0 && _map.StartY >= 0 && _map.StartFloor == _currentFloor)
@@ -1794,6 +1795,7 @@ public partial class MainWindow : Window
 
         if (_editMode == EditMode.Spawn) { SpawnMode_Click(x, y, e.ClickCount); return; } // MainWindow.Spawns.cs
         if (_editMode == EditMode.WallPlot) { WallPlot_MouseLeftButtonDown(x, y); return; } // MainWindow.WallPlot.cs
+        if (_editMode == EditMode.MountainPlot && e.ClickCount >= 2 && _mountainTool == MountainTool.Mouth && EditCaveMouth(x, y)) return; // where a cave leads (MainWindow.CaveMarkers.cs)
         if (_editMode == EditMode.MountainPlot) { MountainPlot_MouseLeftButtonDown(x, y); return; } // MainWindow.MountainPlot.cs
 
         if (_editMode == EditMode.Zone)
@@ -1871,6 +1873,14 @@ public partial class MainWindow : Window
 
             var eventAtCell = _map.Events.FirstOrDefault(ev => ev.X == x && ev.Y == y && ev.Floor == _currentFloor);
             if (eventAtCell is not null) _selectedMapEvent = eventAtCell; // click on an existing marker selects it for keyboard shortcuts, without opening it
+
+            // A cave mouth (Ultima 6): a double-click opens Enter Cave itself; a click only says so (MainWindow.CaveMarkers.cs).
+            if (IsCaveMouth(x, y) && (eventAtCell is null || EnterCaveOf(eventAtCell) is not null))
+            {
+                if (e.ClickCount >= 2) EditCaveMouth(x, y);
+                else StatusText.Text = "A cave mouth: double-click it to set where it leads (Enter Cave).";
+                return;
+            }
 
             // Per spec: click places a marker, double-click opens it for
             // editing - these are two distinct actions, not one click that
@@ -2218,6 +2228,7 @@ public partial class MainWindow : Window
             _mapEventVisuals.Remove(target.Id);
         }
         if (_selectedMapEvent == target) _selectedMapEvent = null;
+        DrawCaveMarkers(); // a cave mouth may lead nowhere again
         if (announce) StatusText.Text = $"Deleted \"{target.Name}\".";
     }
 
@@ -2369,6 +2380,7 @@ public partial class MainWindow : Window
         {
             PlaceEventVisual(target); // refresh tooltip/label in case the name changed
         }
+        if (result == true) DrawCaveMarkers(); // an Enter Cave added, changed or a way back made
     }
 
     /// <summary>

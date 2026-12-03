@@ -76,7 +76,7 @@ public partial class MainWindow
                      (MountainTool.Rectangle, "Mountain rectangle (filled)", "Drag from one corner to the other: all of it becomes mountain"),
                      (MountainTool.Fill, "Fill", "Click a patch of ground: all of that patch (the same tile, joined) becomes mountain"),
                      (MountainTool.Eraser, "Mountain eraser", "Hold and move: the rock goes (the kit's ground comes back) and the cells round it are fixed (the right button erases with any tool)"),
-                     (MountainTool.Mouth, "Cave mouth", "Click a cell on the mountain's south, east or west edge: a cave mouth goes there. Then put an event on it that changes the map (Mode > Events)")
+                     (MountainTool.Mouth, "Cave mouth", "Click a cell on the mountain's south, east or west edge: a cave mouth goes there, with a flashing ? - double-click it to set where it leads (Enter Cave)")
                  })
         {
             var t = tool;
@@ -98,7 +98,7 @@ public partial class MainWindow
         panel.Children.Add(_mountainLevelBox);
         panel.Children.Add(new TextBlock
         {
-            Text = "A whole stroke is one Undo (Ctrl+Z). What's painted are ordinary tiles on the floor shown (Floor in the toolbar). A cave: the Cave mouth tool, then an event on that cell that changes the map.",
+            Text = "A whole stroke is one Undo (Ctrl+Z). What's painted are ordinary tiles on the floor shown (Floor in the toolbar). A cave: the Cave mouth tool, then double-click its flashing ? (Enter Cave).",
             TextWrapping = TextWrapping.Wrap, Opacity = 0.7, FontSize = 11, Margin = new Thickness(0, 8, 0, 0)
         });
         _mountainKitsTab = new TabItem { Header = "Mountain Kits", Content = new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } };
@@ -318,6 +318,7 @@ public partial class MainWindow
         if (mouths.Count == 0) { StatusText.Text = $"\"{kit.Name}\" has no cave mouth opening {side}: Tools > Mountain Kits > Cave mouths."; return; }
         SetMountainTile(x, y, MountainKit.Pick(mouths, x, y));
         kit.Restamp(x, y, x, y, MountainTileAt, SetMountainTile, _mountainAutoDepth, (cx, cy) => _map.WrapsAround || IsInsideMap(cx, cy));
-        StatusText.Text = $"Cave mouth (opening {side}) at ({x}, {y}). To lead into the cave: Mode > Events, an event on this cell that changes the map.";
+        DrawCaveMarkers(); // its flashing "?" (MainWindow.CaveMarkers.cs)
+        StatusText.Text = $"Cave mouth (opening {side}) at ({x}, {y}). Double-click its flashing ? to set where it leads (Enter Cave).";
     }
 }

@@ -26,8 +26,8 @@ XtJump:   .dw XtEquip,XtPose,XtAtkObj,XtAnim,XtPick,XtTakeC,XtFollow,XtBehav,XtB
           .dw XtCount,XtInside,XtCharges,XtEquipped,XtSetBox
           .dw XtAreaFind,XtAreaDel,XtAreaHurt,XtFindThing,XtThingInfo,XtCombine,XtLearn,XtCast,XtResetStat,XtStopSnd
           .dw XtLight,XtBookText,XtLog,XtKeys,XtHudFrame,XtPortrait,XtStyle,XtScene,XtHud,XtFight,XtGiveTo,XtFacRel,XtTitle,XtPurse
-          .dw XtHist
-EXT_COUNT = 53
+          .dw XtHist,XtCave
+EXT_COUNT = 54
 
 ; EXT 52 HIST kind a b (7 bytes): something happened (hist.s) - the compiler's, at an event page's start: Event executed
 ; (16, its name's hash) and Event page executed (17, the hash, the page).
@@ -47,6 +47,48 @@ XtHist:
         jsr HistRec
         lda #7
         jmp Next
+
+; EXT 53 CAVE who skip (8 bytes): Enter Cave (U6GameWindow.Cave.cs - Nuvie's enter_dungeon). In solo mode: "Not in solo
+; mode." and no further; aboard a ship or a balloon: no further; on a horse: off it first (it stays outside). Then the SAY after
+; it (skip: its length) - left out when who (not the Avatar) isn't in the party or is dead - and the MAP after that.
+XtCave:
+        jsr NotSolo             ; (solo.s)
+        bcs .no
+        lda RideObj             ; riding (ride.s)
+        cmp #$FFFF
+        beq .w
+        lda RideSp
+        jsr CopySpec
+        lda SpRec+1
+        and #$00FF
+        bne .no                 ; a ship, a balloon
+        jsr RideLeave           ; a horse: off
+        lda RideObj
+        cmp #$FFFF
+        bne .no
+.w:     ldy TPC
+        iny
+        jsr ReadWho             ; JMap, JIdx (Y past them)
+        lda [TalkPtr],y
+        sta CvSkip
+        lda JMap
+        cmp #$FFFF
+        beq .say                ; the words alone, or the Avatar's
+        jsr FindMember          ; (party.s: carry set - in the party, MP its record)
+        bcc .skip
+        ldy #6
+        lda [MP],y
+        and #4                  ; dead
+        beq .say
+.skip:  lda #8
+        clc
+        adc CvSkip
+        jmp Next
+.say:   lda #8
+        jmp Next
+.no:    stz LastOk
+        jmp EndTalk
+CvSkip:   .dw 0
 
 XtTitle:  jmp XtTitleCmd        ; EXT 50 TITLE: Title Menu Action (title.s)
 
