@@ -3,15 +3,20 @@ using SandcastleRpgMaker.Engine;
 
 namespace SandcastleRpgMaker.Editor;
 
-/// <summary>Ultima 5 Commodore 64 mode: the game's data for the 6502 player (Engine/Commodore64Pack.cs) - the starting map's squares
-/// (its ground and the objects standing on each, drawn together), which ones block, where the game starts, the Avatar's look.</summary>
+/// <summary>Ultima 5 Commodore 64 mode: the game for the 6502 player (Engine/Commodore64Pack.cs) - every map of the Maps tab (the
+/// first is where the game starts): its squares (the ground and the objects standing on each, drawn together), which ones block, its
+/// people (their look, their Talk), its square events (stepped on; E / K: By Run Event Here) - the talks and events compiled by the
+/// same compiler as the Apple IIgs's (Engine/AppleIIgsTalk.cs).</summary>
 public partial class MainWindow
 {
-    private byte[] Commodore64GameData()
+    private byte[] Commodore64Game(D81Disk disk, ushort key, byte[] playerPrg)
     {
-        var map = _worlds.FirstOrDefault() ?? _map ?? throw new InvalidOperationException("There is no map.");
-        var layers = map.Layers.Where(l => l.Floor <= 1).ToList();
-        var objectsAt = map.Objects.Where(o => o.ContainerInstanceId < 0).GroupBy(o => (o.X, o.Y)).ToDictionary(g => g.Key, g => g.OrderBy(o => o.Z).ToList());
+        var worlds = _worlds.Count > 0 ? _worlds.Take(Commodore64Limits.MaxMaps).ToList() : _map is null ? new List<MapData>() : new List<MapData> { _map };
+        if (worlds.Count == 0) throw new InvalidOperationException("There is no map.");
+        var player = PlayerCharacter();
+        var variables = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        int Variable(string name) { if (!variables.TryGetValue(name, out int n)) variables[name] = n = Math.Min(127, variables.Count); return n; } // 128 on the C64
+        int WorldIndex(int id) => worlds.FindIndex(w => w.Id == id);
         var pictureOf = new Dictionary<int, uint[]?>();
         uint[]? ObjectPicture(int id)
         {
@@ -28,56 +33,94 @@ public partial class MainWindow
         {
             for (int i = 0; i < 256; i++) if ((top[i] >> 24) >= 128) into[i] = top[i];
         }
-        (string Key, uint[]? Picture, bool Blocked) Square(int x, int y)
-        {
-            var pic = new uint[256];
-            var key = new System.Text.StringBuilder();
-            bool any = false, blocked = false;
-            foreach (var l in layers)
-            {
-                int t = l.GetTile(x, y, map.Width);
-                if (t < 0) continue;
-                string sheet = map.Tileset.SheetNameOf(t);
-                int local = TileSheets.Local(t);
-                key.Append(sheet).Append(':').Append(local).Append('|');
-                if (TilePixels(sheet, local) is { } px) { Over(pic, px); any = true; }
-                if (!_tilePropertiesDatabase.GetOrCreate(sheet, local).Walkable) blocked = true;
-            }
-            if (objectsAt.TryGetValue((x, y), out var things))
-                foreach (var o in things)
-                {
-                    key.Append('o').Append(o.ObjectId).Append('|');
-                    if (ObjectPicture(o.ObjectId) is { } px) { Over(pic, px); any = true; }
-                    var def = _objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId);
-                    if (def is not null && (def.IsSolid || def.Type is ObjectType.Wall or ObjectType.Door)) blocked = true;
-                }
-            return (key.ToString(), any ? pic : null, blocked);
-        }
-        int sx = map.StartX >= 0 ? map.StartX : 0, sy = map.StartY >= 0 ? map.StartY : 0;
-        var avatar = AvatarPictures().FirstOrDefault();
-        // The people on the map (not the main character): their Idle look facing south, one picture for each who look alike.
-        var player = PlayerCharacter();
         var looks = new Dictionary<int, uint[]>();
-        var people = new List<(int X, int Y, uint[] Picture)>();
-        var talks = new List<byte[]?>();
-        var variables = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        int Variable(string name) { if (!variables.TryGetValue(name, out int n)) variables[name] = n = Math.Min(127, variables.Count); return n; } // 128 on the C64
-        foreach (var placed in map.Characters.Take(Commodore64Limits.MaxCharactersPerMap))
+        var maps = new List<Commodore64Pack.Map>();
+        foreach (var world in worlds)
         {
-            var who = _characterDatabase.Characters.FirstOrDefault(c => c.Id == placed.CharacterId);
-            if (who is null || who == player) continue;
-            if (!looks.TryGetValue(who.Id, out var pic))
+            var layers = world.Layers.Where(l => l.Floor <= 1).ToList();
+            var objectsAt = world.Objects.Where(o => o.ContainerInstanceId < 0).GroupBy(o => (o.X, o.Y)).ToDictionary(g => g.Key, g => g.OrderBy(o => o.Z).ToList());
+            var m = new Commodore64Pack.Map
             {
-                var file = LookFiles(who).FirstOrDefault();
-                pic = file is not null && File.Exists(file) ? FitInto16(file) : new uint[256];
-                looks[who.Id] = pic;
+                Width = world.Width, Height = world.Height,
+                StartX = world.StartX >= 0 ? world.StartX : 0, StartY = world.StartY >= 0 ? world.StartY : 0,
+                Square = (x, y) =>
+                {
+                    var pic = new uint[256];
+                    var k = new System.Text.StringBuilder();
+                    bool any = false, blocked = false;
+                    foreach (var l in layers)
+                    {
+                        int t = l.GetTile(x, y, world.Width);
+                        if (t < 0) continue;
+                        string sheet = world.Tileset.SheetNameOf(t);
+                        int local = TileSheets.Local(t);
+                        k.Append(sheet).Append(':').Append(local).Append('|');
+                        if (TilePixels(sheet, local) is { } px) { Over(pic, px); any = true; }
+                        if (!_tilePropertiesDatabase.GetOrCreate(sheet, local).Walkable) blocked = true;
+                    }
+                    if (objectsAt.TryGetValue((x, y), out var things))
+                        foreach (var o in things)
+                        {
+                            k.Append('o').Append(o.ObjectId).Append('|');
+                            if (ObjectPicture(o.ObjectId) is { } px) { Over(pic, px); any = true; }
+                            var def = _objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId);
+                            if (def is not null && (def.IsSolid || def.Type is ObjectType.Wall or ObjectType.Door)) blocked = true;
+                        }
+                    return (k.ToString(), any ? pic : null, blocked);
+                }
+            };
+            // The people (not the main character): their Idle look facing south; their Talk.
+            foreach (var placed in world.Characters.Take(Commodore64Limits.MaxCharactersPerMap))
+            {
+                var who = _characterDatabase.Characters.FirstOrDefault(c => c.Id == placed.CharacterId);
+                if (who is null || who == player) continue;
+                if (!looks.TryGetValue(who.Id, out var pic))
+                {
+                    var file = LookFiles(who).FirstOrDefault();
+                    pic = file is not null && File.Exists(file) ? FitInto16(file) : new uint[256];
+                    looks[who.Id] = pic;
+                }
+                byte[]? talk = null;
+                if (who.TalkCommands.Count > 0) { AppleIIgsTalk.Compile(who.TalkCommands, Variable, out var code, world: WorldIndex); talk = code; }
+                m.People.Add((placed.X, placed.Y, pic, talk));
             }
-            people.Add((placed.X, placed.Y, pic));
-            // Their talk (Character Editor > Talk): the same code the Apple IIgs runs; the C64 does Say, Ask, Jump, Set / If Variable, More.
-            byte[]? talk = null;
-            if (who.TalkCommands.Count > 0) { AppleIIgsTalk.Compile(who.TalkCommands, Variable, out var code); talk = code; }
-            talks.Add(talk);
+            // The square events: stepped on (1), stepped off (3), E / K - By Run Event Here (4), Always (5); variable conditions kept.
+            foreach (var ev in world.Events.Where(e => e.Floor <= 1 && e.X >= 0 && e.Y >= 0))
+            {
+                var pages = new List<AppleIIgsTalk.EventPage>();
+                foreach (var page in ev.EventPages)
+                {
+                    var c = page.Conditions;
+                    int trigger = c.TriggerConditionBased switch
+                    {
+                        BookTriggerConditionBased.ByEnter => 1, BookTriggerConditionBased.ByExit => 3,
+                        BookTriggerConditionBased.ByRunEventHere => 4, BookTriggerConditionBased.Always => 5, _ => 0
+                    };
+                    if (trigger == 0) continue;
+                    var conds = new List<(int Variable, int Test, int Value, bool Or)>();
+                    if (c.ConditionInACondition)
+                        for (int i = 0; i < c.VariableConditions.Count; i++)
+                        {
+                            var e = c.VariableConditions[i];
+                            var v = _variableDatabase.Variables.FirstOrDefault(x => x.Id == e.VariableId);
+                            if (v is null || e.Mode == VariableConditionMode.String) continue;
+                            int test = e.Comparison switch
+                            {
+                                ConditionComparisonOperator.NotEqual => 1, ConditionComparisonOperator.GreaterThan => 2, ConditionComparisonOperator.LessThan => 3,
+                                ConditionComparisonOperator.GreaterOrEqual => 4, ConditionComparisonOperator.LessOrEqual => 5, _ => 0
+                            };
+                            int value = e.Mode == VariableConditionMode.Boolean ? (bool.TryParse(e.Value, out bool b) && b ? 1 : 0) : int.TryParse(e.Value, out int n) ? n : 0;
+                            conds.Add((Variable(v.Name), test, value, i > 0 && c.VariableConditions[i - 1].NextOperator == ConditionLogicOperator.Or));
+                        }
+                    pages.Add(new AppleIIgsTalk.EventPage(trigger, -1, 2, conds, page.Commands));
+                }
+                if (pages.Count == 0) continue;
+                AppleIIgsTalk.CompileEvent(pages, Variable, out var code, out _, world: WorldIndex);
+                m.Events.Add((ev.X, ev.Y, code));
+            }
+            maps.Add(m);
         }
-        return Commodore64Pack.Pack(Math.Min(map.Width, Commodore64Limits.MaxMapWidth), Math.Min(map.Height, Commodore64Limits.MaxMapHeight), Square, sx, sy, avatar, player?.Name ?? "Avatar", people, talks);
+        var data = Commodore64Pack.PackGame(maps, 0, AvatarPictures().FirstOrDefault(), player?.Name ?? "Avatar", disk, key);
+        return Commodore64Pack.GamePrg(playerPrg, data);
     }
 }

@@ -42,8 +42,10 @@ start:  sei
         jsr clearall
         jsr tables
         jsr sprite
-        jsr people
+        jsr looks
         jsr showname
+        lda DATA+4              ; the starting map, from the disk (the 1581 serves it)
+        jsr loadmap
         lda DATA+5
         sta px
         lda DATA+6
@@ -82,7 +84,18 @@ main:   jsr GETIN
         cmp #'T'                ; Talk
         bne .nt
         jmp talkkey
-.nt:
+.nt:    cmp #'E'                ; Enter, Klimb: the square's Run Event Here pages
+        beq .run
+        cmp #'K'
+        bne .nk
+.run:   lda #4
+        jsr squareevent
+        bcs .ran
+        lda #<mwhat
+        ldy #>mwhat
+        jsr say
+.ran:   jmp main
+.nk:
         cmp #'D'
         beq .right
         cmp #'L'
@@ -101,13 +114,13 @@ main:   jsr GETIN
         clc
         adc dx
         sta nx
-        cmp DATA+3              ; off the map's edge (or below 0: 255): no step
+        cmp mapw              ; off the map's edge (or below 0: 255): no step
         bcs .blocked
         lda py
         clc
         adc dy
         sta ny
-        cmp DATA+4
+        cmp maph
         bcs .blocked
         ldy nx
         ldx ny
@@ -128,6 +141,8 @@ main:   jsr GETIN
         jsr movepeople          ; a turn: the people take theirs
         jsr drawview
         jsr drawpeople
+        lda #1                  ; the square's event: stepped on
+        jsr squareevent
         jmp main
 .blocked:
         jsr saydir
@@ -179,10 +194,10 @@ drawview:
         lda #>blank
         sta tp+1
         lda tx
-        cmp DATA+3
+        cmp mapw
         bcs .draw               ; outside: the blank tile
         lda ty
-        cmp DATA+4
+        cmp maph
         bcs .draw
         ldx ty
         ldy tx
@@ -373,10 +388,13 @@ tables: lda #<BITMAP
 .n:     inx
         cpx #25
         bne .r
-        ; the map's rows: map + y * width
-        lda DATA+12
+        jmp tablestiles
+
+; the map's rows (map + y * width) - for the map just loaded
+maprows:
+        lda MAPAREA+5
         sta src
-        lda DATA+13
+        lda MAPAREA+6
         sta src+1
         ldx #0
 .m:     lda src
@@ -385,14 +403,15 @@ tables: lda #<BITMAP
         sta rowhi,x
         lda src
         clc
-        adc DATA+3
+        adc mapw
         sta src
         bcc .m2
         inc src+1
 .m2:    inx
         bne .m                  ; 256 rows (more than any map has)
+        rts
         ; the tiles: tiles + n * 40
-        lda DATA+10
+tablestiles: lda DATA+10
         sta src
         lda DATA+11
         sta src+1
@@ -654,15 +673,15 @@ tsave:    .byte 0
 MAXPEOPLE = 32
 LOOKS   = SPRITE+64           ; their looks: sprite pointers 33 on
 
-; the table (DATA+35: x, y, look, wanders) and the looks (DATA+37, 64 bytes each) into place
-people: lda DATA+34
+; the map's people (its chunk: the count at +2, the table at +3: x, y, look, wanders, talk address)
+people: lda MAPAREA+2
         cmp #MAXPEOPLE+1
         bcc .n
         lda #MAXPEOPLE
 .n:     sta npeople
-        lda DATA+35
+        lda MAPAREA+3
         sta src
-        lda DATA+36
+        lda MAPAREA+4
         sta src+1
         ldx #0
         ldy #0
@@ -688,7 +707,10 @@ people: lda DATA+34
         iny
         inx
         bne .p
-.looks: lda DATA+37
+.looks: rts
+
+; the game's looks (DATA+37, 64 bytes each) into the sprites' memory - once
+looks:  lda DATA+37
         sta src
         lda DATA+38
         sta src+1
@@ -787,10 +809,10 @@ movepeople:
         adc wayy,y
         sta ny
         lda nx
-        cmp DATA+3
+        cmp mapw
         bcs .next
         lda ny
-        cmp DATA+4
+        cmp maph
         bcs .next
         ldy nx
         ldx ny
@@ -967,7 +989,10 @@ talkkey:
         lda petalklo,x
         sta pc
         sta cbase
+        lda #0
+        sta wanttrig
         jsr runtalk
+        jsr afterrun
         jsr movepeople
         jsr drawpeople
         jmp main
@@ -1010,7 +1035,9 @@ goto:   lda cbase
 runtalk:
         jsr fetch
         cmp #1
-        beq .say
+        bne .n1
+        jmp .say
+.n1:
         cmp #2
         bne .n2
         jmp .ask
@@ -1024,7 +1051,48 @@ runtalk:
         jmp .ifv
 .n5:    cmp #$1b
         beq .more
+        cmp #7
+        beq .map
+        cmp #9
+        beq .trig
+        cmp #10
+        beq .item
+        cmp #11
+        beq .hit
         rts                     ; END, and what isn't done yet
+.hit:   jmp runtalk             ; the page's commands follow
+.trig:  jsr fetch               ; TRIG u8 trigger, u16 the next page
+        sta tsave
+        jsr fetch16
+        lda tsave
+        cmp wanttrig
+        beq .hit
+        jsr goto                ; not this page's trigger: the next page
+        jmp runtalk
+.item:  jsr fetch16             ; ITEM u16 name, u8 kind, u16 next: items aren't kept yet - the next page
+        jsr fetch
+        jsr fetch16
+        jsr goto
+        jmp runtalk
+.map:   jsr fetch16             ; MAP u16 map ($FFFF this one), u16 x, u16 y ($FFFF: its start) - after the talk / event
+        lda tmp
+        ldx tmp+1
+        bpl .m1
+        lda curmap
+.m1:    sta gomap
+        jsr fetch16
+        lda tmp
+        ldx tmp+1
+        bpl .m2
+        lda #255
+.m2:    sta gox
+        jsr fetch16
+        lda tmp
+        ldx tmp+1
+        bpl .m3
+        lda #255
+.m3:    sta goy
+        rts
 .jump:  jsr fetch16
         jsr goto
         jmp runtalk
@@ -1393,6 +1461,8 @@ screencode:
 .p:     and #$3f
         rts
 
+mwhat:    .scr "what?"
+          .byte 0
 mtalk:    .scr "talk-"
           .byte 0
 mnoresp:  .scr "no response!"
@@ -1420,6 +1490,231 @@ slen:     .word 0
 wbuf:     .fill 17
 lbuf:     .fill 17
 vars:     .fill 256
+
+; ---- the maps: each loaded from the disk by the 1581's code (marry.s serves it) ----
+MAPAREA = $6800
+
+; load map A: its entry in the maps' list (8 bytes: track, sector, key, width, height, start x, y) asked of the drive, its chunk
+; received at MAPAREA; then its rows, its people, its events
+loadmap:
+        sta curmap
+        asl
+        asl
+        asl
+        clc
+        adc DATA+12
+        sta src
+        lda DATA+13
+        adc #0
+        sta src+1
+        sei
+        lda $dd00
+        and #$07
+        sta busfree
+        ora #$20
+        sta busdata
+        lda busfree
+        ora #$10
+        sta busclk
+        ldy #0
+.req:   lda (src),y             ; track, sector, key: the request
+        jsr csend
+        iny
+        cpy #4
+        bne .req
+        ldy #4
+        lda (src),y
+        sta mapw
+        iny
+        lda (src),y
+        sta maph
+        iny
+        lda (src),y
+        sta mapsx
+        iny
+        lda (src),y
+        sta mapsy
+        lda #<MAPAREA           ; the chunk: counted sectors, a 0 at the end
+        sta dst
+        lda #>MAPAREA
+        sta dst+1
+.sec:   jsr getbyte
+        beq .got
+        sta count
+        ldy #0
+.b:     jsr getbyte
+        sta (dst),y
+        iny
+        cpy count
+        bne .b
+        tya
+        clc
+        adc dst
+        sta dst
+        bcc .sec
+        inc dst+1
+        bne .sec
+.got:   cli
+        jsr maprows
+        jsr people
+        lda MAPAREA+7
+        sta nevents
+        lda MAPAREA+8
+        sta evtab
+        lda MAPAREA+9
+        sta evtab+1
+        rts
+
+; one byte to the 1581 (marry.s drecv): CLK low (attention) till DATA low, CLK released till DATA high; then 8 bits, each DATA
+; set (low = 1), CLK low a while, CLK released a while
+csend:  sta cbyte
+        txa
+        pha
+        lda busclk
+        sta $dd00
+.a:     lda $dd00               ; DATA in (bit 7): until low
+        bmi .a
+        lda busfree
+        sta $dd00
+.h:     lda $dd00               ; until high again
+        bpl .h
+        jsr settle
+        ldx #8
+.c:     asl cbyte
+        lda busfree
+        bcc .z
+        ora #$20                ; a 1: DATA low
+.z:     sta $dd00
+        ora #$10                ; CLK low: the bit is there
+        sta $dd00
+        jsr settle
+        and #$ef                ; CLK released (DATA kept)
+        sta $dd00
+        jsr settle
+        dex
+        bne .c
+        lda busfree
+        sta $dd00
+        pla
+        tax
+        rts
+
+; one byte from the 1581 (as the boot program's getbyte)
+getbyte:
+.ready: bit $dd00               ; CLK in (bit 6): 0 = low - a byte ready
+        bvs .ready
+        lda busdata
+        sta $dd00
+.ack:   bit $dd00
+        bvc .ack
+        lda busfree
+        sta $dd00
+        jsr settle
+        ldx #8
+.bit:   lda busdata
+        sta $dd00
+        jsr settle
+        lda $dd00
+        asl
+        asl
+        rol value
+        lda busfree
+        sta $dd00
+        jsr settle
+        dex
+        bne .bit
+        lda value
+        eor #$ff
+        rts
+
+settle: nop
+        nop
+        nop
+        nop
+        nop
+        rts
+
+; the event on the square (px, py) for a trigger (A: 1 stepped on, 4 E / K - Run Event Here); carry set if there was one
+squareevent:
+        sta wanttrig
+        ldx #0
+        lda evtab
+        sta src
+        lda evtab+1
+        sta src+1
+.e:     cpx nevents
+        beq .none
+        ldy #0
+        lda (src),y
+        cmp px
+        bne .next
+        iny
+        lda (src),y
+        cmp py
+        bne .next
+        iny
+        lda (src),y
+        sta pc
+        sta cbase
+        iny
+        lda (src),y
+        sta pc+1
+        sta cbase+1
+        jsr runtalk
+        jmp afterrun
+.next:  lda src
+        clc
+        adc #4
+        sta src
+        bcc .n2
+        inc src+1
+.n2:    inx
+        bne .e
+.none:  clc                     ; nothing there
+        rts
+
+; after a talk or an event: a Change Map it asked for
+afterrun:
+        lda gomap
+        cmp #255
+        beq .done
+        cmp curmap
+        beq .same
+        jsr loadmap
+.same:  lda gox                 ; the spot ($FF: the map's start)
+        cmp #255
+        bne .x
+        lda mapsx
+.x:     sta px
+        lda goy
+        cmp #255
+        bne .y
+        lda mapsy
+.y:     sta py
+        lda #255
+        sta gomap
+        jsr drawview
+        jsr drawpeople
+.done:  sec
+        rts
+
+busclk:  .byte 0
+cbyte:   .byte 0
+value:   .byte 0
+count:   .byte 0
+curmap:  .byte 0
+mapw:    .byte 0
+maph:    .byte 0
+mapsx:   .byte 0
+mapsy:   .byte 0
+nevents: .byte 0
+evtab:   .word 0
+wanttrig: .byte 0
+gomap:   .byte 255
+gox:     .byte 0
+goy:     .byte 0
+busfree: .byte 0
+busdata: .byte 0
 
 ; ---- data ----
 px:     .byte 0

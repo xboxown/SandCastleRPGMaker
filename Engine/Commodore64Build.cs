@@ -43,7 +43,11 @@ public static class Commodore64Build
     }
 
     /// <summary>The D81: boot.prg (filled) listed, game.prg hidden and scrambled (its load address from its PRG header).</summary>
-    public static byte[] BuildD81(string diskName, Commodore64Settings settings, byte[] bootPrg, byte[] gamePrg, ushort key)
+    public static byte[] BuildD81(string diskName, Commodore64Settings settings, byte[] bootPrg, byte[] gamePrg, ushort key) =>
+        BuildD81(diskName, settings, bootPrg, (_, _) => gamePrg, key);
+
+    /// <summary>The D81, the game made by makeGame (it may put more hidden chunks on the disk first - the maps).</summary>
+    public static byte[] BuildD81(string diskName, Commodore64Settings settings, byte[] bootPrg, Func<D81Disk, ushort, byte[]> makeGame, ushort key)
     {
         var boot = (byte[])bootPrg.Clone();
         int cfg = -1;
@@ -51,6 +55,7 @@ public static class Commodore64Build
             if (boot[i] == 'S' && boot[i + 1] == 'C' && boot[i + 2] == 'F' && boot[i + 3] == 'G') { cfg = i; break; }
         if (cfg < 0 || cfg + 13 + TextLines * TextWidth > boot.Length) throw new InvalidOperationException("boot.prg has no configuration block (SCFG) - rebuild Player/c64.");
         var disk = new D81Disk(diskName);
+        var gamePrg = makeGame(disk, key);
         var at = disk.AddHidden(gamePrg.Skip(2).ToArray(), key);
         boot[cfg + 4] = (byte)(settings.WaitForKey ? 1 : 0);
         boot[cfg + 5] = (byte)key; boot[cfg + 6] = (byte)(key >> 8);

@@ -212,7 +212,17 @@ dstart: lda dtrack
         jmp dstart
 .end:   lda #0
         jsr dsend               ; the end
-.halt:  jmp .halt
+        ; ---- then the drive serves the game for good: a request (track, sector, key) - that chain sent ----
+.serve: cli                     ; (the 1581's own interrupt runs while it waits: its motor, its timers)
+        jsr drecv
+        sta dtrack
+        jsr drecv
+        sta dsector
+        jsr drecv
+        sta dkey
+        jsr drecv
+        sta dkey+1
+        jmp dstart
 
 ; the scrambling's next byte (the same 16-bit Galois LFSR as the editor's D81Disk.Scramble)
 dlfsr:  txa
@@ -263,6 +273,39 @@ dsend:  sta dbyte
         bne .d3
         pla
         tax
+        rts
+
+; one byte from the C64: it pulls CLK low (attention), we answer with DATA low; it lets CLK go, we let DATA go; then 8 bits,
+; the highest first, each: the C64 sets DATA (low = 1), pulls CLK low, holds; we read DATA while CLK is low
+drecv:
+.a:     lda DPORT               ; until CLK is low (in bit 2 = 1)
+        and #4
+        beq .a
+        sei
+        lda #$02                ; DATA low: seen
+        sta DPORT
+.b:     lda DPORT               ; until CLK is high again
+        and #4
+        bne .b
+        lda #0
+        sta DPORT
+        txa
+        pha
+        ldx #8
+.c:     lda DPORT               ; a bit: CLK low
+        and #4
+        beq .c
+        lda DPORT               ; DATA in: 1 = low = a 1
+        lsr
+        rol dbyte
+.d:     lda DPORT               ; until CLK is high
+        and #4
+        bne .d
+        dex
+        bne .c
+        pla
+        tax
+        lda dbyte
         rts
 
 dtrack:  .byte 0
