@@ -1,0 +1,273 @@
+; The marriage to the 1581 (ultima5.txt C4, the user: the game uses the 1581's own CPU and RAM, its own fast loader, no 1541 or
+; 1571; the drive off, the game dies). The C64 puts our code into the 1581's RAM through the command channel (M-W, M-E); from then
+; on the 1581's 6502 reads the hidden sectors itself (its job queue), unscrambles them with its own processor, and sends them over
+; the serial bus's CLK and DATA lines with our own handshaked protocol - the C64 never asks DOS again, and never pulls ATN.
+;
+; The protocol, one byte (the drive sends):
+;   drive: CLK low (a byte ready) ...... C64: sees CLK low, DATA low ...... drive: sees DATA low, CLK released
+;   C64: sees CLK high, DATA released, waits ...... then 8 bits, the highest first:
+;   C64: DATA low (asks for a bit), waits ...... drive: sees DATA low, CLK low for a 1 (released for a 0)
+;   C64: reads CLK, DATA released, waits ...... drive: sees DATA high, CLK released
+; A count byte before each sector's bytes (0: the end).
+
+SETLFS  = $ffba
+SETNAM  = $ffbd
+OPEN    = $ffc0
+CHKOUT  = $ffc9
+CLRCHN  = $ffcc
+CHROUT  = $ffd2
+DRIVE   = $0500                 ; where our code goes in the 1581's RAM (buffers 2 and 3)
+
+marry:  ; the drive code's settings: where the game's chain starts, the key
+        lda cfggame             ; (into the copy here, before it is sent: drvcode + its place in the drive's code)
+        sta drvcode+dtrack-DRIVE
+        lda cfggame+1
+        sta drvcode+dsector-DRIVE
+        lda cfgkey
+        sta drvcode+dkey-DRIVE
+        lda cfgkey+1
+        sta drvcode+dkey+1-DRIVE
+        ; open 15,8,15
+        lda #0
+        jsr SETNAM
+        lda #15
+        ldx #8
+        ldy #15
+        jsr SETLFS
+        jsr OPEN
+        ; M-W the drive code, 32 bytes at a time
+        lda #<drvcode
+        sta ptr
+        lda #>drvcode
+        sta ptr+1
+        lda #<DRIVE
+        sta mwaddr
+        lda #>DRIVE
+        sta mwaddr+1
+.chunk: ldx #15
+        jsr CHKOUT
+        lda #'M'
+        jsr CHROUT
+        lda #'-'
+        jsr CHROUT
+        lda #'W'
+        jsr CHROUT
+        lda mwaddr
+        jsr CHROUT
+        lda mwaddr+1
+        jsr CHROUT
+        lda #32
+        jsr CHROUT
+        ldy #0
+.b:     lda (ptr),y
+        jsr CHROUT
+        iny
+        cpy #32
+        bne .b
+        jsr CLRCHN
+        lda ptr
+        clc
+        adc #32
+        sta ptr
+        bcc .p
+        inc ptr+1
+.p:     lda mwaddr
+        clc
+        adc #32
+        sta mwaddr
+        bcc .q
+        inc mwaddr+1
+.q:     lda ptr
+        cmp #<drvend
+        lda ptr+1
+        sbc #>drvend
+        bcc .chunk
+        ; M-E: the drive runs our code (after the UNLISTEN that ends this command - the last time ATN is pulled)
+        ldx #15
+        jsr CHKOUT
+        lda #'M'
+        jsr CHROUT
+        lda #'-'
+        jsr CHROUT
+        lda #'E'
+        jsr CHROUT
+        lda #<DRIVE
+        jsr CHROUT
+        lda #>DRIVE
+        jsr CHROUT
+        jsr CLRCHN
+        ; receive the game where it belongs, then start it
+        sei
+        lda #$0b                ; the screen off while loading: no bad lines (a steady C64)
+        sta $d011
+        lda $dd00
+        and #$07                ; the VIC bank and RS-232 bits kept; ATN, CLK, DATA released
+        sta busfree
+        ora #$20
+        sta busdata
+        lda cfgload
+        sta ptr
+        lda cfgload+1
+        sta ptr+1
+.sector:
+        jsr getbyte             ; the sector's count (0: the end)
+        beq .done
+        sta count
+        ldy #0
+.byte:  jsr getbyte
+        sta (ptr),y
+        iny
+        cpy count
+        bne .byte
+        tya
+        clc
+        adc ptr
+        sta ptr
+        bcc .sector
+        inc ptr+1
+        bne .sector
+.done:  lda #$1b
+        sta $d011
+        cli
+        jmp (cfgload)
+
+; one byte from the 1581 (the protocol above) - A, flags set by it
+getbyte:
+.ready: bit $dd00               ; CLK in is bit 6: 0 = low (the drive has a byte)
+        bvs .ready
+        lda busdata             ; DATA low: seen
+        sta $dd00
+.ack:   bit $dd00
+        bvc .ack                ; until CLK is high again
+        lda busfree
+        sta $dd00
+        jsr settle
+        ldx #8
+.bit:   lda busdata             ; ask for a bit
+        sta $dd00
+        jsr settle
+        lda $dd00               ; CLK in: 0 = low = a 1
+        asl                     ; bit 6 to bit 7
+        asl                     ; ... to the carry: 0 for a 1
+        rol value
+        lda busfree
+        sta $dd00
+        jsr settle
+        dex
+        bne .bit
+        lda value
+        eor #$ff                ; (the bits came in inverted)
+        rts
+
+settle: nop                     ; a jsr and these: ~24 cycles - longer than the 1581 takes to answer
+        nop
+        nop
+        nop
+        nop
+        rts
+
+busfree: .byte 0
+busdata: .byte 0
+value:   .byte 0
+count:   .byte 0
+mwaddr:  .word 0
+
+; ---- the code that runs in the 1581 (assembled for $0500, sent there by M-W) ----
+drvcode:
+        .logical DRIVE
+DJOB    = $03                   ; buffer 1's job (the job queue: $02 + buffer)
+DHDR    = $0d                   ; buffer 1's track, sector (the header table: $0b + 2 x buffer)
+DBUF    = $0400                 ; buffer 1
+DPORT   = $4001                 ; the 1581's serial port: bit 0 DATA in, 1 DATA out, 2 CLK in, 3 CLK out (in: 1 = low)
+dstart: lda dtrack
+        beq .end
+        sta DHDR
+        lda dsector
+        sta DHDR+1
+        lda #$80                ; read
+        sta DJOB
+        cli                     ; the 1581 runs its jobs from its interrupt
+.wait:  lda DJOB
+        bmi .wait
+        sei
+        cmp #2
+        bcs .end                ; a read error: nothing more (the C64 waits for ever - as a drive switched off)
+        ldx #255                ; bytes in this sector: 254, or the last sector's own count
+        lda DBUF
+        sta dtrack
+        bne .full
+        ldx DBUF+1
+.full:  lda DBUF+1
+        sta dsector
+        dex                     ; X = how many (from byte 2)
+        txa
+        jsr dsend               ; the count
+        ldy #2
+.one:   jsr dlfsr               ; unscramble
+        eor DBUF,y
+        jsr dsend
+        iny
+        dex
+        bne .one
+        jmp dstart
+.end:   lda #0
+        jsr dsend               ; the end
+.halt:  jmp .halt
+
+; the scrambling's next byte (the same 16-bit Galois LFSR as the editor's D81Disk.Scramble)
+dlfsr:  txa
+        pha
+        ldx #8
+.l:     lsr dkey+1
+        ror dkey
+        bcc .n
+        lda dkey+1
+        eor #$b4
+        sta dkey+1
+.n:     dex
+        bne .l
+        pla
+        tax
+        lda dkey
+        rts
+
+; one byte to the C64 (the protocol above)
+dsend:  sta dbyte
+        lda #$08                ; CLK low: a byte ready
+        sta DPORT
+.d1:    lda DPORT               ; until DATA is low (in bit 0 = 1)
+        lsr
+        bcc .d1
+        lda #0                  ; CLK released
+        sta DPORT
+.d2:    lda DPORT               ; until DATA is high
+        lsr
+        bcs .d2
+        txa
+        pha
+        ldx #8
+.d3:    lda DPORT               ; the C64 asks for a bit: DATA low
+        lsr
+        bcc .d3
+        asl dbyte               ; the next bit, highest first
+        lda #0
+        bcc .d4
+        lda #$08                ; a 1: CLK low
+.d4:    sta DPORT
+.d5:    lda DPORT               ; until DATA is high
+        lsr
+        bcs .d5
+        lda #0
+        sta DPORT               ; CLK released
+        dex
+        bne .d3
+        pla
+        tax
+        rts
+
+dtrack:  .byte 0
+dsector: .byte 0
+dkey:    .word 0
+dbyte:   .byte 0
+        .endlogical
+drvend:

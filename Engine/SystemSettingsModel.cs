@@ -310,6 +310,8 @@ public class SystemSettings
     public Ultima8Settings Ultima8 { get; set; } = new();
     /// <summary>Only an Ultima 6 project's engine reads these, its HUD among them (Engine/Ultima6Model.cs).</summary>
     public Ultima6Settings Ultima6 { get; set; } = new();
+    /// <summary>Ultima 5 Commodore 64 mode: the boot screen's words (Tools > Commodore 64 Boot Screen).</summary>
+    public Commodore64Settings Commodore64 { get; set; } = new();
     public MousePointerSettings MousePointers { get; set; } = new();
     public SoundSettings Sounds { get; set; } = new();
     public GameClockSettings Clock { get; set; } = new();

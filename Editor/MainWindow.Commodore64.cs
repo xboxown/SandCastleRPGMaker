@@ -15,7 +15,7 @@ namespace SandcastleRpgMaker.Editor;
 public partial class MainWindow
 {
     private bool IsCommodore64 => IsUltima5 && _projectMachine == GameMachine.Commodore64;
-    private MenuItem? _c64CheckMenuItem, _c64EmulatorMenuItem;
+    private MenuItem? _c64CheckMenuItem, _c64EmulatorMenuItem, _c64BootMenuItem;
     private Separator? _c64Separator;
 
     private void ApplyCommodore64Tools()
@@ -27,12 +27,15 @@ public partial class MainWindow
             _c64CheckMenuItem.Click += (_, _) => ShowCommodore64Check(onlyIfProblems: false);
             _c64EmulatorMenuItem = new MenuItem { Header = "Commodore 64 Emulator (VICE)...", ToolTip = "Where VICE's x64sc.exe is - Test the Engine runs the D81 in it, the 1581 drive emulated in full" };
             _c64EmulatorMenuItem.Click += (_, _) => PickViceEmulator(force: true);
+            _c64BootMenuItem = new MenuItem { Header = "Commodore 64 Boot Screen...", ToolTip = "The words of the C64's first screen (inside the green * frame) and the key wait" };
+            _c64BootMenuItem.Click += (_, _) => EditCommodore64BootScreen();
+            ToolsMenu.Items.Insert(0, _c64BootMenuItem);
             ToolsMenu.Items.Insert(0, _c64Separator);
             ToolsMenu.Items.Insert(0, _c64EmulatorMenuItem);
             ToolsMenu.Items.Insert(0, _c64CheckMenuItem);
         }
         var show = IsCommodore64 ? Visibility.Visible : Visibility.Collapsed;
-        _c64CheckMenuItem.Visibility = _c64EmulatorMenuItem!.Visibility = _c64Separator!.Visibility = show;
+        _c64CheckMenuItem.Visibility = _c64EmulatorMenuItem!.Visibility = _c64Separator!.Visibility = _c64BootMenuItem!.Visibility = show;
     }
 
     // ---- The check ------------------------------------------------------------------------------------------------
@@ -120,16 +123,70 @@ public partial class MainWindow
 
 public partial class MainWindow
 {
-    /// <summary>Build: the D81 (Player/c64 - the 6502 player and the 1581's own code). Until the player is ready: the check only.</summary>
+    private static string C64RuntimeFolder => Path.Combine(AppContext.BaseDirectory, "Runtimes", "C64");
+
+    /// <summary>The game's D81 into a file: the boot program (the words, the 1581 marriage) and the player, hidden and scrambled.</summary>
+    private bool WriteCommodore64Disk(string path)
+    {
+        string boot = Path.Combine(C64RuntimeFolder, "boot.prg"), game = Path.Combine(C64RuntimeFolder, "game.prg");
+        if (!File.Exists(boot) || !File.Exists(game))
+        {
+            MessageBox.Show(this, "The Commodore 64 player is missing beside the editor (Runtimes\\C64\\boot.prg, game.prg) - reinstall the editor.", "Build", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return false;
+        }
+        var bytes = Commodore64Build.BuildD81(_currentProjectName ?? "GAME", _systemSettings.Commodore64, File.ReadAllBytes(boot), File.ReadAllBytes(game),
+            Commodore64Build.KeyFor(_currentProjectId ?? Guid.Empty));
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllBytes(path, bytes);
+        return true;
+    }
+
+    /// <summary>Build: the D81 in the project's Build folder.</summary>
     private void BuildCommodore64Game()
     {
         if (!ShowCommodore64Check(onlyIfProblems: true)) return;
-        MessageBox.Show(this, "The Commodore 64 player (6502, married to the 1581) is being written - Build makes the D81 when it is ready. The Commodore 64 Check passed: the project fits.", "Build", MessageBoxButton.OK, MessageBoxImage.Information);
+        string path = Path.Combine(_currentProjectFolder!, "Build", "Commodore64", Commodore64Build.DiskFileName(_currentProjectName ?? "GAME").Replace(' ', '_') + ".d81");
+        try { if (!WriteCommodore64Disk(path)) return; }
+        catch (Exception ex) { MessageBox.Show(this, "The D81 couldn't be made: " + ex.Message, "Build", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+        MessageBox.Show(this, $"The Commodore 64 disk:\n{path}\n\nA D81 for a 1581 drive (only a 1581: the game runs its own code in the drive). Its directory shows the one boot program; the game itself is hidden and scrambled. The player is the start of the Ultima 5 player - it grows build by build.", "Build", MessageBoxButton.OK, MessageBoxImage.Information);
     }
 
+    /// <summary>Test the Engine: the D81 in VICE (x64sc), drive 8 a 1581 emulated in full (its CPU runs our code).</summary>
     private void LaunchCommodore64Test()
     {
         if (!ShowCommodore64Check(onlyIfProblems: true)) return;
-        MessageBox.Show(this, "The Commodore 64 player is being written - Test the Engine runs the D81 in VICE when it is ready.", "Test the Engine", MessageBoxButton.OK, MessageBoxImage.Information);
+        if (PickViceEmulator() is not { } vice) return;
+        string path = Path.Combine(Path.GetTempPath(), "SandcastleRpgMaker", "c64test.d81");
+        try { if (!WriteCommodore64Disk(path)) return; }
+        catch (Exception ex) { MessageBox.Show(this, "The D81 couldn't be made: " + ex.Message, "Test the Engine", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
+        try
+        {
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = vice, UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(vice)!,
+                Arguments = $"-drive8type 1581 -drive8truedrive -8 \"{path}\" -autostart \"{path}\""
+            });
+        }
+        catch (Exception ex) { MessageBox.Show(this, "VICE couldn't start: " + ex.Message, "Test the Engine", MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
+    /// <summary>Tools > Commodore 64 Boot Screen: the words inside the green * frame, and the key wait.</summary>
+    private void EditCommodore64BootScreen()
+    {
+        var c = _systemSettings.Commodore64;
+        var window = new Window { Title = "Commodore 64 Boot Screen", Width = 460, SizeToContent = SizeToContent.Height, ResizeMode = ResizeMode.NoResize, WindowStartupLocation = WindowStartupLocation.CenterOwner, Owner = this, ShowInTaskbar = false };
+        var panel = new StackPanel { Margin = new Thickness(10) };
+        panel.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, Text = "The C64's first screen: black, a border of * in light green, your words in white (a line each, 38 letters at most, centred). Then the game - always through the 1581's own loader." });
+        var text = new TextBox { Text = c.BootText, AcceptsReturn = true, Height = 140, FontFamily = new System.Windows.Media.FontFamily("Consolas"), Margin = new Thickness(0, 8, 0, 8), VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
+        panel.Children.Add(text);
+        var wait = new CheckBox { Content = "Wait for a key, saying:", IsChecked = c.WaitForKey };
+        panel.Children.Add(wait);
+        var press = new TextBox { Text = c.PressKeyText, Margin = new Thickness(0, 4, 0, 8) };
+        panel.Children.Add(press);
+        var ok = new Button { Content = "OK", IsDefault = true, Padding = new Thickness(16, 2, 16, 2), HorizontalAlignment = HorizontalAlignment.Right };
+        ok.Click += (_, _) => { c.BootText = text.Text; c.WaitForKey = wait.IsChecked == true; c.PressKeyText = press.Text; window.DialogResult = true; };
+        panel.Children.Add(ok);
+        window.Content = panel;
+        window.ShowDialog();
     }
 }

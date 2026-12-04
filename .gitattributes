@@ -29,3 +29,5 @@ Editor/Runtimes/AppleIIgs/SANDCASTLE binary
 *.2mg binary
 *.po binary
 *.hdv binary
+*.prg binary
+*.d81 binary
