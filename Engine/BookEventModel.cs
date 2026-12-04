@@ -56,7 +56,10 @@ public enum BookTriggerConditionBased
     ByStolen,
 
     // ---- Set off only by the Run Event Here command (Ultima 5's Enter, Klimb...: a town's square does nothing when walked on) ----
-    ByRunEventHere
+    ByRunEventHere,
+
+    // ---- Character events, the Ultima 6 engine's modes: this character landed a blow (a gremlin steals, a vampire drains) ----
+    ByStrike
 }
 
 /// <summary>What By Hitting Target waits for.</summary>
@@ -76,7 +79,7 @@ public static class CharacterTriggers
     public static readonly BookTriggerConditionBased[] All =
     {
         BookTriggerConditionBased.ByEquip, BookTriggerConditionBased.ByUnEquip, BookTriggerConditionBased.ByHit,
-        BookTriggerConditionBased.ByAilmentEffect, BookTriggerConditionBased.ByDeath
+        BookTriggerConditionBased.ByAilmentEffect, BookTriggerConditionBased.ByDeath, BookTriggerConditionBased.ByStrike
     };
 
     public static bool IsCharacterTrigger(BookTriggerConditionBased trigger) => All.Contains(trigger);

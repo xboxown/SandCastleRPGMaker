@@ -136,6 +136,12 @@ public partial class U6GameWindow
         if (powers.HasFlag(WeaponPowers.Paralyze)) Inflict(defender, Ailment.Paralyzed);
         if (powers.HasFlag(WeaponPowers.Magebane)) SetStat(defender, BuiltInStatKind.Mana, 0);
         FireCharacterEvent(defender, BookTriggerConditionBased.ByHit); // a blow that landed
+        if (!IsDead(attacker) && attacker.EventPages.Any(p => p.Conditions.TriggerConditionBased == BookTriggerConditionBased.ByStrike))
+        {
+            SetScriptVariable("Struck", defender.Name); // who it struck (Remove Item from them, a gremlin's theft)
+            SetScriptVariable("StruckIsParty", IsPartyOrPlayer(defender) ? 1.0 : 0.0);
+            FireCharacterEvent(attacker, BookTriggerConditionBased.ByStrike); // the striker's own event
+        }
     }
 
     /// <summary>How long a strike takes, by the weapon's strike style (Exult's attack frames after the ready frame: reach 1, raise and fast swing 2, slow swing 3).</summary>

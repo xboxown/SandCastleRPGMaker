@@ -177,9 +177,11 @@ public partial class BookEventConditionsControl : UserControl
             [BookTriggerConditionBased.ByUnEquip] = "By UnEquip",
             [BookTriggerConditionBased.ByHit] = "By Hit",
             [BookTriggerConditionBased.ByAilmentEffect] = "By Ailment Effect",
-            [BookTriggerConditionBased.ByDeath] = "By Death"
+            [BookTriggerConditionBased.ByDeath] = "By Death",
+            [BookTriggerConditionBased.ByStrike] = "By Strike (it lands a blow: Struck = who)"
         };
         var triggers = CharacterTriggers.All.ToList();
+        if (!ProjectSession.IsUltima6) triggers.Remove(BookTriggerConditionBased.ByStrike); // the Ultima 6 engine's modes only (Ultima 6, its Apple IIgs, Ultima 5)
         if (ProjectSession.IsUltima8)
             foreach (var (trigger, word) in new[] { (BookTriggerConditionBased.ByCast, "By Cast"), (BookTriggerConditionBased.ByEnterView, "By Coming Into View"), (BookTriggerConditionBased.ByLeaveView, "By Leaving View"), (BookTriggerConditionBased.ByStolen, "By Stolen From") })
             { labels[trigger] = word; triggers.Add(trigger); }
