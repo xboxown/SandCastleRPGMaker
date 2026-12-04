@@ -35,3 +35,6 @@ User tested the S/L/G/J template 2026-12-03: works 100%.
 
 **Why:** the user's ultima5.txt answers; plan rule 2 (U5 before U7/U8 polish, Underworld after).
 **How to apply:** follow ultima5.txt item order; ask new questions by adding them to ultima5.txt. See [[u6-closed-2026-12-03]], [[plan-rules-2026-12-01]].
+
+Progress 2026-12-03 (b784-b790): 3D dungeons (b784), whole-square steps (b785, issues.odt fix marked), Enter/Klimb/Hole up + Run Event Here / By Run Event Here trigger / Do Verb (b786), Say In Text Area - no waiting, template uses it (b787), clock by the turn, Minutes a turn per map (b788), templates: title HUD + gypsy creation, Ultima 5 leveling system, Shrine common event (b789), 8 reagents + 48-spell book + U5 spell system (b790; list from Ultima Codex Category:Ultima_V_spells). Combat map reset rule already true since b782. User rule: get away from fixed - templates + tutorials in CommandList for every new command.
+Still to do: items 10 vehicles, 11 wind, 12 Push/Yell/View, 24 monster/Shadowlord tutorial, 31 music per map, 32 sample game, 35 CommandList U5 page; then C player (33), U5 IIgs (34), C64/Mega65.

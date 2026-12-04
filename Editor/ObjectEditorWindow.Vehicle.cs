@@ -13,6 +13,9 @@ public partial class ObjectEditorWindow
 {
     private void BuildVehiclePart(WorldObject obj)
     {
+        // Ultima 6, Ultima 6 Apple IIgs and Ultima 5 (the Ultima 6 engine) have no vehicle builder (the user, 2026-12-03): a vehicle
+        // is an object of type Vehicle there - no "vehicle part" for any object.
+        if (ProjectSession.IsUltima6) return;
         var body = Group("Vehicle part (for vehicles - Map Editor > Vehicles tab)");
         body.Children.Add(Note("Vehicles are built facing south (toward you). Pieces that look different facing another way need a look for each way: the vehicle turns in quarter turns, every piece swinging round its middle and showing its look for the new direction (its width and depth swap facing east or west). Leave them empty for pieces that look the same every way."));
         var roles = new[] { "Nothing special", "Driver's seat (sit in it to drive - a Chair)", "Controls (double-click to drive: a helm, a lever)", "Wheel or draft animal (its Moving look while it rolls)" };
