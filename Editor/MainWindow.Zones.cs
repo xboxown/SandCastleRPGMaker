@@ -199,7 +199,7 @@ public partial class MainWindow
         // Its own ambient sound: a Cave stops the world's ambient sounds inside it and loops this instead.
         var none = new ResourceEntry { Id = -1, Name = "(None)" };
         var sounds = new List<ResourceEntry> { none };
-        sounds.AddRange(_resourceDatabase.Entries.Where(r => r.Kind == ResourceKind.Sound));
+        sounds.AddRange(_resourceDatabase.Entries.Where(r => r.Kind == ResourceKind.Sound || IsUltima5 && r.Kind == ResourceKind.Music)); // Ultima 5: music by place (ultima5.txt item 31) - a map's or a zone's music
         var ambient = new ComboBox { ItemsSource = sounds, DisplayMemberPath = "Name", SelectedItem = sounds.FirstOrDefault(s => s.Id == zone.AmbientSoundId) ?? none };
         var listen = new Button { Content = "Play", Padding = new Thickness(8, 1, 8, 1), Margin = new Thickness(6, 0, 0, 0) };
         listen.Click += (_, _) => { if (ambient.SelectedItem is ResourceEntry { Id: >= 0 } s) SoundPlayback.TryPlay(_resourceDatabase, s.Id); };

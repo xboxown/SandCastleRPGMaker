@@ -20,7 +20,7 @@ public partial class MainWindow
         var rows = new StackPanel { Margin = new Thickness(12) };
         var none = new ResourceEntry { Id = -1, Name = "(None - quiet)" };
         var sounds = new List<ResourceEntry> { none };
-        sounds.AddRange(_resourceDatabase.Entries.Where(r => r.Kind == ResourceKind.Sound));
+        sounds.AddRange(_resourceDatabase.Entries.Where(r => r.Kind == ResourceKind.Sound || IsUltima5 && r.Kind == ResourceKind.Music)); // Ultima 5: music by place (ultima5.txt item 31) - a map's or a zone's music
         var combos = new List<(ComboBox Combo, Action<int> Set)>();
         void Row(string label, int current, Action<int> set)
         {
