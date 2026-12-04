@@ -7,7 +7,8 @@ namespace SandcastleRpgMaker.Engine;
 /// one such tile (its ground and the objects on it drawn together); a flag a tile: bit 0 blocked. The Avatar is a multicolour
 /// hardware sprite (64 bytes, 3 colours).
 ///   $3000 "U5", tiles (0 = 256), map width, height, start x, y, sprite colour, sprite multicolour 1, 2,
-///   then words: tiles, map, flags, sprite (addresses); 18-33 the Avatar's name (screen codes) - the rest of 48 bytes kept 0.
+///   then words: tiles, map, flags, sprite (addresses); 18-33 the Avatar's name (screen codes); 34 people; 35 their table (x, y,
+///   look, wanders - 4 bytes each); 37 the looks (sprites, 64 bytes each); 39 how many looks; 40 their own colours - 48 bytes in all.
 /// </summary>
 public static class Commodore64Pack
 {
@@ -67,6 +68,37 @@ public static class Commodore64Pack
 
     /// <summary>A 16 x 16 picture as a multicolour sprite (12 x 21 double-wide pixels, the picture in the middle): its 64 bytes and
     /// its colours - its own (10), multicolour 1 (01), multicolour 2 (11).</summary>
+    /// <summary>The two colours every sprite shares (the VIC-II's $D025 / $D026): the most used across all the pictures.</summary>
+    public static (int Multi1, int Multi2) SharedColours(IEnumerable<uint[]> pictures)
+    {
+        var counts = new int[16];
+        foreach (var px in pictures) foreach (uint c in px) { int i = Index(c); if (i >= 0) counts[i]++; }
+        var top = Enumerable.Range(0, 16).Where(i => counts[i] > 0).OrderByDescending(i => counts[i]).Take(2).ToList();
+        while (top.Count < 2) top.Add(top.Count == 0 ? 0 : 1);
+        return (top[0], top[1]);
+    }
+
+    /// <summary>A 16 x 16 picture as a multicolour sprite with the shared colours: its own colour (its most used of the others).</summary>
+    public static (byte[] Data, int Own) SpriteShared(uint[] px, int multi1, int multi2)
+    {
+        var counts = new int[16];
+        foreach (uint c in px) { int i = Index(c); if (i >= 0 && i != multi1 && i != multi2) counts[i]++; }
+        int own = Enumerable.Range(0, 16).Where(i => counts[i] > 0).OrderByDescending(i => counts[i]).DefaultIfEmpty(multi1 == 1 ? 7 : 1).First();
+        var allowed = new[] { own, multi1, multi2 };
+        int[] pairOf = { 2, 1, 3 }; // own 10, multicolour 1 01, multicolour 2 11
+        var data = new byte[64];
+        for (int y = 0; y < 16; y++)
+            for (int m = 0; m < 8; m++)
+            {
+                int left = Index(px[y * 16 + m * 2]), right = Index(px[y * 16 + m * 2 + 1]);
+                int c = left >= 0 ? left : right;
+                if (c < 0) continue;
+                int col = m + 2, row = y + 2;
+                data[row * 3 + col / 4] |= (byte)(pairOf[Closest(c, allowed)] << ((3 - col % 4) * 2));
+            }
+        return (data, own);
+    }
+
     public static (byte[] Data, int Own, int Multi1, int Multi2) Sprite(uint[] px)
     {
         var cells = new int[16, 8];
@@ -97,7 +129,8 @@ public static class Commodore64Pack
 
     /// <summary>The whole block for $3000: tiles (each square's picture, the same picture once), the map (a tile a square), the
     /// flags, the Avatar's sprite.</summary>
-    public static byte[] Pack(int width, int height, Func<int, int, (string Key, uint[]? Picture, bool Blocked)> square, int startX, int startY, uint[]? avatar, string avatarName = "")
+    public static byte[] Pack(int width, int height, Func<int, int, (string Key, uint[]? Picture, bool Blocked)> square, int startX, int startY, uint[]? avatar, string avatarName = "",
+        List<(int X, int Y, uint[] Picture)>? people = null)
     {
         var tiles = new List<byte[]>();
         var flags = new List<byte>();
@@ -118,12 +151,31 @@ public static class Commodore64Pack
                 }
                 map[y * width + x] = (byte)index;
             }
-        var sprite = avatar is null ? (new byte[64], 1, 7, 2) : Sprite(avatar);
+        // Sprites: the Avatar and the people, sharing two colours (the most used across them all).
+        people ??= new List<(int X, int Y, uint[] Picture)>();
+        if (people.Count > 255) people = people.Take(255).ToList();
+        var allPictures = people.Select(p => p.Picture).Prepend(avatar ?? new uint[256]).ToList();
+        var (multi1, multi2) = SharedColours(allPictures);
+        var looks = new List<(byte[] Data, int Own)>();
+        var lookOf = new Dictionary<uint[], int>();
+        foreach (var pic in people.Select(p => p.Picture).Distinct())
+        {
+            if (looks.Count >= 31) break;
+            lookOf[pic] = looks.Count;
+            looks.Add(SpriteShared(pic, multi1, multi2));
+        }
+        var me = SpriteShared(avatar ?? new uint[256], multi1, multi2);
+        var sprite = (me.Data, me.Own, multi1, multi2);
         var o = new List<byte>(new byte[48]);
         int tilesAt = Base + o.Count; foreach (var t in tiles) o.AddRange(t);
         int mapAt = Base + o.Count; o.AddRange(map);
         int flagsAt = Base + o.Count; o.AddRange(flags); o.AddRange(new byte[256 - flags.Count]); // 256: any tile number reads a flag
         int spriteAt = Base + o.Count; o.AddRange(sprite.Item1);
+        int looksAt = Base + o.Count; foreach (var l in looks) o.AddRange(l.Data);
+        int coloursAt = Base + o.Count; foreach (var l in looks) o.Add((byte)l.Own);
+        int peopleAt = Base + o.Count;
+        foreach (var p in people.Where(p => lookOf.ContainsKey(p.Picture) && p.X < width && p.Y < height)) { o.Add((byte)p.X); o.Add((byte)p.Y); o.Add((byte)lookOf[p.Picture]); o.Add(1); } // x, y, look, wanders
+        int peopleCount = (Base + o.Count - peopleAt) / 4;
         if (Base + o.Count > Top) throw new InvalidOperationException($"The game's data is {o.Count} bytes - the Commodore 64 holds {Top - Base} (a smaller map, fewer tiles).");
         var head = o;
         head[0] = (byte)'U'; head[1] = (byte)'5';
@@ -134,6 +186,7 @@ public static class Commodore64Pack
         void Word(int at, int v) { head[at] = (byte)v; head[at + 1] = (byte)(v >> 8); }
         Word(10, tilesAt); Word(12, mapAt); Word(14, flagsAt); Word(16, spriteAt);
         for (int i = 0; i < 16; i++) head[18 + i] = i < avatarName.Length ? Commodore64Build.ScreenCode(avatarName[i]) : (byte)32; // the name, 16 screen codes
+        head[34] = (byte)peopleCount; Word(35, peopleAt); Word(37, looksAt); head[39] = (byte)looks.Count; Word(40, coloursAt);
         return o.ToArray();
     }
 

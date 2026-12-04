@@ -42,13 +42,18 @@ start:  sei
         jsr clearall
         jsr tables
         jsr sprite
+        jsr people
         jsr showname
         lda DATA+5
         sta px
         lda DATA+6
         sta py
+        lda $d012               ; the random numbers start somewhere
+        ora #1
+        sta rnd
         cli
         jsr drawview
+        jsr drawpeople
 
 main:   jsr GETIN
         beq main
@@ -108,11 +113,17 @@ main:   jsr GETIN
         and #1
         bne .blocked
         lda nx
+        ldy ny
+        jsr someone             ; someone standing there: no step
+        bcs .blocked
+        lda nx
         sta px
         lda ny
         sta py
         jsr saydir              ; North, South, East, West - as Ultima 5
+        jsr movepeople          ; a turn: the people take theirs
         jsr drawview
+        jsr drawpeople
         jmp main
 .blocked:
         jsr saydir
@@ -129,6 +140,8 @@ main:   jsr GETIN
         bne .w
         lda #0
         sta $d020
+        jsr movepeople
+        jsr drawpeople
         jmp main
 
 ; the tile number at square (Y, X = row): A
@@ -632,6 +645,244 @@ tcol:     .byte 0
 trow:     .byte 0
 tcolour:  .byte 0
 tsave:    .byte 0
+
+; ---- the people (the map's characters): hardware sprites 1-7, a wander a turn ----
+MAXPEOPLE = 32
+LOOKS   = SPRITE+64           ; their looks: sprite pointers 33 on
+
+; the table (DATA+35: x, y, look, wanders) and the looks (DATA+37, 64 bytes each) into place
+people: lda DATA+34
+        cmp #MAXPEOPLE+1
+        bcc .n
+        lda #MAXPEOPLE
+.n:     sta npeople
+        lda DATA+35
+        sta src
+        lda DATA+36
+        sta src+1
+        ldx #0
+        ldy #0
+.p:     cpx npeople
+        beq .looks
+        lda (src),y
+        sta pex,x
+        iny
+        lda (src),y
+        sta pey,x
+        iny
+        lda (src),y
+        sta pelook,x
+        iny
+        lda (src),y
+        sta peflag,x
+        iny
+        inx
+        bne .p
+.looks: lda DATA+37
+        sta src
+        lda DATA+38
+        sta src+1
+        lda #<LOOKS
+        sta dst
+        lda #>LOOKS
+        sta dst+1
+        lda DATA+39             ; pages of 64 bytes: copy 64 * looks
+        sta tmp
+        beq .done
+.l:     ldy #63
+.b:     lda (src),y
+        sta (dst),y
+        dey
+        bpl .b
+        lda src
+        clc
+        adc #64
+        sta src
+        bcc .l2
+        inc src+1
+.l2:    lda dst
+        clc
+        adc #64
+        sta dst
+        bcc .l3
+        inc dst+1
+.l3:    dec tmp
+        bne .l
+.done:  lda DATA+40             ; their colours
+        sta src
+        lda DATA+41
+        sta src+1
+        ldy #30
+.c:     lda (src),y
+        sta lookcol,y
+        dey
+        bpl .c
+        lda #$ff
+        sta $d01c               ; all sprites multicolour
+        rts
+
+; is someone at (A, Y)? carry set: yes (X: who - 255 the Avatar)
+someone:
+        sta tmp
+        sty tmp+1
+        ldx #255
+        cmp px
+        bne .o
+        cpy py
+        beq .yes
+.o:     ldx npeople
+.l:     dex
+        bmi .no
+        lda pex,x
+        cmp tmp
+        bne .l
+        lda pey,x
+        cmp tmp+1
+        bne .l
+.yes:   sec
+        rts
+.no:    clc
+        rts
+
+; the next random number (an 8-bit LFSR): A
+random: lda rnd
+        asl
+        bcc .r
+        eor #$1d
+.r:     sta rnd
+        rts
+
+; each one who wanders: half the turns a square in a random way - not into a wall, off the map, or anyone
+movepeople:
+        lda npeople
+        sta who
+.next:  dec who
+        bpl .one
+        rts
+.one:   ldx who
+        lda peflag,x
+        and #1
+        beq .next
+        jsr random
+        bmi .next               ; half the time: stays
+        and #3
+        tay
+        ldx who
+        lda pex,x
+        clc
+        adc wayx,y
+        sta nx
+        lda pey,x
+        clc
+        adc wayy,y
+        sta ny
+        lda nx
+        cmp DATA+3
+        bcs .next
+        lda ny
+        cmp DATA+4
+        bcs .next
+        ldy nx
+        ldx ny
+        jsr tileat
+        tax
+        lda flags,x
+        and #1
+        bne .next
+        lda nx
+        ldy ny
+        jsr someone
+        bcs .next
+        ldx who
+        lda nx
+        sta pex,x
+        lda ny
+        sta pey,x
+        jmp .next
+wayx:   .byte 0, 1, 0, 255
+wayy:   .byte 255, 0, 1, 0
+
+; the people in the view as sprites 1-7 (the nearest first found; more than 7 in view: the rest wait their turn on screen)
+drawpeople:
+        lda #1
+        sta slot
+        lda #1
+        sta enable
+        ldx #0
+.each:  cpx npeople
+        bne .in
+        jmp .rest
+.in:    lda pex,x               ; in the view: x - px + 5 in 0..10
+        sec
+        sbc px
+        clc
+        adc #HALF
+        cmp #VIEW
+        bcs .skip
+        sta tx
+        lda pey,x
+        sec
+        sbc py
+        clc
+        adc #HALF
+        cmp #VIEW
+        bcs .skip
+        sta ty
+        ldy slot
+        lda pelook,x
+        clc
+        adc #(LOOKS-SCREEN)/64
+        sta SCREEN+$3f8,y
+        lda pelook,x
+        stx who
+        tax
+        lda lookcol,x
+        sta $d027,y
+        ldx who
+        tya
+        asl
+        tay                     ; Y = slot * 2: its x, y registers
+        lda tx                  ; x = 24 + tx * 16 - 4
+        asl
+        asl
+        asl
+        asl
+        clc
+        adc #20
+        sta $d000,y
+        lda ty                  ; y = 50 + ty * 16 - 2
+        asl
+        asl
+        asl
+        asl
+        clc
+        adc #48
+        sta $d001,y
+        ldy slot
+        lda bits,y
+        ora enable
+        sta enable
+        inc slot
+        lda slot
+        cmp #8
+        beq .rest
+.skip:  inx
+        jmp .each
+.rest:  lda enable
+        sta $d015
+        rts
+bits:   .byte 1, 2, 4, 8, 16, 32, 64, 128
+
+npeople: .byte 0
+who:     .byte 0
+slot:    .byte 0
+enable:  .byte 0
+rnd:     .byte 1
+pex:     .fill MAXPEOPLE
+pey:     .fill MAXPEOPLE
+pelook:  .fill MAXPEOPLE
+peflag:  .fill MAXPEOPLE
+lookcol: .fill 31
 
 ; ---- data ----
 px:     .byte 0

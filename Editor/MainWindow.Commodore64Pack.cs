@@ -55,6 +55,22 @@ public partial class MainWindow
         }
         int sx = map.StartX >= 0 ? map.StartX : 0, sy = map.StartY >= 0 ? map.StartY : 0;
         var avatar = AvatarPictures().FirstOrDefault();
-        return Commodore64Pack.Pack(Math.Min(map.Width, Commodore64Limits.MaxMapWidth), Math.Min(map.Height, Commodore64Limits.MaxMapHeight), Square, sx, sy, avatar, PlayerCharacter()?.Name ?? "Avatar");
+        // The people on the map (not the main character): their Idle look facing south, one picture for each who look alike.
+        var player = PlayerCharacter();
+        var looks = new Dictionary<int, uint[]>();
+        var people = new List<(int X, int Y, uint[] Picture)>();
+        foreach (var placed in map.Characters.Take(Commodore64Limits.MaxCharactersPerMap))
+        {
+            var who = _characterDatabase.Characters.FirstOrDefault(c => c.Id == placed.CharacterId);
+            if (who is null || who == player) continue;
+            if (!looks.TryGetValue(who.Id, out var pic))
+            {
+                var file = LookFiles(who).FirstOrDefault();
+                pic = file is not null && File.Exists(file) ? FitInto16(file) : new uint[256];
+                looks[who.Id] = pic;
+            }
+            people.Add((placed.X, placed.Y, pic));
+        }
+        return Commodore64Pack.Pack(Math.Min(map.Width, Commodore64Limits.MaxMapWidth), Math.Min(map.Height, Commodore64Limits.MaxMapHeight), Square, sx, sy, avatar, player?.Name ?? "Avatar", people);
     }
 }
