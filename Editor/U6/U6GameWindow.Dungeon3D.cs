@@ -174,5 +174,24 @@ public partial class U6GameWindow
         // The eye: the middle of the party's square as it walks (it glides square to square), looking along its facing.
         DungeonRenderer.Render(_map, DungeonEdges(), _dungeonPictures, _playerPixelX / _tileWidth, _playerPixelY / _tileHeight, _dungeonFacing, w, h,
             _dungeonPixels, _dungeonDepth, standing);
+        DrawDungeonCloseUp(w, h);
+    }
+
+    /// <summary>Talking in a dungeon (issues.odt: "the character comes close up to you"): the view darkened, the one talking
+    /// drawn big in the middle - their own picture, animated as on the map.</summary>
+    private void DrawDungeonCloseUp(int w, int h)
+    {
+        if (_hudTalker is not { } talker || _mapCharacters.FirstOrDefault(m => m.Character == talker) is not { Visual: Image { Source: BitmapSource pic } } || _dungeonPictures?.Of(pic) is not { } tex) return;
+        var px = _dungeonPixels;
+        for (int i = 0; i < px.Length; i++) px[i] = unchecked((int)0xFF000000) | ((((px[i] >> 16) & 255) / 3) << 16) | ((((px[i] >> 8) & 255) / 3) << 8) | ((px[i] & 255) / 3);
+        int tall = h * 4 / 5, wide = Math.Max(1, tall * tex.W / Math.Max(1, tex.H));
+        if (wide > w * 9 / 10) { wide = w * 9 / 10; tall = Math.Max(1, wide * tex.H / Math.Max(1, tex.W)); }
+        int left = (w - wide) / 2, top = h - tall - h / 20;
+        for (int y = Math.Max(0, top); y < Math.Min(h, top + tall); y++)
+            for (int x = Math.Max(0, left); x < Math.Min(w, left + wide); x++)
+            {
+                int c = tex.Px[Math.Min(tex.H - 1, (y - top) * tex.H / tall) * tex.W + Math.Min(tex.W - 1, (x - left) * tex.W / wide)];
+                if ((c >>> 24) >= 128) px[y * w + x] = c | unchecked((int)0xFF000000);
+            }
     }
 }
