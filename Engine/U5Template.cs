@@ -8,6 +8,10 @@ namespace SandcastleRpgMaker.Engine;
 /// </summary>
 public static class U5Template
 {
+    /// <summary>The template's command keys (Tools > Restore Template; Fire, F, comes with the magic template's Cannon Ball).</summary>
+    public static readonly (string Key, string Name)[] KeyNames =
+        { ("S", "Search"), ("L", "Look"), ("G", "Get"), ("Z", "Ztats"), ("E", "Enter"), ("K", "Klimb"), ("P", "Push"), ("Y", "Yell"), ("V", "View"), ("H", "Hole up"), ("J", "Jimmy") };
+
     public static void Apply(SystemSettings settings)
     {
         int next = settings.CommonEvents.Count == 0 ? 1 : settings.CommonEvents.Max(c => c.Id) + 1;

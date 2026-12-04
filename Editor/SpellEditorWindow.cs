@@ -77,16 +77,9 @@ public class SpellEditorWindow : Window
     private void AddSavageEmpire()
     {
         var system = SpellSystemSettings.SavageEmpireTemplate(NextId());
-        const string bookName = "Spells (The Savage Empire)";
+        const string bookName = SpellSystemSettings.SavageEmpireBookName;
         if (_objects.Objects.All(o => o.Name != bookName))
-        {
-            var book = new WorldObject { Id = _objects.Objects.Count == 0 ? 1 : _objects.Objects.Max(o => o.Id) + 1, Name = bookName, Type = ObjectType.Spellbook };
-            book.Spellbook.StartsWithAllSpells = true;
-            book.Spellbook.Spells.Add(new SpellDefinition { Name = "Light", Circle = 1, Effects = { new MagicEffect { Kind = MagicEffectKind.Light, Min = 1, Max = 1, Seconds = 300 } } });
-            book.Spellbook.Spells.Add(new SpellDefinition { Name = "Heal", Circle = 1, NeedsTarget = true, Effects = { new MagicEffect { Kind = MagicEffectKind.Heal, Min = 10, Max = 20 } } });
-            book.Spellbook.Spells.Add(new SpellDefinition { Name = "Fire", Circle = 2, NeedsTarget = true, Effects = { new MagicEffect { Kind = MagicEffectKind.Damage, Min = 5, Max = 15 } } });
-            _objects.Objects.Add(book);
-        }
+            _objects.Objects.Add(SpellSystemSettings.SavageEmpireBook(_objects.Objects.Count == 0 ? 1 : _objects.Objects.Max(o => o.Id) + 1));
         foreach (var name in new[] { "Light", "Heal", "Fire" }) system.Recipes.Add(new SpellRecipe { SpellName = name });
         Add(system);
         MessageBox.Show(this, $"Added \"{system.Name}\" and the spellbook object \"{bookName}\" with three example spells (Light, Heal, Fire).\n\nPick the fetish object(s) and each spell's ingredient below, then Use this system in the game.", Title);
