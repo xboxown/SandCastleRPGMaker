@@ -28,7 +28,7 @@ public partial class U6GameWindow
         _execContext.GameHandlers[EventCommandType.U6RiseLevel] = RiseLevelCommand;
         _execContext.GameActions[EventCommandType.U6RunLevelEvent] = (c, done) =>
         {
-            if (LevelSystem?.Events.FirstOrDefault(e => string.Equals(e.Name, c.Get("Name").Trim(), StringComparison.OrdinalIgnoreCase)) is not { } called) return false;
+            if (LevelSystem?.Events.FirstOrDefault(e => string.Equals(e.Name, SceneWords(c.Get("Name")).Trim(), StringComparison.OrdinalIgnoreCase)) is not { } called) return false; // {Virtue}: a variable's value in the name
             RunLevelCommands(called.Commands, _activator?.Character, () => done(true));
             return true;
         };

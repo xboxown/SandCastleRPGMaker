@@ -58,6 +58,8 @@ public static class U5Template
         Add("Enter", "E", RunHere("Enter what?"));   // the town's square: a page By Run Event Here with Change Map (ultima5.txt item 7)
         Add("Klimb", "K", RunHere("What?"));         // a ladder's square: a page By Run Event Here with Teleport (a floor up or down)
         Add("Hole up", "H", new() { C(EventCommandType.U6DoVerb, 0, ("Verb", "Rest")) }); // camp: Rest's hours, the guard
+        U5TemplateCreation.Apply(settings, () => next++);
+        U5TemplateLevels.Apply(settings, () => next++); // leveling (Tools > Leveling Editor) and the shrines' Common Event // the title (a HUD) and the gypsy's character creation (Scene commands)
         Add("Jimmy", "J", AskThen("Jimmy-", new() { C(EventCommandType.PicklockDoor, 1, ("Who", "Player"), ("Thing", "Var:Found")) }, "Nothing to jimmy."));
     }
 }
