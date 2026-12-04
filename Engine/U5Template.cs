@@ -32,6 +32,22 @@ public static class U5Template
             return c;
         }
         static EventCommand Say(string words) => C(EventCommandType.U6SayText, 1, ("Text", words)); // into the text area, the game going on (no Enter to press)
+        static EventCommand Say0(string words) => C(EventCommandType.U6SayText, 0, ("Text", words));
+        List<EventCommand> Push()
+        {
+            var list = new List<EventCommand>
+            {
+                Ask("Push-"), IfDone(),
+                C(EventCommandType.GetGameData, 1, ("Variable", "PX"), ("Who", "Player"), ("What", "X (cell)")),
+                C(EventCommandType.GetGameData, 1, ("Variable", "PY"), ("Who", "Player"), ("What", "Y (cell)")),
+                C(EventCommandType.MoveObject, 1, ("Thing", "Var:Found"), ("FormulaX", "2 * TargetX - PX"), ("FormulaY", "2 * TargetY - PY"), ("OnlyIfFree", "True")),
+            };
+            var moved = C(EventCommandType.AdvancedIf, 1);
+            GameConditions.ToCommand(moved, new GameCondition { Kind = GameConditionKind.LastCommandSucceeded });
+            list.AddRange(new[] { moved, C(EventCommandType.U6SayText, 2, ("Text", "Pushed!")), C(EventCommandType.Else, 1), C(EventCommandType.U6SayText, 2, ("Text", "Won't budge!")), C(EventCommandType.EndBranch, 1),
+                C(EventCommandType.Else, 0), Say("Nothing there."), C(EventCommandType.EndBranch, 0) });
+            return list;
+        }
         List<EventCommand> RunHere(string nothing)
         {
             var run = C(EventCommandType.U6RunEventHere, 0, ("Where", "The party's square"));
@@ -57,6 +73,14 @@ public static class U5Template
         }
         Add("Enter", "E", RunHere("Enter what?"));   // the town's square: a page By Run Event Here with Change Map (ultima5.txt item 7)
         Add("Klimb", "K", RunHere("What?"));         // a ladder's square: a page By Run Event Here with Teleport (a floor up or down)
+        Add("Push", "P", Push());
+        Add("Yell", "Y", new()
+        {
+            C(EventCommandType.U6SceneTypeText, 0, ("Prompt", "Yell: "), ("Letters", "20"), ("Start", "\"\""), ("X", "8"), ("Y", "8"), ("Variable", "Yelled")),
+            C(EventCommandType.Calculate, 0, ("Variable", "Yelled"), ("Formula", "upper(trim(Yelled))")),
+            Say0("\"{Yelled}!\""), // events can check Yelled (a drawbridge's password)
+        });
+        Add("View", "V", new() { C(EventCommandType.U6ShowMapView, 0, ("MarkParty", "True")) }); // a gem: put Advanced If the party has a gem / Remove Item before it
         Add("Hole up", "H", new() { C(EventCommandType.U6DoVerb, 0, ("Verb", "Rest")) }); // camp: Rest's hours, the guard
         U5TemplateCreation.Apply(settings, () => next++);
         U5TemplateLevels.Apply(settings, () => next++); // leveling (Tools > Leveling Editor) and the shrines' Common Event // the title (a HUD) and the gypsy's character creation (Scene commands)

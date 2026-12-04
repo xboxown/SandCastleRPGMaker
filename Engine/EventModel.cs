@@ -156,7 +156,9 @@ public enum EventCommandType
     // ---- Ultima 5: Enter, Klimb, Hole up as Common Events (ultima5.txt items 7, 12) ----
     U6RunEventHere, U6DoVerb,
     // ---- Ultima 5: words into the text area, no waiting (the user, 2026-12-03) ----
-    U6SayText
+    U6SayText,
+    // ---- Ultima 5's View (a gem): the map drawn small from its tiles ----
+    U6ShowMapView
 }
 
 /// <summary>

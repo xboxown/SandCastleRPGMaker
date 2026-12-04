@@ -466,7 +466,12 @@ public partial class U6GameWindow
     private bool MoveObjectCommand(EventCommand command)
     {
         var thing = ThingOf(command);
-        if (thing is null || !int.TryParse(command.Get("ToX"), out int x) || !int.TryParse(command.Get("ToY"), out int y) || !InsideMap(x, y)) return false;
+        if (thing is null) return false;
+        int x, y;
+        if (command.Get("FormulaX").Trim().Length > 0 && command.Get("FormulaY").Trim().Length > 0) { x = (int)Math.Round(FormulaNumber(command, "FormulaX")); y = (int)Math.Round(FormulaNumber(command, "FormulaY")); } // worked out in play (Push)
+        else if (!int.TryParse(command.Get("ToX"), out x) || !int.TryParse(command.Get("ToY"), out y)) return false;
+        if (!InsideMap(x, y)) return false;
+        if (command.Get("OnlyIfFree") == "True" && !TryStepActor(PlayerFootprintAt(CellCenterX(x), CellCenterY(y)), MapFloors.BaseLift(MapFloors.FloorOfLift(WhereIsThing(thing).Z)), 1, out _, out _, thing, explain: false)) return false; // something solid there
         int floor = int.TryParse(command.Get("ToFloor"), out int f) ? f : 1;
         var placedItem = thing as PlacedItemInstance;
         var placedObject = thing as ObjectInstance;

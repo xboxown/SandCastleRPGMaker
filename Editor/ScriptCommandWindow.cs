@@ -206,7 +206,7 @@ public class ScriptCommandWindow : FactionCommandWindowBase
                 AddLabel(field.Label);
                 string prefix = field.Key.EndsWith("X") ? field.Key[..^1] : field.Key;
                 var spot = new MapCellField(this, Rows, existing, prefix, withFloor: true);
-                bool optional = _spec.Type is EventCommandType.MoveCamera or EventCommandType.PlaceCharacter or EventCommandType.ChangeMap or EventCommandType.FindThing;
+                bool optional = _spec.Type is EventCommandType.MoveCamera or EventCommandType.PlaceCharacter or EventCommandType.ChangeMap or EventCommandType.FindThing or EventCommandType.MoveObject; // Move Object: or by formulas
                 _savers.Add(c =>
                 {
                     if (optional && spot.Cell is null) return true;
