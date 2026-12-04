@@ -573,6 +573,8 @@ public class RideSettings
     /// <summary>An object someone in the party must carry to board it (a ship's deed); -1 none.</summary>
     public int DeedObjectId { get; set; } = -1;
     public string NeedDeedText { get; set; } = "Thou dost not have the deed.";
+    /// <summary>Ultima 5: sails - it goes with the wind, never into it, and not at all while calm (a frigate). Unticked: rowed (a skiff).</summary>
+    public bool Sails { get; set; }
     public int BoardSoundResourceId { get; set; } = -1;
     public int LeaveSoundResourceId { get; set; } = -1;
 

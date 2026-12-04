@@ -40,6 +40,9 @@ public class GameSaveData
     public int FleeGrace { get; set; }
     /// <summary>Ultima 5's 3D dungeons: which way the party looks (0 north, 1 east, 2 south, 3 west).</summary>
     public int DungeonFacing { get; set; }
+    /// <summary>Set Wind: the wind set (null: its own) and the game hour it lasts till.</summary>
+    public string? WindSet { get; set; }
+    public long WindSetUntilHour { get; set; }
     /// <summary>Ultima 8: the character the player controls (its place in the game's character list), -1: the main character. The save itself is written as if the main character were controlled.</summary>
     public int ControlledCharacterIndex { get; set; } = -1;
     public bool ControlLocked { get; set; }

@@ -37,6 +37,8 @@ public partial class U6GameWindow
             finally { (_activator, _activatedByCharacterStep) = (previous, previousStep); }
         };
         h[EventCommandType.U6ShowMapView] = ShowMapViewCommand; // (U6GameWindow.MapView.cs)
+        h[EventCommandType.U6SetWind] = SetWindCommand; // (U6GameWindow.Wind.cs)
+        h[EventCommandType.U6FireMissile] = FireMissileCommand;
         h[EventCommandType.U6SayText] = c => { U6Say(SceneWords(c.Get("Text"))); return true; }; // no waiting (U6GameWindow.U6Hud.cs)
         h[EventCommandType.U6DoVerb] = c =>
         {

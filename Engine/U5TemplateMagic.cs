@@ -100,6 +100,31 @@ public static class U5TemplateMagic
             }
             objects.Objects.Add(book);
         }
+        // The frigate's cannons (Fire, F): a Cannon Ball (a Projectile object) and the Common Event that fires it.
+        var ball = objects.Objects.FirstOrDefault(o => o.Name == "Cannon Ball" && o.Type == ObjectType.Projectile);
+        if (ball is null)
+        {
+            ball = new WorldObject { Id = NextObjectId(), Name = "Cannon Ball", Type = ObjectType.Projectile, Description = "A frigate's shot (Ultima 5 template)." };
+            ball.Projectile.DamageMin = 8; ball.Projectile.DamageMax = 24; ball.Projectile.RangeTiles = 8; ball.Projectile.SpeedTiles = 16;
+            objects.Objects.Add(ball);
+        }
+        if (settings.CommonEvents.All(c => c.Name != "Ultima 5: Fire"))
+        {
+            int next = settings.CommonEvents.Count == 0 ? 1 : settings.CommonEvents.Max(c => c.Id) + 1;
+            EventCommand Cmd(EventCommandType t, int indent, params (string K, string V)[] p) { var c = new EventCommand { Type = t, IndentLevel = indent }; foreach (var (k, v) in p) c.Parameters[k] = v; return c; }
+            var ok = Cmd(EventCommandType.AdvancedIf, 0);
+            GameConditions.ToCommand(ok, new GameCondition { Kind = GameConditionKind.LastCommandSucceeded });
+            var fire = new List<EventCommand>
+            {
+                Cmd(EventCommandType.U6AskDirection, 0, ("Prompt", "Fire-"), ("XVariable", "TargetX"), ("YVariable", "TargetY"), ("DirVariable", "TargetDir"), ("ThingVariable", ""), ("NeedThing", "False")),
+                ok,
+                Cmd(EventCommandType.U6FireMissile, 1, ("Category", nameof(ReferencedItemCategory.Object)), ("ItemId", ball.Id.ToString()), ("Who", "Player"), ("X", "TargetX"), ("Y", "TargetY")),
+                Cmd(EventCommandType.U6SayText, 1, ("Text", "Boom!")),
+                Cmd(EventCommandType.EndBranch, 0),
+            };
+            settings.CommonEvents.Add(new CommonEventDefinition { Id = next, Name = "Ultima 5: Fire", Commands = fire });
+            settings.Ultima6.U5CommandKeys.Add(new U5CommandKey { Key = "F", Name = "Fire", CommonEventId = next });
+        }
         var spells = settings.Ultima6.SpellSystems;
         if (spells.Systems.All(x => x.Name != SystemName))
         {

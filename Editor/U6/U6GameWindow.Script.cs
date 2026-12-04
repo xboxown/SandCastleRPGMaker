@@ -327,6 +327,7 @@ public partial class U6GameWindow
             "Day" => (double)_clock.Day,
             "Map name" => _map.MapName,
             "Leader's name" => _player?.Name ?? "",
+            "Wind" => WindNow(), // N, NE ... NW, or C (calm) - U6GameWindow.Wind.cs
             "Facing" => GameFunction("facing", new object[] { whoKey }),
             _ => null
         };

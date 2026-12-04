@@ -574,6 +574,7 @@ public partial class U6GameWindow
             CombatReturn = _combatReturn, // Ultima 5: on a combat map (U6GameWindow.U5Combat.cs)
             FleeGrace = _fleeGrace,
             DungeonFacing = _dungeonFacing,
+            WindSet = _windSet, WindSetUntilHour = _windSetUntilHour,
             U6HudFrame = _hudFrameOverride, // Change HUD Frame (U6GameWindow.U6Hud.cs)
             U6HudPieces = SavedHudPieces(), // the HUD commands' changes (U6GameWindow.HudPanels.cs)
             U6TalkStyle = _talkStyle, // Conversation Style (U6GameWindow.U6TalkStyle.cs)
@@ -687,6 +688,7 @@ public partial class U6GameWindow
         _combatReturn = data.CombatReturn;
         _fleeGrace = data.FleeGrace;
         _dungeonFacing = Math.Clamp(data.DungeonFacing, 0, 3);
+        (_windSet, _windSetUntilHour) = (data.WindSet, data.WindSetUntilHour);
         if (_idlePose is not null) ApplyPoseSprite(_idlePose);
         SnapPlayerPosition();
         UpdateCamera();

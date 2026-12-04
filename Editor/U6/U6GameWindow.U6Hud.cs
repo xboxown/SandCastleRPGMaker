@@ -348,7 +348,9 @@ public partial class U6GameWindow
     private static readonly string[] WindNames = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
 
     /// <summary>The wind: turns now and then through the day (Ultima 6 shows it beside the date); "C" while calm.</summary>
-    private string HudWind()
+    private string HudWind() => WindNow(); // Set Wind's while it lasts (U6GameWindow.Wind.cs)
+
+    private string HudWindOwn()
     {
         int hourOfGame = _clock.Day * 24 + _clock.Hour;
         int roll = (int)((uint)(hourOfGame / 3 * 2654435761u) >> 24) % 10;

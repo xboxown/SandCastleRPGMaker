@@ -121,6 +121,8 @@ public partial class ObjectEditorWindow
         var kind = new ComboBox { Width = 200, ItemsSource = new[] { "Land (where one can walk)", "Ocean (over water only)", "Flight (anywhere)" }, SelectedIndex = Math.Max(0, Array.IndexOf(kinds, r.Kind)) };
         kind.SelectionChanged += (_, _) => r.Kind = kinds[Math.Max(0, kind.SelectedIndex)];
         body.Children.Add(Labeled("Goes", kind));
+        if (ProjectSession.IsUltima5)
+            body.Children.Add(Check("Sails: goes with the wind - never into it, not at all while calm (Ultima 5's frigate; unticked: rowed, as a skiff)", () => r.Sails, v => r.Sails = v));
         string[] facings = { "south", "north", "east", "west" };
         void Looks(string title, SpriteLink[] links, string note)
         {

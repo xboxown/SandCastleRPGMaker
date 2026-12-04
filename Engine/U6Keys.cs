@@ -247,6 +247,8 @@ public static class U6Words
         ("TempFreezing", "{1} is freezing!", "Apple IIgs: badly cold"),
         ("TempHot", "{1} is hot.", "Apple IIgs: in a Hot zone"),
         ("TempBurning", "{1} is burning up!", "Apple IIgs: badly hot"),
+        ("NoWind", "No wind!", "Ultima 5: a ship with sails in a calm"),
+        ("IntoTheWind", "Thou canst not sail into the wind!", "Ultima 5: a ship with sails turned into the wind"),
         ("DungeonBlocked", "Blocked!", "Ultima 5's 3D dungeons: a wall in the way"),
         ("DungeonLocked", "Locked!", "Ultima 5's 3D dungeons: a locked door in the way"),
         ("DungeonTurnLeft", "Turn left", "Ultima 5's 3D dungeons: Left turns"),

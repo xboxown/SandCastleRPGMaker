@@ -158,7 +158,9 @@ public enum EventCommandType
     // ---- Ultima 5: words into the text area, no waiting (the user, 2026-12-03) ----
     U6SayText,
     // ---- Ultima 5's View (a gem): the map drawn small from its tiles ----
-    U6ShowMapView
+    U6ShowMapView,
+    // ---- Ultima 5: the wind, missiles (ultima5.txt items 10-11) ----
+    U6SetWind, U6FireMissile
 }
 
 /// <summary>

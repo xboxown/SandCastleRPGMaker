@@ -145,6 +145,7 @@ public partial class U6GameWindow
         int tx = _playerX + dx, ty = _playerY + dy;
         _playerPixelX = CellCenterX(_playerX); _playerPixelY = CellCenterY(_playerY); SnapPlayerPosition(); // from the middle of its square
         if (!InsideMap(tx, ty) || (dx == 0 && dy == 0)) return true;
+        if (SailsRefuse(dx, dy) is { } no) { U6Say(no); return false; } // a ship with sails: the wind (U6GameWindow.Wind.cs)
         if (_ride is not null) return true; // a horse, a ship: their own rules (RideAllows)
         bool ok = PlayerLevitating
             ? TryFlyStep(PlayerFootprintAt(CellCenterX(tx), CellCenterY(ty)), _playerZ, _playerSize.Z, null, null, out _, out _)
