@@ -245,7 +245,7 @@ public partial class SpriteDrawingWindow : Window
     private void BuildColorPalette()
     {
         ColorPaletteGrid.Children.Clear();
-        foreach (var color in StandardSwatches)
+        foreach (var color in ProjectSession.IsCommodore64 ? C64Swatches : StandardSwatches) // Ultima 5 Commodore 64 mode: its 16 colours only
         {
             var swatch = new Rectangle
             {
@@ -258,7 +258,41 @@ public partial class SpriteDrawingWindow : Window
         }
     }
 
-    private void UpdateCurrentColorSwatch() => CurrentColorSwatch.Background = new SolidColorBrush(_currentColor);
+    private void UpdateCurrentColorSwatch()
+    {
+        if (ProjectSession.IsCommodore64 && _currentColor.A > 0) _currentColor = C64Nearest(_currentColor); // the C64's 16 only
+        CurrentColorSwatch.Background = new SolidColorBrush(_currentColor);
+    }
+
+    // ---------- Ultima 5 Commodore 64 mode: the C64's 16 colours (Engine/Commodore64.cs) ----------
+
+    private static readonly Color[] C64Swatches = Commodore64Limits.Palette.Select(c => Color.FromRgb((byte)(c >> 16), (byte)(c >> 8), (byte)c)).ToArray();
+
+    private static Color C64Nearest(Color c) { var n = C64Swatches[Commodore64Limits.NearestIndex(c.R, c.G, c.B)]; return Color.FromArgb(255, n.R, n.G, n.B); }
+
+    /// <summary>Before saving in a C64 project: any colour that isn't one of the C64's 16 - turned into the nearest (Yes) or the save
+    /// stopped (No). True: go on saving.</summary>
+    private bool C64ColoursOk()
+    {
+        if (!ProjectSession.IsCommodore64) return true;
+        int w = _bitmap.PixelWidth, h = _bitmap.PixelHeight, stride = w * 4;
+        var px = new byte[stride * h];
+        _bitmap.CopyPixels(px, stride, 0);
+        var off = new HashSet<int>();
+        for (int i = 0; i < px.Length; i += 4)
+            if (px[i + 3] >= 128 && !Commodore64Limits.IsPaletteColour(px[i + 2], px[i + 1], px[i])) off.Add((px[i + 2] << 16) | (px[i + 1] << 8) | px[i]);
+        if (off.Count == 0) return true;
+        if (MessageBox.Show(this, $"Commodore 64: this picture has {off.Count} colour(s) the C64 doesn't have - it shows only its 16.\n\nYes: turn each into the nearest of the 16 and save.\nNo: don't save.",
+                "Commodore 64 colours", MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return false;
+        for (int i = 0; i < px.Length; i += 4)
+        {
+            if (px[i + 3] < 128) { px[i] = px[i + 1] = px[i + 2] = px[i + 3] = 0; continue; } // see-through stays see-through
+            var n = C64Nearest(Color.FromRgb(px[i + 2], px[i + 1], px[i]));
+            (px[i], px[i + 1], px[i + 2], px[i + 3]) = (n.B, n.G, n.R, 255);
+        }
+        _bitmap.WritePixels(new Int32Rect(0, 0, w, h), px, stride, 0);
+        return true;
+    }
 
     private void CustomColor_Click(object sender, RoutedEventArgs e)
     {
@@ -1821,6 +1855,7 @@ public partial class SpriteDrawingWindow : Window
 
     private void SaveButton_Click(object sender, RoutedEventArgs e)
     {
+        if (!C64ColoursOk()) return; // Ultima 5 Commodore 64 mode: the C64's 16 colours only
         if (_sprite is not null && _activeLayerId >= 0)
         {
             string layerPath = _frame.LayerFilePaths.GetValueOrDefault(_activeLayerId, string.Empty);

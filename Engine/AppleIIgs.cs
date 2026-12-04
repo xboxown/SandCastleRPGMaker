@@ -8,6 +8,9 @@ public static class GameMachine
     public const string Any = "";
     /// <summary>Ultima 6 Apple IIgs mode (File > New Project > Style: Ultima 6 Apple IIgs): its own 65816 player under GS/OS, an accelerator required.</summary>
     public const string AppleIIgs = "AppleIIgs";
+    /// <summary>Ultima 5 Commodore 64 mode (File > New Project > Style: Ultima 5 Commodore 64): its own 6502 player on a D81, married to
+    /// the 1581 drive; the editor keeps the game inside Commodore64Limits (Engine/Commodore64.cs).</summary>
+    public const string Commodore64 = "Commodore64";
 }
 
 /// <summary>

@@ -37,6 +37,8 @@ internal static class ProjectSession
     /// <summary>The project's machine (GameMachine): Ultima 6 Apple IIgs mode keeps everything inside the IIgs's limits. MainWindow sets it.</summary>
     public static Func<string>? MachineProvider;
     public static bool IsAppleIIgs => MachineProvider?.Invoke() == GameMachine.AppleIIgs;
+    /// <summary>Ultima 5 Commodore 64 mode: the C64's 16 colours, its sizes (Commodore64Limits).</summary>
+    public static bool IsCommodore64 => MachineProvider?.Invoke() == GameMachine.Commodore64;
 
     /// <summary>More of the project, for the schedule and event dialogs. MainWindow sets these once.</summary>
     public static Func<ResourceDatabase>? ResourcesProvider;

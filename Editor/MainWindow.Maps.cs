@@ -259,6 +259,12 @@ internal sealed class MapSizeWindow : Window
                 MessageBox.Show(this, $"Apple IIgs: a map is at most {Engine.AppleIIgsLimits.MaxMapWidth} x {Engine.AppleIIgsLimits.MaxMapHeight} cells. Make more maps for more world (Maps tab, Change Map).", Title);
                 return;
             }
+            // Ultima 5 Commodore 64 mode: a map the C64 can hold.
+            if (!nameOnly && ProjectSession.IsCommodore64 && (int.Parse(widthBox.Text) > Engine.Commodore64Limits.MaxMapWidth || int.Parse(heightBox.Text) > Engine.Commodore64Limits.MaxMapHeight))
+            {
+                MessageBox.Show(this, $"Commodore 64: a map is at most {Engine.Commodore64Limits.MaxMapWidth} x {Engine.Commodore64Limits.MaxMapHeight} cells. Make more maps for more world (Maps tab, Enter / Change Map).", Title);
+                return;
+            }
             MapWidth = nameOnly ? width : int.Parse(widthBox.Text);
             MapHeight = nameOnly ? height : int.Parse(heightBox.Text);
             Wraps = wrapBox.IsChecked == true;
