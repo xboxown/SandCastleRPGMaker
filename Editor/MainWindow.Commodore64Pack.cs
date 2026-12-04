@@ -55,6 +55,6 @@ public partial class MainWindow
         }
         int sx = map.StartX >= 0 ? map.StartX : 0, sy = map.StartY >= 0 ? map.StartY : 0;
         var avatar = AvatarPictures().FirstOrDefault();
-        return Commodore64Pack.Pack(Math.Min(map.Width, Commodore64Limits.MaxMapWidth), Math.Min(map.Height, Commodore64Limits.MaxMapHeight), Square, sx, sy, avatar);
+        return Commodore64Pack.Pack(Math.Min(map.Width, Commodore64Limits.MaxMapWidth), Math.Min(map.Height, Commodore64Limits.MaxMapHeight), Square, sx, sy, avatar, PlayerCharacter()?.Name ?? "Avatar");
     }
 }

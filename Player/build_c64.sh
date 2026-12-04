@@ -3,6 +3,7 @@
 # Editor/Runtimes/C64/boot.prg (the one file the D81 lists: the boot screen and the 1581 marriage) and game.prg (the player,
 # hidden and scrambled on the disk). Test: Test the Engine runs the D81 in VICE (x64sc, the 1581 emulated in full).
 set -e
+# (font.s is made by c64/gen_font.py)
 cd "$(dirname "$0")"
 mkdir -p ../Editor/Runtimes/C64
 PY=$(command -v python3 || command -v python)

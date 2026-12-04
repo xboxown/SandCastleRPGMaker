@@ -7,7 +7,7 @@ namespace SandcastleRpgMaker.Engine;
 /// one such tile (its ground and the objects on it drawn together); a flag a tile: bit 0 blocked. The Avatar is a multicolour
 /// hardware sprite (64 bytes, 3 colours).
 ///   $3000 "U5", tiles (0 = 256), map width, height, start x, y, sprite colour, sprite multicolour 1, 2,
-///   then words: tiles, map, flags, sprite (addresses) - the rest of 32 bytes kept 0.
+///   then words: tiles, map, flags, sprite (addresses); 18-33 the Avatar's name (screen codes) - the rest of 48 bytes kept 0.
 /// </summary>
 public static class Commodore64Pack
 {
@@ -97,7 +97,7 @@ public static class Commodore64Pack
 
     /// <summary>The whole block for $3000: tiles (each square's picture, the same picture once), the map (a tile a square), the
     /// flags, the Avatar's sprite.</summary>
-    public static byte[] Pack(int width, int height, Func<int, int, (string Key, uint[]? Picture, bool Blocked)> square, int startX, int startY, uint[]? avatar)
+    public static byte[] Pack(int width, int height, Func<int, int, (string Key, uint[]? Picture, bool Blocked)> square, int startX, int startY, uint[]? avatar, string avatarName = "")
     {
         var tiles = new List<byte[]>();
         var flags = new List<byte>();
@@ -119,7 +119,7 @@ public static class Commodore64Pack
                 map[y * width + x] = (byte)index;
             }
         var sprite = avatar is null ? (new byte[64], 1, 7, 2) : Sprite(avatar);
-        var o = new List<byte>(new byte[32]);
+        var o = new List<byte>(new byte[48]);
         int tilesAt = Base + o.Count; foreach (var t in tiles) o.AddRange(t);
         int mapAt = Base + o.Count; o.AddRange(map);
         int flagsAt = Base + o.Count; o.AddRange(flags); o.AddRange(new byte[256 - flags.Count]); // 256: any tile number reads a flag
@@ -133,6 +133,7 @@ public static class Commodore64Pack
         head[7] = (byte)sprite.Item2; head[8] = (byte)sprite.Item3; head[9] = (byte)sprite.Item4;
         void Word(int at, int v) { head[at] = (byte)v; head[at + 1] = (byte)(v >> 8); }
         Word(10, tilesAt); Word(12, mapAt); Word(14, flagsAt); Word(16, spriteAt);
+        for (int i = 0; i < 16; i++) head[18 + i] = i < avatarName.Length ? Commodore64Build.ScreenCode(avatarName[i]) : (byte)32; // the name, 16 screen codes
         return o.ToArray();
     }
 

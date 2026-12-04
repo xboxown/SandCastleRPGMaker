@@ -42,6 +42,7 @@ start:  sei
         jsr clearall
         jsr tables
         jsr sprite
+        jsr showname
         lda DATA+5
         sta px
         lda DATA+6
@@ -110,9 +111,14 @@ main:   jsr GETIN
         sta px
         lda ny
         sta py
+        jsr saydir              ; North, South, East, West - as Ultima 5
         jsr drawview
         jmp main
 .blocked:
+        jsr saydir
+        lda #<mblocked
+        ldy #>mblocked
+        jsr say
         lda #2                  ; the border flashes red: "Blocked!"
         sta $d020
         ldx #0
@@ -428,6 +434,205 @@ sprite: lda DATA+16
         sta $d015
         rts
 
+; ---- the text area (Ultima 5's scroll): columns 24-39, rows 8-23 ----
+TXCOL   = 24
+TXTOP   = 8
+TXBOT   = 23
+
+; the way the step went, said
+saydir: lda dy
+        beq .h
+        bmi .n
+        lda #<msouth
+        ldy #>msouth
+        jmp say
+.n:     lda #<mnorth
+        ldy #>mnorth
+        jmp say
+.h:     lda dx
+        bmi .w
+        lda #<meast
+        ldy #>meast
+        jmp say
+.w:     lda #<mwest
+        ldy #>mwest
+        jmp say
+
+; a line (A/Y: screen codes, 0 at the end) at the bottom of the text area, the rest moved up
+say:    sta msg
+        sty msg+1
+        sei                     ; the bitmap is under the kernal ROM: read, it would be the ROM - the RAM while scrolling
+        lda #$35
+        sta $01
+        ldx #TXTOP
+.up:    lda rowbmlo,x           ; row x <- row x+1 (columns 24-39: 128 bitmap bytes in a row)
+        clc
+        adc #TXCOL*8
+        sta dst
+        lda rowbmhi,x
+        adc #0
+        sta dst+1
+        lda rowbmlo+1,x
+        clc
+        adc #TXCOL*8
+        sta src
+        lda rowbmhi+1,x
+        adc #0
+        sta src+1
+        ldy #127
+.c:     lda (src),y
+        sta (dst),y
+        dey
+        bpl .c
+        inx
+        cpx #TXBOT
+        bne .up
+        lda rowbmlo+TXBOT           ; the bottom row cleared
+        clc
+        adc #TXCOL*8
+        sta dst
+        lda rowbmhi+TXBOT
+        adc #0
+        sta dst+1
+        lda #0
+        ldy #127
+.z:     sta (dst),y
+        dey
+        bpl .z
+        lda #$36                ; the kernal back (the keyboard)
+        sta $01
+        cli
+        lda #TXCOL
+        sta tcol
+        lda #TXBOT
+        sta trow
+        lda #1                  ; white
+        sta tcolour
+        ldy #0
+.p:     lda (msg),y
+        beq .done
+        jsr putchar
+        inc tcol
+        iny
+        cpy #16
+        bne .p
+.done:  rts
+
+; one letter (A: a screen code) at tcol, trow in tcolour; Y kept
+putchar:
+        sty tsave
+        and #63
+        sta tmp
+        lda #0
+        sta tmp+1
+        asl tmp                 ; the glyph: font + code * 8
+        asl tmp
+        asl tmp
+        rol tmp+1
+        lda tmp
+        clc
+        adc #<font
+        sta src
+        lda tmp+1
+        adc #>font
+        sta src+1
+        ldx trow
+        lda tcol                ; tcol * 8 (16 bits)
+        asl
+        asl
+        asl
+        sta tmp
+        lda tcol
+        lsr
+        lsr
+        lsr
+        lsr
+        lsr
+        sta tmp+1
+        lda rowbmlo,x
+        clc
+        adc tmp
+        sta dst
+        lda rowbmhi,x
+        adc tmp+1
+        sta dst+1
+        ldy #7
+.g:     lda (src),y
+        sta (dst),y
+        dey
+        bpl .g
+        lda rowsclo,x           ; screen byte 0, the colour RAM: the letter's colour (pairs 11)
+        clc
+        adc tcol
+        sta scr
+        lda rowschi,x
+        adc #0
+        sta scr+1
+        lda rowcllo,x
+        clc
+        adc tcol
+        sta col
+        lda rowclhi,x
+        adc #0
+        sta col+1
+        ldy #0
+        tya
+        sta (scr),y
+        lda tcolour
+        sta (col),y
+        ldy tsave
+        rts
+
+; the Avatar's name at the top of the text area (16 screen codes at DATA+18); the scroll's colour (white) set once - a letter's
+; colour is the colour RAM's, which doesn't move when the lines do
+showname:
+        ldx #TXTOP
+.r:     lda rowcllo,x
+        clc
+        adc #TXCOL
+        sta col
+        lda rowclhi,x
+        adc #0
+        sta col+1
+        lda #1
+        ldy #15
+.w:     sta (col),y
+        dey
+        bpl .w
+        inx
+        cpx #TXBOT+1
+        bne .r
+        lda #TXCOL
+        sta tcol
+        lda #1
+        sta trow
+        lda #7                  ; yellow
+        sta tcolour
+        ldy #0
+.n:     lda DATA+18,y
+        jsr putchar
+        inc tcol
+        iny
+        cpy #16
+        bne .n
+        rts
+
+mnorth:   .scr "north"
+          .byte 0
+msouth:   .scr "south"
+          .byte 0
+meast:    .scr "east"
+          .byte 0
+mwest:    .scr "west"
+          .byte 0
+mblocked: .scr "blocked!"
+          .byte 0
+msg      = $30                  ; 2
+tcol:     .byte 0
+trow:     .byte 0
+tcolour:  .byte 0
+tsave:    .byte 0
+
 ; ---- data ----
 px:     .byte 0
 py:     .byte 0
@@ -455,3 +660,4 @@ rowhi:  .fill 256
 tilelo: .fill 256
 tilehi: .fill 256
 flags:  .fill 256
+        .include "font.s"
