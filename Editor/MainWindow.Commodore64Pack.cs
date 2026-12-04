@@ -59,6 +59,9 @@ public partial class MainWindow
         var player = PlayerCharacter();
         var looks = new Dictionary<int, uint[]>();
         var people = new List<(int X, int Y, uint[] Picture)>();
+        var talks = new List<byte[]?>();
+        var variables = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        int Variable(string name) { if (!variables.TryGetValue(name, out int n)) variables[name] = n = Math.Min(127, variables.Count); return n; } // 128 on the C64
         foreach (var placed in map.Characters.Take(Commodore64Limits.MaxCharactersPerMap))
         {
             var who = _characterDatabase.Characters.FirstOrDefault(c => c.Id == placed.CharacterId);
@@ -70,7 +73,11 @@ public partial class MainWindow
                 looks[who.Id] = pic;
             }
             people.Add((placed.X, placed.Y, pic));
+            // Their talk (Character Editor > Talk): the same code the Apple IIgs runs; the C64 does Say, Ask, Jump, Set / If Variable, More.
+            byte[]? talk = null;
+            if (who.TalkCommands.Count > 0) { AppleIIgsTalk.Compile(who.TalkCommands, Variable, out var code); talk = code; }
+            talks.Add(talk);
         }
-        return Commodore64Pack.Pack(Math.Min(map.Width, Commodore64Limits.MaxMapWidth), Math.Min(map.Height, Commodore64Limits.MaxMapHeight), Square, sx, sy, avatar, player?.Name ?? "Avatar", people);
+        return Commodore64Pack.Pack(Math.Min(map.Width, Commodore64Limits.MaxMapWidth), Math.Min(map.Height, Commodore64Limits.MaxMapHeight), Square, sx, sy, avatar, player?.Name ?? "Avatar", people, talks);
     }
 }

@@ -79,6 +79,10 @@ main:   jsr GETIN
         beq .left
         cmp #$1d                ; cursor right
         beq .right
+        cmp #'T'                ; Talk
+        bne .nt
+        jmp talkkey
+.nt:
         cmp #'D'
         beq .right
         cmp #'L'
@@ -676,6 +680,12 @@ people: lda DATA+34
         lda (src),y
         sta peflag,x
         iny
+        lda (src),y
+        sta petalklo,x
+        iny
+        lda (src),y
+        sta petalkhi,x
+        iny
         inx
         bne .p
 .looks: lda DATA+37
@@ -882,7 +892,534 @@ pex:     .fill MAXPEOPLE
 pey:     .fill MAXPEOPLE
 pelook:  .fill MAXPEOPLE
 peflag:  .fill MAXPEOPLE
+petalklo: .fill MAXPEOPLE
+petalkhi: .fill MAXPEOPLE
 lookcol: .fill 31
+
+; ---- talking (T, a way): the character's talk, the editor's event code (Engine/AppleIIgsTalk.cs) run here ----
+; Ops done: $00 END, $01 SAY, $02 ASK, $03 JUMP, $04 SETV, $05 IFV, $1B MORE; any other ends the talk (for now).
+pc      = $32                   ; 2 where the talk is
+cbase   = $34                   ; 2 its start (places are offsets from it)
+tptr    = $36                   ; 2 a text being said
+
+talkkey:
+        lda #<mtalk
+        ldy #>mtalk
+        jsr say
+.way:   jsr GETIN               ; which way
+        beq .way
+        ldx #255
+        ldy #0
+        cmp #$91
+        beq .n
+        cmp #'W'
+        beq .n
+        cmp #'I'
+        beq .n
+        ldx #0
+        ldy #1
+        cmp #$11
+        beq .w
+        cmp #'S'
+        beq .w
+        cmp #'K'
+        beq .w
+        ldx #255
+        ldy #0
+        cmp #$9d
+        beq .e
+        cmp #'A'
+        beq .e
+        cmp #'J'
+        beq .e
+        ldx #1
+        cmp #$1d
+        beq .e
+        cmp #'D'
+        beq .e
+        cmp #'L'
+        beq .e
+        jmp main                ; anything else: not talking
+.n:     ldx #0
+        ldy #255
+        jmp .w
+.e:     ldy #0
+.w:     stx dx
+        sty dy
+        jsr saydir
+        lda px
+        clc
+        adc dx
+        tax
+        lda py
+        clc
+        adc dy
+        tay
+        txa
+        jsr someone
+        bcc .nobody
+        cpx #255
+        beq .nobody
+        lda petalkhi,x
+        beq .silent
+        sta pc+1
+        sta cbase+1
+        lda petalklo,x
+        sta pc
+        sta cbase
+        jsr runtalk
+        jsr movepeople
+        jsr drawpeople
+        jmp main
+.silent:
+        lda #<mnoresp
+        ldy #>mnoresp
+        jsr say
+        jmp main
+.nobody:
+        lda #<mnothing
+        ldy #>mnothing
+        jsr say
+        jmp main
+
+; the talk's next byte: A (pc moves on)
+fetch:  ldy #0
+        lda (pc),y
+        inc pc
+        bne .f
+        inc pc+1
+.f:     rts
+
+fetch16:
+        jsr fetch
+        sta tmp
+        jsr fetch
+        sta tmp+1
+        rts
+
+; pc = cbase + the place just read (tmp)
+goto:   lda cbase
+        clc
+        adc tmp
+        sta pc
+        lda cbase+1
+        adc tmp+1
+        sta pc+1
+        rts
+
+runtalk:
+        jsr fetch
+        cmp #1
+        beq .say
+        cmp #2
+        bne .n2
+        jmp .ask
+.n2:    cmp #3
+        beq .jump
+        cmp #4
+        bne .n4
+        jmp .setv
+.n4:    cmp #5
+        bne .n5
+        jmp .ifv
+.n5:    cmp #$1b
+        beq .more
+        rts                     ; END, and what isn't done yet
+.jump:  jsr fetch16
+        jsr goto
+        jmp runtalk
+.more:  lda #<mmore
+        ldy #>mmore
+        jsr say
+.mk:    jsr GETIN
+        beq .mk
+        jmp runtalk
+.say:   jsr fetch16             ; its length (the text follows, then a 0)
+        lda tmp
+        sta slen
+        lda tmp+1
+        sta slen+1
+        lda pc
+        sta tptr
+        lda pc+1
+        sta tptr+1
+        jsr saytext             ; (tmp is used up drawing letters: the length kept in slen)
+        lda pc                  ; past the text and its 0
+        clc
+        adc slen
+        sta pc
+        lda pc+1
+        adc slen+1
+        sta pc+1
+        jsr fetch
+        jmp runtalk
+.setv:  jsr fetch16             ; the variable
+        lda tmp
+        asl
+        tax                     ; (variables 0-127: 2 bytes each)
+        jsr fetch
+        sta vop
+        jsr fetch16             ; the value
+        lda vop
+        beq .set
+        cmp #1
+        beq .add
+        lda vars,x              ; subtract
+        sec
+        sbc tmp
+        sta vars,x
+        lda vars+1,x
+        sbc tmp+1
+        sta vars+1,x
+        jmp runtalk
+.add:   lda vars,x
+        clc
+        adc tmp
+        sta vars,x
+        lda vars+1,x
+        adc tmp+1
+        sta vars+1,x
+        jmp runtalk
+.set:   lda tmp
+        sta vars,x
+        lda tmp+1
+        sta vars+1,x
+        jmp runtalk
+.ifv:   jsr fetch16             ; the variable
+        lda tmp
+        asl
+        tax
+        jsr fetch
+        sta vop                 ; the test
+        jsr fetch16             ; the value
+        lda tmp
+        sta val
+        lda tmp+1
+        sta val+1
+        jsr fetch16             ; the place if not
+        jsr compare             ; carry set: the test holds
+        bcs .holds
+        jsr goto
+.holds: jmp runtalk
+.ask:   jmp asktalk
+
+; vars[X] against val by vop (0 ==, 1 !=, 2 >, 3 <, 4 >=, 5 <=; signed): carry set if it holds
+compare:
+        lda vars,x
+        sec
+        sbc val
+        sta tsave
+        lda vars+1,x
+        sbc val+1
+        bvc .v
+        eor #$80                ; (signed: overflow flips the sign)
+.v:     ora #0
+        php                     ; N: less than
+        lda vars,x
+        cmp val
+        bne .ne
+        lda vars+1,x
+        cmp val+1
+.ne:    php                     ; Z: equal
+        pla
+        and #2
+        sta tsave               ; 2: equal
+        pla
+        and #$80                ; $80: less
+        ora tsave
+        ldy vop
+        cpy #0
+        beq .eq
+        cpy #1
+        beq .neq
+        cpy #2
+        beq .gt
+        cpy #3
+        beq .lt
+        cpy #4
+        beq .ge
+        and #$82                ; <=: less or equal
+        bne .yes
+        beq .no
+.eq:    and #2
+        bne .yes
+        beq .no
+.neq:   and #2
+        beq .yes
+        bne .no
+.gt:    and #$82
+        beq .yes
+        bne .no
+.lt:    and #$80
+        bne .yes
+        beq .no
+.ge:    and #$80
+        beq .yes
+.no:    clc
+        rts
+.yes:   sec
+        rts
+
+; ASK: u8 n, n x (u8 length, the keyword in lower case, u16 place) - "you say:", a word, the first 4 letters pick
+asktalk:
+        jsr fetch
+        sta nkeys
+        lda pc
+        sta keys
+        lda pc+1
+        sta keys+1
+.again: lda #<myousay
+        ldy #>myousay
+        jsr say
+        jsr typeword
+        lda wlen
+        bne .find
+        lda #<mbye              ; nothing typed: bye
+        ldy #>mbye
+        jsr say
+        rts
+.find:  lda keys
+        sta src
+        lda keys+1
+        sta src+1
+        lda nkeys
+        sta tmp
+.k:     lda tmp
+        beq .none
+        ldy #0
+        lda (src),y             ; this keyword's length
+        sta klen
+        ldx #0
+.c:     cpx #4
+        beq .match              ; 4 letters alike: it
+        cpx klen
+        beq .end                ; the keyword is shorter: alike so far?
+        cpx wlen
+        beq .nomatch
+        lda wbuf,x
+        iny
+        cmp (src),y
+        bne .nomatch
+        inx
+        bne .c
+.end:   cpx wlen
+        beq .match
+.nomatch:
+        lda src                 ; the next keyword: past 1 + length + 2
+        clc
+        adc klen
+        sta src
+        bcc .k1
+        inc src+1
+.k1:    lda src
+        clc
+        adc #3
+        sta src
+        bcc .k2
+        inc src+1
+.k2:    dec tmp
+        jmp .k
+.none:  lda #<mcannot
+        ldy #>mcannot
+        jsr say
+        jmp .again
+.match: ldy klen                ; the place: after the keyword
+        iny
+        lda (src),y
+        sta tmp
+        iny
+        lda (src),y
+        sta tmp+1
+        jsr goto
+        jmp runtalk
+
+; the player types a word on the bottom line (letters, Return ends, DEL takes one back): wbuf (lower case ASCII), wlen
+typeword:
+        lda #0
+        sta wlen
+        lda #<mblank
+        ldy #>mblank
+        jsr say
+.key:   jsr GETIN
+        beq .key
+        cmp #13
+        beq .done
+        cmp #$14                ; DEL
+        bne .letter
+        ldx wlen
+        beq .key
+        dec wlen
+        lda wlen
+        clc
+        adc #TXCOL
+        sta tcol
+        lda #TXBOT
+        sta trow
+        lda #32
+        jsr putchar
+        jmp .key
+.letter:
+        cmp #'A'
+        bcc .key
+        cmp #'Z'+1
+        bcs .key
+        ldx wlen
+        cpx #12
+        beq .key
+        ora #$20                ; lower case, as the keywords
+        sta wbuf,x
+        and #$1f                ; its screen code (A = 1)
+        pha
+        txa
+        clc
+        adc #TXCOL
+        sta tcol
+        lda #TXBOT
+        sta trow
+        lda #1
+        sta tcolour
+        pla
+        jsr putchar
+        inc wlen
+        jmp .key
+.done:  rts
+
+; words (tptr, tmp = length) into the scroll, wrapped at 16; \n a new line; the keyword marks (1, 2) left out
+saytext:
+        lda slen
+        sta tleft
+        lda slen+1
+        sta tleft+1
+        lda #0
+        sta llen
+        sta wlen
+.ch:    lda tleft
+        ora tleft+1
+        beq .last
+        ldy #0
+        lda (tptr),y
+        inc tptr
+        bne .t1
+        inc tptr+1
+.t1:    pha
+        lda tleft
+        bne .t2
+        dec tleft+1
+.t2:    dec tleft
+        pla
+        cmp #1
+        beq .ch
+        cmp #2
+        beq .ch
+        cmp #10
+        beq .nl
+        cmp #32
+        beq .sp
+        ldx wlen
+        cpx #16
+        bcs .ch                 ; (a word longer than a line: cut)
+        jsr screencode
+        sta wbuf,x
+        inc wlen
+        jmp .ch
+.sp:    jsr putword
+        jmp .ch
+.nl:    jsr putword
+        jsr flushline
+        jmp .ch
+.last:  jsr putword
+        jsr flushline
+        rts
+
+; the word so far onto the line (a new line first if it doesn't fit)
+putword:
+        lda wlen
+        beq .done
+        lda llen
+        beq .fits
+        clc
+        adc wlen
+        cmp #16                 ; a space and the word: still in 16?
+        bcc .space
+        jsr flushline
+        jmp .fits
+.space: ldx llen
+        lda #32
+        sta lbuf,x
+        inc llen
+.fits:  ldx llen
+        ldy #0
+.c:     lda wbuf,y
+        sta lbuf,x
+        inx
+        iny
+        cpy wlen
+        bne .c
+        stx llen
+        lda #0
+        sta wlen
+.done:  rts
+
+flushline:
+        lda llen
+        beq .done
+        ldx llen
+        lda #0
+        sta lbuf,x
+        lda #<lbuf
+        ldy #>lbuf
+        jsr say
+        lda #0
+        sta llen
+.done:  rts
+
+; ASCII to a screen code (letters either case: A = 1)
+screencode:
+        cmp #'a'
+        bcc .u
+        cmp #'z'+1
+        bcs .o
+        and #$1f
+        rts
+.u:     cmp #'A'
+        bcc .o
+        cmp #'Z'+1
+        bcs .o
+        and #$1f
+        rts
+.o:     cmp #'@'
+        bne .p
+        lda #0
+.p:     and #$3f
+        rts
+
+mtalk:    .scr "talk-"
+          .byte 0
+mnoresp:  .scr "no response!"
+          .byte 0
+mnothing: .scr "nobody there."
+          .byte 0
+myousay:  .scr "you say:"
+          .byte 0
+mbye:     .scr "bye."
+          .byte 0
+mcannot:  .scr "i cannot help"
+          .byte 0
+mmore:    .scr "<more>"
+          .byte 0
+mblank:   .byte 0
+vop:      .byte 0
+val:      .word 0
+nkeys:    .byte 0
+keys:     .word 0
+klen:     .byte 0
+wlen:     .byte 0
+llen:     .byte 0
+tleft:    .word 0
+slen:     .word 0
+wbuf:     .fill 17
+lbuf:     .fill 17
+vars:     .fill 256
 
 ; ---- data ----
 px:     .byte 0

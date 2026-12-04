@@ -8,7 +8,7 @@ namespace SandcastleRpgMaker.Engine;
 /// hardware sprite (64 bytes, 3 colours).
 ///   $3000 "U5", tiles (0 = 256), map width, height, start x, y, sprite colour, sprite multicolour 1, 2,
 ///   then words: tiles, map, flags, sprite (addresses); 18-33 the Avatar's name (screen codes); 34 people; 35 their table (x, y,
-///   look, wanders - 4 bytes each); 37 the looks (sprites, 64 bytes each); 39 how many looks; 40 their own colours - 48 bytes in all.
+///   look, wanders, talk address - 6 bytes each); 37 the looks (sprites, 64 bytes each); 39 how many looks; 40 their own colours - 48 bytes in all.
 /// </summary>
 public static class Commodore64Pack
 {
@@ -130,7 +130,7 @@ public static class Commodore64Pack
     /// <summary>The whole block for $3000: tiles (each square's picture, the same picture once), the map (a tile a square), the
     /// flags, the Avatar's sprite.</summary>
     public static byte[] Pack(int width, int height, Func<int, int, (string Key, uint[]? Picture, bool Blocked)> square, int startX, int startY, uint[]? avatar, string avatarName = "",
-        List<(int X, int Y, uint[] Picture)>? people = null)
+        List<(int X, int Y, uint[] Picture)>? people = null, List<byte[]?>? talks = null)
     {
         var tiles = new List<byte[]>();
         var flags = new List<byte>();
@@ -173,9 +173,20 @@ public static class Commodore64Pack
         int spriteAt = Base + o.Count; o.AddRange(sprite.Item1);
         int looksAt = Base + o.Count; foreach (var l in looks) o.AddRange(l.Data);
         int coloursAt = Base + o.Count; foreach (var l in looks) o.Add((byte)l.Own);
+        // The people: x, y, look, wanders, their talk's address (0: none) - the talks (the event code, Engine/AppleIIgsTalk.cs) after them.
+        var shown = people.Select((p, i) => (p, i)).Where(t => lookOf.ContainsKey(t.p.Picture) && t.p.X < width && t.p.Y < height).ToList();
         int peopleAt = Base + o.Count;
-        foreach (var p in people.Where(p => lookOf.ContainsKey(p.Picture) && p.X < width && p.Y < height)) { o.Add((byte)p.X); o.Add((byte)p.Y); o.Add((byte)lookOf[p.Picture]); o.Add(1); } // x, y, look, wanders
-        int peopleCount = (Base + o.Count - peopleAt) / 4;
+        int talkAt = peopleAt + shown.Count * 6;
+        var talkBytes = new List<byte>();
+        foreach (var (p, i) in shown)
+        {
+            byte[]? talk = talks is not null && i < talks.Count ? talks[i] : null;
+            int at = talk is { Length: > 0 } ? talkAt + talkBytes.Count : 0;
+            if (talk is { Length: > 0 }) talkBytes.AddRange(talk);
+            o.Add((byte)p.X); o.Add((byte)p.Y); o.Add((byte)lookOf[p.Picture]); o.Add(1); o.Add((byte)at); o.Add((byte)(at >> 8));
+        }
+        o.AddRange(talkBytes);
+        int peopleCount = shown.Count;
         if (Base + o.Count > Top) throw new InvalidOperationException($"The game's data is {o.Count} bytes - the Commodore 64 holds {Top - Base} (a smaller map, fewer tiles).");
         var head = o;
         head[0] = (byte)'U'; head[1] = (byte)'5';
