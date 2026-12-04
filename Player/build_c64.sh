@@ -7,5 +7,5 @@ cd "$(dirname "$0")"
 mkdir -p ../Editor/Runtimes/C64
 PY=$(command -v python3 || command -v python)
 "$PY" c64/asm6502.py c64/boot.s -o ../Editor/Runtimes/C64/boot.prg -s c64/boot.sym
-"$PY" c64/asm6502.py c64/game.s -o ../Editor/Runtimes/C64/game.prg -s c64/game.sym
+"$PY" c64/asm6502.py c64/main.s -o ../Editor/Runtimes/C64/game.prg -s c64/main.sym
 echo "built Editor/Runtimes/C64/boot.prg and game.prg"

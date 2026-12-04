@@ -134,7 +134,8 @@ public partial class MainWindow
             MessageBox.Show(this, "The Commodore 64 player is missing beside the editor (Runtimes\\C64\\boot.prg, game.prg) - reinstall the editor.", "Build", MessageBoxButton.OK, MessageBoxImage.Warning);
             return false;
         }
-        var bytes = Commodore64Build.BuildD81(_currentProjectName ?? "GAME", _systemSettings.Commodore64, File.ReadAllBytes(boot), File.ReadAllBytes(game),
+        var gamePrg = Commodore64Pack.GamePrg(File.ReadAllBytes(game), Commodore64GameData()); // the player and the game's data (MainWindow.Commodore64Pack.cs)
+        var bytes = Commodore64Build.BuildD81(_currentProjectName ?? "GAME", _systemSettings.Commodore64, File.ReadAllBytes(boot), gamePrg,
             Commodore64Build.KeyFor(_currentProjectId ?? Guid.Empty));
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllBytes(path, bytes);
