@@ -57,6 +57,9 @@ public partial class TilePropertiesWindow : Window
             _variants = new System.Windows.Controls.TextBox { Text = string.Join(", ", target.Variants), ToolTip = "e.g. 12, 13, 14 - grass 2, 3 and 4 beside this grass 1" };
             varRow.Children.Add(_variants);
             rampPanel.Children.Insert(rampPanel.Children.IndexOf(slowRow) + 1, varRow);
+            // T7: its animation (right-click the tile > Animation) in step with every square's, or at each square's own pace
+            _ownPace = new System.Windows.Controls.CheckBox { Content = "Its animation at each square's own pace (fires flickering apart; off: all squares in step - the sea moving together)", IsChecked = target.AnimationOwnPace, Margin = new Thickness(0, 0, 0, 10) };
+            rampPanel.Children.Insert(rampPanel.Children.IndexOf(varRow) + 1, _ownPace);
         }
         if (ProjectSession.IsUltima8 && WaterCheck.Parent is System.Windows.Controls.Panel panel)
         {
@@ -205,6 +208,7 @@ public partial class TilePropertiesWindow : Window
         if (_ramp is not null) _target.Ramp = _ramp.IsChecked == true;
         if (_sight is not null) _target.Sight = Math.Max(0, _sight.SelectedIndex);
         if (_missiles is not null) _target.BlocksMissiles = _missiles.IsChecked == true;
+        if (_ownPace is not null) _target.AnimationOwnPace = _ownPace.IsChecked == true;
         if (_variants is not null) _target.Variants = _variants.Text.Split(',', ';', ' ').Select(t => int.TryParse(t.Trim(), out int v) ? v : -1).Where(v => v >= 0 && v != _target.TileIndex).Distinct().ToList();
         if (_slow is not null) _target.SlowMinutes = int.TryParse(_slow.Text.Trim(), out int sm) ? Math.Clamp(sm, 0, 60) : 0;
         _target.RequiredObjectIds = RequiredObjectsListBox.SelectedItems.Cast<WorldObject>().Select(o => o.Id).ToList();

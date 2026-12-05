@@ -11,4 +11,5 @@ public partial class TilePropertiesWindow
     private CheckBox? _missiles;
     private TextBox? _slow;
     private TextBox? _variants; // T6
+    private CheckBox? _ownPace; // T7
 }

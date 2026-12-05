@@ -114,6 +114,8 @@ public class TileTypeProperties
     /// from the tileset sheet, exactly as before.
     /// </summary>
     public string AnimationSpriteName { get; set; } = string.Empty;
+    /// <summary>Its animation at each square's own pace (fires flickering apart); off: every square in step (the sea moving together) - T7.</summary>
+    public bool AnimationOwnPace { get; set; }
 
     /// <summary>
     /// Same multi-page structure as BookData.EventPages/GameEvent.

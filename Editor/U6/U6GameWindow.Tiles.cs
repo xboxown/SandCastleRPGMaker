@@ -48,6 +48,7 @@ public partial class U6GameWindow
                 _groundChunks[(cx, cy)] = image;
             }
         _shownChunks = (-1, -1, -2, -2);
+        FindAnimatedChunks(); // the chunks with animated tiles (U6GameWindow.TileAnimation.cs)
     }
 
     /// <summary>One chunk's ground: its tiles drawn into one picture (its full size kept even where it has no tiles).</summary>
@@ -66,7 +67,7 @@ public partial class U6GameWindow
                     int mx = cx * ChunkTiles + x, my = cy * ChunkTiles + y;
                     if (mx >= _map.Width || my >= _map.Height) continue;
                     int tile = ground.GetTile(mx, my, _map.Width);
-                    if (tile < 0 || TilePicture(tile) is not { } picture) continue;
+                    if (tile < 0 || (AnimatedFrame(tile, mx, my) ?? TilePicture(tile)) is not { } picture) continue; // an animated tile: its frame now (U6GameWindow.TileAnimation.cs)
                     if (TilePropertiesOf(tile).UnderTileIndex is >= 0 and int under && TilePicture(TileSheets.Make(TileSheets.Slot(tile), under)) is { } below)
                         dc.DrawImage(below, new Rect(x * _tileWidth, y * _tileHeight, _tileWidth, _tileHeight)); // its tile under it, through its see-through pixels
                     dc.DrawImage(picture, new Rect(x * _tileWidth, y * _tileHeight, _tileWidth, _tileHeight));
@@ -79,7 +80,7 @@ public partial class U6GameWindow
                         int mx = cx * ChunkTiles + x, my = cy * ChunkTiles + y;
                         if (mx >= _map.Width || my >= _map.Height) continue;
                         int tile = over.GetTile(mx, my, _map.Width);
-                        if (tile >= 0 && TilePicture(tile) is { } picture) dc.DrawImage(picture, new Rect(x * _tileWidth, y * _tileHeight, _tileWidth, _tileHeight));
+                        if (tile >= 0 && (AnimatedFrame(tile, mx, my) ?? TilePicture(tile)) is { } picture) dc.DrawImage(picture, new Rect(x * _tileWidth, y * _tileHeight, _tileWidth, _tileHeight));
                     }
         }
         group.Freeze();
