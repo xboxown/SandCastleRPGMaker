@@ -89,6 +89,7 @@ public partial class U6GameWindow
     private void U5TurnTime()
     {
         int minutes = Math.Clamp(_map.U5MinutesPerTurn, 0, 60);
+        if (InsideMap(_playerX, _playerY) && _map.RulesTile(_playerX, _playerY) is int st and >= 0) minutes += Math.Clamp(TilePropertiesOf(st).SlowMinutes, 0, 60); // slow ground: brush, forest (T5)
         for (int i = 0; i < minutes; i++)
         {
             int hourChanges = _clock.AdvanceMinutes(1);

@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using SandcastleRpgMaker.Engine;
 
 namespace SandcastleRpgMaker.Editor;
 
@@ -8,6 +9,22 @@ namespace SandcastleRpgMaker.Editor;
 public partial class MainWindow
 {
     private MenuItem? _overlayMenuItem;
+
+    /// <summary>The tile a hand-painted square gets (Ultima 6 / 5 - Ultima6tile.txt T6): one of the tile's variants (Tile Properties >
+    /// Variants) or itself, picked by the square's place - the same square always the same one, a big field not looking tiled.</summary>
+    private int VariantOf(int tile, int x, int y)
+    {
+        if (tile < 0 || !IsUltima6 || _map is null) return tile;
+        var sheet = _map.Tileset.SheetNameOf(tile);
+        var props = _tilePropertiesDatabase.ByTileKey.GetValueOrDefault($"{(sheet.Length > 0 ? sheet : _tilesetSpriteNameForVariants)}:{TileSheets.Local(tile)}");
+        if (props is not { Variants.Count: > 0 }) return tile;
+        int slot = TileSheets.Slot(tile);
+        var all = props.Variants.Select(v => TileSheets.Make(slot, v)).Prepend(tile).ToList();
+        uint h = (uint)(x * 73856093 ^ y * 19349663);
+        return all[(int)(h % (uint)all.Count)];
+    }
+
+    private string _tilesetSpriteNameForVariants => _map?.Tileset.TilesetSpriteName ?? "";
 
     private void ApplyOverlayMenu()
     {

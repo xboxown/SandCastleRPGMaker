@@ -1932,7 +1932,7 @@ public partial class MainWindow : Window
 
         if (_drawShape == DrawShape.Single)
         {
-            SetTileUndoable(PaintLayer, x, y, PaintTileIndex); // kept for Undo (MainWindow.Undo.cs)
+            SetTileUndoable(PaintLayer, x, y, VariantOf(PaintTileIndex, x, y)); // kept for Undo (MainWindow.Undo.cs)
             PaintCellVisual(x, y, PaintTileIndex);
             _isFreehandPainting = true; // per spec: click-and-drag paints continuously like a normal pencil tool, no modifier key needed
         }
@@ -1999,7 +1999,7 @@ public partial class MainWindow : Window
         var (x, y) = CellFromPoint(e.GetPosition(MapCanvas));
         if (!IsInsideMap(x, y)) return;
 
-        SetTileUndoable(PaintLayer, x, y, PaintTileIndex); // kept for Undo (MainWindow.Undo.cs)
+        SetTileUndoable(PaintLayer, x, y, VariantOf(PaintTileIndex, x, y)); // kept for Undo (MainWindow.Undo.cs)
         PaintCellVisual(x, y, PaintTileIndex);
     }
 
@@ -2051,7 +2051,7 @@ public partial class MainWindow : Window
             foreach (var (cx, cy) in cells)
             {
                 if (!IsInsideMap(cx, cy)) continue;
-                SetTileUndoable(PaintLayer, cx, cy, PaintTileIndex); // kept for Undo (MainWindow.Undo.cs)
+                SetTileUndoable(PaintLayer, cx, cy, VariantOf(PaintTileIndex, cx, cy)); // kept for Undo (MainWindow.Undo.cs)
                 PaintCellVisual(cx, cy, PaintTileIndex);
             }
         }

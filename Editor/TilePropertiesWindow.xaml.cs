@@ -40,6 +40,23 @@ public partial class TilePropertiesWindow : Window
             // Ultima 6 / 5: a ramp or stairs between ground heights (Ultima6tile.txt T2)
             _ramp = new System.Windows.Controls.CheckBox { Content = "Ramp / stairs: walk up or down one ground height here (else a height change is a cliff)", IsChecked = target.Ramp, Margin = new Thickness(0, 0, 0, 10) };
             rampPanel.Children.Insert(rampPanel.Children.IndexOf(WaterCheck) + 1, _ramp);
+            // T5: sight, missiles, slow ground (Ultima6tile.txt)
+            _sight = new System.Windows.Controls.ComboBox { Margin = new Thickness(0, 0, 0, 6), ItemsSource = new[] { "Sight: as it is (unwalkable ground that isn't water blocks it)", "Sight: always blocks (a forest, a thicket)", "Sight: never blocks (bars, a fence, a window)" }, SelectedIndex = Math.Clamp(target.Sight, 0, 2) };
+            rampPanel.Children.Insert(rampPanel.Children.IndexOf(_ramp) + 1, _sight);
+            _missiles = new System.Windows.Controls.CheckBox { Content = "Stops arrows, bolts and spells (bars, a high wall)", IsChecked = target.BlocksMissiles, Margin = new Thickness(0, 0, 0, 6) };
+            rampPanel.Children.Insert(rampPanel.Children.IndexOf(_sight) + 1, _missiles);
+            var slowRow = new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
+            slowRow.Children.Add(new System.Windows.Controls.TextBlock { Text = "Slow ground: ", VerticalAlignment = VerticalAlignment.Center });
+            _slow = new System.Windows.Controls.TextBox { Width = 40, Text = target.SlowMinutes.ToString(), ToolTip = "Ultima 5: so many more minutes a turn on it (brush 2, forest and hills 4). Ultima 6: anything above 0 - walking at half speed. 0: not slow." };
+            slowRow.Children.Add(_slow);
+            slowRow.Children.Add(new System.Windows.Controls.TextBlock { Text = " more minutes a turn (Ultima 5); above 0: half speed (Ultima 6)", VerticalAlignment = VerticalAlignment.Center, Opacity = 0.7 });
+            rampPanel.Children.Insert(rampPanel.Children.IndexOf(_missiles) + 1, slowRow);
+            // T6: its variants - painted by hand, one of them (or itself) by the square's place
+            var varRow = new System.Windows.Controls.StackPanel { Margin = new Thickness(0, 0, 0, 10) };
+            varRow.Children.Add(new System.Windows.Controls.TextBlock { Text = "Variants (other tiles of this sheet, their numbers, comma between - painted by hand, one of them or this one by the square's place):", TextWrapping = TextWrapping.Wrap });
+            _variants = new System.Windows.Controls.TextBox { Text = string.Join(", ", target.Variants), ToolTip = "e.g. 12, 13, 14 - grass 2, 3 and 4 beside this grass 1" };
+            varRow.Children.Add(_variants);
+            rampPanel.Children.Insert(rampPanel.Children.IndexOf(slowRow) + 1, varRow);
         }
         if (ProjectSession.IsUltima8 && WaterCheck.Parent is System.Windows.Controls.Panel panel)
         {
@@ -186,6 +203,10 @@ public partial class TilePropertiesWindow : Window
         _target.IsWater = WaterCheck.IsChecked == true;
         if (_u8Liquid is not null) _target.U8Liquid = (U8Liquid)Math.Max(0, _u8Liquid.SelectedIndex);
         if (_ramp is not null) _target.Ramp = _ramp.IsChecked == true;
+        if (_sight is not null) _target.Sight = Math.Max(0, _sight.SelectedIndex);
+        if (_missiles is not null) _target.BlocksMissiles = _missiles.IsChecked == true;
+        if (_variants is not null) _target.Variants = _variants.Text.Split(',', ';', ' ').Select(t => int.TryParse(t.Trim(), out int v) ? v : -1).Where(v => v >= 0 && v != _target.TileIndex).Distinct().ToList();
+        if (_slow is not null) _target.SlowMinutes = int.TryParse(_slow.Text.Trim(), out int sm) ? Math.Clamp(sm, 0, 60) : 0;
         _target.RequiredObjectIds = RequiredObjectsListBox.SelectedItems.Cast<WorldObject>().Select(o => o.Id).ToList();
         _target.CustomEffects = _workingEffects;
         DialogResult = true;

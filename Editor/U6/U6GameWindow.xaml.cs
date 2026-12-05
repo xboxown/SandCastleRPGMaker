@@ -1953,6 +1953,7 @@ public partial class U6GameWindow : Window
         if (_currentAppliedPose != _walkingPose) ApplyPoseSprite(_walkingPose);
 
         double distance = PlayerTilesPerSecond * _tileWidth * deltaSeconds; // _tileWidth/_tileHeight share one grid, so one distance serves both axes
+        if (!ProjectSession.IsUltima5 && InsideMap(_playerX, _playerY) && _map.RulesTile(_playerX, _playerY) is int slowTile and >= 0 && TilePropertiesOf(slowTile).SlowMinutes > 0) distance /= 2; // slow ground (Tile Properties, T5): half speed
         double newPixelX = _playerPixelX + dx * distance;
         double newPixelY = _playerPixelY + dy * distance;
         var (wrapDX, wrapDY) = WrapPixel(ref newPixelX, ref newPixelY); // over the edge of a map that wraps around: the other side (U6GameWindow.Wrap.cs)

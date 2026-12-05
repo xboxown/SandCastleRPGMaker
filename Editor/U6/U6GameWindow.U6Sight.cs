@@ -61,7 +61,9 @@ public partial class U6GameWindow
         if (blockers.Contains((x, y))) return true;
         if (x < 0 || y < 0 || x >= _map.Width || y >= _map.Height) return true;
         int tile = _map.RulesTile(x, y);
-        return tile >= 0 && TilePropertiesOf(tile) is { Walkable: false, IsWater: false };
+        if (tile < 0) return false;
+        var props = TilePropertiesOf(tile);
+        return props.Sight switch { 1 => true, 2 => false, _ => props is { Walkable: false, IsWater: false } }; // Tile Properties' Sight (T5)
     }
 
     /// <summary>Each frame: the black drawn again when the avatar's square, the world or the view moved.</summary>

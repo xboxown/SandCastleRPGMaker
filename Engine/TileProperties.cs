@@ -80,6 +80,17 @@ public class TileTypeProperties
     public bool IsWater { get; set; }
     /// <summary>A ramp or stairs (Ultima 6 / 5): walking between ground heights that differ by one is allowed here (Ultima6tile.txt T2).</summary>
     public bool Ramp { get; set; }
+    /// <summary>Sight over it (Ultima 6 / 5 - T5): 0 as it is (ground you can't walk on and isn't water blocks it - a mountain), 1 always
+    /// blocks (a forest, a thicket), 2 never blocks (bars, a fence, a window you can't walk through).</summary>
+    public int Sight { get; set; }
+    /// <summary>Arrows, bolts and spells stop on it (bars, a high wall's top) - sight still passes if Sight lets it (T5).</summary>
+    public bool BlocksMissiles { get; set; }
+    /// <summary>Slow ground (swamp, brush): Ultima 5 - so many more minutes a turn (Ultima 5's brush 4, forest 6: 2 and 4 more than
+    /// the plain's 2); Ultima 6 - walking at half speed (T5). 0: as fast as any ground.</summary>
+    public int SlowMinutes { get; set; }
+    /// <summary>Its variants (Ultima 6 / 5 - T6): other tiles of the same sheet, one of them (or itself) picked by the square's place
+    /// when painted by hand - a big field doesn't look tiled. Empty: always itself.</summary>
+    public List<int> Variants { get; set; } = new();
 
     /// <summary>Ultima 8 projects only: what this ground does to anyone in it at lift 0 - real water drowns (gone for good), lava burns.
     /// Things that come down in it are lost. The Ultima 7 engine never reads it.</summary>

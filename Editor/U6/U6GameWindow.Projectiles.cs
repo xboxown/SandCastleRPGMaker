@@ -241,6 +241,15 @@ public partial class U6GameWindow
             EndFlight(flying, who);
             return true;
         }
+        // A tile that stops missiles (Tile Properties - bars, a high wall's top; Ultima6tile.txt T5).
+        {
+            int tx = (int)Math.Floor(flying.X / _tileWidth), ty = (int)Math.Floor(flying.Y / _tileHeight);
+            if (InsideMap(tx, ty) && _map.RulesTile(tx, ty) is int mt and >= 0 && TilePropertiesOf(mt).BlocksMissiles && (tx, ty) != CellOfShooter(flying))
+            {
+                EndFlight(flying, null);
+                return true;
+            }
+        }
         foreach (var (body, foot) in pieces.SelectMany(piece => WorldNow().Overlapping(piece).Select(body => (body, piece))))
         {
             if (!body.Solid || ReferenceEquals(body.Entity, flying.Instance) || ReferenceEquals(body.Entity, flying.Shooter) || body.Entity is PlacedCharacter) continue;
@@ -251,6 +260,9 @@ public partial class U6GameWindow
         }
         return false;
     }
+
+    /// <summary>The square the shooter stands on (a missile never stops on its own square's bars).</summary>
+    private (int X, int Y) CellOfShooter(Flying flying) => flying.Shooter is CharacterDefinition who && MapCharacterOf(who) is { } mc ? (mc.Placement.X, mc.Placement.Y) : (_playerX, _playerY);
 
     /// <summary>The flight is over: whoever it met is hurt (and maybe worse), it may explode, and it's gone.</summary>
     private void EndFlight(Flying flying, CharacterDefinition? victim)
