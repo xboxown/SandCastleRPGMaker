@@ -439,7 +439,7 @@ public partial class U6GameWindow
         {
             for (int x = foot.Left; x < foot.Right; x++)
             {
-                int tileIndex = _map.Layers[0].GetTile(x / UnitsPerTileX, y / UnitsPerTileY, _map.Width);
+                int tileIndex = _map.RulesTile(x / UnitsPerTileX, y / UnitsPerTileY);
                 if (tileIndex >= 0 && !TilePropertiesOf(tileIndex).Walkable) return false;
             }
         }

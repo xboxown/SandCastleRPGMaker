@@ -29,6 +29,9 @@ public class TileKit
     public string Name { get; set; } = "New Tile Kit";
     public TileKitKind Kind { get; set; } = TileKitKind.Edge;
     public TileKitLayout Layout { get; set; } = TileKitLayout.Simple13;
+    /// <summary>Painted over the ground (the map's overlay - Ultima 6 / 5): its tiles lie over whatever ground is under them, their
+    /// see-through pixels showing it - one shore kit over any water, one cliff kit over any ground. Off: the ground's own tiles.</summary>
+    public bool Overlay { get; set; }
     /// <summary>What lies round it (grass): what the eraser leaves, and Auto-fill's "not this terrain".</summary>
     public int GroundTile { get; set; } = -1;
     /// <summary>Other kits whose tiles count as this terrain too (two terrains meeting: sand counts water).</summary>
@@ -116,7 +119,7 @@ public class TileKit
 
     public TileKit Clone() => new()
     {
-        Id = Id, Name = Name, Kind = Kind, Layout = Layout, GroundTile = GroundTile, CountsAlso = CountsAlso.ToList(),
+        Id = Id, Name = Name, Kind = Kind, Layout = Layout, Overlay = Overlay, GroundTile = GroundTile, CountsAlso = CountsAlso.ToList(),
         Pieces = Pieces.Select(p => p.Clone()).ToList()
     };
 }

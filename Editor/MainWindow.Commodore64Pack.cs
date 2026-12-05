@@ -61,7 +61,7 @@ public partial class MainWindow
                         int local = TileSheets.Local(t);
                         k.Append(sheet).Append(':').Append(local).Append('|');
                         if (TilePixels(sheet, local) is { } px) { Over(pic, px); any = true; }
-                        if (!_tilePropertiesDatabase.GetOrCreate(sheet, local).Walkable) blocked = true;
+                        blocked = !_tilePropertiesDatabase.GetOrCreate(sheet, local).Walkable; // the top tile's rules (the overlay over the ground)
                     }
                     if (objectsAt.TryGetValue((x, y), out var things))
                         foreach (var o in things)

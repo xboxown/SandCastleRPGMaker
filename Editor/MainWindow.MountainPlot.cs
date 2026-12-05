@@ -227,14 +227,15 @@ public partial class MainWindow
         _mountainErasing = erase;
     }
 
-    private int MountainTileAt(int x, int y) => _map is null ? -1 : !_map.WrapsAround && !IsInsideMap(x, y) ? -1 : CurrentFloorLayer.GetTile(WrapX(x), WrapY(y), _map.Width);
+    private int MountainTileAt(int x, int y) => _map is null ? -1 : !_map.WrapsAround && !IsInsideMap(x, y) ? -1 : PaintLayer.GetTile(WrapX(x), WrapY(y), _map.Width);
 
     private void SetMountainTile(int x, int y, int tile)
     {
         int wx = WrapX(x), wy = WrapY(y);
         if (!IsInsideMap(wx, wy)) return;
-        SetTileUndoable(CurrentFloorLayer, wx, wy, tile); // kept for Undo (MainWindow.Undo.cs)
-        PaintCellVisual(wx, wy, tile);
+        SetTileUndoable(PaintLayer, wx, wy, tile); // kept for Undo (MainWindow.Undo.cs)
+        if (ReferenceEquals(PaintLayer, CurrentFloorLayer)) PaintCellVisual(wx, wy, tile);
+        else MarkChunk(wx, wy); // the overlay: drawn with the ground's chunk
     }
 
     /// <summary>The tile a newly painted cell starts as: rock of the brush's level (automatic height: level 1; the kit picks the rest).</summary>

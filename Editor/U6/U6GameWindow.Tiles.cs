@@ -71,6 +71,16 @@ public partial class U6GameWindow
                         dc.DrawImage(below, new Rect(x * _tileWidth, y * _tileHeight, _tileWidth, _tileHeight)); // its tile under it, through its see-through pixels
                     dc.DrawImage(picture, new Rect(x * _tileWidth, y * _tileHeight, _tileWidth, _tileHeight));
                 }
+            // The overlay over the ground (MapData.OverlayLayer - a shore, a cliff's face, flowers).
+            if (_map.OverlayLayer() is { } over)
+                for (int y = 0; y < ChunkTiles; y++)
+                    for (int x = 0; x < ChunkTiles; x++)
+                    {
+                        int mx = cx * ChunkTiles + x, my = cy * ChunkTiles + y;
+                        if (mx >= _map.Width || my >= _map.Height) continue;
+                        int tile = over.GetTile(mx, my, _map.Width);
+                        if (tile >= 0 && TilePicture(tile) is { } picture) dc.DrawImage(picture, new Rect(x * _tileWidth, y * _tileHeight, _tileWidth, _tileHeight));
+                    }
         }
         group.Freeze();
         var image = new DrawingImage(group);

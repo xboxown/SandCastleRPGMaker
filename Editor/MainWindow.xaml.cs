@@ -1731,6 +1731,10 @@ public partial class MainWindow : Window
                     PaintCellVisual(x, y, tileIndex);
             }
         }
+        if (_currentFloor <= 1 && _map.OverlayLayer() is { } overlay) // the overlay's squares too (drawn with the ground's chunks)
+            for (int y = 0; y < _map.Height; y++)
+                for (int x = 0; x < _map.Width; x++)
+                    if (overlay.GetTile(x, y, _map.Width) >= 0) MarkChunk(x, y);
         FlushChunks();
 
         // Draw any objects already placed on this map (on top of the tile layer).
@@ -1927,7 +1931,7 @@ public partial class MainWindow : Window
 
         if (_drawShape == DrawShape.Single)
         {
-            SetTileUndoable(CurrentFloorLayer, x, y, PaintTileIndex); // kept for Undo (MainWindow.Undo.cs)
+            SetTileUndoable(PaintLayer, x, y, PaintTileIndex); // kept for Undo (MainWindow.Undo.cs)
             PaintCellVisual(x, y, PaintTileIndex);
             _isFreehandPainting = true; // per spec: click-and-drag paints continuously like a normal pencil tool, no modifier key needed
         }
@@ -1994,7 +1998,7 @@ public partial class MainWindow : Window
         var (x, y) = CellFromPoint(e.GetPosition(MapCanvas));
         if (!IsInsideMap(x, y)) return;
 
-        SetTileUndoable(CurrentFloorLayer, x, y, PaintTileIndex); // kept for Undo (MainWindow.Undo.cs)
+        SetTileUndoable(PaintLayer, x, y, PaintTileIndex); // kept for Undo (MainWindow.Undo.cs)
         PaintCellVisual(x, y, PaintTileIndex);
     }
 
@@ -2046,7 +2050,7 @@ public partial class MainWindow : Window
             foreach (var (cx, cy) in cells)
             {
                 if (!IsInsideMap(cx, cy)) continue;
-                SetTileUndoable(CurrentFloorLayer, cx, cy, PaintTileIndex); // kept for Undo (MainWindow.Undo.cs)
+                SetTileUndoable(PaintLayer, cx, cy, PaintTileIndex); // kept for Undo (MainWindow.Undo.cs)
                 PaintCellVisual(cx, cy, PaintTileIndex);
             }
         }
@@ -2119,7 +2123,7 @@ public partial class MainWindow : Window
         }
 
         {
-            SetTileUndoable(CurrentFloorLayer, x, y, -1); // kept for Undo (MainWindow.Undo.cs)
+            SetTileUndoable(PaintLayer, x, y, -1); // kept for Undo (MainWindow.Undo.cs)
 
             RemoveAnimatedCell(x, y);
             MarkChunk(x, y); // its chunk drawn again without it (MainWindow.TileChunks.cs)

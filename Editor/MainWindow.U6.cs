@@ -93,6 +93,7 @@ public partial class MainWindow
         ApplyUltima5Tools(); // Ultima 5: no Mountain Kits, Staircase Designer, Video Library, Animation Scenes
         ApplyCombatKitVisibility(); // Ultima 5: Mode > Combat Starts (MainWindow.CombatKit.cs)
         ApplyDungeonVisibility(); // Ultima 5: Mode > Dungeon Walls (MainWindow.Dungeon.cs)
+        ApplyOverlayMenu(); // Ultima 6 / 5: Draw > Paint on the overlay (MainWindow.Overlay.cs)
         SortToolsMenu(); // its new name in its A-Z place
         if (_paperDollToolButton is null) return;
         var tip = new System.Windows.Controls.StackPanel { MaxWidth = 280 };

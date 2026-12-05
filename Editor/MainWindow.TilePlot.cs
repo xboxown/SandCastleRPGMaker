@@ -203,6 +203,14 @@ public partial class MainWindow
     private void PaintTileKitCells(TileKit kit, List<(int X, int Y)> cells, bool erase)
     {
         if (_map is null) return;
+        _kitOnOverlay = kit.Overlay && IsUltima6; // an overlay kit: its tiles over the ground (MainWindow.Floors.cs PaintLayer)
+        try { PaintTileKitCellsOn(kit, cells, erase); }
+        finally { _kitOnOverlay = false; }
+    }
+
+    private void PaintTileKitCellsOn(TileKit kit, List<(int X, int Y)> cells, bool erase)
+    {
+        if (_map is null) return;
         var own = kit.OwnTiles();
         int seed = kit.SeedTile(), changed = 0;
         int x0 = int.MaxValue, y0 = int.MaxValue, x1 = int.MinValue, y1 = int.MinValue;
@@ -210,7 +218,7 @@ public partial class MainWindow
         {
             if (!_map.WrapsAround && !IsInsideMap(x, y)) continue;
             int now = MountainTileAt(x, y);
-            if (erase) { if (!own.Contains(now)) continue; SetMountainTile(x, y, kit.GroundTile); }
+            if (erase) { if (!own.Contains(now)) continue; SetMountainTile(x, y, _kitOnOverlay ? -1 : kit.GroundTile); } // (an overlay kit: the ground under it shows again)
             else { if (seed < 0) return; if (own.Contains(now)) continue; SetMountainTile(x, y, seed); }
             changed++;
             x0 = Math.Min(x0, x); y0 = Math.Min(y0, y); x1 = Math.Max(x1, x); y1 = Math.Max(y1, y);
@@ -221,7 +229,7 @@ public partial class MainWindow
         foreach (var other in _objectDatabase.TileKits.Where(k => k != kit && k.CountsAlso.Contains(kit.Id)))
             other.Restamp(x0, y0, x1, y1, MountainTileAt, SetMountainTile, Inside, TileKitAlso(other));
         StatusText.Text = erase
-            ? (kit.GroundTile < 0 ? "Taken away - the kit has no ground tile, so the cells are left empty (Tools > Tile Kits > the ground round it)." : $"Taken away ({changed} cell(s)).")
+            ? (kit.GroundTile < 0 && !_kitOnOverlay ? "Taken away - the kit has no ground tile, so the cells are left empty (Tools > Tile Kits > the ground round it)." : $"Taken away ({changed} cell(s)).")
             : $"Painted ({changed} cell(s)).";
     }
 

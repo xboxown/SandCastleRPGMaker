@@ -129,6 +129,33 @@ public class MapData
     /// <summary>In play: what of this world's events' and objects' pages had fired when the party left it (kept with it, as event ids repeat across worlds).</summary>
     public List<SavedFiredPage>? FiredPagesRuntime { get; set; }
 
+    /// <summary>The overlay's name: a second tile layer on the ground floor, drawn over the ground (Ultima6tile.txt T4 / Q1).</summary>
+    public const string OverlayLayerName = "Overlay";
+
+    /// <summary>
+    /// The overlay (Ultima 6 / 5 mode - Ultima6tile.txt T4, Q1): tiles drawn OVER the ground tile of their square - a shore, a cliff's
+    /// face, a blend of grass over dirt, flowers - their see-through pixels showing whatever ground is under them, so one shore
+    /// works over any water. Where the overlay has a tile, its walking (and sight) rules are the square's; elsewhere the ground's.
+    /// create: made (empty) if missing.
+    /// </summary>
+    public MapLayer? OverlayLayer(bool create = false)
+    {
+        var layer = Layers.Skip(1).FirstOrDefault(l => l.Floor <= 1 && l.Name == OverlayLayerName);
+        if (layer is null && create && Layers.Count > 0)
+        {
+            layer = new MapLayer { Name = OverlayLayerName, Floor = 1, TileIndices = Enumerable.Repeat(-1, Width * Height).ToList() };
+            Layers.Insert(1, layer);
+        }
+        return layer;
+    }
+
+    /// <summary>The tile whose properties rule a ground square: the overlay's there, else the ground's (-1: none).</summary>
+    public int RulesTile(int x, int y)
+    {
+        if (OverlayLayer() is { } over && over.GetTile(x, y, Width) is int o and >= 0) return o;
+        return Layers.Count > 0 ? Layers[0].GetTile(x, y, Width) : -1;
+    }
+
     /// <summary>The tile layer of this floor (1 = the ground), or null if nothing was ever painted there. create: make it (empty) if missing.</summary>
     public MapLayer? LayerForFloor(int floor, bool create = false)
     {

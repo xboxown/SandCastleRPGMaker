@@ -132,6 +132,18 @@ public partial class MainWindow
                     dc.DrawImage(source, at);
                     drawn++;
                 }
+            // The overlay over the ground (Ultima 6 / 5: MapData.OverlayLayer) - drawn in the same chunk, over each square's ground.
+            if (withUnder && _map.OverlayLayer() is { } over && layer == _map.Layers[0])
+                for (int y = 0; y < EditorChunkCells; y++)
+                for (int x = 0; x < EditorChunkCells; x++)
+                {
+                    int mx = cx * EditorChunkCells + x, my = cy * EditorChunkCells + y;
+                    if (mx >= _map.Width || my >= _map.Height) continue;
+                    int tile = over.GetTile(mx, my, _map.Width);
+                    if (tile < 0 || TileSource(tile) is not { } source) continue;
+                    dc.DrawImage(source, new Rect(x * tw, y * th, tw, th));
+                    drawn++;
+                }
         }
         if (drawn == 0) return null;
         group.Freeze();

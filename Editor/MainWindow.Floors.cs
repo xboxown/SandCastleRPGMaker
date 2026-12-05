@@ -72,6 +72,12 @@ public partial class MainWindow
     /// <summary>The picked floor's tile layer (made when first painted on).</summary>
     private MapLayer CurrentFloorLayer => _map!.LayerForFloor(_currentFloor, create: true)!;
 
+    /// <summary>Paint on the overlay (Draw > Paint on the overlay - Ultima 6 / 5, the ground floor), or an overlay tile kit painting.</summary>
+    private bool _paintOnOverlay, _kitOnOverlay;
+
+    /// <summary>The layer the pencil, shapes, eraser and tile kits paint: the overlay when asked (ground floor, Ultima 6 / 5), else the floor's.</summary>
+    private MapLayer PaintLayer => (_paintOnOverlay || _kitOnOverlay) && _currentFloor <= 1 && IsUltima6 ? _map!.OverlayLayer(create: true)! : CurrentFloorLayer;
+
     private static int FloorOf(ObjectInstance instance) => MapFloors.FloorOfLift(instance.Z);
     private static int FloorOf(PlacedItemInstance instance) => MapFloors.FloorOfLift(instance.Z);
 

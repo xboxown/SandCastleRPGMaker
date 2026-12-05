@@ -105,7 +105,7 @@ public partial class U6GameWindow
 
     private bool TileIsWater(int x, int y)
     {
-        int tile = _map.Layers[0].GetTile(x, y, _map.Width);
+        int tile = _map.RulesTile(x, y);
         return tile >= 0 && TilePropertiesOf(tile).IsWater;
     }
 

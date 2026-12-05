@@ -60,6 +60,8 @@ public class TileKitWindow : Window
     private readonly ListBox _kitList = new() { Margin = new Thickness(0, 4, 0, 4), DisplayMemberPath = nameof(TileKit.Name) };
     private readonly TextBox _nameBox = new() { Margin = new Thickness(0, 2, 0, 6) };
     private readonly ComboBox _kindBox = new() { Margin = new Thickness(0, 2, 0, 6), ItemsSource = new[] { "Edge (a terrain and its shore)", "Road or path (16 pieces)", "Cliff (the painted side is high)" } };
+    private readonly CheckBox _overlayBox = new() { Content = "Draw over the ground (overlay)", Margin = new Thickness(0, 2, 0, 6),
+        ToolTip = "Ultima 6 / 5: the kit's tiles lie OVER whatever ground is under them (the map's overlay) - their see-through pixels show it, so one shore works over any water, one cliff over any ground. Its tiles' walking rules are the square's." };
     private readonly ComboBox _layoutBox = new() { Margin = new Thickness(0, 2, 0, 6), ItemsSource = new[] { "The simple set (13 tiles)", "The full set (47 tiles)" } };
     private readonly StackPanel _alsoPanel = new() { Margin = new Thickness(0, 2, 0, 6) };
     private readonly WrapPanel _slots = new();
@@ -117,6 +119,7 @@ public class TileKitWindow : Window
         leftBottom.Children.Add(_kindBox);
         leftBottom.Children.Add(new TextBlock { Text = "Slots" });
         leftBottom.Children.Add(_layoutBox);
+        if (ProjectSession.IsUltima6) leftBottom.Children.Add(_overlayBox); // (Ultima6tile.txt T4 / Q1)
         leftBottom.Children.Add(new TextBlock { Text = "The ground round it" });
         var ground = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 6) };
         RenderOptions.SetBitmapScalingMode(_groundImage, BitmapScalingMode.NearestNeighbor);
@@ -170,6 +173,7 @@ public class TileKitWindow : Window
             RefreshAll();
         };
         _layoutBox.SelectionChanged += (_, _) => { if (_refreshing || Kit is not { } kit) return; kit.Layout = (TileKitLayout)Math.Max(0, _layoutBox.SelectedIndex); RefreshAll(); };
+        _overlayBox.Click += (_, _) => { if (_refreshing || Kit is not { } kit) return; kit.Overlay = _overlayBox.IsChecked == true; };
         _sheetBox.ItemsSource = _sheets;
         _sheetBox.SelectionChanged += (_, _) => DrawSheet();
         _sheetBox.SelectedIndex = _sheets.Count > 0 ? 0 : -1;
@@ -242,6 +246,7 @@ public class TileKitWindow : Window
         _nameBox.IsEnabled = _kindBox.IsEnabled = kit is not null;
         _kindBox.SelectedIndex = kit is null ? -1 : (int)kit.Kind;
         _layoutBox.SelectedIndex = kit is null ? -1 : (int)kit.Layout;
+        _overlayBox.IsChecked = kit?.Overlay == true;
         _layoutBox.IsEnabled = kit is not null && kit.Kind != TileKitKind.Road;
         _refreshing = false;
         _groundImage.Source = kit is { GroundTile: >= 0 } ? _tileSource(kit.GroundTile) : null;

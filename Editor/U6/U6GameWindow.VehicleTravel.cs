@@ -189,7 +189,7 @@ public partial class U6GameWindow
                     if (body.Solid && !mine.Contains(body.Entity) && body.Overlaps(unit) && body.Z < vehicle.Lift) top = Math.Max(top, body.TopLift);
                 if (top == 0)
                 {
-                    int tile = _map.Layers[0].GetTile(x / UnitsPerTileX, y / UnitsPerTileY, _map.Width);
+                    int tile = _map.RulesTile(x / UnitsPerTileX, y / UnitsPerTileY);
                     if (tile >= 0 && TilePropertiesOf(tile) is { IsWater: true }) { StatusText.Text = "There's no place to land here: water below."; return false; }
                 }
                 if (level is null) level = top;

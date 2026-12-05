@@ -60,7 +60,7 @@ public partial class U6GameWindow
     {
         if (blockers.Contains((x, y))) return true;
         if (x < 0 || y < 0 || x >= _map.Width || y >= _map.Height) return true;
-        int tile = _map.Layers[0].GetTile(x, y, _map.Width);
+        int tile = _map.RulesTile(x, y);
         return tile >= 0 && TilePropertiesOf(tile) is { Walkable: false, IsWater: false };
     }
 

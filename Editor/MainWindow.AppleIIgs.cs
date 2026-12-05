@@ -637,12 +637,12 @@ public partial class MainWindow
                     {
                         if (keys.Count >= AppleIIgsLimits.MaxTiles) throw new InvalidOperationException($"More than {AppleIIgsLimits.MaxTiles} different tiles.");
                         var px = new uint[256];
-                        bool walkable = true, water = false;
+                        bool walkable = true, water = false, air = false;
                         var animParts = new List<(int Index, string Sprite)>();
                         int partIndex = 0;
                         foreach (var part in key.Length == 0 ? Array.Empty<string>() : key.Split('|'))
                         {
-                            if (part == "#air") { walkable = false; continue; }
+                            if (part == "#air") { air = true; continue; }
                             if (part.StartsWith('#')) continue;
                             partIndex++;
                             int colon = part.LastIndexOf(':');
@@ -652,10 +652,11 @@ public partial class MainWindow
                                 for (int i = 0; i < 256; i++) if ((top[i] >> 24) >= 128) px[i] = top[i];
                             if (_tilePropertiesDatabase.ByTileKey.TryGetValue($"{sheet}:{local}", out var props))
                             {
-                                walkable &= props.Walkable; water |= props.IsWater;
+                                walkable = props.Walkable; water = props.IsWater; // the top tile's rules (the overlay over the ground, as Windows' RulesTile)
                                 if (props.AnimationSpriteName.Length > 0) animParts.Add((partIndex, props.AnimationSpriteName));
                             }
                         }
+                        if (air) walkable = false; // nothing to stand on stays so, whatever the tiles say
                         n = keys[key] = tilePixels.Count;
                         tilePixels.Add(px);
                         // An animated tile: its frames composed the same way, the animated part's frame over the parts under it.

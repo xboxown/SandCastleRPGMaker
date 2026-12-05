@@ -220,7 +220,7 @@ public partial class U6GameWindow
                 if (x >= from.Left && x < from.Right && y >= from.Top && y < from.Bottom) continue; // already under it
                 if (vehicle.Lift == 0 && movement != MovementKind.Air)
                 {
-                    int tile = _map.Layers[0].GetTile(x / UnitsPerTileX, y / UnitsPerTileY, _map.Width);
+                    int tile = _map.RulesTile(x / UnitsPerTileX, y / UnitsPerTileY);
                     var ground = tile >= 0 ? TilePropertiesOf(tile) : null;
                     if (movement == MovementKind.Sea && ground is not { IsWater: true }) { why = DebugNote("ShipOnWater"); return false; }
                     if (movement == MovementKind.Land && (ground is null || !ground.Walkable || ground.IsWater)) { why = DebugNote("VehicleGround"); return false; }
