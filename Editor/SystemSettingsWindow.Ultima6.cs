@@ -352,6 +352,43 @@ public partial class SystemSettingsWindow
         return new ScrollViewer { Content = panel, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
     }
 
+    /// <summary>A key's "then run" Common Event (issues.odt 2026-12-04): the key does its own action first - Talk talks, Show member 1
+    /// shows them - and when that has wholly finished, this Common Event runs. (none): nothing more. New: a Common Event of its own,
+    /// named after the key, to fill in Tools > Common Events.</summary>
+    private FrameworkElement KeyEventPicker(Ultima6Settings u6, U8KeyAction action)
+    {
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(8, 0, 0, 0) };
+        panel.Children.Add(new TextBlock { Text = "then run", VerticalAlignment = VerticalAlignment.Center, Opacity = 0.7, Margin = new Thickness(0, 0, 4, 0) });
+        var combo = new ComboBox { Width = 200, DisplayMemberPath = "Name", ToolTip = "A Common Event run after this key's own action has wholly finished" };
+        void Fill()
+        {
+            var list = new List<CommonEventDefinition> { new() { Id = -1, Name = "(none)" } };
+            list.AddRange(_settings.CommonEvents);
+            combo.ItemsSource = list;
+            combo.SelectedItem = list.FirstOrDefault(c => u6.KeyEvents.TryGetValue(action.Id, out int id) && c.Id == id) ?? list[0];
+        }
+        Fill();
+        combo.SelectionChanged += (_, _) =>
+        {
+            if (combo.SelectedItem is CommonEventDefinition { Id: >= 0 } ce) u6.KeyEvents[action.Id] = ce.Id;
+            else u6.KeyEvents.Remove(action.Id);
+        };
+        var add = new Button { Content = "New", Padding = new Thickness(6, 0, 6, 0), Margin = new Thickness(4, 0, 0, 0), ToolTip = "A new Common Event for this key (\"Key: " + action.Name + "\") - fill it in Tools > Common Events" };
+        add.Click += (_, _) =>
+        {
+            int id = _settings.CommonEvents.Count == 0 ? 1 : _settings.CommonEvents.Max(c => c.Id) + 1;
+            _settings.CommonEvents.Add(new CommonEventDefinition { Id = id, Name = "Key: " + action.Name });
+            u6.KeyEvents[action.Id] = id;
+            Fill();
+        };
+        var clear = new Button { Content = "Clear", Padding = new Thickness(6, 0, 6, 0), Margin = new Thickness(4, 0, 0, 0), ToolTip = "No event for this key" };
+        clear.Click += (_, _) => { u6.KeyEvents.Remove(action.Id); Fill(); };
+        panel.Children.Add(combo);
+        panel.Children.Add(add);
+        panel.Children.Add(clear);
+        return panel;
+    }
+
     /// <summary>Ultima 6's keys, changeable (Engine/U6Keys.cs) - as the Ultima 8 tab's keyboard.</summary>
     private UIElement BuildU6KeysSection(Ultima6Settings u6)
     {
@@ -403,6 +440,7 @@ public partial class SystemSettingsWindow
                     if (capture.Up(U8KeyCapture.RealKey(e)) is { } key) Take(key);
                 };
                 row.Children.Add(button);
+                row.Children.Add(KeyEventPicker(u6, a));
                 section.Children.Add(row);
             }
         }

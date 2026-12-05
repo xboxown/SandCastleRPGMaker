@@ -72,6 +72,20 @@ public partial class U6GameWindow
         h[EventCommandType.U6SetPiecePicture] = c =>
         {
             if (Hud.Named(c.Get("Piece")) is not { } piece) return false;
+            if (c.Get("Own") != "True" && c.Get("From") is { Length: > 0 } from && from != "This sprite")
+            {
+                // A character's look (b806): the member the panel shows, the main character, or someone - its pose, its facing.
+                var who = from.StartsWith("The member") ? _hudMember ?? _player : from.StartsWith("The main") ? _player : CharacterDefinitionFor(c.Get("Who"));
+                if (who is null) return false;
+                var facing = Enum.TryParse<SpriteDirection>(c.Get("Facing"), out var f) ? f : SpriteDirection.South;
+                var sprite = ResolveCharacterSprite(who, PoseByName(c.Get("Pose").Trim() is { Length: > 0 } pn ? pn : "Idle"), facing, out _, out string? key)
+                             ?? ResolveCharacterSprite(who, PoseByName("Idle"), facing, out _, out key);
+                if (sprite is null || key is null) return false;
+                int slash = key.IndexOf('/');
+                HudStateOf(piece).Sprite = new SpriteLink { SpriteGroup = key[..slash], SpriteName = key[(slash + 1)..] };
+                HudChanged();
+                return true;
+            }
             HudStateOf(piece).Sprite = c.Get("Own") == "True" || c.Get("SpriteName").Length == 0 ? null : new SpriteLink { SpriteGroup = c.Get("SpriteGroup"), SpriteName = c.Get("SpriteName") };
             HudChanged();
             return true;

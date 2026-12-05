@@ -1,0 +1,62 @@
+ULTIMA 6 TILE SYSTEM - the discussion (issues.odt 2026-12-04)
+ULTIMA 6 MODE ONLY (and its Apple IIgs mode, if you say so). Ultima 7 and Ultima 8 are not touched.
+
+How it works: I write what the tiles do now, my suggestions, and questions. Answer under each question (ANSWER: ...),
+add your own questions anywhere, and tell me when you have answered - I read it, reply in this file, and we go back and
+forth until the tile system is right. Nothing is built until you say GO.
+
+----------------------------------------------------------------------------------------------------------------------
+WHAT WE HAVE NOW (Ultima 6 mode)
+  - A tile is a 16 x 16 square (any size on Windows) from a tilesheet; a map has layers (floors 1-9).
+  - Each tile has properties (the tilesheet, right-click > Properties): walkable or blocks, water, a preset (Swamp, Sand,
+    Road, Grass, Dirt, Snow), custom effects (damage, poison, slow...), an animation, an event.
+  - Tile Kits (Tools > Tile Kits, Mode > Tile Plot): which tile goes on each edge, corner, bend and junction, so a coast
+    or a road is painted with the mouse.
+  - Cliffs: today a cliff is drawn as tiles that block walking - there is no "height" in the ground itself.
+
+----------------------------------------------------------------------------------------------------------------------
+MY SUGGESTIONS (each a number - say yes, no, or change it)
+
+ T1. Cliffs as EDGES, not squares: a cliff runs along the side of a square (like the 3D dungeons' walls). The square above
+     and the square below are both walkable; you can't step across the cliff edge (but you can look and shoot across).
+     The cliff's face is drawn on the lower square's top. Draw them with a Cliff Kit (like the Tile Kit: straight,
+     outer corner, inner corner, end).
+
+ T2. Ground height: each square has a height (0-3). Walking up or down one step is allowed only where a ramp or stairs
+     tile is; otherwise a height change is a cliff. Cliffs then draw themselves from the heights (no hand-placing).
+
+ T3. Tile Kits that know cliffs: painting a "high ground" area puts its cliff edges and corners round it at once, the
+     same way the coast kit puts the shore round water.
+
+ T4. Transitions layered: grass over dirt, dirt over sand... - a "blend" tile drawn over the lower ground at its edge, so
+     one kit (grass) works over any ground, instead of a kit for every pair.
+
+ T5. Tile flags Ultima 6 had: blocks sight (forests, mountains), blocks missiles but not sight (bars, windows), slows
+     walking (swamp, brush - more minutes a turn), only boats, only flying, damages (lava, fire field).
+
+ T6. Variants: one tile with several looks (grass 1-4) picked at random where it is painted, so a big field doesn't look
+     tiled.
+
+ T7. Animated tiles in step (water all moving together) or each its own (fire flickering differently).
+
+ T8. A "cliff look" from the side for the 3D dungeons and caves later (Underworld) - not now.
+
+----------------------------------------------------------------------------------------------------------------------
+QUESTIONS
+
+ Q1. Your picture (the island with the sandy shore): what was wrong in it - the corners, the inner bends, the shore
+     looking cut off, or something else? Point at the cells if you can (column, row).
+ ANSWER:
+
+ Q2. Cliffs: in your Ultima 6 world, are cliffs between high and low ground (T1/T2), or mountain walls you can never
+     climb, or both?
+ ANSWER:
+
+ Q3. Should the Ultima 6 Apple IIgs mode get the same tile system (its player would grow too), or Windows first?
+ ANSWER:
+
+ Q4. Of T1-T8, which do you want first?
+ ANSWER:
+
+ Q5. Anything a tile should do that isn't in the list?
+ ANSWER:

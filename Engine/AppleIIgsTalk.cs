@@ -1812,6 +1812,9 @@ public sealed class AppleIIgsTalk
                     }
                     break;
                 }
+                case EventCommandType.U6SayText:
+                    SayWords(cmd.Get("Text")); // Say In Text Area (b787): words into the text area, nothing waited for
+                    break;
                 case EventCommandType.U6SceneText:
                     // EXT 45 SCENE 2 (scene.s): the words caught (EXT 40 LOG 0: {formulas} worked out), then on the scene - or in the text area.
                     if (cmd.Get("Where") == "In the text area") { SayWords(cmd.Get("Text")); break; }

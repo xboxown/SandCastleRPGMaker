@@ -155,6 +155,8 @@ WearUse:
         sta ItemPtr+2
         lda #H_UNEQUIP
         jsr HistWorn
+        lda #T_UNEQUIPPED       ; its On Unequip (ownev.s)
+        sta EquipTrig
         lda #W_UNREADIES
         bra .said
 .ready: ldy #10                 ; into its slot: what is there goes back to the pack
@@ -193,6 +195,8 @@ WearUse:
         sta ItemPtr+2
         lda #H_EQUIP
         jsr HistWorn
+        lda #T_EQUIPPED         ; its On Equip (ownev.s)
+        sta EquipTrig
         lda #W_READIES
 .said:  pha
         lda Src                 ; {0} the thing
@@ -201,13 +205,25 @@ WearUse:
         sta ItemPtr+2
         ldy #8
         lda [ItemPtr],y
+        sta EquipName
         jsr NameNumber
         stz InvSel
         jsr RefreshInventory
         pla
         jsr Format
         jsr HpChanged
-        jmp PromptLine
+        jsr PromptLine
+        ; then its On Equip / On Unequip Common Event (b806, issues.odt: they never ran on the IIgs) - after the words, as Windows
+        lda GridRec
+        sta ItemPtr
+        lda GridRec+2
+        sta ItemPtr+2
+        lda EquipName
+        ldx EquipTrig
+        jmp ObjEvent
+
+EquipName: .dw 0
+EquipTrig: .dw 0
 
 ; The Avatar's weapon damage, reach and armour from what it wears.
 RecalcGear:

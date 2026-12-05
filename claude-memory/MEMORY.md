@@ -67,3 +67,4 @@
 - [Build with our own events](build-with-own-events.md) — standing permission: features from existing building blocks = Common Events of our own commands, called where needed (no asking)
 - [Restore Template](restore-template.md) — b797 rules: only missing pieces added, Reset one on request; user wants a bigger template talk later
 - [VICE location](vice-location.md) — H:\GTK3VICE-3.10-win64\bin: x64sc, c1541 (D81), petcat; 1581 ROM in DRIVES
+- [C64 player](c64-player.md) — U5 C64 status b805: 1581 marriage resident, maps from disk, talk/events; layout, lessons, VICE test harness

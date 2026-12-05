@@ -70,8 +70,7 @@ public partial class U6GameWindow
     /// main character, its name said first (as Ultima 5's "Search..."); it is a turn. True when the key was one.</summary>
     private bool U5CommandKeyTook(Key key)
     {
-        if (!ProjectSession.IsUltima5) return false;
-        var now = Keyboard.Modifiers;
+        var now = Keyboard.Modifiers; // (Ultima 5 and Ultima 6: System Settings > Command Keys)
         foreach (var ck in _systemSettings.Ultima6.U5CommandKeys)
         {
             if (ck.Key.Trim().Length == 0) continue;

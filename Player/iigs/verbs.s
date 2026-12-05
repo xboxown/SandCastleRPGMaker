@@ -68,9 +68,21 @@ StartVerb:
         sta Mode
         jmp DrawView
 
-; The cursor: a frame round its cell in the keyword colour.
+; The cursor: the crosshairs sprite on its cell (System Settings > Mouse Pointers > Crosshairs), else a frame round it in
+; the keyword colour.
 DrawCursor:
-        lda CurX
+        lda CrossSpr
+        cmp #$FFFF
+        beq .frame
+        ldx CurX
+        ldy CurY
+        jsr CellOnScreen
+        bcc .out
+        lda CrossSpr
+        sta SprId
+        jmp DrawSprite
+.out:   rts
+.frame: lda CurX
         sec
         sbc PX
         clc

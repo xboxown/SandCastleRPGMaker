@@ -32,8 +32,11 @@ ParseWalk:
         inx
         inx
         bra .c
-.d:     stz WmN
+.d:     lda [Ptr],y             ; version 73: the crosshairs sprite (verbs.s DrawCursor; $FFFF none)
+        sta CrossSpr
+        stz WmN
         rts
+CrossSpr: .dw $FFFF
 
 ; A new map: the characters remembered are another map's.
 WalkForget:

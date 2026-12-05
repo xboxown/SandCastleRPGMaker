@@ -68,7 +68,7 @@ public partial class SystemSettingsWindow : Window
         if (!u6) tabs.Items.Add(new TabItem { Header = "Slider", Content = _sliderTabHost });
         if (!u6) tabs.Items.Add(new TabItem { Header = "Weapon in hand", Content = BuildWeaponInHandTab() }); // SystemSettingsWindow.WeaponInHand.cs
         if (ProjectSession.IsUltima8) tabs.Items.Add(new TabItem { Header = "Ultima 8", Content = BuildUltima8Tab() }); // only an Ultima 8 project (SystemSettingsWindow.Ultima8.cs)
-        if (ProjectSession.IsUltima5) tabs.Items.Add(new TabItem { Header = "Ultima 5 Command Keys", Content = BuildU5CommandKeysTab() }); // (SystemSettingsWindow.U5.cs)
+        if (ProjectSession.IsUltima6) tabs.Items.Add(new TabItem { Header = "Command Keys", Content = BuildU5CommandKeysTab() }); // keys of your own, each a Common Event - Ultima 5 and Ultima 6 (SystemSettingsWindow.U5.cs)
         if (ProjectSession.IsUltima6) tabs.Items.Add(new TabItem { Header = "Ultima 6", Content = BuildUltima6Tab() }); // only an Ultima 6 project (SystemSettingsWindow.Ultima6.cs)
         if (ProjectSession.IsUltima6) tabs.Items.Add(new TabItem { Header = "Debugging", Content = BuildU6DebuggingTab() }); // Game Test's notes, Ultima 6 only (SystemSettingsWindow.Ultima6.cs)
 

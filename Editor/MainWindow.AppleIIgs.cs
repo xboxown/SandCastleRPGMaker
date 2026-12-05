@@ -1549,10 +1549,15 @@ public partial class MainWindow
         pack.DayNight = (dn.Enabled, dn.DawnStartHour, dn.DayStartHour, dn.DuskStartHour, dn.NightStartHour);
         // A character's or thing's own event pages as code (in Codes), once each.
         var ownCode = new Dictionary<string, int?>();
-        int? OwnEvents(List<BookEventPage> pages, string key, string name)
+        int? OwnEvents(List<BookEventPage> pages, string key, string name, WorldObject? worn = null)
         {
             if (ownCode.TryGetValue(key, out var known)) return known;
             var ps = IIgsPages(pages, true, out _);
+            // Weapons' and armour's On Equip / On Unequip Common Events (Object Editor > Magic): readied 20, put away 21 (wear.s).
+            if (worn is not null)
+                foreach (var (ceId, trig) in new[] { (worn.Magic.OnEquipCommonEventId, 20), (worn.Magic.OnUnequipCommonEventId, 21) })
+                    if (ceId >= 0 && _systemSettings.CommonEvents.FirstOrDefault(c => c.Id == ceId) is { Commands.Count: > 0 } ce)
+                        ps.Add(new AppleIIgsTalk.EventPage(trig, -1, 2, new(), ce.Commands.ToList()));
             int? result = null;
             if (ps.Count > 0)
             {
@@ -1835,8 +1840,8 @@ public partial class MainWindow
         }
         else pack.RiseByThemselves = true;
         // Objects' and containers' own events: by the thing's name.
-        foreach (var od in _objectDatabase.Objects.Where(o => o.EventPages.Any(pg => pg.Commands.Count > 0)))
-            if (OwnEvents(od.EventPages, "o" + od.Id, od.Name) is int oc) pack.ObjEvents.Add((pack.NameOf(od.Name), oc));
+        foreach (var od in _objectDatabase.Objects.Where(o => o.EventPages.Any(pg => pg.Commands.Count > 0) || o.Magic.OnEquipCommonEventId >= 0 || o.Magic.OnUnequipCommonEventId >= 0))
+            if (OwnEvents(od.EventPages, "o" + od.Id, od.Name, od) is int oc) pack.ObjEvents.Add((pack.NameOf(od.Name), oc));
         foreach (var cd in _containerDatabase.Containers.Where(c => c.EventPages.Any(pg => pg.Commands.Count > 0)))
             if (OwnEvents(cd.EventPages, "k" + cd.Id, cd.Name) is int kc) pack.ObjEvents.Add((pack.NameOf(cd.Name), kc));
         // The other maps: their cells, objects, characters and events (each map its own file, MAP.n).
@@ -2438,6 +2443,9 @@ public partial class MainWindow
         }
         pack.TextColor = design.First(HudPieceKind.TextArea) is { TextColor.Length: > 0 } area ? Colour(area.TextColor, 0xFFFF) : 0xFFFF;
         pack.KeywordColor = Colour(_systemSettings.Ultima6.KeywordColor, 0xFFFF);
+        // The crosshairs (System Settings > Mouse Pointers): the verbs' cursor on the map (issues.odt 2026-12-04: it never showed).
+        if (MousePointerCatalog.Resolve(_spriteDatabase, _systemSettings.MousePointers.U8Arrows.GetValueOrDefault("U6.Crosshair"))?.Frames.FirstOrDefault()?.FilePath is { } crossFile
+            && SpriteOf(crossFile) is int crossSprite and >= 0) pack.CrossSprite = crossSprite;
         foreach (var name in variableIndex.OrderBy(kv => kv.Value).Select(kv => kv.Key))
         {
             var v = _variableDatabase.Variables.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));

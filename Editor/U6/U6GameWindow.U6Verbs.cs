@@ -84,6 +84,7 @@ public partial class U6GameWindow
     private bool U6KeyTook(KeyEventArgs e)
     {
         var key = U8KeyCapture.RealKey(e);
+        NoteKeyEvent(key, e.IsRepeat); // its "then run" Common Event, once the action is over (U6GameWindow.KeyEvents.cs)
         if (_casting is not null) { if (!e.IsRepeat || key is Key.Up or Key.Down or Key.Back) U6CastKey(key); return true; } // the book is open (U6GameWindow.U6Cast.cs)
         var arrows = WalkArrowsFor(key);
         if (_hudVerb is not null || _hudFocus == HudFocus.Panel)

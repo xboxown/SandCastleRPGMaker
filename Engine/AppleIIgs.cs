@@ -434,7 +434,7 @@ public static class SuperHiRes
 /// </summary>
 public sealed class AppleIIgsGamePack
 {
-    public const ushort Version = 72;
+    public const ushort Version = 73;
     public ushort[] Palette { get; set; } = new ushort[16];
     /// <summary>The 24-bit pictures reduced into it (the editor's Colour Preview and the check; not written).</summary>
     public AppleIIgsPreviewData? Preview { get; set; }
@@ -492,6 +492,8 @@ public sealed class AppleIIgsGamePack
     public (int X, int Y, int Width, int Height) NameRect { get; set; }
     public int TextColor { get; set; } = 0xFFFF;
     public int KeywordColor { get; set; } = 0xFFFF;
+    /// <summary>System Settings > Mouse Pointers > Crosshairs: the verbs' cursor on the map drawn with it (a sprite's number; $FFFF: the frame).</summary>
+    public int CrossSprite { get; set; } = 0xFFFF;
     /// <summary>you say, bye, no help, funny no response, talk, nothing, talking to yourself.</summary>
     public List<string> Words { get; } = new() { "you say: ", "bye", "\"I cannot help thee with that.\"", "Funny, no response.", "Talk", "nothing", "Talking to yourself?",
         "You see {0}.", "{1} gets {0}.", "Not possible.", "Out of range!", "Look", "Get", "Use", "Locked.", "Drop", "Where?", "{1} drops {0}.",
@@ -1148,6 +1150,7 @@ public sealed class AppleIIgsGamePack
         w.Write((ushort)AvatarWalk);
         w.Write((ushort)Math.Min(WalkLooks.Count, 32));
         foreach (var (wn, ws) in WalkLooks.Take(32)) { w.Write((ushort)wn); w.Write((ushort)ws); }
+        w.Write((ushort)CrossSprite); // version 73 (b806): the crosshairs sprite (verbs.s DrawCursor)
         return ms.ToArray();
     }
 

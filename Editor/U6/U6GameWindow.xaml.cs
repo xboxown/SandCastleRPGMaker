@@ -1868,6 +1868,7 @@ public partial class U6GameWindow : Window
         UpdateGamePause(); // Exult: the first gump to open pauses the game, the last to close resumes it
         SoakTest(deltaSeconds * 1000); // only when measuring (U6GameWindow.Perf.cs)
         using (Measure("StreamWorldVisuals")) StreamWorldVisuals(); // only what's near the view is drawn (U6GameWindow.Perf.cs)
+        RunPendingKeyEvent(); // a key's "then run" Common Event, its action over (U6GameWindow.KeyEvents.cs)
         using (Measure("DrawDungeon3D")) DrawDungeon3D(); // Ultima 5: a 3D dungeon's view over the Game View (U6GameWindow.Dungeon3D.cs)
         using (Measure("UpdateScripts")) UpdateScripts(deltaSeconds * 1000); // long loops go on, Wait Until checks - paused or not (U6GameWindow.Script.cs)
         if (_isReadingBook || _gamePaused) return; // paused: nothing in the world moves, the avatar included
