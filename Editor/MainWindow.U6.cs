@@ -19,23 +19,25 @@ public partial class MainWindow
     /// over it. Ultima 6, 7 and 8 keep them all.</summary>
     private void ApplyUltima5Tools()
     {
-        if (!IsUltima5)
+        // The Staircase Designer (Ultima 7's stairs - each step a real height): hidden in Ultima 5, Ultima 6 and its Apple IIgs mode -
+        // their stairs and ladders take you up or down at once (the user, 2026-12-04). Mountain Kits, Video Library, Animation
+        // Scenes: hidden in Ultima 5 only.
+        var stairs = IsUltima6 ? Visibility.Collapsed : Visibility.Visible;
+        var u5 = IsUltima5 ? Visibility.Collapsed : Visibility.Visible;
+        if (_mountainPlotModeItem is not null) _mountainPlotModeItem.Visibility = u5;
+        if (_mountainKitsTab is not null) _mountainKitsTab.Visibility = u5;
+        if (IsUltima5 && _editMode == EditMode.MountainPlot) _editMode = EditMode.Map;
+        foreach (var item in ToolsMenu.Items.OfType<System.Windows.Controls.MenuItem>())
         {
-            if (_mountainPlotModeItem is not null) _mountainPlotModeItem.Visibility = Visibility.Visible;
-            if (_mountainKitsTab is not null) _mountainKitsTab.Visibility = Visibility.Visible;
-            foreach (var item in ToolsMenu.Items.OfType<System.Windows.Controls.MenuItem>().Where(m => m.Header as string is "Staircase Designer..." or "Mountain Kits..."))
-                item.Visibility = Visibility.Visible;
-            foreach (var name in new[] { "Staircase Designer", "Mountain Kits" }) if (_toolButtons.TryGetValue(name, out var b)) b.Visibility = Visibility.Visible;
-            return;
+            if (item.Header as string == "Staircase Designer...") item.Visibility = stairs;
+            if (item.Header as string == "Mountain Kits...") item.Visibility = u5;
         }
-        if (_mountainPlotModeItem is not null) _mountainPlotModeItem.Visibility = Visibility.Collapsed;
-        if (_mountainKitsTab is not null) _mountainKitsTab.Visibility = Visibility.Collapsed;
-        if (_editMode == EditMode.MountainPlot) _editMode = EditMode.Map;
-        foreach (var item in ToolsMenu.Items.OfType<System.Windows.Controls.MenuItem>().Where(m => m.Header as string is "Staircase Designer..." or "Mountain Kits..."))
-            item.Visibility = Visibility.Collapsed;
+        if (_toolButtons.TryGetValue("Staircase Designer", out var sb)) sb.Visibility = stairs;
+        if (_toolButtons.TryGetValue("Mountain Kits", out var mb)) mb.Visibility = u5;
+        if (!IsUltima5) return;
         VideoLibraryMenuItem.Visibility = Visibility.Collapsed;
         if (_animScenesMenuItem is not null) _animScenesMenuItem.Visibility = Visibility.Collapsed;
-        foreach (var name in new[] { "Staircase Designer", "Mountain Kits", "Video Library" }) if (_toolButtons.TryGetValue(name, out var b)) b.Visibility = Visibility.Collapsed;
+        if (_toolButtons.TryGetValue("Video Library", out var vb)) vb.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>The toolbar's PaperDoll Editor button (MainWindow.Toolbar.cs) - the HUD Editor's in an Ultima 6 project.</summary>

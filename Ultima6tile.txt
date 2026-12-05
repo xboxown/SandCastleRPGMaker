@@ -20,43 +20,48 @@ MY SUGGESTIONS (each a number - say yes, no, or change it)
  T1. Cliffs as EDGES, not squares: a cliff runs along the side of a square (like the 3D dungeons' walls). The square above
      and the square below are both walkable; you can't step across the cliff edge (but you can look and shoot across).
      The cliff's face is drawn on the lower square's top. Draw them with a Cliff Kit (like the Tile Kit: straight,
-     outer corner, inner corner, end).
+     outer corner, inner corner, end). Exactly. So with cliff you can walk till the edge of the cliff but not cross it. Right now that concept is not possible. Using the tile kit I want to put all the positions of a cliff
+and the mechanics works on the fly for cliff..giving illusion of height as yo uneed to walk around the cliff to "go higher" end quote.
 
  T2. Ground height: each square has a height (0-3). Walking up or down one step is allowed only where a ramp or stairs
-     tile is; otherwise a height change is a cliff. Cliffs then draw themselves from the heights (no hand-placing).
+     tile is; otherwise a height change is a cliff. Cliffs then draw themselves from the heights (no hand-placing). Yes! You need to update tilekit for it too..PLUS PUT GUIDE FOR CLIFF
 
  T3. Tile Kits that know cliffs: painting a "high ground" area puts its cliff edges and corners round it at once, the
-     same way the coast kit puts the shore round water.
+     same way the coast kit puts the shore round water. YES
 
  T4. Transitions layered: grass over dirt, dirt over sand... - a "blend" tile drawn over the lower ground at its edge, so
-     one kit (grass) works over any ground, instead of a kit for every pair.
+     one kit (grass) works over any ground, instead of a kit for every pair. YES
 
  T5. Tile flags Ultima 6 had: blocks sight (forests, mountains), blocks missiles but not sight (bars, windows), slows
-     walking (swamp, brush - more minutes a turn), only boats, only flying, damages (lava, fire field).
+     walking (swamp, brush - more minutes a turn), only boats, only flying, damages (lava, fire field). YES
 
  T6. Variants: one tile with several looks (grass 1-4) picked at random where it is painted, so a big field doesn't look
-     tiled.
+     tiled. YES. 
 
- T7. Animated tiles in step (water all moving together) or each its own (fire flickering differently).
+ T7. Animated tiles in step (water all moving together) or each its own (fire flickering differently). We can animate tiles and i can animate water but those are animated tiles that I plot manually,
+what I don't have ability to put animated tiles in tile kit themselves, is there a special guide for waters as well? I am asking, only. If there is, put it and put the tutorial for cliff, and water in issue.odt like you did with slime and give me solution
+like you did with slime and numbers. If you want access to the tiles for cliff and tiles for water I will put them in the issue.odt as well.
 
- T8. A "cliff look" from the side for the 3D dungeons and caves later (Underworld) - not now.
+ T8. A "cliff look" from the side for the 3D dungeons and caves later (Underworld) - not now. Yes
 
 ----------------------------------------------------------------------------------------------------------------------
 QUESTIONS
 
  Q1. Your picture (the island with the sandy shore): what was wrong in it - the corners, the inner bends, the shore
      looking cut off, or something else? Point at the cells if you can (column, row).
- ANSWER:
+ ANSWER: The tile or sprite did not fill all 32 x 32 and used portion for sprite..but I was unable to put tile underneath tile..or cover the space or something..I have to draw the sprite completely to match th ewater or grass but that means
+I have to do th same sprite over and over for different variation vs..treating these tiles like object..where I can tile cover another tile underneath it....and those are cliffs.....or shore...I want to be able to walk there but blocked by water...
+that was my intention.
 
  Q2. Cliffs: in your Ultima 6 world, are cliffs between high and low ground (T1/T2), or mountain walls you can never
      climb, or both?
- ANSWER:
+ ANSWER:mountain walls I can set them as blocked in tile property so that is not an issue..but cliffs I can walk to the edge of the cliff or close to the edge and be blocked..like act real cliff and not one 32 x 32 block sprite...you know what I mean?
 
  Q3. Should the Ultima 6 Apple IIgs mode get the same tile system (its player would grow too), or Windows first?
- ANSWER:
+ ANSWER: WINDOWS FIRST then Ultima 6 //gs inherits it
 
  Q4. Of T1-T8, which do you want first?
- ANSWER:
+ ANSWER: go from t1 to t8 all.
 
  Q5. Anything a tile should do that isn't in the list?
- ANSWER:
+ ANSWER: Not that I know off so far.

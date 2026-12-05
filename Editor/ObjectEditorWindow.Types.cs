@@ -519,6 +519,8 @@ public partial class ObjectEditorWindow
     /// <summary>Stairs: the Staircase Designer design they're built from, a button to open the designer, and the whole staircase as a preview.</summary>
     private FrameworkElement StairDesignPicker(WorldObject obj)
     {
+        if (ProjectSession.IsUltima6) // Ultima 5, Ultima 6 and its Apple IIgs mode: no Staircase Designer (the user, 2026-12-04)
+            return new TextBlock { Text = "Ultima 5 / 6: stairs take you up or down at once (a ladder's, a stair's event: Klimb, Teleport, Change Map) - no Staircase Designer.", TextWrapping = TextWrapping.Wrap, Opacity = 0.75 };
         var s = obj.Stairs;
         var none = new StairDesign { Id = -1, Name = "(none - its own sprite, cut into steps)" };
         var choices = new List<StairDesign> { none };
