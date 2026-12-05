@@ -65,3 +65,20 @@ that was my intention.
 
  Q5. Anything a tile should do that isn't in the list?
  ANSWER: Not that I know off so far.
+
+----------------------------------------------------------------------------------------------------------------------
+REPLY (builds 809-812, Windows - Ultima 6 and Ultima 5; the Apple IIgs inherits it next, as you said in Q3)
+ T4 + Q1  DONE b809: the OVERLAY - tiles lying over the ground's tile of their square, their see-through pixels showing it.
+          Draw > Paint on the overlay; Tools > Tile Kits > Draw over the ground (overlay). Where the overlay has a tile, its
+          walking rules count - a walkable shore over water that blocks.
+ T1-T3    DONE b810: ground HEIGHTS (0-3). A Cliff kit painted raises the ground (its height in the Tile Kits tab); its edge
+          slots are the faces. You walk right up to the edge; the step over it is refused (A cliff!) - except on a ramp /
+          stairs tile (Tile Properties > Ramp) where the heights differ by one. Show the heights on the map (Tile Kits tab).
+          The cliff guide: the Tile Kit Guide window explains every slot of a cliff kit.
+ T5       DONE b811: Tile Properties - Sight (as it is / always blocks / never blocks), Stops missiles, Slow ground
+          (Ultima 5 minutes, Ultima 6 half speed). Boats only (Water), flying only (not walkable), damage (effects) were there.
+ T6       DONE b811: Variants - painting a tile by hand puts it or one of its variants, by the square's place.
+ T7       DONE b812: animated tiles play in the game (they didn't in the Ultima 6 engine) - the ground, the overlay, every
+          kit; in step or each its own pace. The water and cliff tutorials: issues.odt (and CommandList).
+ T8       Later, with Underworld.
+Test them and tell me what to change here or in issues.odt.
