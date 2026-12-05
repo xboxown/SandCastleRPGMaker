@@ -84,7 +84,13 @@ main:   jsr GETIN
         cmp #'T'                ; Talk
         bne .nt
         jmp talkkey
-.nt:    cmp #'E'                ; Enter, Klimb: the square's Run Event Here pages
+.nt:    cmp #'G'                ; Get
+        bne .ng
+        jmp getkey
+.ng:    cmp #'Z'                ; Ztats
+        bne .nz
+        jmp ztats
+.nz:    cmp #'E'                ; Enter, Klimb: the square's Run Event Here pages
         beq .run
         cmp #'K'
         bne .nk
@@ -928,7 +934,14 @@ talkkey:
         lda #<mtalk
         ldy #>mtalk
         jsr say
-.way:   jsr GETIN               ; which way
+        jsr askway
+        bcc .w
+        jmp main                ; anything else: not talking
+.w:     jmp talkway
+
+; which way (a walking key): dx, dy set and said, carry clear - any other key: carry set
+askway:
+.way:   jsr GETIN
         beq .way
         ldx #255
         ldy #0
@@ -961,7 +974,8 @@ talkkey:
         beq .e
         cmp #'L'
         beq .e
-        jmp main                ; anything else: not talking
+        sec
+        rts
 .n:     ldx #0
         ldy #255
         jmp .w
@@ -969,6 +983,10 @@ talkkey:
 .w:     stx dx
         sty dy
         jsr saydir
+        clc
+        rts
+
+talkway:
         lda px
         clc
         adc dx
@@ -1556,6 +1574,7 @@ loadmap:
         bne .sec
 .got:   cli
         jsr maprows
+        jsr thingsgone          ; what was taken here before is gone
         jsr people
         lda MAPAREA+7
         sta nevents
@@ -1715,6 +1734,367 @@ gox:     .byte 0
 goy:     .byte 0
 busfree: .byte 0
 busdata: .byte 0
+
+; ---- things: Get (G and a way), the pack, Ztats (Z) ----
+MAXCARRY = 32
+
+; the chunk's things (MAPAREA+10: x, y, the tile without it, its name - 4 bytes) whose taken bit is set: their squares bare
+thingsgone:
+        lda MAPAREA+10
+        sta tp
+        lda MAPAREA+11
+        sta tp+1
+        lda #0
+        sta thing
+.t:     lda thing
+        cmp MAPAREA+12
+        bcs .done
+        jsr istaken
+        beq .n
+        jsr bare
+.n:     lda tp
+        clc
+        adc #4
+        sta tp
+        bcc .n2
+        inc tp+1
+.n2:    inc thing
+        bne .t
+.done:  rts
+
+; the thing (tp) - its square shows the tile without it
+bare:   ldy #2
+        lda (tp),y
+        pha
+        ldy #1
+        lda (tp),y
+        tax                     ; its row
+        lda rowlo,x
+        sta mp
+        lda rowhi,x
+        sta mp+1
+        ldy #0
+        lda (tp),y
+        tay
+        pla
+        sta (mp),y
+        rts
+
+; thing number (thing) of this map taken? - its bit in taken (4 bytes a map: 32 things): A not 0 if so
+istaken:
+        jsr takenbit
+        and taken,x
+        rts
+takenbit:
+        lda curmap
+        asl
+        asl
+        sta tmp
+        lda thing
+        lsr
+        lsr
+        lsr
+        clc
+        adc tmp
+        tax                     ; X: the byte
+        lda thing
+        and #7
+        tay
+        lda bitsof,y
+        rts
+bitsof: .byte 1, 2, 4, 8, 16, 32, 64, 128
+
+getkey: lda #<mget
+        ldy #>mget
+        jsr say
+        jsr askway
+        bcc .w
+        jmp main
+.w:     lda px
+        clc
+        adc dx
+        sta nx
+        lda py
+        clc
+        adc dy
+        sta ny
+        lda MAPAREA+10          ; the things there not yet taken
+        sta tp
+        lda MAPAREA+11
+        sta tp+1
+        lda #0
+        sta thing
+        sta gotany
+.t:     lda thing
+        cmp MAPAREA+12
+        bcs .end
+        ldy #0
+        lda (tp),y
+        cmp nx
+        bne .n
+        iny
+        lda (tp),y
+        cmp ny
+        bne .n
+        jsr istaken
+        bne .n
+        lda ncarry
+        cmp #MAXCARRY
+        bcs .full
+        jsr takenbit            ; taken from now on
+        ora taken,x
+        sta taken,x
+        ldy #3                  ; into the pack
+        lda (tp),y
+        ldx ncarry
+        sta carry,x
+        inc ncarry
+        pha
+        jsr bare
+        pla
+        jsr sayname             ; "a lantern"
+        inc gotany
+.n:     lda tp
+        clc
+        adc #4
+        sta tp
+        bcc .n2
+        inc tp+1
+.n2:    inc thing
+        bne .t
+.end:   lda gotany
+        bne .drew
+        lda #<mnothing2
+        ldy #>mnothing2
+        jsr say
+        jmp main
+.drew:  jsr movepeople
+        jsr drawview
+        jsr drawpeople
+        jmp main
+.full:  lda #<mfull
+        ldy #>mfull
+        jsr say
+        jmp .end
+
+; name number A said (a line of its 16 screen codes)
+sayname:
+        sta tmp
+        lda #0
+        sta tmp+1
+        ldx #4
+.m:     asl tmp                 ; * 16
+        rol tmp+1
+        dex
+        bne .m
+        lda DATA+42
+        clc
+        adc tmp
+        sta src
+        lda DATA+43
+        adc tmp+1
+        sta src+1
+        ldy #15
+.c:     lda (src),y
+        sta lbuf,y
+        dey
+        bpl .c
+        lda #0
+        sta lbuf+16
+        lda #<lbuf
+        ldy #>lbuf
+        jmp say
+
+; Ztats: the name, the numbers, what is carried
+ztats:  lda #<DATA+18
+        ldy #>(DATA+18)
+        jsr say16
+        lda #0                  ; HP hits/most
+        ldx #<mhp
+        ldy #>mhp
+        jsr saystat2
+        lda #2*2
+        ldx #<mstr
+        ldy #>mstr
+        jsr saystat
+        lda #3*2
+        ldx #<mdex
+        ldy #>mdex
+        jsr saystat
+        lda #4*2
+        ldx #<mint
+        ldy #>mint
+        jsr saystat
+        lda #5*2
+        ldx #<mlvl
+        ldy #>mlvl
+        jsr saystat
+        lda #6*2
+        ldx #<mexp
+        ldy #>mexp
+        jsr saystat
+        lda #7*2
+        ldx #<mmp
+        ldy #>mmp
+        jsr saystat
+        lda ncarry
+        bne .some
+        lda #<mnone
+        ldy #>mnone
+        jsr say
+        jmp main
+.some:  lda #<mcarries
+        ldy #>mcarries
+        jsr say
+        lda #0
+        sta thing
+.c:     ldx thing
+        lda carry,x
+        jsr sayname
+        inc thing
+        lda thing
+        cmp ncarry
+        bne .c
+        jmp main
+
+; 16 screen codes at A/Y said as a line
+say16:  sta src
+        sty src+1
+        ldy #15
+.c:     lda (src),y
+        sta lbuf,y
+        dey
+        bpl .c
+        lda #0
+        sta lbuf+16
+        lda #<lbuf
+        ldy #>lbuf
+        jmp say
+
+; "label value": A = the number's offset in the Avatar's numbers (DATA+45), X/Y = the label (screen codes, 0 at the end)
+saystat:
+        jsr statlabel
+        jsr statnum
+        jmp statsay
+; "HP hits/most"
+saystat2:
+        jsr statlabel
+        jsr statnum
+        lda #'/'
+        ldx llen
+        sta lbuf,x
+        inc llen
+        lda #2
+        sta soff
+        jsr statnum2
+        jmp statsay
+statlabel:
+        sta soff
+        stx src
+        sty src+1
+        ldy #0
+.l:     lda (src),y
+        beq .d
+        sta lbuf,y
+        iny
+        bne .l
+.d:     sty llen
+        rts
+statnum:
+        lda soff
+statnum2:
+        lda DATA+45
+        clc
+        adc soff
+        sta src
+        lda DATA+46
+        adc #0
+        sta src+1
+        ldy #0
+        lda (src),y
+        sta num
+        iny
+        lda (src),y
+        sta num+1
+        jmp putnum
+statsay:
+        ldx llen
+        lda #0
+        sta lbuf,x
+        lda #0
+        sta llen
+        lda #<lbuf
+        ldy #>lbuf
+        jmp say
+
+; the number num (16 bits) in decimal at lbuf+llen
+putnum: lda #0
+        sta nlead
+        ldx #4
+.d:     ldy #0                  ; digit: how many times the power of ten goes in
+.s:     lda num
+        sec
+        sbc tenlo,x
+        pha
+        lda num+1
+        sbc tenhi,x
+        bcc .done
+        sta num+1
+        pla
+        sta num
+        iny
+        bne .s
+.done:  pla
+        tya
+        bne .show
+        lda nlead
+        bne .show
+        cpx #0
+        bne .skip
+.show:  tya
+        ora #$30                ; '0'-'9' are screen codes $30-$39
+        ldy llen
+        sta lbuf,y
+        inc llen
+        inc nlead
+.skip:  dex
+        bpl .d
+        rts
+tenlo:  .byte <1, <10, <100, <1000, <10000
+tenhi:  .byte >1, >10, >100, >1000, >10000
+
+mget:     .scr "get-"
+          .byte 0
+mnothing2: .scr "nothing there."
+          .byte 0
+mfull:    .scr "too much to carry."
+          .byte 0
+mnone:    .scr "carries nothing."
+          .byte 0
+mcarries: .scr "carries:"
+          .byte 0
+mhp:      .scr "hp "
+          .byte 0
+mstr:     .scr "str "
+          .byte 0
+mdex:     .scr "dex "
+          .byte 0
+mint:     .scr "int "
+          .byte 0
+mlvl:     .scr "level "
+          .byte 0
+mexp:     .scr "exp "
+          .byte 0
+mmp:      .scr "mana "
+          .byte 0
+thing:    .byte 0
+gotany:   .byte 0
+ncarry:   .byte 0
+soff:     .byte 0
+num:      .word 0
+nlead:    .byte 0
+carry:    .fill MAXCARRY
+taken:    .fill 128
 
 ; ---- data ----
 px:     .byte 0

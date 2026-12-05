@@ -33,6 +33,10 @@ public partial class MainWindow
         {
             for (int i = 0; i < 256; i++) if ((top[i] >> 24) >= 128) into[i] = top[i];
         }
+        // A thing the party can pick up (Get): portable, not solid, not part of the house (walls, doors, furniture, stairs...).
+        bool Takeable(WorldObject? def) => def is not null && def.IsPortable && !def.IsSolid
+            && def.Type is not (ObjectType.Wall or ObjectType.Door or ObjectType.Tile or ObjectType.Roof or ObjectType.Stairs or ObjectType.Window
+                or ObjectType.Bed or ObjectType.Chair or ObjectType.Vehicle or ObjectType.Plant or ObjectType.Trap);
         var looks = new Dictionary<int, uint[]>();
         var maps = new List<Commodore64Pack.Map>();
         foreach (var world in worlds)
@@ -43,7 +47,8 @@ public partial class MainWindow
             {
                 Width = world.Width, Height = world.Height,
                 StartX = world.StartX >= 0 ? world.StartX : 0, StartY = world.StartY >= 0 ? world.StartY : 0,
-                Square = (x, y) =>
+            };
+            (string, uint[]?, bool) Build(int x, int y, bool withThings)
                 {
                     var pic = new uint[256];
                     var k = new System.Text.StringBuilder();
@@ -61,6 +66,7 @@ public partial class MainWindow
                     if (objectsAt.TryGetValue((x, y), out var things))
                         foreach (var o in things)
                         {
+                            if (!withThings && Takeable(_objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId))) continue;
                             k.Append('o').Append(o.ObjectId).Append('|');
                             if (ObjectPicture(o.ObjectId) is { } px) { Over(pic, px); any = true; }
                             var def = _objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId);
@@ -68,7 +74,10 @@ public partial class MainWindow
                         }
                     return (k.ToString(), any ? pic : null, blocked);
                 }
-            };
+            m.Square = (x, y) => Build(x, y, true);
+            m.Ground = (x, y) => Build(x, y, false);
+            foreach (var o in world.Objects.Where(o => o.ContainerInstanceId < 0))
+                if (_objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId) is { } td && Takeable(td)) m.Things.Add((o.X, o.Y, td.Name));
             // The people (not the main character): their Idle look facing south; their Talk.
             foreach (var placed in world.Characters.Take(Commodore64Limits.MaxCharactersPerMap))
             {
@@ -120,7 +129,12 @@ public partial class MainWindow
             }
             maps.Add(m);
         }
-        var data = Commodore64Pack.PackGame(maps, 0, AvatarPictures().FirstOrDefault(), player?.Name ?? "Avatar", disk, key);
+        // The Avatar's numbers for Ztats: hits, most hits, strength, dexterity, intelligence, level, experience, mana.
+        int Stat(BuiltInStatKind kind) => player is not null && _statDatabase.Stats.FirstOrDefault(st => st.Kind == kind) is { } sd && player.StatValues.TryGetValue(sd.Id, out var v) && int.TryParse(v, out int n) ? n : 0;
+        int hits = Stat(BuiltInStatKind.Hits);
+        var stats = new[] { hits, hits, Stat(BuiltInStatKind.Strength), Stat(BuiltInStatKind.Dexterity), Stat(BuiltInStatKind.Intelligence),
+            Math.Max(1, Stat(BuiltInStatKind.Level)), Stat(BuiltInStatKind.Exp), Stat(BuiltInStatKind.Mana) };
+        var data = Commodore64Pack.PackGame(maps, 0, AvatarPictures().FirstOrDefault(), player?.Name ?? "Avatar", disk, key, stats);
         return Commodore64Pack.GamePrg(playerPrg, data);
     }
 }
