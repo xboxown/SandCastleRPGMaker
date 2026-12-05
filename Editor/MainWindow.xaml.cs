@@ -1748,6 +1748,7 @@ public partial class MainWindow : Window
         DrawCaveMarkers(); // Ultima 6 cave mouths (MainWindow.CaveMarkers.cs)
         DrawCombatStarts(); // Ultima 5 combat maps' start squares (MainWindow.CombatKit.cs)
         DrawDungeonWalls(); // Ultima 5 3D dungeon levels' walls (MainWindow.Dungeon.cs)
+        DrawHeights(); // Ultima 6 / 5: the ground's heights, if shown (MainWindow.TilePlot.cs)
         _dungeonWindow?.MapChanged(true);
 
         // Restore the Start Position marker, if this map already has one.

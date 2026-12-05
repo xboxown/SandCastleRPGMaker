@@ -6,4 +6,5 @@ namespace SandcastleRpgMaker.Editor;
 public partial class TilePropertiesWindow
 {
     private ComboBox? _u8Liquid;
+    private CheckBox? _ramp; // Ultima 6 / 5: a ramp between ground heights
 }

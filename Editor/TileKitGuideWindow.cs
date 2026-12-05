@@ -66,6 +66,17 @@ public class TileKitGuideWindow : Window
                    (missing > 0 ? $" Still to draw: {missing}." : " Every needed slot has a tile."),
             FontWeight = FontWeights.Bold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6)
         });
+        if (kit.Kind == TileKitKind.Cliff && ProjectSession.IsUltima6)
+            _body.Children.Add(new TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8), FontSize = 11,
+                Text = "Ultima 6 / 5 cliffs (Ultima6tile.txt): what you paint with this kit is HIGH ground (its height: the Tile Kits tab, 1-3). " +
+                       "Each slot's tile is how the high ground looks at that spot: the middle (all high round it) is the top of the cliff; an edge slot " +
+                       "(say: the ground round it to the south) is high ground whose south side is the cliff's face, dropping to the plain; outer corners " +
+                       "turn round the cliff's end, inner corners where the plain cuts into it. Draw the faces with see-through parts and tick Draw over the " +
+                       "ground (Tools > Tile Kits) - they lie over any ground. In play the whole square is walkable: the party walks to the very edge, and only " +
+                       "the step over it is refused (A cliff!) - except where a ramp or stairs tile is (Tile Properties > Ramp)."
+            });
         var wrap = new WrapPanel();
         foreach (int shape in kit.Shapes)
         {

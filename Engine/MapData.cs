@@ -149,6 +149,27 @@ public class MapData
         return layer;
     }
 
+    /// <summary>
+    /// The ground's height square by square (Ultima 6 / 5 - Ultima6tile.txt T1-T3): 0 the plain, 1-3 higher ground. Walking from a
+    /// square to one of another height is a cliff - blocked - unless one of the two is a ramp or stairs tile (Tile Properties >
+    /// Ramp) and they differ by one. So the party walks right up to a cliff's edge but never over it. A Cliff tile kit painted
+    /// sets the heights (Tile Kits tab: its height). Empty: all 0.
+    /// </summary>
+    public List<byte> Heights { get; set; } = new();
+
+    public int HeightAt(int x, int y)
+    {
+        int i = y * Width + x;
+        return x >= 0 && y >= 0 && x < Width && y < Height && i < Heights.Count ? Heights[i] : 0;
+    }
+
+    public void SetHeight(int x, int y, int height)
+    {
+        if (x < 0 || y < 0 || x >= Width || y >= Height) return;
+        if (Heights.Count != Width * Height) { var old = Heights; Heights = new List<byte>(new byte[Width * Height]); for (int i = 0; i < Math.Min(old.Count, Heights.Count); i++) Heights[i] = old[i]; }
+        Heights[y * Width + x] = (byte)Math.Clamp(height, 0, 3);
+    }
+
     /// <summary>The tile whose properties rule a ground square: the overlay's there, else the ground's (-1: none).</summary>
     public int RulesTile(int x, int y)
     {
@@ -257,6 +278,18 @@ public class MapData
                     cells.Add(x < Width && y < Height && i < old.Count ? old[i] : -1);
                 }
             layer.TileIndices = cells;
+        }
+        if (Heights.Count > 0) // the heights keep their places too
+        {
+            var oldH = Heights;
+            var newH = new List<byte>(width * height);
+            for (int y = 0; y < height; y++)
+                for (int x = 0; x < width; x++)
+                {
+                    int i = y * Width + x;
+                    newH.Add(x < Width && y < Height && i < oldH.Count ? oldH[i] : (byte)0);
+                }
+            Heights = newH;
         }
         var gone = Objects.Where(o => o.ContainerInstanceId < 0 && (o.X >= width || o.Y >= height)).Select(o => o.InstanceId).ToHashSet();
         gone.UnionWith(Items.Where(i => i.InstanceId > 0 && (i.X >= width || i.Y >= height)).Select(i => i.InstanceId)); // what's in a chest that goes, goes with it

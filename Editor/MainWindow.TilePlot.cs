@@ -22,6 +22,31 @@ public partial class MainWindow
     private TabItem? _tileKitsTab;
     private ListBox? _tileKitList;
     private TileKitTool _tileKitTool = TileKitTool.Pencil;
+    /// <summary>The height a Cliff kit paints (Ultima 6 / 5: 1-3; Tile Kits tab).</summary>
+    private int _cliffHeight = 1;
+    private StackPanel? _cliffPanel;
+    private bool _showHeights;
+    private readonly List<UIElement> _heightMarkers = new();
+
+    /// <summary>The ground's heights as numbers on the map (Tile Kits tab: Show the heights).</summary>
+    private void DrawHeights()
+    {
+        foreach (var m in _heightMarkers) MapCanvas.Children.Remove(m);
+        _heightMarkers.Clear();
+        if (!_showHeights || _map is null || _tileset is null || _map.Heights.Count == 0 || !IsUltima6 || _currentFloor > 1) return;
+        for (int y = 0; y < _map.Height; y++)
+            for (int x = 0; x < _map.Width; x++)
+            {
+                int h = _map.HeightAt(x, y);
+                if (h <= 0) continue;
+                var label = new TextBlock { Text = h.ToString(), Foreground = Brushes.White, Background = new SolidColorBrush(Color.FromArgb(150, 120, 60, 20)), FontSize = 10, FontWeight = FontWeights.Bold, IsHitTestVisible = false, Padding = new Thickness(2, 0, 2, 0) };
+                Canvas.SetLeft(label, x * CellW + 1);
+                Canvas.SetTop(label, y * CellH + 1);
+                Panel.SetZIndex(label, MarkerZIndex);
+                MapCanvas.Children.Add(label);
+                _heightMarkers.Add(label);
+            }
+    }
     private bool _tileKitStroking, _tileKitErasing;
     private (int X, int Y)? _tileKitShapeStart;
     private Rectangle? _tileKitPreview;
@@ -78,6 +103,25 @@ public partial class MainWindow
             radio.Checked += (_, _) => { _tileKitTool = t; if (_editMode != EditMode.TilePlot) EnterTilePlotMode(); };
             panel.Children.Add(radio);
         }
+        // Ultima 6 / 5: a Cliff kit paints high ground - its height; the heights shown on the map (Ultima6tile.txt T1-T3).
+        _cliffPanel = new StackPanel { Margin = new Thickness(0, 8, 0, 0) };
+        _cliffPanel.Children.Add(new TextBlock { Text = "Cliffs (a Cliff kit)", FontWeight = FontWeights.Bold });
+        var heightRow = new StackPanel { Orientation = Orientation.Horizontal };
+        heightRow.Children.Add(new TextBlock { Text = "Its ground's height: ", VerticalAlignment = VerticalAlignment.Center });
+        var heightBox = new ComboBox { Width = 60, ItemsSource = new[] { "1", "2", "3" }, SelectedIndex = _cliffHeight - 1, ToolTip = "What a Cliff kit paints is this high (the plain is 0). Erasing it: back to 0." };
+        heightBox.SelectionChanged += (_, _) => _cliffHeight = Math.Max(0, heightBox.SelectedIndex) + 1;
+        heightRow.Children.Add(heightBox);
+        _cliffPanel.Children.Add(heightRow);
+        var show = new CheckBox { Content = "Show the heights on the map", Margin = new Thickness(0, 4, 0, 0), ToolTip = "A number on each square that is higher than the plain" };
+        show.Click += (_, _) => { _showHeights = show.IsChecked == true; DrawHeights(); };
+        _cliffPanel.Children.Add(show);
+        _cliffPanel.Children.Add(new TextBlock
+        {
+            Text = "A Cliff kit's painted ground is high: the party walks right up to its edge but never over it - only where a ramp or stairs tile is (Tile Properties > Ramp, a height apart of one). Its edge and corner tiles are the cliff's faces; tick Draw over the ground (Tools > Tile Kits) so they lie over any ground.",
+            TextWrapping = TextWrapping.Wrap, Opacity = 0.7, FontSize = 11
+        });
+        _cliffPanel.Visibility = IsUltima6 ? Visibility.Visible : Visibility.Collapsed;
+        panel.Children.Add(_cliffPanel);
         panel.Children.Add(new TextBlock
         {
             Text = "A whole stroke is one Undo (Ctrl+Z). What's painted are ordinary tiles on the floor shown (Floor in the toolbar). Sand between grass and water: paint the sand, then the water inside it (the sand kit counts the water kit - Tools > Tile Kits).",
@@ -220,6 +264,8 @@ public partial class MainWindow
             int now = MountainTileAt(x, y);
             if (erase) { if (!own.Contains(now)) continue; SetMountainTile(x, y, _kitOnOverlay ? -1 : kit.GroundTile); } // (an overlay kit: the ground under it shows again)
             else { if (seed < 0) return; if (own.Contains(now)) continue; SetMountainTile(x, y, seed); }
+            // A cliff kit (Ultima 6 / 5): its ground is high - the height picked in the Tile Kits tab; taken away: back to the plain.
+            if (kit.Kind == TileKitKind.Cliff && IsUltima6 && _currentFloor <= 1) { int wx = WrapX(x), wy = WrapY(y); _map.SetHeight(wx, wy, erase ? 0 : _cliffHeight); }
             changed++;
             x0 = Math.Min(x0, x); y0 = Math.Min(y0, y); x1 = Math.Max(x1, x); y1 = Math.Max(y1, y);
         }
@@ -228,6 +274,7 @@ public partial class MainWindow
         kit.Restamp(x0, y0, x1, y1, MountainTileAt, SetMountainTile, Inside, TileKitAlso(kit));
         foreach (var other in _objectDatabase.TileKits.Where(k => k != kit && k.CountsAlso.Contains(kit.Id)))
             other.Restamp(x0, y0, x1, y1, MountainTileAt, SetMountainTile, Inside, TileKitAlso(other));
+        if (kit.Kind == TileKitKind.Cliff) DrawHeights();
         StatusText.Text = erase
             ? (kit.GroundTile < 0 && !_kitOnOverlay ? "Taken away - the kit has no ground tile, so the cells are left empty (Tools > Tile Kits > the ground round it)." : $"Taken away ({changed} cell(s)).")
             : $"Painted ({changed} cell(s)).";

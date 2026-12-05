@@ -35,6 +35,12 @@ public partial class TilePropertiesWindow : Window
         TerrainLabelBox.Text = target.TerrainLabel;
         WalkableCheck.IsChecked = target.Walkable;
         WaterCheck.IsChecked = target.IsWater;
+        if (ProjectSession.IsUltima6 && WaterCheck.Parent is System.Windows.Controls.Panel rampPanel)
+        {
+            // Ultima 6 / 5: a ramp or stairs between ground heights (Ultima6tile.txt T2)
+            _ramp = new System.Windows.Controls.CheckBox { Content = "Ramp / stairs: walk up or down one ground height here (else a height change is a cliff)", IsChecked = target.Ramp, Margin = new Thickness(0, 0, 0, 10) };
+            rampPanel.Children.Insert(rampPanel.Children.IndexOf(WaterCheck) + 1, _ramp);
+        }
         if (ProjectSession.IsUltima8 && WaterCheck.Parent is System.Windows.Controls.Panel panel)
         {
             // Ultima 8: real water and lava, for everyone (U8GameWindow.U8Liquids.cs)
@@ -179,6 +185,7 @@ public partial class TilePropertiesWindow : Window
         _target.Walkable = WalkableCheck.IsChecked == true;
         _target.IsWater = WaterCheck.IsChecked == true;
         if (_u8Liquid is not null) _target.U8Liquid = (U8Liquid)Math.Max(0, _u8Liquid.SelectedIndex);
+        if (_ramp is not null) _target.Ramp = _ramp.IsChecked == true;
         _target.RequiredObjectIds = RequiredObjectsListBox.SelectedItems.Cast<WorldObject>().Select(o => o.Id).ToList();
         _target.CustomEffects = _workingEffects;
         DialogResult = true;

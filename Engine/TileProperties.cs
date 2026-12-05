@@ -78,6 +78,8 @@ public class TileTypeProperties
 
     /// <summary>Water: sea creatures (Character Editor > Moves on: Sea) swim here - and only here. Land walkers go by Walkable (deep water: not walkable).</summary>
     public bool IsWater { get; set; }
+    /// <summary>A ramp or stairs (Ultima 6 / 5): walking between ground heights that differ by one is allowed here (Ultima6tile.txt T2).</summary>
+    public bool Ramp { get; set; }
 
     /// <summary>Ultima 8 projects only: what this ground does to anyone in it at lift 0 - real water drowns (gone for good), lava burns.
     /// Things that come down in it are lost. The Ultima 7 engine never reads it.</summary>

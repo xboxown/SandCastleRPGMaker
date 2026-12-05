@@ -49,6 +49,26 @@ public partial class U6GameWindow
 
     private int EdgeSlot(int x, int y, string side) => DungeonEdges().GetValueOrDefault(DungeonWalls.Key(x, y, side));
 
+    /// <summary>
+    /// A cliff between two squares (Ultima6tile.txt T1-T3): their ground heights differ - more than one, or one with no ramp / stairs
+    /// tile on either square. Null: nothing stops; else why. Squares next to each other (or across a corner: either way).
+    /// </summary>
+    private string? CliffStops(int fromX, int fromY, int toX, int toY)
+    {
+        if (_map.Heights.Count == 0) return null;
+        var (fx, fy) = WrapCell((fromX, fromY));
+        var (tx, ty) = WrapCell((toX, toY));
+        int hf = _map.HeightAt(fx, fy), ht = _map.HeightAt(tx, ty);
+        if (hf == ht) return null;
+        bool Ramp(int x, int y) => _map.RulesTile(x, y) is int t and >= 0 && TilePropertiesOf(t).Ramp;
+        if (Math.Abs(hf - ht) == 1 && (Ramp(fx, fy) || Ramp(tx, ty))) return null;
+        return W("Cliff");
+    }
+
+    /// <summary>A wall or a cliff between two squares (the 3D dungeons' walls, the ground's heights).</summary>
+    private string? EdgeStops(int fromX, int fromY, int toX, int toY, bool player) =>
+        (fromX, fromY) == (toX, toY) ? null : DungeonWallStops(fromX, fromY, toX, toY, player) ?? CliffStops(fromX, fromY, toX, toY);
+
     /// <summary>Whether a wall stops a step between two squares next to each other (null: nobody stops; else why). The party passes a
     /// key-locked wall while it carries the key.</summary>
     private string? DungeonWallStops(int fromX, int fromY, int toX, int toY, bool player)

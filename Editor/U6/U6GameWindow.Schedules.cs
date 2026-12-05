@@ -497,7 +497,7 @@ public partial class U6GameWindow
             return;
         }
         var newFoot = ActorFootprintAt(newX, newY, mapCharacter.Size);
-        if (InDungeon3D && DungeonWallStops(mapCharacter.Placement.X, mapCharacter.Placement.Y, (int)Math.Floor(newX / _tileWidth), (int)Math.Floor(newY / _tileHeight), player: false) is not null)
+        if (EdgeStops(mapCharacter.Placement.X, mapCharacter.Placement.Y, (int)Math.Floor(newX / _tileWidth), (int)Math.Floor(newY / _tileHeight), player: false) is not null)
         {
             SetCharacterPose(mapCharacter, "Idle", mapCharacter.Facing); // a 3D dungeon's wall (U6GameWindow.Dungeon3D.cs)
             return;
@@ -671,7 +671,7 @@ public partial class U6GameWindow
                 var stepTo = (current.X + dx, current.Y + dy); // the walk itself, measured from here (past the edge of a map that wraps around: over the seam)
                 var cell = WrapCell(stepTo);
                 if (!InsideMap(cell.Item1, cell.Item2)) continue;
-                if (InDungeon3D && DungeonWallStops(current.X, current.Y, cell.Item1, cell.Item2, player: false) is not null) continue; // a 3D dungeon's wall
+                if (EdgeStops(current.X, current.Y, cell.Item1, cell.Item2, player: false) is not null) continue; // a 3D dungeon's wall, a cliff
                 if (goalFloor is null && cost.TryGetValue((cell.Item1, cell.Item2, 0), out int reached) && reached <= cost[current] + 1) continue; // no floor asked for: one place per cell, so skip the walking rules for a cell already reached as cheaply
                 // The walk from its spot in this cell to its spot in the next: the next cell's middle first, else its other 8px spots, nearest first.
                 var (fromX, fromY) = pointAt[current];

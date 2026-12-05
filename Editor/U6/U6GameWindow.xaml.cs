@@ -1965,7 +1965,7 @@ public partial class U6GameWindow : Window
         string blockReason = "";
         bool tileOffMap = prospectiveTileX < 0 || prospectiveTileY < 0 || prospectiveTileX >= _map.Width || prospectiveTileY >= _map.Height;
         if (tileOffMap && U5CombatFlee()) return; // Ultima 5: off a combat map's edge - the party flees (U6GameWindow.U5Combat.cs)
-        if (!tileOffMap && (prospectiveTileX, prospectiveTileY) != (_playerX, _playerY) && DungeonWallStops(_playerX, _playerY, prospectiveTileX, prospectiveTileY, player: true) is not null) { _heldDirectionKeys.Clear(); return; } // a 3D dungeon's wall (U6GameWindow.Dungeon3D.cs)
+        if (!tileOffMap && (prospectiveTileX, prospectiveTileY) != (_playerX, _playerY) && EdgeStops(_playerX, _playerY, prospectiveTileX, prospectiveTileY, player: true) is { } edge) { StatusText.Text = edge; _heldDirectionKeys.Clear(); return; } // a 3D dungeon's wall, a cliff (U6GameWindow.Dungeon3D.cs)
         // Riding (U6GameWindow.Ride.cs): an Ocean vehicle over water only, a Flight one anywhere; a Land one walks.
         bool? rideOk = !tileOffMap && PlayerFootprintAt(newPixelX, newPixelY) != PlayerFootprint() ? RideAllows(prospectiveTileX, prospectiveTileY) : null;
         if (rideOk == false) return;
