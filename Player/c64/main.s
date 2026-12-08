@@ -88,7 +88,10 @@ main:   jsr GETIN
         jsr say
         jsr aturn
         jmp main
-.np:    cmp #'E'                ; Enter, Klimb: the square's Run Event Here pages
+.np:    cmp #'H'                ; Hole up and camp
+        bne .nh
+        jmp holeup
+.nh:    cmp #'E'                ; Enter, Klimb: the square's Run Event Here pages
         beq .run
         cmp #'K'
         bne .nk
@@ -2066,7 +2069,7 @@ mget:     .scr "get-"
           .byte 0
 mnothing2: .scr "nothing there."
           .byte 0
-mfull:    .scr "too much to carry."
+mfull:    .scr "can't carry more."
           .byte 0
 mnone:    .scr "carries nothing."
           .byte 0
@@ -2552,6 +2555,95 @@ setcam: lda px
         rts
 camx:   .byte 0
 camy:   .byte 0
+
+; ---- H: hole up and camp, as Ultima 5 - not in a fight, not with a foe near; the party rests and heals (a third of the most
+; hit points, and one), the people take their turns meanwhile ----
+holeup: lda #<mholeup
+        ldy #>mholeup
+        jsr say
+        lda incombat
+        beq .nf
+        lda #<mnotnow
+        ldy #>mnotnow
+        jsr say
+        jmp main
+.nf:    ldx #0                  ; a hostile one within 4 squares: no
+.f:     cpx npeople
+        beq .rest
+        lda pex,x
+        cmp #255
+        beq .n
+        lda peflag,x
+        and #2
+        beq .n
+        lda pex,x
+        sec
+        sbc px
+        clc
+        adc #4
+        cmp #9
+        bcs .n
+        lda pey,x
+        sec
+        sbc py
+        clc
+        adc #4
+        cmp #9
+        bcs .n
+        lda #<mfoesnear
+        ldy #>mfoesnear
+        jsr say
+        jmp main
+.n:     inx
+        bne .f
+.rest:  lda #<mcamping
+        ldy #>mcamping
+        jsr say
+        lda #8                  ; the hours pass: the people go on (8 turns)
+        sta rmax
+.t:     jsr movepeople
+        dec rmax
+        bne .t
+        jsr drawview
+        jsr drawpeople
+        lda DATA+45             ; heal: hits + most / 3 + 1, at most the most
+        sta src
+        lda DATA+46
+        sta src+1
+        ldy #2
+        lda (src),y             ; most (low byte; hit points stay under 256 on the C64)
+        jsr div3
+        clc
+        adc #1
+        ldy #0
+        clc
+        adc (src),y
+        bcs .full
+        ldy #2
+        cmp (src),y
+        bcc .set
+.full:  ldy #2
+        lda (src),y
+.set:   ldy #0
+        sta (src),y
+        lda #0
+        iny
+        sta (src),y
+        lda #<mrested
+        ldy #>mrested
+        jsr say
+        jmp main
+
+mholeup:   .scr "hole up & camp"
+           .byte 0
+mnotnow:   .scr "not now!"
+           .byte 0
+mfoesnear: .scr "foes are near!"
+           .byte 0
+mcamping:  .scr "camping..."
+           .byte 0
+mrested:   .scr "party rested."
+           .byte 0
 
 ; ---- data ----
 px:     .byte 0
