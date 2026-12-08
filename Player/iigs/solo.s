@@ -26,7 +26,11 @@ SoloKey:
         and #$0800
         beq .solo
         lda SoKey
-        jmp ViewMember          ; (party.s)
+        jsr ViewMember          ; (party.s)
+        lda SoKey               ; then the key's own event (charspr.s)
+        sec
+        sbc #'0'
+        jmp MemberKeyEvent
 .solo:  lda SoKey
         sec
         sbc #'0'

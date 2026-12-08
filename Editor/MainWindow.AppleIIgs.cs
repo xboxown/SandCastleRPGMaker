@@ -920,6 +920,32 @@ public partial class MainWindow
             spritePixels.Add((FitPicture(file, cell, cell), cell, cell));
             return iconOf[file] = spritePixels.Count - 1;
         }
+        // An object's look as the sprite it is (issues.odt 2026-12-08: a still "rock" played "poisonous rock"'s frames - the two start
+        // with the same picture file, and pictures were kept by file): a look that starts like another but plays differently gets
+        // its own copy of the picture, and the animation pass plays each one's own frames (or none).
+        var lookCopies = new Dictionary<(SpriteEntry, bool), int>();
+        var iconLooks = new HashSet<int>(); // grid icons: their frames fitted to the cell as they are (the animation pass below)
+        int Owned(int idx, SpriteEntry? se, bool icon)
+        {
+            if (idx < 0 || idx == 0xFFFF || se is null) return idx;
+            if (icon) iconLooks.Add(idx);
+            if (spriteEntryOf.TryGetValue(idx, out var owner))
+            {
+                if (ReferenceEquals(owner, se) || (owner.Frames.Count <= 1 && se.Frames.Count <= 1)) return idx;
+                if (lookCopies.TryGetValue((se, icon), out int copy)) return copy;
+                spritePixels.Add(spritePixels[idx]);
+                copy = spritePixels.Count - 1;
+                if (icon) iconLooks.Add(copy);
+                spriteEntryOf[copy] = se;
+                return lookCopies[(se, icon)] = copy;
+            }
+            spriteEntryOf[idx] = se;
+            return idx;
+        }
+        int LookOf(SpriteEntry? se, string? fallbackFile = null) =>
+            se?.Frames.FirstOrDefault()?.FilePath is { } lf && File.Exists(lf) ? Owned(SpriteOf(lf), se, false) : SpriteOf(fallbackFile);
+        int IconLookOf(SpriteEntry? se, string? file) =>
+            se?.Frames.FirstOrDefault()?.FilePath is { } lf && File.Exists(lf) && string.Equals(lf, file, StringComparison.OrdinalIgnoreCase) ? Owned(IconOf(file), se, true) : IconOf(file);
         // Containers (chests, bags, barrels...) and what is in them - off the map, inside (256), until Use spills them out
         // (Ultima 6's Search) or a bag is opened in the inventory. Their contents as the Game Test seeds them: the map's own, else the Starting Contents.
         void AddContents(IEnumerable<InventoryItemInstance> things, int container, int depth)
@@ -931,7 +957,7 @@ public partial class MainWindow
                 var look = DollLook.ItemSprite(thing.Category, thing.ItemId, _objectDatabase, _bookDatabase, _containerDatabase, _spriteDatabase);
                 string? file = look?.Frames.FirstOrDefault()?.FilePath;
                 if (thing.Category == ReferencedItemCategory.Object && file is null) file = _objectDatabase.Objects.FirstOrDefault(o => o.Id == thing.ItemId)?.IconPath;
-                int n = SpriteOf(file);
+                int n = LookOf(look, file);
                 if (n < 0) continue;
                 string name = DollLook.ItemName(new ItemReference { Category = thing.Category, ItemId = thing.ItemId }, _objectDatabase, _bookDatabase, _containerDatabase);
                 int f = 256 | 2;
@@ -945,7 +971,7 @@ public partial class MainWindow
                 }
                 bool isKey = thing.Category == ReferencedItemCategory.Object && _objectDatabase.Objects.FirstOrDefault(o => o.Id == thing.ItemId)?.Type == ObjectType.Key;
                 var thingDef = thing.Category == ReferencedItemCategory.Object ? _objectDatabase.Objects.FirstOrDefault(o => o.Id == thing.ItemId) : null;
-                objects.Add((0xFFFF, 0xFFFF, n, f, pack.NameOf(name), isKey ? thing.ItemId : thingDef?.Type is ObjectType.Weapon or ObjectType.Armor or ObjectType.Spellbook ? GearOf(thingDef) : thingDef?.Type == ObjectType.LightSource ? LightCode(thingDef, false) : thingDef?.Type == ObjectType.Food ? FoodCode(thingDef) : thingDef?.Type == ObjectType.Ammo ? AmmoCode(thingDef) : 0xFFFF, IconOf(file), container));
+                objects.Add((0xFFFF, 0xFFFF, n, f, pack.NameOf(name), isKey ? thing.ItemId : thingDef?.Type is ObjectType.Weapon or ObjectType.Armor or ObjectType.Spellbook ? GearOf(thingDef) : thingDef?.Type == ObjectType.LightSource ? LightCode(thingDef, false) : thingDef?.Type == ObjectType.Food ? FoodCode(thingDef) : thingDef?.Type == ObjectType.Ammo ? AmmoCode(thingDef) : 0xFFFF, IconLookOf(look, file), container));
                 if (thing.Category == ReferencedItemCategory.Container) AddContents(thing.Contents, objects.Count - 1, depth + 1);
             }
         }
@@ -972,8 +998,8 @@ public partial class MainWindow
             for (int q = 0; q < 4; q++)
             {
                 var state = ObjectLooks.StartState(def, instance) with { Facing = (SpriteDirection)(((int)instance.Facing + q * 2) % 8) };
-                string? f = ObjectLooks.SpriteFor(def, state, _spriteDatabase)?.Frames.FirstOrDefault()?.FilePath;
-                looks[q] = SpriteOf(f) is int sn2 and >= 0 ? sn2 : objects[objIndex].Sprite;
+                var qs = ObjectLooks.SpriteFor(def, state, _spriteDatabase);
+                looks[q] = LookOf(qs) is int sn2 and >= 0 ? sn2 : objects[objIndex].Sprite;
             }
             int moving = 0xFFFF;
             if (def.VehicleRole == VehiclePartRole.Wheel && def.MovingLook.IsSet && ObjectLooks.Find(_spriteDatabase, def.MovingLook.SpriteGroup, def.MovingLook.SpriteName)?.Frames.FirstOrDefault()?.FilePath is { } mf)
@@ -998,7 +1024,7 @@ public partial class MainWindow
                     Math.Max(1, instance.Quantity), instance.Facing, Stage: instance.FrameRuntime, LiquidId: instance.LiquidIdRuntime ?? -1);
                 var sprite = ObjectLooks.SpriteFor(def, state, _spriteDatabase);
                 string? file = sprite?.Frames.FirstOrDefault()?.FilePath ?? (string.IsNullOrEmpty(def.IconPath) ? null : def.IconPath);
-                int n = SpriteOf(file);
+                int n = LookOf(sprite, file);
                 if (n < 0 || instance.X < 0 || instance.Y < 0 || instance.X >= world.Width || instance.Y >= world.Height) continue;
                 int objFlags = (def.IsSolid ? 1 : 0) | (def.IsPortable && def.Type != ObjectType.Door ? 2 : 0), other = 0xFFFF;
                 if (def.Type == ObjectType.Door)
@@ -1049,7 +1075,7 @@ public partial class MainWindow
                     int offLook = SpriteOf(ObjectLooks.SpriteFor(def, state with { Open = false }, _spriteDatabase)?.Frames.FirstOrDefault()?.FilePath) is int ol and >= 0 ? ol : n;
                     int onLook = def.Lever.OnSprite.IsSet && ObjectLooks.Find(_spriteDatabase, def.Lever.OnSprite.SpriteGroup, def.Lever.OnSprite.SpriteName)?.Frames.FirstOrDefault()?.FilePath is { } onFile && SpriteOf(onFile) is int nl and >= 0 ? nl : offLook;
                     pendingLevers.Add((world, instance, def, objects.Count, on ? offLook : onLook, on));
-                    objects.Add((instance.X, instance.Y, on ? onLook : offLook, objFlags | bits, pack.NameOf(def.Name), 0xFFFB, IconOf(file), -1));
+                    objects.Add((instance.X, instance.Y, on ? onLook : offLook, objFlags | bits, pack.NameOf(def.Name), 0xFFFB, IconLookOf(sprite, file), -1));
                     continue;
                 }
                 if (def.Type == ObjectType.Trap)
@@ -1059,7 +1085,7 @@ public partial class MainWindow
                     objects.Add((instance.X, instance.Y, n, objFlags | bits, pack.NameOf(def.Name), other, facingCode, -1));
                     continue;
                 }
-                objects.Add((instance.X, instance.Y, n, objFlags | bits, pack.NameOf(def.Name), other, IconOf(file), -1));
+                objects.Add((instance.X, instance.Y, n, objFlags | bits, pack.NameOf(def.Name), other, IconLookOf(sprite, file), -1));
               }
               finally
               {
@@ -1131,12 +1157,12 @@ public partial class MainWindow
                 }
                 var look = ObjectLooks.SpriteFor(def, new ObjectState(false, false, false, false, Math.Max(1, item.Quantity), SpriteDirection.South), _spriteDatabase);
                 string? file = look?.Frames.FirstOrDefault()?.FilePath ?? (string.IsNullOrEmpty(def.IconPath) ? null : def.IconPath);
-                int n = SpriteOf(file);
+                int n = LookOf(look, file);
                 if (n < 0) continue;
                 int wornSlot = avatarWho.EquippedSlots.FirstOrDefault(kv => kv.Value == item.InstanceId) is { Value: > 0 } kv2 && avatarWho.EquippedSlots.ContainsValue(item.InstanceId) ? (int)kv2.Key + 1 : 0;
                 if (wornSlot > 15) wornSlot = 0;
                 objects.Add((0xFFFF, 0xFFFF, n, 64 | 2 | (def.IsSolid ? 1 : 0) | (def.Type == ObjectType.Key ? 512 : 0) | (def.Type == ObjectType.Lockpick ? 1024 : 0) | (wornSlot << 12),
-                    pack.NameOf(def.Name), def.Type == ObjectType.Key ? def.Id : def.Type is ObjectType.Weapon or ObjectType.Armor or ObjectType.Spellbook ? GearOf(def) : def.Type == ObjectType.LightSource ? LightCode(def, item.IsLitRuntime ?? false) : def.Type == ObjectType.Food ? FoodCode(def) : def.Type == ObjectType.Ammo ? AmmoCode(def) : 0xFFFF, IconOf(file), owner));
+                    pack.NameOf(def.Name), def.Type == ObjectType.Key ? def.Id : def.Type is ObjectType.Weapon or ObjectType.Armor or ObjectType.Spellbook ? GearOf(def) : def.Type == ObjectType.LightSource ? LightCode(def, item.IsLitRuntime ?? false) : def.Type == ObjectType.Food ? FoodCode(def) : def.Type == ObjectType.Ammo ? AmmoCode(def) : 0xFFFF, IconLookOf(look, file), owner));
             }
         }
         if (PlayerCharacter() is { } theAvatar) AddCarried(theAvatar, -1);
@@ -1346,6 +1372,16 @@ public partial class MainWindow
             Colour = (r, g, b) => SuperHiRes.NearestColour(pack.Palette, r, g, b),
             VariableNames = _variableDatabase.Variables.Select(v => v.Name).ToList(),
             LivePiece = name => LivePieceOf(hudDesign.Named(name)),
+            CharacterSpritePiece = name => hudDesign.Named(name)?.Kind == HudPieceKind.CharacterSprite,
+            CharacterLook = (who, pose, facing) =>
+            {
+                var c = who.Length == 0 ? PlayerCharacter() : int.TryParse(who, out int cid) ? _characterDatabase.Characters.FirstOrDefault(ch => ch.Id == cid) : _characterDatabase.Characters.FirstOrDefault(ch => ch.Name == who);
+                if (c is null) return null;
+                var p = _poseDatabase.Poses.FirstOrDefault(pp => pp.Name == (pose.Trim().Length > 0 ? pose.Trim() : "Idle")) ?? _poseDatabase.Poses.FirstOrDefault(pp => pp.Name == "Idle");
+                if (p is null || !c.PoseSprites.TryGetValue(p.Id, out var asg)) return null;
+                var link = asg.Resolve(Enum.TryParse<SpriteDirection>(facing, out var fd) ? fd : SpriteDirection.South);
+                return link is null ? null : (link.SpriteGroup, link.SpriteName);
+            },
             HudPanel = name => hudDesign.Named(name) is { } hp && customPanels.IndexOf(hp) is int pi and >= 0 ? pi : -1,
             PiecePicture = (pieceName, group, name) =>
             {
@@ -1465,16 +1501,17 @@ public partial class MainWindow
             Item = (category, itemId) =>
             {
                 if (!Enum.TryParse<ReferencedItemCategory>(category, out var cat) || !int.TryParse(itemId, out int id)) return null;
-                string? file = DollLook.ItemSprite(cat, id, _objectDatabase, _bookDatabase, _containerDatabase, _spriteDatabase)?.Frames.FirstOrDefault()?.FilePath;
+                var itemLook = DollLook.ItemSprite(cat, id, _objectDatabase, _bookDatabase, _containerDatabase, _spriteDatabase);
+                string? file = itemLook?.Frames.FirstOrDefault()?.FilePath;
                 if (cat == ReferencedItemCategory.Object && file is null) file = _objectDatabase.Objects.FirstOrDefault(o => o.Id == id)?.IconPath;
-                int sprite = SpriteOf(file);
+                int sprite = LookOf(itemLook, file);
                 if (sprite < 0) return null;
                 string name = DollLook.ItemName(new ItemReference { Category = cat, ItemId = id }, _objectDatabase, _bookDatabase, _containerDatabase);
                 var giveDef = cat == ReferencedItemCategory.Object ? _objectDatabase.Objects.FirstOrDefault(o => o.Id == id) : null;
                 int flags = 2 | (cat == ReferencedItemCategory.Container ? 128 : 0) | (giveDef?.Type == ObjectType.Key ? 512 : 0) | (giveDef?.Type == ObjectType.Lockpick ? 1024 : 0);
                 int other = giveDef?.Type == ObjectType.Key ? giveDef.Id : giveDef?.Type is ObjectType.Weapon or ObjectType.Armor or ObjectType.Spellbook ? GearOf(giveDef) : giveDef?.Type == ObjectType.LightSource ? LightCode(giveDef, false) : giveDef?.Type == ObjectType.Food ? FoodCode(giveDef) : giveDef?.Type == ObjectType.Ammo ? AmmoCode(giveDef) : 0xFFFF;
                 if (giveDef is not null && SpecialOf(giveDef) is int gsc) other = gsc;
-                return (pack.NameOf(name), sprite, IconOf(file), flags, other);
+                return (pack.NameOf(name), sprite, IconLookOf(itemLook, file), flags, other);
             },
             Picture = (group, name) =>
             {
@@ -1943,6 +1980,27 @@ public partial class MainWindow
             if (!livePieces.Contains(button)) { buttonAt[button.Id] = pack.Buttons.Count; pack.Buttons.Add(((char)(0x100 + pack.Codes.Count), button.X, button.Y, button.Width, button.Height)); }
             pack.Codes.Add(bcode);
         }
+        // The Character Sprite (issues.odt 2026-12-08 - charspr.s): its place and its On Activate's code; the member keys' then-run
+        // events (System Settings > Ultima 6 > keys: Show member 1-9 - Option + 1-9 on the IIgs's keyboard, which has no F keys).
+        if (u6.Hud.First(HudPieceKind.CharacterSprite) is { } csPiece)
+        {
+            pack.CharSprite = (csPiece.X & ~1, csPiece.Y, Math.Clamp(csPiece.Width, 4, 64), Math.Clamp(csPiece.Height, 4, 64));
+            if (csPiece.CommonEventId >= 0 && _systemSettings.CommonEvents.FirstOrDefault(ce => ce.Id == csPiece.CommonEventId) is { Commands.Count: > 0 } csEvent)
+            {
+                AppleIIgsTalk.CompileEvent(new() { new AppleIIgsTalk.EventPage(17, -1, 2, new(), csEvent.Commands) }, VariableOf, out var cscode, out _,
+                    id => soundIndex.TryGetValue(id, out int sn) ? sn : -1, WorldIndex, WhereIs, talkEnv);
+                pack.CharSpriteCode = pack.Codes.Count;
+                pack.Codes.Add(cscode);
+            }
+        }
+        for (int mk = 0; mk < 9; mk++)
+            if (u6.KeyEvents.TryGetValue($"Member{mk + 1}", out int keyEventId) && _systemSettings.CommonEvents.FirstOrDefault(ce => ce.Id == keyEventId) is { Commands.Count: > 0 } keyEvent)
+            {
+                AppleIIgsTalk.CompileEvent(new() { new AppleIIgsTalk.EventPage(17, -1, 2, new(), keyEvent.Commands) }, VariableOf, out var kcode, out _,
+                    id => soundIndex.TryGetValue(id, out int sn) ? sn : -1, WorldIndex, WhereIs, talkEnv);
+                pack.MemberKeyCodes[mk] = pack.Codes.Count;
+                pack.Codes.Add(kcode);
+            }
         // A title made as a HUD: each Custom Button's three looks (its own, picked, pressed) as sprites and its event's code (title.s).
         if (u6.TitleHudDesign is { } th)
         {
@@ -1994,12 +2052,13 @@ public partial class MainWindow
                 case MagicEffectKind.CreateItem or MagicEffectKind.CreateField or MagicEffectKind.DestroyField when _objectDatabase.Objects.FirstOrDefault(o => o.Id == e.ThingId) is { } od:
                     if (!spellItemOf.TryGetValue(od.Id, out int ii))
                     {
-                        string? file = ObjectLooks.SpriteFor(od, new ObjectState(false, false, false, false, 1, SpriteDirection.South), _spriteDatabase)?.Frames.FirstOrDefault()?.FilePath ?? od.IconPath;
-                        int sp = SpriteOf(file);
+                        var odLook = ObjectLooks.SpriteFor(od, new ObjectState(false, false, false, false, 1, SpriteDirection.South), _spriteDatabase);
+                        string? file = odLook?.Frames.FirstOrDefault()?.FilePath ?? od.IconPath;
+                        int sp = LookOf(odLook, file);
                         int flags = (od.IsPortable ? 2 : 0) | (od.IsSolid ? 1 : 0);
                         int other = od.Type == ObjectType.Food ? FoodCode(od) : od.Type == ObjectType.Ammo ? AmmoCode(od) : od.Type is ObjectType.Weapon or ObjectType.Armor ? GearOf(od) : 0xFFFF;
                         spellItemOf[od.Id] = ii = pack.Items.Count;
-                        pack.Items.Add((pack.NameOf(od.Name), sp < 0 ? 0 : sp, IconOf(file), flags, other));
+                        pack.Items.Add((pack.NameOf(od.Name), sp < 0 ? 0 : sp, IconLookOf(odLook, file), flags, other));
                     }
                     return ii;
                 case MagicEffectKind.CommonEvent when _systemSettings.CommonEvents.FirstOrDefault(c => c.Id == e.CommonEventId) is { } ce:
@@ -2234,7 +2293,7 @@ public partial class MainWindow
                 if (se is null) continue;
                 var frames = se.Frames.Take(16).ToList();
                 int firstExtra = spritePixels.Count;
-                foreach (var fr in frames.Skip(1)) spritePixels.Add(File.Exists(fr.FilePath) ? FitSprite(fr.FilePath) : spritePixels[i]);
+                foreach (var fr in frames.Skip(1)) spritePixels.Add(!File.Exists(fr.FilePath) ? spritePixels[i] : iconLooks.Contains(i) ? (FitPicture(fr.FilePath, cell, cell), cell, cell) : FitSprite(fr.FilePath)); // a grid icon: cell-sized frames (it moves in the grid - issues.odt 2026-12-08)
                 int ticks = Math.Clamp((int)Math.Round(60.0 / Math.Max(1, se.Fps)), 6, 255);
                 pack.SpriteAnims.Add((i, firstExtra, frames.Count, ticks, !se.Loop));
             }
@@ -2436,6 +2495,7 @@ public partial class MainWindow
         if (carriedPiece is not null && cell > 0) pack.CarriedGrid = (carriedPiece.X, carriedPiece.Y, Math.Clamp(carriedPiece.Columns, 1, 16), Math.Clamp(carriedPiece.Rows, 1, 12), cell);
         if (design.First(HudPieceKind.MemberName) is { } namePiece) pack.NameRect = (namePiece.X & ~1, namePiece.Y, Math.Min(320 - (namePiece.X & ~1), (namePiece.Width + 3) / 4 * 4), namePiece.Height);
         for (int i = 0; i < AppleIIgsGamePack.WordIds.Length; i++) pack.Words[i] = U6Words.Of(_systemSettings.Ultima6, AppleIIgsGamePack.WordIds[i]);
+        if (PlayerCharacter() is { } fullWho) pack.Words[133] = fullWho.Verbose.Get(VerboseKind.CarryFull) is { Count: > 0 } fullLines ? fullLines[0] : ""; // Character Editor > Verbose: Can't carry any more
         pack.Words[^1] = PlayerCharacter()?.Name ?? "Avatar";
         int Colour(string text, int fallback)
         {

@@ -254,7 +254,9 @@ public partial class U6GameWindow
         {
             var cells = PanelCells();
             if (_hudPartyView || cells.Count == 0) return;
-            PickPanelCell(cells[Math.Clamp(_panelCursor, 0, cells.Count - 1)]);
+            var picked = cells[Math.Clamp(_panelCursor, 0, cells.Count - 1)];
+            if (picked.CarriedIndex == -2) { CharacterSpritePicked(); return; } // (U6GameWindow.HudPanels.cs)
+            PickPanelCell(picked);
         }
         else PickMapCell(_mapCursor.X, _mapCursor.Y);
     }
@@ -278,6 +280,7 @@ public partial class U6GameWindow
             if (hit < 0) return;
             _panelCursor = hit;
             _hudFocus = HudFocus.Panel;
+            if (cells[hit].CarriedIndex == -2) { CharacterSpritePicked(); DrawHudCursors(); e.Handled = true; return; } // the Character Sprite clicked
             if (_hudVerb is null) StartU6Verb(HudVerb.Look);
             PickPanelCell(cells[hit]);
             e.Handled = true;
@@ -633,6 +636,8 @@ public partial class U6GameWindow
     {
         var cells = new List<PanelCell>();
         if (_hudView != HudPanelView.Inventory) return cells;
+        foreach (var piece in Hud.Pieces.Where(p => p.Kind == HudPieceKind.CharacterSprite)) // the Character Sprite first (CarriedIndex -2)
+            cells.Add(new PanelCell(new Rect(piece.X, piece.Y, piece.Width, piece.Height), null, -2));
         foreach (var piece in Hud.Pieces.Where(p => p.Kind == HudPieceKind.BodySlot))
             cells.Add(new PanelCell(new Rect(piece.X, piece.Y, piece.Width, piece.Height), piece.Slot, -1));
         foreach (var piece in Hud.Pieces.Where(p => p.Kind == HudPieceKind.CarriedItems))
@@ -646,6 +651,7 @@ public partial class U6GameWindow
 
     private InventoryItemInstance? ItemInPanelCell(CharacterDefinition member, PanelCell cell)
     {
+        if (cell.CarriedIndex == -2) return null; // the Character Sprite (the open bag shows there but isn't picked up from it)
         if (cell.Slot is { } slot)
             return member.EquippedSlots.TryGetValue(slot, out int id) ? member.Inventory.FirstOrDefault(i => i.InstanceId == id) : null;
         return HudCarriedItems(member).ElementAtOrDefault(cell.CarriedIndex);

@@ -116,6 +116,9 @@ public sealed class AppleIIgsTalk
         public Func<string, int>? LivePiece;
         public Func<string, int>? HudPanel;
         public Func<string, string, string, int>? PiecePicture;
+        /// <summary>Is a piece (by name) the HUD's Character Sprite? A character's look (its id, "" the Avatar; pose; facing) -> its sprite (group, name).</summary>
+        public Func<string, bool>? CharacterSpritePiece;
+        public Func<string, string, string, (string Group, string Name)?>? CharacterLook;
         public Func<int, string>? ErrorWords;
         /// <summary>A stat's id -> its word in a character's numbers (0 hit points ... 10 experience), -1 not on the IIgs.</summary>
         public Func<string, int>? Stat;
@@ -1855,11 +1858,26 @@ public sealed class AppleIIgsTalk
                 }
                 case EventCommandType.U6SetPiecePicture:
                 {
-                    int i = Extra?.LivePiece?.Invoke(cmd.Get("Piece")) ?? -1;
+                    if (Extra?.LivePiece is null) break; // (the editor's check: the HUD's pieces aren't known there - the build does it)
+                    if (Extra.CharacterSpritePiece?.Invoke(cmd.Get("Piece")) == true) break; // the Character Sprite shows the member by itself (charspr.s)
+                    int i = Extra.LivePiece.Invoke(cmd.Get("Piece"));
                     if (i < 0) { Unsupported.Add($"Set HUD Piece Picture ({cmd.Get("Piece")}: no such piece the Apple IIgs can change)"); break; }
-                    int pic = cmd.Get("Own") == "True" || cmd.Get("SpriteName").Length == 0 ? 0xFFFF : Extra?.PiecePicture?.Invoke(cmd.Get("Piece"), cmd.Get("SpriteGroup"), cmd.Get("SpriteName")) ?? -1;
+                    // From a character's look (b806): the look worked out as the game is built - the main character's for the member
+                    // shown or the Activator (the IIgs's events are the Avatar's), else the one named; its pose, its facing.
+                    var (pg, pn) = cmd.Get("Own") != "True" && cmd.Get("From") is { Length: > 0 } from && from != "This sprite"
+                        ? Extra.CharacterLook?.Invoke(from.StartsWith("The main") || from.StartsWith("The member") || cmd.Get("Who") is "" or "Activator" or "Player" ? "" : cmd.Get("Who"), cmd.Get("Pose"), cmd.Get("Facing")) ?? ("", "")
+                        : (cmd.Get("SpriteGroup"), cmd.Get("SpriteName"));
+                    int pic = cmd.Get("Own") == "True" || pn.Length == 0 ? 0xFFFF : Extra.PiecePicture?.Invoke(cmd.Get("Piece"), pg, pn) ?? -1;
                     if (pic < 0) { Unsupported.Add("Set HUD Piece Picture (a sprite with no picture)"); break; }
                     B(Ext); B((int)ExtOp.Hud); B(1); B(i); W(pic);
+                    break;
+                }
+                case EventCommandType.U6HudPanel: // (charspr.s XtPanelAct)
+                {
+                    int act = cmd.Get("Action") switch { "Show the inventory" => 1, "Show the portrait and stats" => 2, "Switch inventory / stats" => 3, "Close the open bag" => 4,
+                        "Open a carried bag" or "Show a member" => -1, _ => 0 };
+                    if (act < 0) { Unsupported.Add($"HUD Panel ({cmd.Get("Action")}: not on the Apple IIgs yet - Option + a digit shows a member, Use opens a bag)"); break; }
+                    B(Ext); B((int)ExtOp.Hud); B(6); B(act);
                     break;
                 }
                 case EventCommandType.U6SetPieceText:

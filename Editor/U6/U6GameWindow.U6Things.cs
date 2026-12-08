@@ -30,7 +30,7 @@ public partial class U6GameWindow
     {
         if (_hudOpenBag is { } bag && Carries(member, bag))
         {
-            yield return bag;
+            if (Hud.First(HudPieceKind.CharacterSprite) is null) yield return bag; // with a Character Sprite, the bag shows there instead
             foreach (var inside in bag.Contents) yield return inside;
             yield break;
         }
@@ -62,7 +62,7 @@ public partial class U6GameWindow
 
     /// <summary>Its cells are full (Container Editor: Across x Down, less the first cell - the container itself). excluding: already inside.</summary>
     private bool U6BagFull(ContainerData data, IHasContainerContents bag, InventoryItemInstance? excluding = null) =>
-        data.U6Capacity is int cells && bag.Contents.Count(i => !ReferenceEquals(i, excluding)) >= cells;
+        (Hud.First(HudPieceKind.CharacterSprite) is null ? data.U6Capacity : data.U6CapacityWithSprite) is int cells && bag.Contents.Count(i => !ReferenceEquals(i, excluding)) >= cells;
 
     /// <summary>Use on a carried bag: open it in the panel, or (the open one) close it.</summary>
     private bool U6UseBag(InventoryItemInstance item, string name)

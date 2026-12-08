@@ -26,12 +26,16 @@ RefreshInventory:
         jsr TimesCell
         sta RH
         jsr RestoreRect
+        stz InvAnimSeen         ; (ShowOne: an animated thing shown - sprite.s draws the grid again as it moves)
         stz InvCount
         stz InvCol
         lda GridX
         sta CellX
         lda GridY
         sta CellY
+        jsr DrawCharSpr         ; the Character Sprite (charspr.s)
+        lda CsW                 ; with it the bag shows there, not in the first cell
+        bne .list
         lda OpenBag             ; a bag open: it first
         cmp #$FFFF
         beq .list
@@ -96,10 +100,12 @@ ShowOne:
         bne .room
         lda InvCount            ; full grid: no more shown
         cmp InvMax
-        bcs .out
+        bcs .out0
 .room:  lda InvCount
         cmp #64
-        bcs .out
+        bcc .in
+.out0:  rts
+.in:
         asl a
         asl a
         tax
@@ -120,6 +126,15 @@ ShowOne:
         cmp #$FFFF
         beq .next
         sta SprId
+        lda SprAnimSeen         ; its frame now (an animated thing moves in the grid and its slot as on the map - issues.odt
+        sta InvSeenKeep         ; 2026-12-08); the view's own flag kept as it was
+        stz SprAnimSeen
+        jsr SprAnimSwap
+        lda SprAnimSeen
+        ora InvAnimSeen
+        sta InvAnimSeen
+        lda InvSeenKeep
+        sta SprAnimSeen
         lda ItemPtr             ; (kept round DrawPic)
         pha
         lda ItemPtr+2
@@ -205,7 +220,11 @@ DrawInvCursor:
         lda GridCols
         beq .out
         lda InvSel              ; its cell, as RefreshInventory put it
-        cmp InvCount
+        cmp #$FFFF              ; (the Character Sprite - charspr.s)
+        bne .cell
+        jsr CsCursorRect
+        bra .frame
+.cell:  cmp InvCount
         bcc .some
         lda GridX               ; nothing there: the first cell
         sta CurRect+2
@@ -226,7 +245,7 @@ DrawInvCursor:
         clc
         adc GridCell
         sta CurRect+4
-        lda KeyColor
+.frame: lda KeyColor
         cmp #$FFFF
         bne .c
         lda Bright
@@ -397,12 +416,25 @@ InvKey:
 .side:  lda T2
 .add:   clc
         adc InvSel
+        bmi .cs                 ; above or before the first cell: the Character Sprite, if there is one (charspr.s)
         cmp InvCount            ; (negative is big: refused too)
         bcs .out
         sta InvSel
         jmp RefreshInventory
+.cs:    ldx CsW
+        beq .out
+        ldx InvSel
+        cpx #$FFFF
+        beq .out
+        lda #$FFFF
+        sta InvSel
+        jmp RefreshInventory
 .out:   rts
-.pick:  stz GridHas              ; what is in the picked cell
+.pick:  lda InvSel                ; the Character Sprite picked (charspr.s)
+        cmp #$FFFF
+        bne .pk
+        jmp CsPick
+.pk:    stz GridHas              ; what is in the picked cell
         lda InvSel
         cmp InvCount
         bcs .none
@@ -540,3 +572,6 @@ DropHere:
 .no:    lda #9
         jsr Format
         jmp PromptLine
+
+InvAnimSeen:  .dw 0             ; an animated thing is in the grid or a slot (sprite.s SprAnimRun draws them again)
+InvSeenKeep:  .dw 0

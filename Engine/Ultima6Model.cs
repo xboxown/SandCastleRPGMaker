@@ -292,7 +292,10 @@ public enum HudPieceKind
     /// <summary>The shown member's combat mode, as words.</summary>
     CombatMode,
     /// <summary>Words of your own (Set HUD Piece Text changes them in play).</summary>
-    Label
+    Label,
+    /// <summary>The shown member's look (animated) - an open bag's look while one is open, as Savage Empire / Martian Dreams; the
+    /// cursor picks it: its On Activate Common Event, or by itself the open bag closes, else the stats show (issues.odt 2026-12-08).</summary>
+    CharacterSprite
 }
 
 /// <summary>The verbs of the command bar (Ultima 6's reference card: the first letter of each).</summary>
@@ -321,7 +324,7 @@ public class HudPiece
     public bool InFront { get; set; }
     /// <summary>Panel contents: drawn over the HUD's other pieces, as the game draws them - after them, member by member.</summary>
     public static bool IsPanelContent(HudPieceKind kind) => kind is HudPieceKind.BodySlot or HudPieceKind.CarriedItems or HudPieceKind.Portrait
-        or HudPieceKind.Stats or HudPieceKind.MemberName or HudPieceKind.CombatMode;
+        or HudPieceKind.Stats or HudPieceKind.MemberName or HudPieceKind.CombatMode or HudPieceKind.CharacterSprite;
     /// <summary>Carried items: cells across and down, each this many pixels.</summary>
     public int Columns { get; set; } = 4;
     public int Rows { get; set; } = 3;
@@ -342,6 +345,8 @@ public class HudPiece
     public bool StartsOpen { get; set; }
     /// <summary>A Label's words.</summary>
     public string Text { get; set; } = string.Empty;
+    /// <summary>A Character Sprite's On Activate: the Common Event run when the cursor picks it (-1: the built-in - close the open bag, else the stats).</summary>
+    public int CommonEventId { get; set; } = -1;
 
     /// <summary>A copy to change in play (Move / Set Picture / Set Text) - the HUD Editor's stays as made.</summary>
     public HudPiece Copy() => (HudPiece)MemberwiseClone();
@@ -352,7 +357,7 @@ public class HudPiece
     /// <summary>Which view of the panel shows it: inventory pieces, portrait pieces, or always.</summary>
     public static HudPanelView ViewOf(HudPieceKind kind) => kind switch
     {
-        HudPieceKind.BodySlot or HudPieceKind.CarriedItems => HudPanelView.Inventory,
+        HudPieceKind.BodySlot or HudPieceKind.CarriedItems or HudPieceKind.CharacterSprite => HudPanelView.Inventory,
         HudPieceKind.Portrait or HudPieceKind.Stats => HudPanelView.Portrait,
         _ => HudPanelView.Always
     };
@@ -370,6 +375,7 @@ public class HudPiece
         HudPieceKind.DateText => "Date And Wind",
         HudPieceKind.CombatMode => "Combat Mode",
         HudPieceKind.Label => "Label",
+        HudPieceKind.CharacterSprite => "Character Sprite",
         _ => kind.ToString()
     };
 

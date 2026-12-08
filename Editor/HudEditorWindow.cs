@@ -103,7 +103,7 @@ public sealed class HudEditorWindow : Window
         foreach (var (label, group) in new[]
         {
             ("Screen:", new[] { HudPieceKind.GameView, HudPieceKind.TextArea, HudPieceKind.Panel, HudPieceKind.Picture }),
-            ("Panel:", new[] { HudPieceKind.BodySlot, HudPieceKind.CarriedItems, HudPieceKind.Portrait, HudPieceKind.Stats, HudPieceKind.MemberName, HudPieceKind.CombatMode }),
+            ("Panel:", new[] { HudPieceKind.BodySlot, HudPieceKind.CarriedItems, HudPieceKind.CharacterSprite, HudPieceKind.Portrait, HudPieceKind.Stats, HudPieceKind.MemberName, HudPieceKind.CombatMode }),
             ("Buttons:", new[] { HudPieceKind.CommandButton, HudPieceKind.CustomButton }),
             ("Extras:", new[] { HudPieceKind.Compass, HudPieceKind.SunMoon, HudPieceKind.DateText, HudPieceKind.Label })
         })
@@ -273,6 +273,7 @@ public sealed class HudEditorWindow : Window
 
     private static string KindHelp(HudPieceKind kind) => kind switch
     {
+        HudPieceKind.CharacterSprite => "The member shown, animated - a bag's look while it is open (Savage Empire, Martian Dreams). The cursor picks it: its On Activate Common Event, or it closes the bag / shows the stats.",
         HudPieceKind.GameView => "Where the world shows, and how big (Ultima 6: 160 x 160 at 8,8). Only one.",
         HudPieceKind.TextArea => "The messages, scrolling, and what the player types: Move-, Talk to-, the conversation, everything that happens in a fight. Only one.",
         HudPieceKind.Panel => "The first panel is the main one (Ultima 6: 176,8, 136 x 96): a member's inventory or portrait and stats show there, one member at a time. " +
@@ -540,6 +541,18 @@ public sealed class HudEditorWindow : Window
                 _props.Children.Add(MakeButton("Event...", () => OpenButtonEvent(piece)));
                 _props.Children.Add(Note("Trigger: Always. Cycle: Only Once. Both fixed - a click runs the event once; when it has finished, another click runs it again."));
                 break;
+            case HudPieceKind.CharacterSprite:
+            {
+                _props.Children.Add(Note("In play: the member shown, animated (their Idle look, facing south); while a bag is open, the bag's look - its things fill the grid. " +
+                                         "Set HUD Piece Picture changes it. The cursor (Tab) picks it as it picks a cell: its On Activate below runs, the member it shows the Activator; none - an open bag closes, else the stats show (Savage Empire, Martian Dreams)."));
+                var events = new List<CommonEventDefinition> { new() { Id = -1, Name = "(none: close the bag, else the stats)" } };
+                events.AddRange(ProjectSession.SettingsProvider?.Invoke()?.CommonEvents ?? new List<CommonEventDefinition>());
+                var pick = new ComboBox { Width = 260, DisplayMemberPath = "Name", ItemsSource = events, SelectedItem = events.FirstOrDefault(c => c.Id == piece.CommonEventId) ?? events[0] };
+                pick.SelectionChanged += (_, _) => piece.CommonEventId = (pick.SelectedItem as CommonEventDefinition)?.Id ?? -1;
+                _props.Children.Add(Labeled("On Activate (a Common Event)", pick));
+                _props.Children.Add(Note("A Common Event can use the HUD Panel command (Ultima 6 tab > Screen): Close the open bag, else switch inventory / stats - the built-in, written out - and Show / Hide HUD Piece, Set HUD Piece Picture..."));
+                break;
+            }
             case HudPieceKind.BodySlot:
             {
                 var slots = Enum.GetValues<EquipmentSlot>().Where(s => s is not (EquipmentSlot.Backpack or EquipmentSlot.Pouch)).ToArray();
@@ -821,6 +834,10 @@ public sealed class HudEditorWindow : Window
                 return holder;
             case HudPieceKind.Portrait:
                 holder.Children.Add(Dashed(new Size(w, h), z, Brushes.Orange, name ?? "portrait"));
+                return holder;
+            case HudPieceKind.CharacterSprite:
+                if (DollLook.Frame(DollLook.SpriteOf(piece.Sprite, _sprites)) is { } own) holder.Children.Add(Pixel(own, w, h, z));
+                holder.Children.Add(Dashed(new Size(w, h), z, Brushes.Orange, name ?? "member"));
                 return holder;
             default:
             {

@@ -434,7 +434,7 @@ public static class SuperHiRes
 /// </summary>
 public sealed class AppleIIgsGamePack
 {
-    public const ushort Version = 73;
+    public const ushort Version = 74;
     public ushort[] Palette { get; set; } = new ushort[16];
     /// <summary>The 24-bit pictures reduced into it (the editor's Colour Preview and the check; not written).</summary>
     public AppleIIgsPreviewData? Preview { get; set; }
@@ -494,6 +494,11 @@ public sealed class AppleIIgsGamePack
     public int KeywordColor { get; set; } = 0xFFFF;
     /// <summary>System Settings > Mouse Pointers > Crosshairs: the verbs' cursor on the map drawn with it (a sprite's number; $FFFF: the frame).</summary>
     public int CrossSprite { get; set; } = 0xFFFF;
+    /// <summary>Version 74 (issues.odt 2026-12-08): the HUD's Character Sprite (x, y, w, h; w 0 none), its On Activate's code ($FFFF
+    /// none) and the member keys' then-run events (Option + 1-9: Windows' F1-F9), a code each ($FFFF none) - charspr.s.</summary>
+    public (int X, int Y, int W, int H) CharSprite { get; set; }
+    public int CharSpriteCode { get; set; } = 0xFFFF;
+    public int[] MemberKeyCodes { get; } = Enumerable.Repeat(0xFFFF, 9).ToArray();
     /// <summary>you say, bye, no help, funny no response, talk, nothing, talking to yourself.</summary>
     public List<string> Words { get; } = new() { "you say: ", "bye", "\"I cannot help thee with that.\"", "Funny, no response.", "Talk", "nothing", "Talking to yourself?",
         "You see {0}.", "{1} gets {0}.", "Not possible.", "Out of range!", "Look", "Get", "Use", "Locked.", "Drop", "Where?", "{1} drops {0}.",
@@ -512,7 +517,8 @@ public sealed class AppleIIgsGamePack
         "The {0} is empty.", "The {0} is full.", "Ahhh, how refreshing.", "No, thank thee.", "Hey, stop that!", "You fill {0}.", "You douse {0}.", "You empty {0}.", "{0} can't hold that.",
         "No effect.", "No damage.", "{0} breaks apart.",
         "I should put it down first.", "We cannot rest with foes about!", "{0}", "Saving isn't allowed here.", "Log error generated.", "Points left:",
-        "You pour {0} into {1}.", "Hold still...", "That's a good girl!", "{1}: Don't we have a quest?", "You milk {0}...", "{2} {0}", "{0} explodes!", "You light the fuse of {0}!", "You douse the fuse of {0}.", "{0}", "No land nearby.", "Avatar" };
+        "You pour {0} into {1}.", "Hold still...", "That's a good girl!", "{1}: Don't we have a quest?", "You milk {0}...", "{2} {0}", "{0} explodes!", "You light the fuse of {0}!", "You douse the fuse of {0}.", "{0}", "No land nearby.", "I cannot carry any more!", // 133: the HUD's cells full (charspr.s - the Avatar's Verbose line Can't carry any more)
+        "Avatar" }; // the last: the Avatar's name
     public static readonly string[] WordIds = { "YouSay", "Bye", "NoHelp", "FunnyNoResponse", "Talk", "Nothing", "TalkSelf", "YouSee", "Gets", "NotPossible", "OutOfRange", "Look", "Get", "Use", "Locked", "Drop", "WhatPlace", "Drops",
         "Move", "Searching", "SearchNothing", "QuitAsk", "Saved", "Loaded", "NoSave",
         "Attack", "Attacks", "Missed", "Barely", "Lightly", "Heavily", "Critical", "Killed", "CombatBegin", "CombatBreakOff", "Pass", "Combat", "PressAKey", "KnockedOut", "NoResponse",
@@ -1151,6 +1157,9 @@ public sealed class AppleIIgsGamePack
         w.Write((ushort)Math.Min(WalkLooks.Count, 32));
         foreach (var (wn, ws) in WalkLooks.Take(32)) { w.Write((ushort)wn); w.Write((ushort)ws); }
         w.Write((ushort)CrossSprite); // version 73 (b806): the crosshairs sprite (verbs.s DrawCursor)
+        w.Write((ushort)CharSprite.X); w.Write((ushort)CharSprite.Y); w.Write((ushort)CharSprite.W); w.Write((ushort)CharSprite.H); // version 74: charspr.s
+        w.Write((ushort)CharSpriteCode);
+        foreach (int k in MemberKeyCodes) w.Write((ushort)k);
         return ms.ToArray();
     }
 

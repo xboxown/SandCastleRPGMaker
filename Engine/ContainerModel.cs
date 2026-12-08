@@ -40,6 +40,8 @@ public class ContainerData : PlaceableItemBase
     public SpriteLink U6EmptyCell { get; set; } = new();
     /// <summary>Ultima 6: how many things it holds - its cells, less the first (the container itself); null: no limit set (U6Columns 0).</summary>
     public int? U6Capacity => U6Columns > 0 && U6Rows > 0 ? Math.Max(0, U6Columns * U6Rows - 1) : null;
+    /// <summary>With a Character Sprite on the HUD the bag shows there, not in the first cell: every cell holds a thing.</summary>
+    public int? U6CapacityWithSprite => U6Columns > 0 && U6Rows > 0 ? U6Columns * U6Rows : null;
 
     /// <summary>The container's own open-view background artwork (static or animated, from Sprite Editor) - same real pattern as Book's own PaperDollSpriteGroup/Name, shown behind the items when the container is open.</summary>
     public string PaperDollSpriteGroup { get; set; } = string.Empty;

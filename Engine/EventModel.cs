@@ -160,7 +160,9 @@ public enum EventCommandType
     // ---- Ultima 5's View (a gem): the map drawn small from its tiles ----
     U6ShowMapView,
     // ---- Ultima 5: the wind, missiles (ultima5.txt items 10-11) ----
-    U6SetWind, U6FireMissile
+    U6SetWind, U6FireMissile,
+    // ---- Ultima 6: the panel's views and bags from an event (issues.odt 2026-12-08: the Character Sprite) ----
+    U6HudPanel
 }
 
 /// <summary>

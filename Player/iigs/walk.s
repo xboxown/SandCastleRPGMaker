@@ -34,6 +34,9 @@ ParseWalk:
         bra .c
 .d:     lda [Ptr],y             ; version 73: the crosshairs sprite (verbs.s DrawCursor; $FFFF none)
         sta CrossSpr
+        iny                     ; version 74: the Character Sprite and the keys' events (charspr.s)
+        iny
+        jsr ParseCharSpr
         stz WmN
         rts
 CrossSpr: .dw $FFFF

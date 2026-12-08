@@ -144,7 +144,15 @@ SprAnimRun:
         bne .l
         lda SaChanged
         beq .out
-        lda SceneOn             ; a scene with an animated picture: the scene again (scene.s); a scene up: never the world
+        lda InvAnimSeen         ; an animated thing in the grid or a slot: they again (inventory.s)
+        beq .noinv
+        lda SceneOn
+        bne .noinv
+        lda Mode
+        cmp #7
+        bcs .noinv
+        jsr RefreshInventory
+.noinv: lda SceneOn             ; a scene with an animated picture: the scene again (scene.s); a scene up: never the world
         beq .view
         lda SceneAnim
         beq .out

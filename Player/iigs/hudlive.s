@@ -596,6 +596,10 @@ XtHudCmd:
         iny
         sty HlLvY0
         lda HlLvMode
+        cmp #6                  ; HUD Panel (charspr.s)
+        bne .m4
+        jmp XtPanelAct
+.m4:    lda HlLvMode
         cmp #4
         bcc .piece
         bne .key

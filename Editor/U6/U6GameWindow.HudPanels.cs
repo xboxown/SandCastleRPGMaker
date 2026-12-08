@@ -50,6 +50,31 @@ public partial class U6GameWindow
     /// <summary>The HUD's pieces on the screen now, as they are now, in the HUD's order.</summary>
     private IEnumerable<HudPiece> HudPiecesNow => Hud.Pieces.Where(HudPieceShown).Select(HudPieceNow).ToList();
 
+    /// <summary>The panel shown in one view (inventory, portrait and stats).</summary>
+    private void SetHudView(HudPanelView view)
+    {
+        if (_hudView != view) ToggleHudView();
+    }
+
+    /// <summary>The cursor picked the Character Sprite (issues.odt 2026-12-08, Savage Empire / Martian Dreams): a thing being moved -
+    /// the open bag closes so it can go back among the member's things; else its On Activate Common Event (the member shown the
+    /// Activator), or the built-in: the open bag closes, else the stats show.</summary>
+    private void CharacterSpritePicked()
+    {
+        if (Hud.First(HudPieceKind.CharacterSprite) is not { } piece) return;
+        if (_hudVerb == HudVerb.Move && _hudPickedItem is not null && _hudOpenBag is not null) { _hudOpenBag = null; RefreshHudPanel(); DrawHudCursors(); return; }
+        if (_hudVerb == HudVerb.Look) { FinishHudVerb(HudMember?.Name ?? "", W("YouSee", _hudOpenBag is { } open ? HudItemName(open) : HudMember?.Name ?? W("Nothing"))); return; }
+        if (_hudVerb is not null and not HudVerb.Use) { FinishHudVerb("", W("NotPossible")); return; }
+        if (_hudVerb is not null) EndHudVerb();
+        if (piece.CommonEventId >= 0 && _systemSettings.CommonEvents.FirstOrDefault(ce => ce.Id == piece.CommonEventId) is { Commands.Count: > 0 } ev && (HudMember ?? _player) is { } who)
+        {
+            RunCommandsOn(ev.Commands, who);
+            return;
+        }
+        if (_hudOpenBag is not null) { _hudOpenBag = null; RefreshHudPanel(); DrawHudCursors(); }
+        else ToggleHudView();
+    }
+
     private void InitHudPanels()
     {
         var h = _execContext.GameHandlers;
@@ -59,6 +84,42 @@ public partial class U6GameWindow
             bool now = HudPieceOwnShown(piece);
             HudStateOf(piece).Shown = c.Get("Value") switch { "Hidden" => false, "Toggled" => !now, _ => true };
             HudChanged();
+            return true;
+        };
+        h[EventCommandType.U6HudPanel] = c =>
+        {
+            var member = HudMember;
+            switch (c.Get("Action"))
+            {
+                case "Show the inventory": SetHudView(HudPanelView.Inventory); break;
+                case "Show the portrait and stats": SetHudView(HudPanelView.Portrait); break;
+                case "Switch inventory / stats": ToggleHudView(); break;
+                case "Close the open bag": _hudOpenBag = null; RefreshHudPanel(); DrawHudCursors(); break;
+                case "Show a member":
+                    if (CharacterDefinitionFor(c.Get("Who")) is not { } who) return false;
+                    ShowInHud(who);
+                    break;
+                case "Open a carried bag":
+                {
+                    var carrier = CharacterDefinitionFor(c.Get("Who")) ?? member;
+                    if (carrier is null) return false;
+                    string bagName = c.Get("Bag").Trim();
+                    InventoryItemInstance? Find(List<InventoryItemInstance> list) =>
+                        list.FirstOrDefault(i => IsBag(i) && (bagName.Length == 0 || string.Equals(HudItemName(i), bagName, StringComparison.OrdinalIgnoreCase))) ?? list.Select(i => Find(i.Contents)).FirstOrDefault(f => f is not null);
+                    if (Find(carrier.Inventory) is not { } bag) return false;
+                    ShowInHud(carrier);
+                    SetHudView(HudPanelView.Inventory);
+                    if (ContainerDef(bag.ItemId) is { } data) EnsureContainerSeeded(bag, data);
+                    _hudOpenBag = bag;
+                    RefreshHudPanel();
+                    DrawHudCursors();
+                    break;
+                }
+                default: // Close the open bag, else switch inventory / stats - the Character Sprite's own
+                    if (_hudOpenBag is not null) { _hudOpenBag = null; RefreshHudPanel(); DrawHudCursors(); }
+                    else ToggleHudView();
+                    break;
+            }
             return true;
         };
         h[EventCommandType.U6ShowHidePanel] = c =>

@@ -209,6 +209,7 @@ public partial class U6GameWindow
                 HudPieceKind.Portrait => HudPortrait(piece, member),
                 HudPieceKind.BodySlot => HudBodySlot(piece, member),
                 HudPieceKind.CarriedItems => HudCarried(piece, member),
+                HudPieceKind.CharacterSprite => HudCharacterSprite(piece, member),
                 _ => null
             };
             if (visual is null) continue;
@@ -226,6 +227,17 @@ public partial class U6GameWindow
     {
         if (member.FaceSpriteName.Length == 0 || FindSprite(member.FaceSpriteGroup, member.FaceSpriteName) is not { Frames.Count: > 0 } face) return null;
         return HudImage(face, piece.X, piece.Y, piece.Width, piece.Height, _hudPanelAnimators, fit: true);
+    }
+
+    /// <summary>The Character Sprite (issues.odt 2026-12-08): the open bag's look, else a picture set on it (Set HUD Piece Picture), else the member's own, animated.</summary>
+    private FrameworkElement? HudCharacterSprite(HudPiece piece, CharacterDefinition member)
+    {
+        SpriteEntry? sprite = null;
+        if (_hudOpenBag is { } bag && Carries(member, bag)) sprite = DollLook.ItemSprite(bag.Category, bag.ItemId, _objects, _books, _containers, _sprites);
+        sprite ??= HudStateOf(piece).Sprite is { } set ? SpriteOfLink(set) : null;
+        sprite ??= ResolveCharacterSprite(member, PoseByName("Idle"), SpriteDirection.South, out _, out _);
+        sprite ??= SpriteOfLink(piece.Sprite);
+        return sprite is null ? null : HudImage(sprite, piece.X, piece.Y, piece.Width, piece.Height, _hudPanelAnimators, fit: true);
     }
 
     private FrameworkElement HudBodySlot(HudPiece piece, CharacterDefinition member)

@@ -744,7 +744,7 @@ ParseData:
         bne .bad
         ldy #4
         lda [DataPtr],y
-        cmp #73
+        cmp #74
         beq .known
 .bad:   sec
         rts
@@ -1210,12 +1210,22 @@ DrawView:
         jsr DrawWeather         ; (weather.s)
         jsr DrawFx              ; Play Animation's, over everything (fx.s)
         stz NearLive            ; (walks out of a redraw: every object - near.s)
-        lda NoBlit              ; (a missile's flight draws over it first - missile.s)
+        lda Mode                ; the crosshairs sprite: into the view before it goes on the screen (drawn after, it never showed -
+        cmp #4                  ; issues.odt 2026-12-08)
+        bne .nc1
+        lda CrossSpr
+        cmp #$FFFF
+        beq .nc1
+        jsr DrawCursor
+.nc1:   lda NoBlit              ; (a missile's flight draws over it first - missile.s)
         bne .nb
         jsr BlitView            ; the finished view onto the screen at once
 .nb:
         lda Mode
         cmp #4
+        bne .nocur
+        lda CrossSpr            ; (the sprite is in the view already; the frame is drawn on the screen)
+        cmp #$FFFF
         bne .nocur
         jmp DrawCursor
 .nocur: rts
@@ -2675,6 +2685,7 @@ TryMove:
         .include "turns.s"
         .include "facwar.s"
         .include "sprite.s"
+        .include "charspr.s"
         .code1
 
 ; The Disk Swap screen's sound, loaded now if it is here (it can't come from a disk that isn't in).

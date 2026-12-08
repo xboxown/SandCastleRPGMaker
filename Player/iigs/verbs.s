@@ -391,8 +391,9 @@ PickCell:
 .np:    brl .notpossible        ; (near jumps for the branches below)
 .rg:    brl .range
 .get:   cmp #VERB_GET
-        bne .use
-        lda Kind
+        beq .isget
+        brl .use
+.isget: lda Kind
         cmp #3
         bne .np
         jsr ObjFlags
@@ -407,7 +408,12 @@ PickCell:
         bne .notgold
         jmp GetGold
 .notgold:
-        jsr IndexOf             ; too heavy for the Avatar? (moves.s)
+        jsr AvatarHasRoom       ; every cell full: not taken (charspr.s)
+        bcs .room
+        lda #W_CARRYFULL
+        jsr Format
+        jmp PromptLine
+.room:  jsr IndexOf             ; too heavy for the Avatar? (moves.s)
         ldx #$FFFF
         jsr WeightCheck
         bcs .light
