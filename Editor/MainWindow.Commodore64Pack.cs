@@ -9,7 +9,7 @@ namespace SandcastleRpgMaker.Editor;
 /// same compiler as the Apple IIgs's (Engine/AppleIIgsTalk.cs).</summary>
 public partial class MainWindow
 {
-    private byte[] Commodore64Game(D81Disk disk, ushort key, byte[] playerPrg)
+    private byte[] Commodore64Game(D81Disk disk, ushort key, byte[] playerPrg, byte[]? extra = null)
     {
         var worlds = _worlds.Count > 0 ? _worlds.Take(Commodore64Limits.MaxMaps).ToList() : _map is null ? new List<MapData>() : new List<MapData> { _map };
         if (worlds.Count == 0) throw new InvalidOperationException("There is no map.");
@@ -17,6 +17,31 @@ public partial class MainWindow
         var variables = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         int Variable(string name) { if (!variables.TryGetValue(name, out int n)) variables[name] = n = Math.Min(127, variables.Count); return n; } // 128 on the C64
         int WorldIndex(int id) => worlds.FindIndex(w => w.Id == id);
+        // The talks' and events' items and stats as the C64 has them (extra.s): an item's name number (shared with the packer),
+        // the Avatar's numbers 0 hits, 1 most, 2 STR, 3 DEX, 4 INT, 5 level, 6 exp, 7 mana.
+        var itemNames = new List<(string Name, int Kind, int Power)>();
+        int ItemNumber(string name, int kind, int power)
+        {
+            name = name.Length > 16 ? name[..16] : name;
+            int i = itemNames.FindIndex(t => t.Name == name);
+            if (i < 0) { if (itemNames.Count >= 200) return 0; itemNames.Add((name, kind, power)); i = itemNames.Count - 1; }
+            return i;
+        }
+        var env = new AppleIIgsTalk.Env
+        {
+            Item = (category, itemId) =>
+            {
+                if (!Enum.TryParse<ReferencedItemCategory>(category, out var cat) || !int.TryParse(itemId, out int id)) return null;
+                string name = DollLook.ItemName(new ItemReference { Category = cat, ItemId = id }, _objectDatabase, _bookDatabase, _containerDatabase);
+                var (k, pw) = cat == ReferencedItemCategory.Object && _objectDatabase.Objects.FirstOrDefault(o => o.Id == id) is { } d ? C64Kind(d) : (0, 0);
+                return (ItemNumber(name, k, pw), 0, 0, 0, 0);
+            },
+            Stat = id => _statDatabase.Stats.FirstOrDefault(st => st.Id.ToString() == id)?.Kind switch
+            {
+                BuiltInStatKind.Hits => 0, BuiltInStatKind.Strength => 2, BuiltInStatKind.Dexterity => 3, BuiltInStatKind.Intelligence => 4,
+                BuiltInStatKind.Level => 5, BuiltInStatKind.Exp => 6, BuiltInStatKind.Mana => 7, _ => -1
+            }
+        };
         var pictureOf = new Dictionary<int, uint[]?>();
         uint[]? ObjectPicture(int id)
         {
@@ -90,7 +115,7 @@ public partial class MainWindow
                     looks[who.Id] = pic;
                 }
                 byte[]? talk = null;
-                if (who.TalkCommands.Count > 0) { AppleIIgsTalk.Compile(who.TalkCommands, Variable, out var code, world: WorldIndex); talk = code; }
+                if (who.TalkCommands.Count > 0) { AppleIIgsTalk.Compile(who.TalkCommands, Variable, out var code, world: WorldIndex, env: env); talk = code; }
                 m.People.Add((placed.X, placed.Y, pic, talk));
                 m.PeopleNames.Add(who.Name);
                 // Fighting: hostile (their faction attacks the Avatar's; everyone on a combat map), hit points, strength.
@@ -130,7 +155,7 @@ public partial class MainWindow
                     pages.Add(new AppleIIgsTalk.EventPage(trigger, -1, 2, conds, page.Commands));
                 }
                 if (pages.Count == 0) continue;
-                AppleIIgsTalk.CompileEvent(pages, Variable, out var code, out _, world: WorldIndex);
+                AppleIIgsTalk.CompileEvent(pages, Variable, out var code, out _, world: WorldIndex, env: env);
                 m.Events.Add((ev.X, ev.Y, code));
             }
             // Ultima 5's combat: the combat map this map's fights use; on a combat map, the Avatar's start (its first party start).
@@ -155,7 +180,7 @@ public partial class MainWindow
                     startItems.Add((def.Name, k, p, worn.Contains(it.InstanceId)));
                 }
         }
-        var data = Commodore64Pack.PackGame(maps, 0, AvatarPictures().FirstOrDefault(), player?.Name ?? "Avatar", disk, key, stats, startItems);
+        var data = Commodore64Pack.PackGame(maps, 0, AvatarPictures().FirstOrDefault(), player?.Name ?? "Avatar", disk, key, stats, startItems, extra, itemNames);
         return Commodore64Pack.GamePrg(playerPrg, data);
     }
 

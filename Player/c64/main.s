@@ -5,6 +5,7 @@
 ; and I J K L); a blocked square: the border flashes. Build: Player/build_c64.sh
 
 DATA    = $3800
+EXTRA   = $0800                 ; extra.s: the event commands past main.s's own (loaded at the start)
 SCREEN  = $c000
 BITMAP  = $e000
 COLOUR  = $d800
@@ -63,7 +64,22 @@ start:  sei
         jsr looks
         jsr showname
         jsr startgear
-        lda DATA+4              ; the starting map, from the disk (the 1581 serves it)
+        lda #$38                ; extra.s not there: sec, rts (every op past main.s's ends the talk)
+        sta EXTRA
+        lda #$60
+        sta EXTRA+1
+        lda DATA+52             ; extra.s's chunk (track, sector, key) - the 1581 sends it to $0800
+        beq .nox
+        lda #<(DATA+52)
+        sta src
+        lda #>(DATA+52)
+        sta src+1
+        lda #<EXTRA
+        sta dst
+        lda #>EXTRA
+        sta dst+1
+        jsr getchunk
+.nox:   lda DATA+4              ; the starting map, from the disk (the 1581 serves it)
         jsr loadmap
         lda DATA+5
         sta px
@@ -1121,13 +1137,16 @@ runtalk:
         beq .map
         cmp #9
         beq .trig
-        cmp #10
-        beq .item
         cmp #11
         beq .hit
         cmp #8
         beq .party
-        rts                     ; END, and what isn't done yet
+        cmp #0
+        beq .end                ; END
+        jsr EXTRA               ; the others: extra.s ($0800) - carry set: not on the Commodore 64, the talk ends
+        bcs .end
+        jmp runtalk
+.end:   rts
 .party: jsr fetch16             ; PARTY u16 map, u16 who ($FFFF $FFFF: the one talked to), u8 1 join / 0 leave
         jsr fetch16
         lda tmp+1
@@ -1146,11 +1165,6 @@ runtalk:
         cmp wanttrig
         beq .hit
         jsr goto                ; not this page's trigger: the next page
-        jmp runtalk
-.item:  jsr fetch16             ; ITEM u16 name, u8 kind, u16 next: items aren't kept yet - the next page
-        jsr fetch
-        jsr fetch16
-        jsr goto
         jmp runtalk
 .map:   jsr fetch16             ; MAP u16 map ($FFFF this one), u16 x, u16 y ($FFFF: its start) - after the talk / event
         lda tmp
@@ -1583,21 +1597,6 @@ loadmap:
         lda DATA+13
         adc #0
         sta src+1
-        sei
-        lda $dd00
-        and #$07
-        sta busfree
-        ora #$20
-        sta busdata
-        lda busfree
-        ora #$10
-        sta busclk
-        ldy #0
-.req:   lda (src),y             ; track, sector, key: the request
-        jsr csend
-        iny
-        cpy #4
-        bne .req
         ldy #4
         lda (src),y
         sta mapw
@@ -1610,10 +1609,40 @@ loadmap:
         iny
         lda (src),y
         sta mapsy
-        lda #<MAPAREA           ; the chunk: counted sectors, a 0 at the end
+        lda #<MAPAREA
         sta dst
         lda #>MAPAREA
         sta dst+1
+        jsr getchunk
+        jsr maprows
+        jsr thingsgone          ; what was taken here before is gone
+        jsr people
+        lda MAPAREA+7
+        sta nevents
+        lda MAPAREA+8
+        sta evtab
+        lda MAPAREA+9
+        sta evtab+1
+        rts
+
+; a hidden chunk of the disk: its request (src: track, sector, key) to the 1581; the chunk (counted sectors, a 0 at the end)
+; received at dst
+getchunk:
+        sei
+        lda $dd00
+        and #$07
+        sta busfree
+        ora #$20
+        sta busdata
+        lda busfree
+        ora #$10
+        sta busclk
+        ldy #0
+.req:   lda (src),y
+        jsr csend
+        iny
+        cpy #4
+        bne .req
 .sec:   jsr getbyte
         beq .got
         sta count
@@ -1631,15 +1660,6 @@ loadmap:
         inc dst+1
         bne .sec
 .got:   cli
-        jsr maprows
-        jsr thingsgone          ; what was taken here before is gone
-        jsr people
-        lda MAPAREA+7
-        sta nevents
-        lda MAPAREA+8
-        sta evtab
-        lda MAPAREA+9
-        sta evtab+1
         rts
 
 ; one byte to the 1581 (marry.s drecv): CLK low (attention) till DATA low, CLK released till DATA high; then 8 bits, each DATA

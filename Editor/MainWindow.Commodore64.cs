@@ -135,8 +135,10 @@ public partial class MainWindow
             return false;
         }
         var player = File.ReadAllBytes(game);
+        string extraPath = Path.Combine(C64RuntimeFolder, "extra.bin"); // the player's second part ($0800: the event commands past main.s's)
+        byte[]? extra = File.Exists(extraPath) ? File.ReadAllBytes(extraPath) : null;
         var bytes = Commodore64Build.BuildD81(_currentProjectName ?? "GAME", _systemSettings.Commodore64, File.ReadAllBytes(boot),
-            (disk, key) => Commodore64Game(disk, key, player), // the maps hidden first, then the player and the game's base (MainWindow.Commodore64Pack.cs)
+            (disk, key) => Commodore64Game(disk, key, player, extra), // the maps hidden first, then the player and the game's base (MainWindow.Commodore64Pack.cs)
             Commodore64Build.KeyFor(_currentProjectId ?? Guid.Empty));
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllBytes(path, bytes);

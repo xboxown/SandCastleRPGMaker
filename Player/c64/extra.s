@@ -1,0 +1,818 @@
+; Sandcastle RPG Maker - the Ultima 5 Commodore 64 player's second part, at $0800-$0FFF (free once the boot program has
+; handed over): the event commands past main.s's own - Give Item, Remove Item, an item's event pages, Change HP,
+; Change Stat, Wait, Calculate and the conditions' formulas (Engine/ScriptExpression.cs CompileIIgs: a stack of 16-bit
+; numbers). A hidden chunk of the disk, sent by the 1581 at the start (main.s loadextra). Built by Player/build_c64.sh after
+; main.s - mainsyms.s holds main.s's labels.
+; main.s's runtalk calls $0800 with an op it doesn't do itself (A): carry clear - done, the talk goes on; set - it ends.
+
+        .include "mainsyms.s"
+
+xp      = $38                   ; 2 a number of the Avatar's
+
+* = $0800
+        jmp xop
+
+xop:    ldx #NOPS-1
+.l:     cmp ops,x
+        beq .go
+        dex
+        bpl .l
+        sec                     ; not on the Commodore 64: the talk ends
+        rts
+.go:    lda opshi,x
+        pha
+        lda opslo,x
+        pha
+        rts
+NOPS = 11
+ops:    .byte 10, 12, 13, 14, 15, 16, 6, 18, 29, 30, 33
+opslo:  .byte <(xitem-1), <(xgive-1), <(xtake-1), <(xhp-1), <(xstat-1), <(xwait-1), <(xplay-1), <(xkilln-1), <(xcalc-1), <(xifx-1), <(xmusic-1)
+opshi:  .byte >(xitem-1), >(xgive-1), >(xtake-1), >(xhp-1), >(xstat-1), >(xwait-1), >(xplay-1), >(xkilln-1), >(xcalc-1), >(xifx-1), >(xmusic-1)
+
+; ITEM u16 name, u8 0 carried / 1 not carried / 2 the one dropped or picked up, u16 the next page
+xitem:  jsr fetch16
+        lda tmp
+        sta xname
+        jsr fetch
+        sta xkind
+        jsr fetch16
+        lda xname
+        jsr havecount
+        ldx xkind
+        beq .k0
+        cpx #1
+        bne .no                 ; 2: not on the Commodore 64
+        cmp #0
+        beq .ok
+        bne .no
+.k0:    cmp #0
+        bne .ok
+.no:    jsr goto
+.ok:    clc
+        rts
+
+; how many things named A the Avatar carries: A
+havecount:
+        sta xname
+        lda #0
+        sta xcnt
+        ldx ncarry
+.l:     dex
+        bmi .d
+        lda carry,x
+        cmp xname
+        bne .l
+        inc xcnt
+        bne .l
+.d:     lda xcnt
+        rts
+
+; GIVE u16 name, u16 sprite, icon, flags, other - into the Avatar's pack (full: not taken)
+xgive:  jsr fetch16
+        lda tmp
+        pha
+        jsr fetch16
+        jsr fetch16
+        jsr fetch16
+        jsr fetch16
+        pla
+        ldx ncarry
+        cpx #MAXCARRY
+        bcs .d
+        sta carry,x
+        lda #0
+        sta rdy,x
+        inc ncarry
+.d:     clc
+        rts
+
+; TAKE u16 name, u16 how many - out of the Avatar's pack
+xtake:  jsr fetch16
+        lda tmp
+        sta xname
+        jsr fetch16
+        lda tmp
+        sta xcnt
+        beq .d
+        ldx #0
+.l:     cpx ncarry
+        bcs .d
+        lda carry,x
+        cmp xname
+        bne .n
+        jsr dropat
+        dec xcnt
+        bne .l
+        beq .d
+.n:     inx
+        bne .l
+.d:     clc
+        rts
+
+; thing X out of the pack (the ones after it move up; X kept)
+dropat: stx xi
+.s:     inx
+        cpx ncarry
+        bcs .e
+        lda carry,x
+        sta carry-1,x
+        lda rdy,x
+        sta rdy-1,x
+        jmp .s
+.e:     dec ncarry
+        ldx xi
+        rts
+
+; HP who, u8 op (0 add 1 subtract 2 set), i16 amount, u8 can kill - the Avatar's (others: not on the Commodore 64)
+xhp:    jsr fetch16
+        lda tmp+1
+        sta xwho
+        jsr fetch16
+        jsr fetch
+        sta xop2
+        jsr fetch16
+        lda tmp
+        sta xv
+        lda tmp+1
+        sta xv+1
+        jsr fetch
+        sta xkill
+        lda xwho
+        cmp #$ff
+        bne .d
+        jsr hpchange
+.d:     clc
+        rts
+
+; STAT who, u8 the number (the C64's: 0 hits, 1 most, 2 STR, 3 DEX, 4 INT, 5 level, 6 exp, 7 mana), u8 op, i16 value
+xstat:  jsr fetch16
+        lda tmp+1
+        sta xwho
+        jsr fetch16
+        jsr fetch
+        sta xw
+        jsr fetch
+        sta xop2
+        jsr fetch16
+        lda tmp
+        sta xv
+        lda tmp+1
+        sta xv+1
+        lda xwho
+        cmp #$ff
+        bne .d
+        lda xw
+        bne .o
+        sta xkill               ; hit points: as Change HP, not killing
+        jsr hpchange
+        jmp .d
+.o:     cmp #8
+        bcs .d
+        jsr statp
+        jsr applyop
+        ldy #1                  ; not below 0
+        lda (xp),y
+        bpl .d
+        lda #0
+        sta (xp),y
+        dey
+        sta (xp),y
+.d:     clc
+        rts
+
+; xp at the Avatar's number A
+statp:  asl
+        clc
+        adc DATA+45
+        sta xp
+        lda DATA+46
+        adc #0
+        sta xp+1
+        rts
+
+; the number at xp: add / subtract / set (xop2) xv
+applyop:
+        ldy #0
+        lda xop2
+        beq .add
+        cmp #1
+        beq .sub
+        lda xv
+        sta (xp),y
+        iny
+        lda xv+1
+        sta (xp),y
+        rts
+.add:   lda (xp),y
+        clc
+        adc xv
+        sta (xp),y
+        iny
+        lda (xp),y
+        adc xv+1
+        sta (xp),y
+        rts
+.sub:   lda (xp),y
+        sec
+        sbc xv
+        sta (xp),y
+        iny
+        lda (xp),y
+        sbc xv+1
+        sta (xp),y
+        rts
+
+; the Avatar's hit points changed (xop2, xv): at most the most; at 0 or less - dead if it can kill (xkill), else 1
+hpchange:
+        lda #0
+        jsr statp
+        jsr applyop
+        ldy #1
+        lda (xp),y
+        bmi .low
+        ldy #2                  ; above the most: the most
+        lda (xp),y
+        sta xb
+        iny
+        lda (xp),y
+        sta xb+1
+        ldy #0
+        lda (xp),y
+        cmp xb
+        iny
+        lda (xp),y
+        sbc xb+1
+        bcc .zero
+        ldy #0
+        lda xb
+        sta (xp),y
+        iny
+        lda xb+1
+        sta (xp),y
+.zero:  ldy #0
+        lda (xp),y
+        iny
+        ora (xp),y
+        bne .ok
+.low:   lda xkill
+        beq .one
+        lda #0
+        sta tmp
+        jmp hurtavatar          ; thou art dead
+.one:   ldy #0
+        lda #1
+        sta (xp),y
+        iny
+        lda #0
+        sta (xp),y
+.ok:    rts
+
+; WAIT u16 ticks (60 a second): the frames go by (50 a second: 6 ticks every 5 frames)
+xwait:  jsr fetch16
+        lda #5
+        sta xcnt
+.l:     lda tmp
+        ora tmp+1
+        beq .d
+.w1:    lda $d011               ; a frame: the raster past line 255, then back at the top
+        bpl .w1
+.w2:    lda $d011
+        bmi .w2
+        jsr .tick
+        dec xcnt
+        bne .l
+        lda #5
+        sta xcnt
+        jsr .tick
+        jmp .l
+.d:     clc
+        rts
+.tick:  lda tmp
+        ora tmp+1
+        beq .t
+        lda tmp
+        bne .n
+        dec tmp+1
+.n:     dec tmp
+.t:     rts
+
+; PLAY u16 sound, u8 volume - no sound on the Commodore 64 yet
+xplay:  jsr fetch16
+        jsr fetch
+        clc
+        rts
+
+; MUSIC u16 sound, u8 loop, u8 volume, u16 fade - no music yet
+xmusic: jsr fetch16
+        jsr fetch16
+        jsr fetch16
+        clc
+        rts
+
+; KILL who - not on the Commodore 64 yet
+xkilln: jsr fetch16
+        jsr fetch16
+        clc
+        rts
+
+; CALC u16 variable, a formula
+xcalc:  jsr fetch16
+        lda tmp
+        asl
+        sta xvar
+        jsr eval
+        bcs .bad
+        ldx xvar
+        lda xr
+        sta vars,x
+        lda xr+1
+        sta vars+1,x
+        clc
+.bad:   rts
+
+; IFX a formula, u16 the place if it is 0
+xifx:   jsr eval
+        bcs .bad
+        jsr fetch16
+        lda xr
+        ora xr+1
+        bne .ok
+        jsr goto
+.ok:    clc
+.bad:   rts
+
+; ---- a formula: its ops (each a byte, some with values after it), 0 at the end - xr; carry set: an op not on the C64 ----
+eval:   lda #0
+        sta xsp
+elp:    jsr fetch
+        cmp #0
+        bne .op
+        jsr popa
+        lda xa
+        sta xr
+        lda xa+1
+        sta xr+1
+        clc
+        rts
+.op:    cmp #35
+        bne .t
+        jmp egame
+.t:     cmp #27
+        bcs .bad
+        tax
+        lda ehi-1,x
+        beq .bad                ; (25: not on the Commodore 64)
+        pha
+        lda elo-1,x
+        pha
+        rts
+.bad:   sec
+        rts
+elo:    .byte <(e1-1), <(e2-1), <(e3-1), <(e4-1), <(e5-1), <(e6-1), <(e7-1), <(e8-1), <(e9-1), <(e10-1), <(e11-1), <(e12-1), <(e13-1)
+        .byte <(e14-1), <(e15-1), <(e16-1), <(e17-1), <(e18-1), <(e19-1), <(e20-1), <(e21-1), <(e22-1), <(e23-1), <(e24-1), 0, <(e26-1)
+ehi:    .byte >(e1-1), >(e2-1), >(e3-1), >(e4-1), >(e5-1), >(e6-1), >(e7-1), >(e8-1), >(e9-1), >(e10-1), >(e11-1), >(e12-1), >(e13-1)
+        .byte >(e14-1), >(e15-1), >(e16-1), >(e17-1), >(e18-1), >(e19-1), >(e20-1), >(e21-1), >(e22-1), >(e23-1), >(e24-1), 0, >(e26-1)
+
+pusha:  ldx xsp
+        cpx #16
+        bcs .f
+        lda xa
+        sta xslo,x
+        lda xa+1
+        sta xshi,x
+        inc xsp
+.f:     rts
+pop1:   ldx xsp
+        beq .z
+        dex
+        stx xsp
+        lda xslo,x
+        ldy xshi,x
+        rts
+.z:     lda #0
+        tay
+        rts
+popa:   jsr pop1
+        sta xa
+        sty xa+1
+        rts
+popb:   jsr pop1
+        sta xb
+        sty xb+1
+        rts
+bin:    jsr popb
+        jmp popa
+; push A (0 / 1) as a truth
+pushbool:
+        sta xa
+        lda #0
+        sta xa+1
+        jsr pusha
+        jmp elp
+pushgo: jsr pusha
+        jmp elp
+
+e1:     jsr fetch16             ; a number
+        lda tmp
+        sta xa
+        lda tmp+1
+        sta xa+1
+        jmp pushgo
+e2:     jsr fetch16             ; a variable
+        lda tmp
+        asl
+        tax
+        lda vars,x
+        sta xa
+        lda vars+1,x
+        sta xa+1
+        jmp pushgo
+e3:     jsr bin                 ; +
+        lda xa
+        clc
+        adc xb
+        sta xa
+        lda xa+1
+        adc xb+1
+        sta xa+1
+        jmp pushgo
+e4:     jsr bin                 ; -
+        lda xa
+        sec
+        sbc xb
+        sta xa
+        lda xa+1
+        sbc xb+1
+        sta xa+1
+        jmp pushgo
+e5:     jsr bin                 ; *
+        jsr mul
+        jmp pushgo
+e6:     jsr bin                 ; /
+        jsr div
+        jmp pushgo
+e7:     jsr bin                 ; %
+        jsr div
+        lda xm
+        sta xa
+        lda xm+1
+        sta xa+1
+        jmp pushgo
+e8:     jsr popa                ; - (negative)
+        jsr nega
+        jmp pushgo
+e9:     jsr bin                 ; =
+        jsr cmpab
+        lda xeq
+        jmp pushbool
+e10:    jsr bin                 ; !=
+        jsr cmpab
+        lda xeq
+        eor #1
+        jmp pushbool
+e11:    jsr bin                 ; <
+        jsr cmpab
+        lda xlt
+        jmp pushbool
+e12:    jsr bin                 ; >
+        jsr cmpab
+        lda xlt
+        ora xeq
+        eor #1
+        jmp pushbool
+e13:    jsr bin                 ; <=
+        jsr cmpab
+        lda xlt
+        ora xeq
+        jmp pushbool
+e14:    jsr bin                 ; >=
+        jsr cmpab
+        lda xlt
+        eor #1
+        jmp pushbool
+e15:    jsr bin                 ; and
+        jsr truths
+        and xt
+        jmp pushbool
+e16:    jsr bin                 ; or
+        jsr truths
+        ora xt
+        jmp pushbool
+e17:    jsr popa                ; not
+        lda xa
+        ora xa+1
+        beq .t
+        lda #0
+        jmp pushbool
+.t:     lda #1
+        jmp pushbool
+e18:    jsr bin                 ; random(a, b): a to b
+        lda xb
+        sec
+        sbc xa
+        sta xt
+        lda xb+1
+        sbc xa+1
+        bmi .a                  ; b below a: a
+        bne .big
+        lda xt
+        cmp #255
+        bcs .big
+        adc #1
+        jmp .r
+.big:   lda #255
+.r:     jsr randomupto
+        clc
+        adc xa
+        sta xa
+        bcc .a
+        inc xa+1
+.a:     jmp pushgo
+e19:    jsr popa                ; chance(p): p in 100
+        lda #100
+        jsr randomupto
+        sta xb
+        lda #0
+        sta xb+1
+        jsr cmpab               ; p < r: no
+        lda xlt
+        ora xeq
+        eor #1
+        jmp pushbool
+e20:    jsr bin                 ; min
+        jsr cmpab
+        lda xlt
+        bne .k
+        jsr bina
+.k:     jmp pushgo
+e21:    jsr bin                 ; max
+        jsr cmpab
+        lda xlt
+        beq .k
+        jsr bina
+.k:     jmp pushgo
+e22:    jsr popa                ; abs
+        lda xa+1
+        bpl .k
+        jsr nega
+.k:     jmp pushgo
+e23:    jsr popb                ; clamp(x, low, high)
+        lda xb
+        sta xc
+        lda xb+1
+        sta xc+1
+        jsr bin                 ; xa x, xb low
+        jsr cmpab
+        lda xlt
+        beq .hi
+        jsr bina                ; below low: low
+        jmp pushgo
+.hi:    lda xc
+        sta xb
+        lda xc+1
+        sta xb+1
+        jsr cmpab
+        lda xlt
+        ora xeq
+        bne .k
+        jsr bina                ; above high: high
+.k:     jmp pushgo
+e24:    jsr fetch               ; STAT u8 the Avatar's number
+        jsr statof
+        jmp pushgo
+e26:    jsr fetch16             ; HAVE u16 name
+        lda tmp
+        jsr havecount
+        beq .n
+        lda #1
+.n:     jmp pushbool
+
+; the game's (op 35): u8 what, who (u16 map, u16 place: $FFFF the Avatar); 15 stat + u8 the number; 16 items + u16 name
+egame:  jsr fetch
+        sta xw
+        jsr fetch16
+        lda tmp+1
+        sta xwho
+        jsr fetch16
+        lda xw
+        cmp #15
+        bne .n15
+        jsr fetch
+        sta xi
+        jmp .who
+.n15:   cmp #16
+        bne .who
+        jsr fetch16
+        lda tmp
+        sta xi
+.who:   lda #0
+        sta xa
+        sta xa+1
+        lda xwho
+        cmp #$ff
+        bne .go                 ; someone else's: 0 on the Commodore 64
+        lda xw
+        cmp #1                  ; hp
+        bne .f2
+        lda #0
+        jsr statof
+        jmp .go
+.f2:    cmp #2                  ; maxhp
+        bne .f3
+        lda #1
+        jsr statof
+        jmp .go
+.f3:    cmp #3                  ; x
+        bne .f4
+        lda px
+        sta xa
+        jmp .go
+.f4:    cmp #4                  ; y
+        bne .f10
+        lda py
+        sta xa
+        jmp .go
+.f10:   cmp #10                 ; party size
+        bne .f15
+        ldx nparty
+        inx
+        stx xa
+        jmp .go
+.f15:   cmp #15                 ; stat
+        bne .f16
+        lda xi
+        jsr statof
+        jmp .go
+.f16:   cmp #16                 ; items
+        bne .go
+        lda xi
+        jsr havecount
+        sta xa
+.go:    jmp pushgo
+
+; the Avatar's number A into xa (0 past the 8)
+statof: cmp #8
+        bcs .z
+        jsr statp
+        ldy #0
+        lda (xp),y
+        sta xa
+        iny
+        lda (xp),y
+        sta xa+1
+        rts
+.z:     lda #0
+        sta xa
+        sta xa+1
+        rts
+
+bina:   lda xb
+        sta xa
+        lda xb+1
+        sta xa+1
+        rts
+; xa and xb as truths: A (xa) and xt (xb), 0 or 1
+truths: lda xb
+        ora xb+1
+        beq .b
+        lda #1
+.b:     sta xt
+        lda xa
+        ora xa+1
+        beq .a
+        lda #1
+.a:     rts
+; xa against xb (signed): xlt 1 if less, xeq 1 if equal
+cmpab:  lda #0
+        sta xlt
+        sta xeq
+        lda xa
+        cmp xb
+        lda xa+1
+        sbc xb+1
+        bvc .v
+        eor #$80
+.v:     bpl .ge
+        inc xlt
+.ge:    lda xa
+        cmp xb
+        bne .ne
+        lda xa+1
+        cmp xb+1
+        bne .ne
+        inc xeq
+.ne:    rts
+nega:   lda #0
+        sec
+        sbc xa
+        sta xa
+        lda #0
+        sbc xa+1
+        sta xa+1
+        rts
+; xa * xb (the low 16 bits: signed as well)
+mul:    lda #0
+        sta xm
+        sta xm+1
+        ldx #16
+.l:     lsr xb+1
+        ror xb
+        bcc .s
+        lda xm
+        clc
+        adc xa
+        sta xm
+        lda xm+1
+        adc xa+1
+        sta xm+1
+.s:     asl xa
+        rol xa+1
+        dex
+        bne .l
+        lda xm
+        sta xa
+        lda xm+1
+        sta xa+1
+        rts
+; xa / xb (signed, toward 0): xa, the remainder xm (the sign of xa); by 0: 0
+div:    lda xb
+        ora xb+1
+        bne .ok
+        sta xa
+        sta xa+1
+        sta xm
+        sta xm+1
+        rts
+.ok:    lda xa+1
+        sta xsa
+        eor xb+1
+        sta xsq
+        lda xa+1
+        bpl .pa
+        jsr nega
+.pa:    lda xb+1
+        bpl .pb
+        lda #0
+        sec
+        sbc xb
+        sta xb
+        lda #0
+        sbc xb+1
+        sta xb+1
+.pb:    lda #0
+        sta xm
+        sta xm+1
+        ldx #16
+.l:     asl xa
+        rol xa+1
+        rol xm
+        rol xm+1
+        lda xm
+        sec
+        sbc xb
+        tay
+        lda xm+1
+        sbc xb+1
+        bcc .s
+        sta xm+1
+        sty xm
+        inc xa
+.s:     dex
+        bne .l
+        lda xsq
+        bpl .q
+        jsr nega
+.q:     lda xsa
+        bpl .r
+        lda #0
+        sec
+        sbc xm
+        sta xm
+        lda #0
+        sbc xm+1
+        sta xm+1
+.r:     rts
+
+xname:  .byte 0
+xkind:  .byte 0
+xcnt:   .byte 0
+xi:     .byte 0
+xwho:   .byte 0
+xw:     .byte 0
+xop2:   .byte 0
+xkill:  .byte 0
+xvar:   .byte 0
+xsp:    .byte 0
+xlt:    .byte 0
+xeq:    .byte 0
+xt:     .byte 0
+xsa:    .byte 0
+xsq:    .byte 0
+xv:     .word 0
+xa:     .word 0
+xb:     .word 0
+xc:     .word 0
+xm:     .word 0
+xr:     .word 0
+xslo:   .fill 16
+xshi:   .fill 16

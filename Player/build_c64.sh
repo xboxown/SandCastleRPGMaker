@@ -9,4 +9,15 @@ mkdir -p ../Editor/Runtimes/C64
 PY=$(command -v python3 || command -v python)
 "$PY" c64/asm6502.py c64/boot.s -o ../Editor/Runtimes/C64/boot.prg -s c64/boot.sym
 "$PY" c64/asm6502.py c64/main.s -o ../Editor/Runtimes/C64/game.prg -s c64/main.sym
-echo "built Editor/Runtimes/C64/boot.prg and game.prg"
+# extra.s ($0800, loaded at the start from the disk): main.s's labels as its equates
+"$PY" - <<'EOF'
+import os
+lines = open('c64/main.sym').read().split()
+with open('c64/mainsyms.s', 'w') as f:
+    f.write('; main.s labels for extra.s - made by build_c64.sh\n')
+    for v, k in zip(lines[0::2], lines[1::2]):
+        if '.' not in k: f.write(f'{k} = ${v}\n')
+EOF
+"$PY" c64/asm6502.py c64/extra.s --raw -o ../Editor/Runtimes/C64/extra.bin
+"$PY" -c "import os,sys; n=os.path.getsize('../Editor/Runtimes/C64/extra.bin'); sys.exit('extra.bin is %d bytes - more than 2 KB ($0800-$0FFF)' % n if n > 2048 else 0)"
+echo "built Editor/Runtimes/C64/boot.prg, game.prg and extra.bin"

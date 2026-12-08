@@ -166,7 +166,8 @@ public static class Commodore64Pack
     ///   key (2), width, height, start x, y.
     ///   42 the names (16 screen codes each), 44 how many, 45 the Avatar's numbers (8 words: hits, most, STR, DEX, INT, level, exp, mana),
     ///   47 what each name is (2 bytes a name: 0 a thing, 1 a weapon, 2 armour; its power), 49 how many things the Avatar starts with,
-    ///   50 them (2 bytes each: the name, 1 readied) - 52 bytes in all.
+    ///   50 them (2 bytes each: the name, 1 readied), 52 extra.s's chunk (track, sector, key: the player's second part, loaded at
+    ///   $0800 at the start; track 0 none) - 56 bytes in all.
     ///   a map's chunk: width, height, people, their table (word), squares (word), events, their table (word), things (word 10, count 12:
     ///   x, y, the tile without it, its name), its combat map 13 (255 none), on a combat map the Avatar's start 14, 15 - 16 bytes; then the
     ///   squares (a tile a square), the people (x, y, look, flags 1 wanders 2 hostile, talk address, hit points, strength, weapon,
@@ -174,10 +175,18 @@ public static class Commodore64Pack
     ///   the events (x, y, code address), the code.
     /// </summary>
     public static byte[] PackGame(List<Map> maps, int startMap, uint[]? avatar, string avatarName, D81Disk disk, ushort key, int[]? stats = null,
-        List<(string Name, int Kind, int Power, bool Ready)>? startItems = null)
+        List<(string Name, int Kind, int Power, bool Ready)>? startItems = null, byte[]? extra = null, List<(string Name, int Kind, int Power)>? itemNames = null)
     {
         var names = new List<string>();
         var kindOf = new Dictionary<int, (int Kind, int Power)>();
+        // The names the talks and events were compiled with (Give / Remove Item, the item conditions) keep their numbers.
+        foreach (var (inm, ik, ip) in itemNames ?? new())
+        {
+            string n = inm.Length > 16 ? inm[..16] : inm;
+            if (names.Count >= 255) break;
+            names.Add(n);
+            if (ik != 0) kindOf[names.Count - 1] = (ik, Math.Clamp(ip, 1, 120));
+        }
         int NameIndex(string n, int kind = 0, int power = 0)
         {
             n = n.Length > 16 ? n[..16] : n;
@@ -277,7 +286,7 @@ public static class Commodore64Pack
             directory.AddRange(new[] { (byte)at2.Track, (byte)at2.Sector, (byte)mk, (byte)(mk >> 8), (byte)w, (byte)h, (byte)Math.Clamp(m.StartX, 0, w - 1), (byte)Math.Clamp(m.StartY, 0, h - 1) });
         }
         var me = SpriteShared(avatar ?? new uint[256], multi1, multi2);
-        var o = new List<byte>(new byte[52]);
+        var o = new List<byte>(new byte[56]);
         int tilesAt = Base + o.Count; foreach (var t in tiles) o.AddRange(t);
         int flagsAt = Base + o.Count; o.AddRange(flags); o.AddRange(new byte[256 - flags.Count]); // 256: any tile number reads a flag
         int spriteAt = Base + o.Count; o.AddRange(me.Data);
@@ -300,6 +309,13 @@ public static class Commodore64Pack
         Word(37, looksAt); head[39] = (byte)looks.Count; Word(40, coloursAt);
         Word(42, namesAt); head[44] = (byte)names.Count; Word(45, statsAt);
         Word(47, kindsAt); head[49] = (byte)(start.Count / 2); Word(50, startAt);
+        if (extra is { Length: > 0 })
+        {
+            if (extra.Length > 0x800) throw new InvalidOperationException("extra.bin is more than 2 KB - rebuild Player/c64.");
+            ushort ek = MapKey(key, 250);
+            var ex = disk.AddHidden(extra, ek);
+            head[52] = (byte)ex.Track; head[53] = (byte)ex.Sector; head[54] = (byte)ek; head[55] = (byte)(ek >> 8);
+        }
         return o.ToArray();
     }
 
