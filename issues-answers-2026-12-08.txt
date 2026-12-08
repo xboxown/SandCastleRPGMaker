@@ -1,0 +1,49 @@
+======== ANSWERS - Claude, 2026-12-08 (builds 814 to 818) ========
+
+1. Objects that animate on the map now animate when picked up and when worn - Windows (b814) and Apple IIgs (b815): in the grid and in the body slots.
+
+2. The cross (crosshairs) on the Apple IIgs: fixed (b815). The view is drawn off-screen and then copied to the screen; the crosshairs picture was drawn into it after the copy, so it never reached the screen. Now it is drawn before.
+
+3. The note in the picture (commands left out on the Apple IIgs): only 'Set HUD Piece Picture (CharacterSprite)' was named - and that was a false alarm of the check, which couldn't see the HUD's pieces (the long list after it is what DOES work). Fixed (b815). Set HUD Piece Picture 'from a character's look' works on the IIgs now too.
+
+4. F1, F2, F3: Windows ran your 'Key: Show member' events with the Avatar as the Activator, so F2 and F3 showed the Avatar too and nothing seemed to happen. Now the member the key shows is the Activator (b814). The Apple IIgs keyboard has no F keys: there Option + 1 to 9 shows the member (as before) and now runs that key's then-run event (b815).
+
+TUTORIAL - a key's event: System Settings > Ultima 6 > the keyboard: next to a key, 'then run' - pick a Common Event or press New (it makes 'Key: Show member 1'). Tools > Common Events: fill it - for example Set HUD Piece Picture, Piece: CharacterSprite, From: Who's look, Who: Activator. In play the key does its own action first (shows member 1), then the event runs with member 1 as the Activator. Simpler now: use the new Character Sprite piece (below) - it shows the member by itself, no event needed.
+
+5. Your Edge tile kit: 12 of the 13 slots are right. One is wrong: 'Inner corner: the ground round it to the south-east only' has tile 14 - that is an outer corner (also in the top-left slot). Put tile 15 there (or 31, its look-alike): land everywhere, water only in the bottom-right corner. The slots, by your sheet: inside 100; ground to the north 7; to the west 13; to the east 9 (or 25); to the south 27 (or 11); outer corners: top-left 14 (or 30), top-right 24 (or 8), bottom-left 12 (or 28), bottom-right 10 (or 26); inner corners: north-west 34 (or 18), north-east 17 (or 33), south-west 32 (or 16), south-east 15 (or 31).
+
+6. The black under the corners: the kit draws over the ground (overlay), but where you painted there was no ground under it, so its see-through pixels showed black. Now (b816) painting an overlay kit puts ground under each of its tiles that has none: the kit's 'ground round it' if you set one, else the ground beside it (your water). For maps painted before: Draw > Fill the ground under the overlay. One corner serves every ground: it is drawn over whatever is under it - water, soil, grass - so draw each corner once with the outside see-through. Walking follows the overlay tile: a shore corner you can walk on is walkable; a blocking tile beside it still blocks.
+
+7. Use on the backbag (Apple IIgs): it did open - but an open bag showed itself in the first cell and was empty, so the grid looked the same. Now with the Character Sprite (below) the bag shows there instead, and its things fill every cell.
+
+8. The Character Sprite (b815, Windows and Apple IIgs): HUD Editor > Panel: Character Sprite. It shows the member shown, animated (their Idle look); while a bag is open it shows the bag. The cursor picks it like a cell (Tab, then Up from the first cell). Its On Activate: a Common Event (the member shown is the Activator) - or none: the open bag closes, else the stats show. New command HUD Panel (Ultima 6 tab > Screen): close the open bag else switch inventory / stats, show the inventory, show the stats, switch, close the bag, open a carried bag (by name), show a member.
+
+TUTORIAL - Savage Empire's character picture, as a Common Event: Tools > Common Events > New, 'Character picture'. Commands: HUD Panel (Do: Close the open bag, else switch inventory / stats). Add Play Sound or anything else you like. HUD Editor > the Character Sprite > On Activate: 'Character picture'. In play: U, Tab, the bag, Enter - it opens and the picture becomes the bag; Tab, Up, Enter on the picture - it closes; again - the stats.
+
+TUTORIAL - taking a thing out of a bag (Martian Dreams): Use the bag (it opens). M, Tab, pick the thing in the bag. Up to the Character Sprite, Enter - the bag closes (the thing still being moved). Pick an empty cell - the thing is now among the member's own things.
+
+9. Container Editor: 'Sprite of an empty cell (optional)' - yes: left empty, the HUD's own empty-cell sprite (HUD Editor > Carried Items) is used. Across / Down are now Columns / Rows. Cell size is the size of ONE cell in pixels (16: each cell 16 x 16), not how many - 8 columns x 8 rows is 64 cells: 63 things with the bag in the first cell, 64 with a Character Sprite on the HUD.
+
+10. Full inventory: the bug was in Windows too (Ultima 6 limited carrying by weight only). Fixed on Windows (b814) and the Apple IIgs (b815): with every cell of the HUD's Carried Items full nothing more is taken, and the character says Character Editor > Verbose > 'Can't carry any more (Ultima 6)' - change the words as you like. The text area pages long lines as always.
+
+11. Object, Container and Book editors in Ultima 6: 'Solid size (Ultima 7 / Exult)' is now 'Solid size (Ultima 6)' - flat, X and Y only; Height Z is hidden (b814).
+
+12. Does Ultima 6 use height Z? Checked in Nuvie (ScummVM's Ultima 6 engine), not guessed: no. An object has x, y and z - and z is the map level (the surface, the dungeon levels, the gargoyle land), never a height. Things on a table are on the table's square, drawn after it. The balloon has no height either - it goes over what its rules let it. So Z is hidden for Ultima 6 and set by the engine; you never need it.
+
+13. The rock that animated as the poisonous rock (Apple IIgs only - Windows was right): your 'poisonous rock' starts with the very same picture file as 'rock', and the IIgs build kept pictures by file, so both got one picture with the poisonous rock's frames. Fixed (b815): each look is the sprite it is.
+
+14. Ammo in Ultima 6 (Windows b814, Apple IIgs b817): no Ultima 7 bundle pictures. Each sprite in the Ammo folder is one kind of ammo, any number of frames (it animates). A stack shows its look with a tiny number under it. Object Editor > the Ammo > Bundle (Ultima 6): Most in one stack (up to 999 - rocks 99, arrows 999) and its look flying north, east, south and west. The numbers: Sprite Editor > Fonts > a sprite named 'Quantity Digits', 10 frames (0 to 9), each exactly 3 x 5 pixels - any other size is refused; without it the game uses its own.
+
+15. 'Family (weapons that fire it)' is now a list of the weapons, and a weapon's ammo family a list of the Ammo objects - picked, not typed (b814).
+
+16. Strike pose / Shoot pose: checked in Nuvie - Ultima 6, Savage Empire and Martian Dreams characters only have walking frames per direction, sitting, lying in bed and dead. No attack frames. Removed for Ultima 6 (b814).
+
+17. 'Worn on the body (Serpent Isle paperdolls)': not needed - no paperdolls in Ultima 6 or 5. Hidden for Ultima 6 and 5 (b814).
+
+18. Sitting (Windows b814, Apple IIgs b818): Character Editor > Poses > Sit, four ways. Walk onto a chair and stand still: you sit, facing the chair's way (Nuvie: the chair's frame is the sitter's direction); walk off: you stand. Followers do the same.
+
+19. Character Editor > Size (1, 1, 4): hidden for Ultima 6 and 5, fixed at 1, 1, 4 in the engine (b814).
+
+20. Starting Inventory (Ultima 6): no Backpack or Pouch any more. Armour and weapons go on in their own slot while it is free; everything else is carried loose, one thing a cell of the HUD's Carried Items; full - it says so (b814). Ultima 5: as you said, we will discuss it.
+
+Still to do from this list: nothing. Not part of it but true: the C player (Amiga, MorphOS, PS2, PS3, Ubuntu, Mac) was last brought up to date at build 748 - the Ultima 5 work, the tile system and these Ultima 6 changes are not in it yet. I will catch it up when you say.
