@@ -977,6 +977,16 @@ public partial class SpriteFrameEditorWindow : Window
         PushUndoSnapshot();
         foreach (var file in dialog.FileNames)
         {
+            // The quantity digits (Ultima 6 stacks): exactly their size, or refused (issues.odt 2026-12-08).
+            if (_sprite.Name == U6QuantityDigits.SpriteName && ProjectSession.IsUltima6)
+            {
+                try
+                {
+                    var probe = new BitmapImage(new Uri(file));
+                    if (U6QuantityDigits.Problem(probe.PixelWidth, probe.PixelHeight) is { } why) { failures.Add($"{System.IO.Path.GetFileName(file)}: not added - {why}"); continue; }
+                }
+                catch { }
+            }
             _sprite.Frames.Add(new SpriteFrame { FilePath = file, DurationMs = defaultDuration });
 
             // Verify it actually loads right away, so a bad file shows a real

@@ -21,7 +21,7 @@ public static class StartingInventoryRules
     /// <summary>Adds one of the item to the character. Null on success, otherwise why it couldn't be added.</summary>
     /// <remarks><paramref name="maxCarry"/>: the carry limit (2 x Strength) for a party member or the main character, or null for anyone else - Exult only weighs the party.</remarks>
     public static string? TryAdd(CharacterDefinition character, ReferencedItemCategory category, int itemId,
-        ContainerDatabase containers, BookDatabase books, ObjectDatabase objects, double? maxCarry = null)
+        ContainerDatabase containers, BookDatabase books, ObjectDatabase objects, double? maxCarry = null, int? ultima6Cells = null)
     {
         var item = new InventoryItemInstance { Category = category, ItemId = itemId };
         string name = NameOf(category, itemId, containers, books, objects);
@@ -35,6 +35,31 @@ public static class StartingInventoryRules
                     .Sum(seed => ItemWeights.WeightOf(seed, containers, books, objects)) ?? 0;
             if (carried + adding > max)
                 return $"Too heavy: \"{name}\" weighs {adding:0.##}, and {character.Name} already carries {carried:0.##} of the {max:0.##} they can (2 x Strength).";
+        }
+
+        // Ultima 6 (issues.odt 2026-12-08): no backpack, no pouch - armour and weapons go on while their own slot is free, anything
+        // else is carried loose, one thing a cell of the HUD's Carried Items, a bag holding what it holds. Full: nothing more.
+        if (ultima6Cells is int cells)
+        {
+            if (category == ReferencedItemCategory.Object && objects.Objects.FirstOrDefault(o => o.Id == itemId) is { Type: ObjectType.Armor or ObjectType.Weapon } u6gear)
+            {
+                var (ownSlot, customName) = u6gear.Type == ObjectType.Armor ? (u6gear.Armor.EquipSlot, u6gear.Armor.CustomSlotName) : (u6gear.Weapon.EquipSlot, u6gear.Weapon.CustomSlotName);
+                object? own = ownSlot is { } b ? b : customName is { } cn ? character.Paperdoll.CustomSlots.FirstOrDefault(s => s.Name == cn)?.Id : null;
+                if (own is not null && IsFree(character, own) && (own is not EquipmentSlot.LeftHand || !LeftHandLocked(character, containers, books, objects))) { Equip(character, item, own); return null; }
+                if (own is EquipmentSlot.RightHand && IsFree(character, EquipmentSlot.LeftHand) && !IsTwoHanded(item, containers, books, objects)) { Equip(character, item, EquipmentSlot.LeftHand); return null; }
+            }
+            var worn = character.EquippedSlots.Values.Concat(character.CustomEquippedSlots.Values).ToHashSet();
+            int loose = character.Inventory.Count(i => !worn.Contains(i.InstanceId));
+            if (loose >= cells) return $"No room for \"{name}\": all {cells} cells of the HUD's Carried Items are full (HUD Editor: Columns x Rows).";
+            if (category == ReferencedItemCategory.Container && containers.Containers.FirstOrDefault(c => c.Id == itemId) is { } bagData)
+                item.Contents = bagData.StartingContents.Select(seed => new InventoryItemInstance
+                {
+                    InstanceId = seed.InstanceId, Category = seed.Category, ItemId = seed.ItemId, Quantity = seed.Quantity,
+                    ContainerX = seed.ContainerX, ContainerY = seed.ContainerY
+                }).ToList();
+            item.InstanceId = character.Inventory.Count == 0 ? 1 : character.Inventory.Max(i => i.InstanceId) + 1;
+            character.Inventory.Add(item);
+            return null;
         }
 
         if (category == ReferencedItemCategory.Container)

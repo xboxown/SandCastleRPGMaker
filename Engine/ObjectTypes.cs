@@ -382,6 +382,11 @@ public class AmmoSettings
     public bool Explodes { get; set; }
     /// <summary>The sound it makes when it hits.</summary>
     public int HitSoundResourceId { get; set; } = -1;
+    /// <summary>Ultima 6 / 5: its look flying each way when shot (empty: its own look).</summary>
+    public SpriteLink FlyNorth { get; set; } = new();
+    public SpriteLink FlyEast { get; set; } = new();
+    public SpriteLink FlySouth { get; set; } = new();
+    public SpriteLink FlyWest { get; set; } = new();
 }
 
 /// <summary>Money settings: which currency it is.</summary>

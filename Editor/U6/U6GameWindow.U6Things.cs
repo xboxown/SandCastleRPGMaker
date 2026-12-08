@@ -41,6 +41,16 @@ public partial class U6GameWindow
             foreach (var inside in backpack.Contents) yield return inside;
     }
 
+    /// <summary>How many things the member carries loose (not worn): each takes a cell of the HUD's Carried Items.</summary>
+    private static int LooseCount(CharacterDefinition member)
+    {
+        var worn = member.EquippedSlots.Values.Concat(member.CustomEquippedSlots.Values).ToHashSet();
+        return member.Inventory.Count(i => !worn.Contains(i.InstanceId));
+    }
+
+    /// <summary>The HUD's Carried Items cells (Columns x Rows) - how many things a member carries loose; 16 with no such piece.</summary>
+    private int CarriedCells() => Hud.First(HudPieceKind.CarriedItems) is { } grid ? Math.Max(1, grid.Columns * grid.Rows) : 16;
+
     /// <summary>The Carried Items grid as it's shown now: an open bag's own (Container Editor: Across, Down, Cell size, empty cell) at the
     /// HUD's Carried Items X and Y - else the HUD's own.</summary>
     private (int Columns, int Rows, int Cell, SpriteLink Empty) CarriedGrid(HudPiece piece)

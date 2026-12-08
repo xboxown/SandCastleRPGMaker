@@ -66,7 +66,7 @@ public class SolidSizeEditor : UserControl
     private Vector _moveGrab;   // pointer position relative to the box's anchor when a move started
 
     /// <summary>Ultima 5 (the user, 2026-12-03): a flat 2D world - the solid is X and Y only, drawn flat over the sprite, no height.</summary>
-    private static bool Flat => ProjectSession.IsUltima5;
+    private static bool Flat => ProjectSession.IsUltima6; // Ultima 6 too (issues.odt 2026-12-08, checked in Nuvie: an object has x, y and the map level - no height)
 
     public SolidSizeEditor()
     {
@@ -79,7 +79,7 @@ public class SolidSizeEditor : UserControl
         automated.Click += (_, _) => Automate();
 
         var panel = new StackPanel();
-        panel.Children.Add(new TextBlock { Text = Flat ? "Solid size (Ultima 5)" : "Solid size (Ultima 7 / Exult)", FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 2) });
+        panel.Children.Add(new TextBlock { Text = Flat ? (ProjectSession.IsUltima5 ? "Solid size (Ultima 5)" : "Solid size (Ultima 6)") : "Solid size (Ultima 7 / Exult)", FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 2) });
         panel.Children.Add(new TextBlock { Text = Flat ? "A flat 2D world: the solid is the shape it covers, width X and height Y. Drag the handles: red = width X, green = Y. Drag the shape (or the yellow handle) to move it over the art. Automated: the sprite's own shape." : "Drag the handles: red = width X, green = depth Y, blue = height Z. Drag the box (or the yellow handle) to move it under the art.", FontSize = 11, Opacity = 0.7, Margin = new Thickness(0, 0, 0, 4), TextWrapping = TextWrapping.Wrap, MaxWidth = CanvasWidth });
         panel.Children.Add(new Border { BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1), Child = _canvas, HorizontalAlignment = HorizontalAlignment.Left });
         panel.Children.Add(BuildRow(_xText, Brushes.IndianRed, ("-", () => Change(dx: -1)), ("+", () => Change(dx: +1))));

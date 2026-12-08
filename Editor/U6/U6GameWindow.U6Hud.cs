@@ -235,7 +235,8 @@ public partial class U6GameWindow
         Canvas.SetTop(holder, piece.Y);
         var worn = member.EquippedSlots.TryGetValue(piece.Slot, out int id) ? member.Inventory.FirstOrDefault(i => i.InstanceId == id) : null;
         var sprite = worn is not null ? DollLook.ItemSprite(worn.Category, worn.ItemId, _objects, _books, _containers, _sprites) : SpriteOfLink(piece.Sprite);
-        if (sprite is not null) holder.Children.Add(HudImage(sprite, 0, 0, piece.Width, piece.Height, null, fit: true));
+        if (sprite is not null) holder.Children.Add(HudImage(sprite, 0, 0, piece.Width, piece.Height, worn is not null ? _hudPanelAnimators : null, fit: true)); // worn: it moves as on the map (issues.odt 2026-12-08)
+        if (worn is not null) AddQuantity(holder, worn.Quantity, 0, 0, piece.Width, piece.Height);
         return holder;
     }
 
@@ -254,7 +255,8 @@ public partial class U6GameWindow
         {
             if (n >= columns * rows) break;
             if (DollLook.ItemSprite(item.Category, item.ItemId, _objects, _books, _containers, _sprites) is { } sprite)
-                holder.Children.Add(HudImage(sprite, n % columns * cell, n / columns * cell, cell, cell, null, fit: true));
+                holder.Children.Add(HudImage(sprite, n % columns * cell, n / columns * cell, cell, cell, _hudPanelAnimators, fit: true)); // animated as on the map (issues.odt 2026-12-08)
+            AddQuantity(holder, item.Quantity, n % columns * cell, n / columns * cell, cell, cell);
             n++;
         }
         return holder;
@@ -416,6 +418,17 @@ public partial class U6GameWindow
     private SpriteEntry? SpriteOfLink(SpriteLink link) => link.IsSet ? DollLook.SpriteOf(link, _sprites) : null;
 
     /// <summary>A sprite on the HUD at its place and size, animated when it has frames and a list to keep its animator in.</summary>
+    /// <summary>A stack's number under it in a cell (U6QuantityDigits).</summary>
+    private void AddQuantity(Canvas holder, int quantity, double x, double y, double w, double h)
+    {
+        if (U6QuantityDigits.Picture(quantity, _sprites) is not { } digits) return;
+        var number = new Image { Source = digits, Width = digits.PixelWidth, Height = digits.PixelHeight, Stretch = Stretch.None, IsHitTestVisible = false };
+        RenderOptions.SetBitmapScalingMode(number, BitmapScalingMode.NearestNeighbor);
+        Canvas.SetLeft(number, x + (w - digits.PixelWidth) / 2);
+        Canvas.SetTop(number, y + h - digits.PixelHeight);
+        holder.Children.Add(number);
+    }
+
     private Image HudImage(SpriteEntry sprite, double x, double y, double w, double h, List<SpriteAnimator>? animators, bool fit = false)
     {
         var image = new Image { Width = w, Height = h, Stretch = fit ? Stretch.Uniform : Stretch.Fill, IsHitTestVisible = false, SnapsToDevicePixels = true };

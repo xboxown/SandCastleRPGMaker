@@ -99,7 +99,8 @@ public partial class ObjectEditorWindow
                 _ => "the weapon itself (thrown)"
             }, 200));
             if (w.Ammo == WeaponAmmo.Ammo)
-                ammo.Children.Add(TextField("Ammo family (an Ammo object's Family)", 160, () => w.AmmoFamily, v => w.AmmoFamily = v));
+                ammo.Children.Add(ProjectSession.IsUltima6 ? U6FamilyPicker("Ammo it fires", listWeapons: false, obj) // Ultima 6: picked from the Ammo objects (issues.odt 2026-12-08)
+                    : TextField("Ammo family (an Ammo object's Family)", 160, () => w.AmmoFamily, v => w.AmmoFamily = v));
             if (w.Ammo == WeaponAmmo.Charges)
             {
                 ammo.Children.Add(NumberField("Charges when new", () => w.Charges, v => w.Charges = (int)Math.Clamp(v, 0, 9999)));
@@ -120,7 +121,7 @@ public partial class ObjectEditorWindow
             strike.Children.Add(EnumPicker("Shoots / throws with a", () => w.ShootSwing, v => w.ShootSwing = v, SwingName));
             strike.Children.Add(PosePicker("Shoot pose", "Shooting", () => w.ShootPose, v => w.ShootPose = v));
         }
-        body.Children.Add(strike);
+        if (!ProjectSession.IsUltima6) body.Children.Add(strike); // Ultima 6, Savage Empire, Martian Dreams: no strike or shoot frames (Nuvie: walk frames, sit, lie, dead)
 
         var flags = new WrapPanel();
         flags.Children.Add(Check("Two-handed (the left hand stays empty)", () => obj.IsTwoHanded, v => obj.IsTwoHanded = v));

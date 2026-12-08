@@ -232,7 +232,7 @@ public partial class U6GameWindow
     {
         if (objectId < 0 || ObjectDef(objectId) is not { } def) return null;
         // Joins a stack of the same thing already there (Game_object::drop).
-        if (CanCombine(def) && _map.Objects.FirstOrDefault(o => o.ObjectId == objectId && o.ContainerInstanceId < 0 && o.X == cellX && o.Y == cellY && o.Quantity + quantity <= ObjectTypes.MaxQuantity) is { } stack)
+        if (CanCombine(def) && _map.Objects.FirstOrDefault(o => o.ObjectId == objectId && o.ContainerInstanceId < 0 && o.X == cellX && o.Y == cellY && o.Quantity + quantity <= MostInStack(objectId)) is { } stack)
         {
             stack.Quantity += quantity;
             RefreshObjectLook(stack);

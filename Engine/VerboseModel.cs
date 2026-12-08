@@ -31,7 +31,8 @@ public enum VerboseKind
     Heatstroke,
     Scorched,
     CoolingDown,
-    PartyFull
+    PartyFull,
+    CarryFull
 }
 
 /// <summary>
@@ -77,6 +78,7 @@ public class VerboseLines
         VerboseKind.Scorched => new[] { "I am burning up!", "I... cannot... breathe..." },
         VerboseKind.CoolingDown => new[] { "I am cooling down.", "That is better." },
         VerboseKind.PartyFull => new[] { "Thy party is full. I cannot join thee.", "There is no room for me with thee.", "Perhaps another time - thou hast enough companions." },
+        VerboseKind.CarryFull => new[] { "I cannot carry any more!", "My hands are full." },
         _ => Array.Empty<string>()
     };
 
@@ -113,6 +115,7 @@ public class VerboseLines
         VerboseKind.Scorched => "Heat: burning up",
         VerboseKind.CoolingDown => "Heat: cooling down",
         VerboseKind.PartyFull => "Party is full (Ultima 8)",
+        VerboseKind.CarryFull => "Can't carry any more (Ultima 6)",
         _ => kind.ToString()
     };
 
@@ -147,6 +150,7 @@ public class VerboseLines
         VerboseKind.Scorched => "The same, 60 or more: hurt 1 to 3 as it says so.",
         VerboseKind.CoolingDown => "Out of the heat, or wearing enough cooling, as it recovers.",
         VerboseKind.PartyFull => "Ultima 8 projects: Join Party when the party already has System Settings > Ultima 8 > The party's most members. It doesn't join.",
+        VerboseKind.CarryFull => "Ultima 6 projects: picking something up, or being given it, when every cell of the HUD's Carried Items is full - it isn't taken. A long line waits for a key in the text area until all of it is read.",
         _ => ""
     };
 }

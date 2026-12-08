@@ -356,8 +356,15 @@ public partial class SpriteEditorWindow : Window
             return;
         }
 
-        // Ammo / Money: how bundle pictures work, before the first one is made.
-        if (SpriteDatabase.IsBundleGroup(_currentGroup.Name)) new BundleGuideWindow(_currentGroup.Name) { Owner = this }.ShowDialog();
+        // Ammo / Money: how bundle pictures work, before the first one is made. Ultima 6 / 5: no bundle pictures - each sprite is one kind (issues.odt 2026-12-08).
+        if (SpriteDatabase.IsBundleGroup(_currentGroup.Name) && ProjectSession.IsUltima6)
+            MessageBox.Show(this, $"Ultima 6: each sprite in {_currentGroup.Name} is one kind of {_currentGroup.Name.ToLowerInvariant()} (rocks, arrows, bolts...) - as many frames as you like: it animates on the map and in the inventory.\n\n" +
+                $"A stack shows this look with how many under it in tiny digits (Fonts > \"{U6QuantityDigits.SpriteName}\", or the built-in ones). Object Editor > the object > Bundle: the most in one stack (up to {U6QuantityDigits.MostInAStack}) and, for ammo, its look flying north, east, south and west.",
+                _currentGroup.Name, MessageBoxButton.OK, MessageBoxImage.Information);
+        else if (SpriteDatabase.IsBundleGroup(_currentGroup.Name)) new BundleGuideWindow(_currentGroup.Name) { Owner = this }.ShowDialog();
+        if (_currentGroup.Name == SpriteDatabase.FontsGroupName && ProjectSession.IsUltima6)
+            MessageBox.Show(this, $"Ultima 6: the numbers under stacks are the sprite named \"{U6QuantityDigits.SpriteName}\" here - 10 frames, the digits 0 to 9 in order, each exactly {U6QuantityDigits.Width} x {U6QuantityDigits.Height} pixels " +
+                "(three fit under a 16-pixel thing). Any other size is refused. Without it the game uses its own digits.", "Quantity Digits", MessageBoxButton.OK, MessageBoxImage.Information);
         if (_currentGroup.Name == SpriteDatabase.KeychainGroupName) new FrameStatesGuideWindow(null, FrameStatesGuideWindow.Keychain) { Owner = this }.ShowDialog();
         if (_currentGroup.Name == SpriteDatabase.DialogFrameGroupName) new DialogFrameGuideWindow { Owner = this }.ShowDialog();
         if (_currentGroup.Name == SpriteDatabase.JoinedMonstersGroupName) new JoiningGuideWindow { Owner = this }.ShowDialog();

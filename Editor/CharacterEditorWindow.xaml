@@ -58,9 +58,9 @@
                         </ComboBox>
                     </StackPanel>
 
-                    <TextBlock Text="Size (Exult 3D size)" FontWeight="Bold"/>
-                    <TextBlock Text="Footprint X/Y in 8px world units, Height Z in lifts - used for collision, climbing and headroom exactly like Exult (you can't walk into or under anything lower than you are tall). Filled in automatically from the Idle sprite; adjust if needed." Opacity="0.7" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,4"/>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                    <TextBlock x:Name="SizeHeading" Text="Size (Exult 3D size)" FontWeight="Bold"/>
+                    <TextBlock x:Name="SizeNote" Text="Footprint X/Y in 8px world units, Height Z in lifts - used for collision, climbing and headroom exactly like Exult (you can't walk into or under anything lower than you are tall). Filled in automatically from the Idle sprite; adjust if needed." Opacity="0.7" FontSize="11" TextWrapping="Wrap" Margin="0,2,0,4"/>
+                    <StackPanel x:Name="SizeRow" Orientation="Horizontal" Margin="0,0,0,10">
                         <TextBlock Text="X" VerticalAlignment="Center" Margin="0,0,4,0"/>
                         <TextBox x:Name="SizeXBox" Width="40" Margin="0,0,10,0" TextChanged="SizeBox_TextChanged"/>
                         <TextBlock Text="Y" VerticalAlignment="Center" Margin="0,0,4,0"/>

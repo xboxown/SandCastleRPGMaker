@@ -298,7 +298,7 @@ public partial class ObjectEditorWindow : Window
         };
         var body = Group("Look");
         body.Children.Add(SpritePicker(label, () => (obj.SpriteGroup, obj.SpriteName), (g, n) => { obj.SpriteGroup = g; obj.SpriteName = n; }));
-        if (obj.Type is not (ObjectType.Tile or ObjectType.Wall or ObjectType.Door or ObjectType.Window or ObjectType.Roof or ObjectType.Stairs))
+        if (!ProjectSession.IsUltima6 && obj.Type is not (ObjectType.Tile or ObjectType.Wall or ObjectType.Door or ObjectType.Window or ObjectType.Roof or ObjectType.Stairs)) // Ultima 6 / 5: no paperdolls
         {
             var worn = Group("Worn on the body (Serpent Isle paperdolls)");
             worn.Children.Add(Note("On a paperdoll set to \"Worn on the body\" (Character Editor > inventory paperdoll), this picture is drawn on the body itself, over the body's picture at the offset (its pixels) - the armour on the chest, the sword in the fist. None: its icon in its slot."));
@@ -405,6 +405,7 @@ public partial class ObjectEditorWindow : Window
 
     private void BuildBundles(WorldObject obj, string group)
     {
+        if (ProjectSession.IsUltima6) { BuildU6Bundle(obj); return; } // Ultima 6 / 5: one look and a number under it
         var body = Group("Bundle pictures (Exult's quantity frames)");
         var guide = new Button { Content = $"How bundles work...", HorizontalAlignment = HorizontalAlignment.Left, Padding = new Thickness(8, 1, 8, 1), Margin = new Thickness(0, 0, 0, 6) };
         guide.Click += (_, _) => new BundleGuideWindow(group) { Owner = this }.ShowDialog();
@@ -420,6 +421,54 @@ public partial class ObjectEditorWindow : Window
         body.Children.Add(wrap);
     }
 
+    /// <summary>Ultima 6 / 5 (issues.odt 2026-12-08): a stack is its one look with a tiny number under it (Sprite Editor > Fonts >
+    /// "Quantity Digits", or the built-in digits) - Ultima 6's, Savage Empire's, Martian Dreams' way. Ammo also flies with a look per way.</summary>
+    private void BuildU6Bundle(WorldObject obj)
+    {
+        var body = Group("Bundle (Ultima 6)");
+        body.Children.Add(Note($"In play a stack shows its look (Sprite above) with how many under it, in tiny digits: the Sprite Editor's Fonts folder, sprite \"{U6QuantityDigits.SpriteName}\" " +
+                               $"(10 frames, 0 to 9, each exactly {U6QuantityDigits.Width} x {U6QuantityDigits.Height} pixels) - without one, the built-in digits."));
+        if (obj.MaxStackSize <= 0 || obj.MaxStackSize > U6QuantityDigits.MostInAStack) obj.MaxStackSize = Math.Clamp(obj.MaxStackSize <= 0 ? 99 : obj.MaxStackSize, 1, U6QuantityDigits.MostInAStack);
+        body.Children.Add(NumberField($"Most in one stack (1 - {U6QuantityDigits.MostInAStack})", () => obj.MaxStackSize, v => obj.MaxStackSize = (int)Math.Clamp(v, 1, U6QuantityDigits.MostInAStack),
+            "Rocks 99, arrows 999 - picking up more starts another stack."));
+        if (obj.Type != ObjectType.Ammo) return;
+        body.Children.Add(Note("Shot from a weapon it flies with these looks, one for each way (empty: its own look)."));
+        var ways = new WrapPanel();
+        foreach (var (label, link) in new[] { ("Flying north", obj.Ammo.FlyNorth), ("Flying east", obj.Ammo.FlyEast), ("Flying south", obj.Ammo.FlySouth), ("Flying west", obj.Ammo.FlyWest) })
+            ways.Children.Add(SpritePicker(label, () => (link.SpriteGroup, link.SpriteName), (g, n) => { link.SpriteGroup = g; link.SpriteName = n; }, compact: true));
+        body.Children.Add(ways);
+    }
+
+    /// <summary>Ultima 6: a list of the weapons (the ammo's) or of the ammo (a weapon's) instead of a family name typed in - picking one
+    /// joins them under one family (the ammo's Family; empty, the ammo's name).</summary>
+    private FrameworkElement U6FamilyPicker(string label, bool listWeapons, WorldObject self)
+    {
+        var choices = _db.Objects.Where(o => listWeapons ? o.Type == ObjectType.Weapon : o.Type == ObjectType.Ammo).OrderBy(o => o.Name).ToList();
+        var combo = new ComboBox { Width = 180, ItemsSource = new[] { "(none)" }.Concat(choices.Select(o => o.Name)).ToList() };
+        string Family(WorldObject ammo) => ammo.Ammo.Family.Trim().Length > 0 ? ammo.Ammo.Family.Trim() : ammo.Name;
+        bool Same(string a, string b) => string.Equals(a.Trim(), b.Trim(), StringComparison.OrdinalIgnoreCase) && a.Trim().Length > 0;
+        int shown = listWeapons ? choices.FindIndex(w => w.Weapon.Ammo == WeaponAmmo.Ammo && Same(w.Weapon.AmmoFamily, Family(self)))
+                                : choices.FindIndex(a => Same(Family(a), self.Weapon.AmmoFamily));
+        combo.SelectedIndex = shown + 1;
+        combo.SelectionChanged += (_, _) =>
+        {
+            if (combo.SelectedIndex <= 0) { if (!listWeapons) self.Weapon.AmmoFamily = ""; return; }
+            var picked = choices[combo.SelectedIndex - 1];
+            if (listWeapons)
+            {
+                if (self.Ammo.Family.Trim().Length == 0) self.Ammo.Family = self.Name;
+                picked.Weapon.Ammo = WeaponAmmo.Ammo;
+                picked.Weapon.AmmoFamily = self.Ammo.Family;
+            }
+            else
+            {
+                if (picked.Ammo.Family.Trim().Length == 0) picked.Ammo.Family = picked.Name;
+                self.Weapon.AmmoFamily = picked.Ammo.Family;
+            }
+        };
+        return Labeled(label, combo);
+    }
+
     private void BuildAmmo(WorldObject obj)
     {
         var a = obj.Ammo;
@@ -433,7 +482,8 @@ public partial class ObjectEditorWindow : Window
         slotCombo.SelectionChanged += (_, _) => { var s = slots[Math.Max(0, slotCombo.SelectedIndex)]; a.PreferredEquipSlot = s.Slot; a.PreferredCustomSlotName = s.Custom; };
         var row = new WrapPanel();
         row.Children.Add(Labeled("Goes in paperdoll slot", slotCombo));
-        row.Children.Add(TextField("Family (weapons that fire it)", 160, () => a.Family, v => a.Family = v));
+        if (ProjectSession.IsUltima6) row.Children.Add(U6FamilyPicker("A weapon that fires it", listWeapons: true, obj)); // Ultima 6: picked, not typed (issues.odt 2026-12-08)
+        else row.Children.Add(TextField("Family (weapons that fire it)", 160, () => a.Family, v => a.Family = v));
         row.Children.Add(NumberField("Damage bonus", () => a.DamageBonus, v => a.DamageBonus = (int)v));
         body.Children.Add(row);
         var flags = new WrapPanel();
@@ -441,7 +491,7 @@ public partial class ObjectEditorWindow : Window
         flags.Children.Add(Check("Explodes", () => a.Explodes, v => a.Explodes = v));
         flags.Children.Add(SoundPicker("Hit sound", () => a.HitSoundResourceId, v => a.HitSoundResourceId = v));
         body.Children.Add(flags);
-        body.Children.Add(Note("Ranged weapons aren't built yet, so ammo is carried, stacked and equipped for now; firing it comes with the weapons."));
+        if (!ProjectSession.IsUltima6) body.Children.Add(Note("Ranged weapons aren't built yet, so ammo is carried, stacked and equipped for now; firing it comes with the weapons."));
     }
 
     private void BuildMoney(WorldObject obj)

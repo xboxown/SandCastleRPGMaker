@@ -776,7 +776,7 @@ public partial class U6GameWindow
             && TryGetEquippedInstanceId(character, stackSlotKey, out int stackId)
             && character.Inventory.FirstOrDefault(i => i.InstanceId == stackId) is { Category: ReferencedItemCategory.Object } held
             && !ReferenceEquals(held, PayloadObject(origin)) && PayloadIdentity(origin) is (ReferencedItemCategory.Object, var payloadId) && payloadId == held.ItemId
-            && CanCombine(ObjectDef(held.ItemId)) && held.Quantity + PayloadQuantity(origin) <= ObjectTypes.MaxQuantity)
+            && CanCombine(ObjectDef(held.ItemId)) && held.Quantity + PayloadQuantity(origin) <= MostInStack(held.ItemId))
         {
             if (!CheckWeight(origin, character)) return false;
             held.Quantity += PayloadQuantity(origin);
@@ -859,9 +859,9 @@ public partial class U6GameWindow
             // drag.cc drop_on_map: what is under the pointer gets the drop first (found->drop) - else a stack on the cell it lands on.
             var underPointer = HitTestStack(mouseInWorld).obj;
             var stack = underPointer is not null && !ReferenceEquals(underPointer, PayloadObject(origin)) && underPointer.ObjectId == stackId && underPointer.ContainerInstanceId < 0
-                    && underPointer.Quantity + adding <= ObjectTypes.MaxQuantity ? underPointer
+                    && underPointer.Quantity + adding <= MostInStack(stackId) ? underPointer
                 : _map.Objects.LastOrDefault(o => !ReferenceEquals(o, PayloadObject(origin)) && o.ContainerInstanceId < 0 && o.ObjectId == stackId
-                    && o.X == newCellX && o.Y == newCellY && o.Quantity + adding <= ObjectTypes.MaxQuantity);
+                    && o.X == newCellX && o.Y == newCellY && o.Quantity + adding <= MostInStack(stackId));
             if (stack is not null)
             {
                 RemoveFromSource(origin);
@@ -967,7 +967,7 @@ public partial class U6GameWindow
             && AmmoSlotFor(ammo, character) is { } ammoSlot)
         {
             if (TryGetEquippedInstanceId(character, ammoSlot, out int heldId) && character.Inventory.FirstOrDefault(i => i.InstanceId == heldId) is { } held
-                && held.Category == category && held.ItemId == itemId && held.Quantity + PayloadQuantity(origin) <= ObjectTypes.MaxQuantity)
+                && held.Category == category && held.ItemId == itemId && held.Quantity + PayloadQuantity(origin) <= MostInStack(itemId))
             {
                 held.Quantity += PayloadQuantity(origin);
                 RemoveFromSource(origin);
@@ -980,6 +980,14 @@ public partial class U6GameWindow
         // Ultima 6: things are carried loose - the HUD panel's carried cells, bags among them - limited by weight only (checked above),
         // never needing a backpack or a free hand as in Ultima 7.
         {
+            // ...and by the cells: every cell of the HUD's Carried Items full, nothing more is taken (issues.odt 2026-12-08).
+            if (LooseCount(character) >= CarriedCells())
+            {
+                if (character.IsHuman && Bark(character, VerboseKind.CarryFull)) { }
+                else StatusText.Text = $"{character.Name} can't carry any more.";
+                if (!_quietRefusals) Refuse(MousePointerKind.WontFit, $"{character.Name} can't carry any more.");
+                return false;
+            }
             string looseName = PayloadName(origin);
             var loose = DetachAsInventoryItem(origin, character.GetNextInventoryInstanceId);
             character.Inventory.Add(loose);

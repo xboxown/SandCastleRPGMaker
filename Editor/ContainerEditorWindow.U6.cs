@@ -67,9 +67,9 @@ public partial class ContainerEditorWindow
         var row = new WrapPanel();
         row.Children.Add(U6Field("X", (carried?.X ?? 0).ToString(), null));
         row.Children.Add(U6Field("Y", (carried?.Y ?? 0).ToString(), null));
-        row.Children.Add(U6Field("Across", container.U6Columns.ToString(), v => { container.U6Columns = Math.Clamp(v, 1, 20); ShowCapacity(); return container.U6Columns; }));
-        row.Children.Add(U6Field("Down", container.U6Rows.ToString(), v => { container.U6Rows = Math.Clamp(v, 1, 20); ShowCapacity(); return container.U6Rows; }));
-        row.Children.Add(U6Field("Cell size", container.U6CellSize.ToString(), v => container.U6CellSize = Math.Clamp(v, 4, 64)));
+        row.Children.Add(U6Field("Columns", container.U6Columns.ToString(), v => { container.U6Columns = Math.Clamp(v, 1, 20); ShowCapacity(); return container.U6Columns; }));
+        row.Children.Add(U6Field("Rows", container.U6Rows.ToString(), v => { container.U6Rows = Math.Clamp(v, 1, 20); ShowCapacity(); return container.U6Rows; }));
+        row.Children.Add(U6Field("Cell size (pixels)", container.U6CellSize.ToString(), v => container.U6CellSize = Math.Clamp(v, 4, 64)));
         _u6Grid.Children.Add(row);
         _u6Grid.Children.Add(U6EmptyCellPicker(container));
         ShowCapacity();

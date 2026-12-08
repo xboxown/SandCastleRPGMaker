@@ -83,7 +83,7 @@ public partial class U6GameWindow
                 animators?.Add(new SpriteAnimator(sprite, image, _resources,
                     obj.Type is ObjectType.Chair or ObjectType.Bed ? (obj.Furniture.Muted ? 0 : obj.Furniture.Volume / 100.0) : null)); // a chair's or bed's own mute / volume
             var withItems = WithSlotItems(image, sprite, instance, obj, animators); // its paperdoll's slots, on it (ObjectSlotPictures)
-            return withItems;
+            return WithQuantity(withItems, instance.Quantity, width, height);
         }
         if (obj is not null && !string.IsNullOrEmpty(obj.IconPath) && File.Exists(obj.IconPath) && LoadStaticFrame(obj.IconPath) is { } bitmap)
         {
@@ -96,6 +96,22 @@ public partial class U6GameWindow
             Child = new TextBlock { Text = "O", Foreground = Brushes.White, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }
         };
     }
+
+    /// <summary>Ultima 6 / 5: a stack of more than one shows how many under it, in tiny digits (issues.odt 2026-12-08).</summary>
+    private FrameworkElement WithQuantity(FrameworkElement visual, int quantity, double width, double height)
+    {
+        if (U6QuantityDigits.Picture(quantity, _sprites) is not { } digits) return visual;
+        var grid = new Grid { Width = width, Height = height, IsHitTestVisible = true, Background = Brushes.Transparent };
+        if (visual.Parent is null) grid.Children.Add(visual);
+        var number = new Image { Source = digits, Width = digits.PixelWidth, Height = digits.PixelHeight, Stretch = Stretch.None, IsHitTestVisible = false,
+            HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom };
+        RenderOptions.SetBitmapScalingMode(number, BitmapScalingMode.NearestNeighbor);
+        grid.Children.Add(number);
+        return grid;
+    }
+
+    /// <summary>The most one stack of this object holds: Object Editor > Bundle (Ultima 6 / 5, up to 999), else Exult's 100.</summary>
+    private int MostInStack(int objectId) => ObjectDef(objectId) is { MaxStackSize: > 0 } d ? Math.Min(d.MaxStackSize, U6QuantityDigits.MostInAStack) : ObjectTypes.MaxQuantity;
 
     /// <summary>A carried object's picture in a paperdoll slot or container window, scaled to match the world.</summary>
     private FrameworkElement? BuildCarriedObjectPicture(InventoryItemInstance item, double counterScale, List<SpriteAnimator> animators)
@@ -562,7 +578,7 @@ public partial class U6GameWindow
     private bool TryCombineIntoContents(List<InventoryItemInstance> contents, ReferencedItemCategory category, int itemId, int quantity, object? except = null)
     {
         if (category != ReferencedItemCategory.Object || !CanCombine(ObjectDef(itemId))) return false;
-        var stack = contents.FirstOrDefault(i => !ReferenceEquals(i, except) && i.Category == category && i.ItemId == itemId && i.Quantity + quantity <= ObjectTypes.MaxQuantity);
+        var stack = contents.FirstOrDefault(i => !ReferenceEquals(i, except) && i.Category == category && i.ItemId == itemId && i.Quantity + quantity <= MostInStack(itemId));
         if (stack is null) return false;
         stack.Quantity += quantity;
         return true;

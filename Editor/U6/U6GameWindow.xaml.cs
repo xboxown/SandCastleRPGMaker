@@ -1905,7 +1905,8 @@ public partial class U6GameWindow : Window
         }
         else if (_wasMovingLastFrame)
         {
-            ApplyPoseSprite(_idlePose); // genuinely stopped now - nothing held any more
+            if (ChairUnder(_playerX, _playerY) is { } chair && !ProjectSession.IsUltima5 && PoseByName("Sit") is { } sit) { _playerFacing = chair.Facing; ApplyPoseSprite(sit); } // stopped on a chair: sitting, its way
+            else ApplyPoseSprite(_idlePose); // genuinely stopped now - nothing held any more
             _wasMovingLastFrame = false;
         }
     }
@@ -2033,6 +2034,7 @@ public partial class U6GameWindow : Window
             return worldObject.Type switch
             {
                 ObjectType.Wall or ObjectType.Window => true,         // always an obstacle
+                ObjectType.Chair => false,                            // Ultima 6 / 5: walked onto and sat on (Nuvie U6Actor::sit_on_chair)
                 ObjectType.Door => obj.IsOpenRuntime != true,         // solid while closed
                 ObjectType.Trap => false,                             // flat, no collision
                 ObjectType.Tile => worldObject.IsSolid,               // a solid tile is a floor or a ceiling slab

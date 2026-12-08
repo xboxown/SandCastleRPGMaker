@@ -26,6 +26,7 @@ public static class ActorSizing
     /// <summary>The size the engine should use: the character's own values, with any 0 filled in automatically.</summary>
     public static (int X, int Y, int Z) Resolve(CharacterDefinition character, PoseDatabase poses, SpriteDatabase sprites)
     {
+        if (ProjectSession.IsUltima6) return Fallback; // Ultima 6 / 5: one square, fixed (issues.odt 2026-12-08) - the Character Editor hides it
         if (character.SizeX > 0 && character.SizeY > 0 && character.SizeZ > 0) return (character.SizeX, character.SizeY, character.SizeZ);
         var auto = ComputeAutomatic(character, poses, sprites);
         return (character.SizeX > 0 ? character.SizeX : auto.X,

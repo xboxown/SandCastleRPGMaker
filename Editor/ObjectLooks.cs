@@ -41,6 +41,7 @@ internal static class ObjectLooks
             case ObjectType.Ammo:
             case ObjectType.Money:
             case ObjectType.Lockpick:
+                if (ProjectSession.IsUltima6) return own; // Ultima 6 / 5: one look, the number under it (U6QuantityDigits)
                 for (int level = ObjectTypes.BundleLevel(Math.Max(1, state.Quantity)); level >= 0; level--)
                     if (level < obj.Bundle.Levels.Count && Find(sprites, obj.Bundle.Levels[level]) is { } bundle) return bundle;
                 return own;

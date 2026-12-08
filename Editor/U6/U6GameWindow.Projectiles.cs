@@ -174,6 +174,16 @@ public partial class U6GameWindow
             Facing = dx > 0 ? SpriteDirection.East : dx < 0 ? SpriteDirection.West : dy < 0 ? SpriteDirection.North : SpriteDirection.South
         };
         AddMapEntity(null, instance);
+        if (projectile.Type == ObjectType.Ammo && VisualOf(instance) is Image flyImage
+            && (instance.Facing switch { SpriteDirection.North => projectile.Ammo.FlyNorth, SpriteDirection.East => projectile.Ammo.FlyEast, SpriteDirection.West => projectile.Ammo.FlyWest, _ => projectile.Ammo.FlySouth }) is { IsSet: true } flyLink
+            && ObjectLooks.Find(_sprites, flyLink.SpriteGroup, flyLink.SpriteName) is { Frames.Count: > 0 } flySprite)
+        {
+            var (fw, fh) = QuantizedSpriteSize(flySprite);
+            flyImage.Width = fw;
+            flyImage.Height = fh;
+            UnregisterWorldAnimator(flyImage);
+            RegisterWorldAnimator(flyImage, new SpriteAnimator(flySprite, flyImage, _resources, 0)); // Ultima 6: its look flying that way (Object Editor > Bundle)
+        }
         var flying = new Flying { Instance = instance, Def = projectile, X = x, Y = y, VX = dx / length * speed, VY = dy / length * speed, Lift = lift, Shooter = shooter, Shot = shot, MaxTiles = maxTiles,
             StartLift = lift, AimLift = aimLift, AimDistance = aimDistance };
         _flying.Add(flying);

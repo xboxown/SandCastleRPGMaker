@@ -32,6 +32,6 @@ public partial class U6GameWindow
         if (busy) return;
         int id = _keyEventPending;
         _keyEventPending = -1;
-        if (_systemSettings.CommonEvents.FirstOrDefault(c => c.Id == id) is { Commands.Count: > 0 } ce && _player is not null) RunCommandsOn(ce.Commands, _player);
+        if (_systemSettings.CommonEvents.FirstOrDefault(c => c.Id == id) is { Commands.Count: > 0 } ce && _player is not null) RunCommandsOn(ce.Commands, HudMember ?? _player); // the member shown (F2: member 2) is the Activator (issues.odt 2026-12-08)
     }
 }

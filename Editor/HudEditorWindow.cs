@@ -552,9 +552,9 @@ public sealed class HudEditorWindow : Window
             case HudPieceKind.CarriedItems:
             {
                 var grid = new WrapPanel();
-                grid.Children.Add(IntField("Across", () => piece.Columns, v => piece.Columns = Math.Clamp(v, 1, 20)));
-                grid.Children.Add(IntField("Down", () => piece.Rows, v => piece.Rows = Math.Clamp(v, 1, 20)));
-                grid.Children.Add(IntField("Cell size", () => piece.CellSize, v => piece.CellSize = Math.Clamp(v, 4, 64)));
+                grid.Children.Add(IntField("Columns", () => piece.Columns, v => piece.Columns = Math.Clamp(v, 1, 20)));
+                grid.Children.Add(IntField("Rows", () => piece.Rows, v => piece.Rows = Math.Clamp(v, 1, 20)));
+                grid.Children.Add(IntField("Cell size (pixels)", () => piece.CellSize, v => piece.CellSize = Math.Clamp(v, 4, 64)));
                 _props.Children.Add(grid);
                 _props.Children.Add(SpritePicker("Sprite of an empty cell (optional)", piece.Sprite, link => { piece.Sprite = link; Redraw(); }));
                 break;

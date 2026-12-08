@@ -152,6 +152,8 @@ public partial class U6GameWindow
     /// </summary>
     private void SetCharacterPose(MapCharacter mapCharacter, string poseName, SpriteDirection facing)
     {
+        if (poseName == "Idle" && !ProjectSession.IsUltima5 && ChairUnder((int)Math.Floor(mapCharacter.PixelX / _tileWidth), (int)Math.Floor((mapCharacter.PixelY - 0.01) / _tileHeight)) is { } chair && PoseByName("Sit") is not null)
+            (poseName, facing) = ("Sit", chair.Facing); // standing still on a chair: sitting, its way (Nuvie U6Actor::sit_on_chair) - a follower too
         if (mapCharacter.ShownSprite is not null && mapCharacter.PoseName == poseName && mapCharacter.Facing == facing) return; // as it is already (every walking step asks)
         mapCharacter.Facing = facing;
         mapCharacter.PoseName = poseName;
@@ -169,6 +171,10 @@ public partial class U6GameWindow
         mapCharacter.ShownSprite = key;
         PositionCharacterVisual(mapCharacter);
     }
+
+    /// <summary>The chair on a square (Ultima 6: sat on by whoever stands there), or null.</summary>
+    private ObjectInstance? ChairUnder(int x, int y) =>
+        _map.Objects.FirstOrDefault(o => o.X == x && o.Y == y && o.ContainerInstanceId < 0 && ObjectDef(o.ObjectId) is { Type: ObjectType.Chair });
 
     /// <summary>Drawn the way the player is: bottom-centre on its feet, shifted up-left 4px per lift, ordered by position and lift.</summary>
     private void PositionCharacterVisual(MapCharacter mapCharacter)

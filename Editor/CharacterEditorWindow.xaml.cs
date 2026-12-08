@@ -66,6 +66,10 @@ public partial class CharacterEditorWindow : Window
     private Point _dragStartMouse;
     private Point _dragStartSlotPos;
 
+    /// <summary>Ultima 6: how many things are carried loose - the HUD's Carried Items cells (HUD Editor), 16 with none.</summary>
+    private static int U6CarriedCells() =>
+        ProjectSession.SettingsProvider?.Invoke()?.Ultima6.Hud.Pieces.FirstOrDefault(p => p.Kind == HudPieceKind.CarriedItems) is { } grid ? Math.Max(1, grid.Columns * grid.Rows) : 16;
+
     public CharacterEditorWindow(CharacterDatabase database, StatDatabase stats, PoseDatabase poses, SpriteDatabase sprites, BookDatabase books, ObjectDatabase objects, ResourceDatabase resources)
     {
         InitializeComponent();
@@ -75,6 +79,8 @@ public partial class CharacterEditorWindow : Window
             PaperdollSide.Visibility = Visibility.Collapsed;
             PaperdollColumn.Width = new GridLength(0);
             InventoryTab.Header = "Starting Inventory";
+            // Ultima 6 / 5: a character is one square - its size is fixed (1, 1, 4) in the engine, nothing to set (issues.odt 2026-12-08).
+            SizeHeading.Visibility = SizeNote.Visibility = SizeRow.Visibility = Visibility.Collapsed;
         }
         LevelLockBox.LostFocus += LevelLockBox_LostFocus; // made in code: the first stats column (BuildStatColumns)
         Title += $" [{BuildInfo.CurrentBuild}]";
@@ -267,7 +273,7 @@ public partial class CharacterEditorWindow : Window
         PosesPanel.Children.Clear();
 
         // Ultima 6: only Idle, Walking, Sleeping, Unconscious and Body (dead) - no attack poses; poses of your own stay.
-        var u6Poses = new[] { "Idle", "Walking", "Sleeping", "Unconscious", "Body" };
+        var u6Poses = new[] { "Idle", "Walking", "Sit", "Sleeping", "Unconscious", "Body" }; // Sit: on a chair, facing its way (Nuvie U6Actor::sit_on_chair)
         // Ultima 5 (ultima5.txt C12, the user): one pose, Idle, one direction, south.
         AddCustomPoseButton.Visibility = ProjectSession.IsUltima5 ? Visibility.Collapsed : Visibility.Visible;
         foreach (var pose in _poses.Poses.Where(p => ProjectSession.IsUltima5 ? p.IsBuiltIn && p.Name == "Idle" : !ProjectSession.IsUltima6 || !p.IsBuiltIn || u6Poses.Contains(p.Name)))
@@ -1301,7 +1307,7 @@ public partial class CharacterEditorWindow : Window
             MessageBox.Show("Pick an item first.", "Character Editor", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
-        if (StartingInventoryRules.TryAdd(character, category, itemId, Containers, _books, _objects, MaxCarryOf(character)) is { } refusal)
+        if (StartingInventoryRules.TryAdd(character, category, itemId, Containers, _books, _objects, MaxCarryOf(character), ProjectSession.IsUltima6 ? U6CarriedCells() : null) is { } refusal)
         {
             MessageBox.Show(refusal, "Character Editor", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
