@@ -1,6 +1,6 @@
 ---
 name: issues-odt-2026-12-08
-description: "issues.odt #6 (2026-12-08, U6 + IIgs, 20 items) all done b814-b818; answers in issues-answers-2026-12-08.txt (issues.odt was locked) - append to issues.odt when closed"
+description: "issues.odt #6 (2026-12-08, U6 + IIgs, 20 items) all done b814-b818; answers appended to issues.odt 2026-12-08 (also issues-answers-2026-12-08.txt)"
 metadata:
   node_type: memory
   type: project
@@ -9,8 +9,8 @@ metadata:
 ---
 
 All 20 items done 2026-12-08 (b814 Windows, b815 Character Sprite + IIgs fixes, b816 overlay ground fill, b817 IIgs stacks, b818 IIgs chairs).
-Answers + tutorials are in `issues-answers-2026-12-08.txt` (repo root) because Word had issues.odt open; append them with
-`H:\_sandcastle_test_temp\odt_append.py H:\_sandcastle_test_temp\odt_b818.json` once the user closes it.
+Answers + tutorials appended to the end of issues.odt (done 2026-12-08, pushed); also in `issues-answers-2026-12-08.txt`.
+Installed b819 2026-12-08 (user had been running b812 - release.py skips install while the editor is open).
 
 Facts learned: Nuvie confirms U6/SE/MD have no object height (z = map level) and no attack frames; sit_on_chair: chair frame = facing.
 IIgs: GAME.DAT now v76 (charspr.s 74, qty.s 75, sit.s 76), SAVE.DAT 22; Words list's LAST entry is the Avatar's name (new words go
