@@ -148,6 +148,7 @@ ShowOne:
         sta ItemPtr+2
         pla
         sta ItemPtr
+        jsr QtyDrawGrid         ; a stack: how many under it (qty.s)
 .next:  lda WornMode            ; a worn thing: in its slot, the grid's place unchanged
         bne .n
         lda CellX               ; the next cell: right, then the next row

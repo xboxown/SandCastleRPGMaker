@@ -30,6 +30,33 @@ public static class U6QuantityDigits
         pixelWidth == Width && pixelHeight == Height ? null
         : $"\"{SpriteName}\" digits are exactly {Width} x {Height} pixels each (this one is {pixelWidth} x {pixelHeight}): three of them fit under a 16-pixel thing, as Ultima 6's.";
 
+    /// <summary>One digit, 6 x 7: the digit at 1,1 (3 x 5), a dark outline round it - the Apple IIgs's (qty.s).</summary>
+    public static uint[] DigitPixels(int d, SpriteDatabase sprites)
+    {
+        var own = Sprite(sprites);
+        var f = own is null ? null : LoadPixels(own.Frames[d].FilePath);
+        var px = new uint[6 * 7];
+        for (int y = 0; y < Height; y++)
+            for (int x = 0; x < Width; x++)
+            {
+                uint c = f is not null ? f.Pixels[Math.Min(y, f.H - 1) * f.W + Math.Min(x, f.W - 1)] : (Builtin[d][y] >> (Width - 1 - x) & 1) != 0 ? 0xFFFFFFFFu : 0;
+                if ((c >> 24) != 0) px[(y + 1) * 6 + x + 1] = c | 0xFF000000u;
+            }
+        var outlined = (uint[])px.Clone();
+        for (int y = 0; y < 7; y++)
+            for (int x = 0; x < 6; x++)
+            {
+                if ((px[y * 6 + x] >> 24) != 0) continue;
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        int nx = x + dx, ny = y + dy;
+                        if (nx >= 0 && ny >= 0 && nx < 6 && ny < 7 && (px[ny * 6 + nx] >> 24) != 0) outlined[y * 6 + x] = 0xFF101010u;
+                    }
+            }
+        return outlined;
+    }
+
     /// <summary>The number drawn (white on a dark outline), one pixel between digits; null for 1 or less.</summary>
     public static BitmapSource? Picture(int quantity, SpriteDatabase sprites)
     {

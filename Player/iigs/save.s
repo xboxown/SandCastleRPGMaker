@@ -3,7 +3,7 @@
 ; and faces, the open bag, how many objects, maps, then every object (16 bytes each: where it is, carried, open...),
 ; the variables (VarTab), and for each map whether it was visited and its characters.
 
-SAVE_VERSION = 21               ; (b744: factions' relationships changed in play, facwar.s)
+SAVE_VERSION = 22               ; (b817: the stacks' counts after the objects, qty.s)
 
 ; Ctrl+S
 SaveGame:
@@ -57,6 +57,11 @@ SaveGame:
         tay
         lda ObjPtr
         ldx ObjPtr+2
+        jsr WriteBlock
+        bcc .k4q
+        brl .close
+.k4q:   jsr QtySaveBlock        ; the stacks' counts (qty.s)
+        bcs .k4
         jsr WriteBlock
         bcc .k4
         brl .close
@@ -235,7 +240,13 @@ LoadGame:
         asl a
         asl a
         jsr SvCopy
-        lda #VarTab             ; the variables
+        jsr QtySaveBlock        ; the stacks' counts (qty.s)
+        bcs .noq
+        sta Dst
+        stx Dst+2
+        tya
+        jsr SvCopy
+.noq:   lda #VarTab             ; the variables
         sta Dst
         lda MyBank
         sta Dst+2

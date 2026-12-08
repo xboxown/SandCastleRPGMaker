@@ -832,6 +832,9 @@ public partial class MainWindow
         var families = new List<string>();
         int FamilyOf(string family) { int i = families.FindIndex(f => string.Equals(f, family, StringComparison.OrdinalIgnoreCase)); if (i < 0) { families.Add(family); i = families.Count - 1; } return Math.Min(i, 1023); }
         int AmmoCode(WorldObject def) => 0xC800 | FamilyOf(def.Ammo.Family);
+        // Stacks (issues.odt 2026-12-08 - qty.s): rocks, arrows, lockpicks, anything stackable but money keep how many they are.
+        var stackCounts = new Dictionary<int, int>();
+        static bool Stacks(WorldObject d) => d.Type is ObjectType.Ammo or ObjectType.Lockpick || (d.IsStackable && d.Type != ObjectType.Money);
         int LightCode(WorldObject def, bool lit) => 0xF000 | (lit ? 0x100 : 0) | Math.Clamp(1 + def.Light.Brightness / 2, 1, 7);
         var pendingThings = new List<(AppleIIgsGamePack.Spell Spell, int Index, MagicEffect Effect)>();
         // A wand's, a scroll's or a potion's effects: a spell of its own (no words, no circle, no mana).
@@ -971,6 +974,7 @@ public partial class MainWindow
                 }
                 bool isKey = thing.Category == ReferencedItemCategory.Object && _objectDatabase.Objects.FirstOrDefault(o => o.Id == thing.ItemId)?.Type == ObjectType.Key;
                 var thingDef = thing.Category == ReferencedItemCategory.Object ? _objectDatabase.Objects.FirstOrDefault(o => o.Id == thing.ItemId) : null;
+                if (thing.Quantity > 1 && thingDef is not null && Stacks(thingDef)) stackCounts[objects.Count] = thing.Quantity; // a stack (qty.s)
                 objects.Add((0xFFFF, 0xFFFF, n, f, pack.NameOf(name), isKey ? thing.ItemId : thingDef?.Type is ObjectType.Weapon or ObjectType.Armor or ObjectType.Spellbook ? GearOf(thingDef) : thingDef?.Type == ObjectType.LightSource ? LightCode(thingDef, false) : thingDef?.Type == ObjectType.Food ? FoodCode(thingDef) : thingDef?.Type == ObjectType.Ammo ? AmmoCode(thingDef) : 0xFFFF, IconLookOf(look, file), container));
                 if (thing.Category == ReferencedItemCategory.Container) AddContents(thing.Contents, objects.Count - 1, depth + 1);
             }
@@ -1085,6 +1089,7 @@ public partial class MainWindow
                     objects.Add((instance.X, instance.Y, n, objFlags | bits, pack.NameOf(def.Name), other, facingCode, -1));
                     continue;
                 }
+                if (instance.Quantity > 1 && Stacks(def)) stackCounts[objects.Count] = instance.Quantity; // a stack (qty.s)
                 objects.Add((instance.X, instance.Y, n, objFlags | bits, pack.NameOf(def.Name), other, IconLookOf(sprite, file), -1));
               }
               finally
@@ -1161,6 +1166,7 @@ public partial class MainWindow
                 if (n < 0) continue;
                 int wornSlot = avatarWho.EquippedSlots.FirstOrDefault(kv => kv.Value == item.InstanceId) is { Value: > 0 } kv2 && avatarWho.EquippedSlots.ContainsValue(item.InstanceId) ? (int)kv2.Key + 1 : 0;
                 if (wornSlot > 15) wornSlot = 0;
+                if (item.Quantity > 1 && Stacks(def)) stackCounts[objects.Count] = item.Quantity; // a stack (qty.s)
                 objects.Add((0xFFFF, 0xFFFF, n, 64 | 2 | (def.IsSolid ? 1 : 0) | (def.Type == ObjectType.Key ? 512 : 0) | (def.Type == ObjectType.Lockpick ? 1024 : 0) | (wornSlot << 12),
                     pack.NameOf(def.Name), def.Type == ObjectType.Key ? def.Id : def.Type is ObjectType.Weapon or ObjectType.Armor or ObjectType.Spellbook ? GearOf(def) : def.Type == ObjectType.LightSource ? LightCode(def, item.IsLitRuntime ?? false) : def.Type == ObjectType.Food ? FoodCode(def) : def.Type == ObjectType.Ammo ? AmmoCode(def) : 0xFFFF, IconLookOf(look, file), owner));
             }
@@ -2298,6 +2304,11 @@ public partial class MainWindow
                 pack.SpriteAnims.Add((i, firstExtra, frames.Count, ticks, !se.Loop));
             }
         }
+        if (stackCounts.Count > 0) // the digits under stacks (qty.s): the maker's Quantity Digits, else the built-in ones
+        {
+            pack.QtyDigitSprite = spritePixels.Count;
+            for (int d = 0; d < 10; d++) spritePixels.Add((U6QuantityDigits.DigitPixels(d, _spriteDatabase), 6, 7));
+        }
         foreach (var (px, w, h) in spritePixels) pack.Sprites.Add((w, h, SuperHiRes.Pack(px, w, h, pack.Palette, spriteZeroIsClear: true)));
         pack.Font = IIgsFont();
         // Plants', tools', stations' and instruments' records (Engine/AppleIIgs.cs Specials); carried ones get their code too.
@@ -2490,6 +2501,7 @@ public partial class MainWindow
         // Spare objects (gone, no name) that Give Item fills in at play.
         for (int i = 0; i < 48; i++) objects.Add((0xFFFF, 0xFFFF, 0, 32, 0xFFFF, 0xFFFF, 0xFFFF, -1));
         pack.Objects.AddRange(objects);
+        foreach (var (so, sq) in stackCounts.OrderBy(kv => kv.Key)) pack.Quantities.Add((so, sq));
         pack.Characters.AddRange(characters);
         pack.PortraitRect = portraitRect;
         if (carriedPiece is not null && cell > 0) pack.CarriedGrid = (carriedPiece.X, carriedPiece.Y, Math.Clamp(carriedPiece.Columns, 1, 16), Math.Clamp(carriedPiece.Rows, 1, 12), cell);

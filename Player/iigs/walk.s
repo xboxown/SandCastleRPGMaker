@@ -37,6 +37,7 @@ ParseWalk:
         iny                     ; version 74: the Character Sprite and the keys' events (charspr.s)
         iny
         jsr ParseCharSpr
+        jsr ParseQty            ; version 75: stacks (qty.s)
         stz WmN
         rts
 CrossSpr: .dw $FFFF

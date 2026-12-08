@@ -434,7 +434,7 @@ public static class SuperHiRes
 /// </summary>
 public sealed class AppleIIgsGamePack
 {
-    public const ushort Version = 74;
+    public const ushort Version = 75;
     public ushort[] Palette { get; set; } = new ushort[16];
     /// <summary>The 24-bit pictures reduced into it (the editor's Colour Preview and the check; not written).</summary>
     public AppleIIgsPreviewData? Preview { get; set; }
@@ -499,6 +499,10 @@ public sealed class AppleIIgsGamePack
     public (int X, int Y, int W, int H) CharSprite { get; set; }
     public int CharSpriteCode { get; set; } = 0xFFFF;
     public int[] MemberKeyCodes { get; } = Enumerable.Repeat(0xFFFF, 9).ToArray();
+    /// <summary>Version 75 (issues.odt 2026-12-08 - qty.s): the first of the ten digits' sprites ($FFFF none) and each stack's count (object, how many).</summary>
+    public int QtyDigitSprite { get; set; } = 0xFFFF;
+    public List<(int Object, int Quantity)> Quantities { get; } = new();
+    private int[] _objectPlace = Array.Empty<int>();
     /// <summary>you say, bye, no help, funny no response, talk, nothing, talking to yourself.</summary>
     public List<string> Words { get; } = new() { "you say: ", "bye", "\"I cannot help thee with that.\"", "Funny, no response.", "Talk", "nothing", "Talking to yourself?",
         "You see {0}.", "{1} gets {0}.", "Not possible.", "Out of range!", "Look", "Get", "Use", "Locked.", "Drop", "Where?", "{1} drops {0}.",
@@ -872,6 +876,7 @@ public sealed class AppleIIgsGamePack
         var order = Enumerable.Range(0, Objects.Count).OrderBy(i => (Objects[i].Flags & (64 | 256)) != 0 ? 1 : 0).ThenBy(i => Objects[i].Y).ThenBy(i => Objects[i].X).ToList();
         var newPlace = new int[Objects.Count];
         for (int i = 0; i < order.Count; i++) newPlace[order[i]] = i;
+        _objectPlace = newPlace; // (the stacks' counts follow their things - version 75)
         foreach (int i in order)
         {
             var o = Objects[i];
@@ -1160,6 +1165,9 @@ public sealed class AppleIIgsGamePack
         w.Write((ushort)CharSprite.X); w.Write((ushort)CharSprite.Y); w.Write((ushort)CharSprite.W); w.Write((ushort)CharSprite.H); // version 74: charspr.s
         w.Write((ushort)CharSpriteCode);
         foreach (int k in MemberKeyCodes) w.Write((ushort)k);
+        w.Write((ushort)QtyDigitSprite); // version 75: stacks (qty.s)
+        w.Write((ushort)Quantities.Count);
+        foreach (var (o, q) in Quantities) { w.Write((ushort)(o >= 0 && o < _objectPlace.Length ? _objectPlace[o] : 0)); w.Write((ushort)Math.Clamp(q, 1, 999)); }
         return ms.ToArray();
     }
 

@@ -199,11 +199,13 @@ TakeAmmo:
         bne .n
         jsr PartyOwns
         bcc .n
+        jsr QtyTakeOne          ; a stack: one of it (qty.s)
+        bcs .kept
         ldy #6
         lda [ItemPtr],y
         ora #32
         sta [ItemPtr],y
-        jsr RefreshInventory
+.kept:  jsr RefreshInventory
         clc
         rts
 .n:     lda #16

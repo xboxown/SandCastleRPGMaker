@@ -744,7 +744,7 @@ ParseData:
         bne .bad
         ldy #4
         lda [DataPtr],y
-        cmp #74
+        cmp #75
         beq .known
 .bad:   sec
         rts
@@ -1725,6 +1725,7 @@ DrawObjects:
         lda [ItemPtr],y
         sta SprId
         jsr DrawSprite
+        jsr QtyDrawMap          ; a stack: how many under it (qty.s)
 .n:     lda DoI
         clc
         adc #4
@@ -2686,6 +2687,7 @@ TryMove:
         .include "facwar.s"
         .include "sprite.s"
         .include "charspr.s"
+        .include "qty.s"
         .code1
 
 ; The Disk Swap screen's sound, loaded now if it is here (it can't come from a disk that isn't in).
