@@ -744,7 +744,7 @@ ParseData:
         bne .bad
         ldy #4
         lda [DataPtr],y
-        cmp #75
+        cmp #76
         beq .known
 .bad:   sec
         rts
@@ -1803,6 +1803,8 @@ DrawCharacters:
         bra .bs
 .face:  jsr CharWalk            ; stepping: its Walking look (walk.s)
         bcs .bs
+        jsr CharSit             ; standing on a chair: sitting (sit.s)
+        bcs .bs
         ldy #8
         lda [ItemPtr],y         ; its facing
         ldy #4
@@ -2408,8 +2410,9 @@ DrawAvatar:
         ldx PX
         ldy PY
         jsr CellOnScreen
-        bcc .nv
-        lda AvDown
+        bcs .on0
+        rts
+.on0:   lda AvDown
         beq .ms
         lda AvRec+14             ; (its name: C_NAME)
         jsr BodySprite
@@ -2441,6 +2444,8 @@ DrawAvatar:
         lda LkAv                ; a changed look (ext.s): that one
         bne .lk
         jsr AvWalk              ; stepping: his Walking look (walk.s)
+        bcs .spr
+        jsr AvSit               ; standing on a chair: sitting (sit.s)
         bcs .spr
 .lk:    lda AvRec+4
         clc
@@ -2688,6 +2693,7 @@ TryMove:
         .include "sprite.s"
         .include "charspr.s"
         .include "qty.s"
+        .include "sit.s"
         .code1
 
 ; The Disk Swap screen's sound, loaded now if it is here (it can't come from a disk that isn't in).

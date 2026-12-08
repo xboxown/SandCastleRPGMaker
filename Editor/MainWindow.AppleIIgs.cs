@@ -326,10 +326,10 @@ public partial class MainWindow
     }
 
     /// <summary>A character's Walking pose's sprites for south, north, east and west (none: all null).</summary>
-    private List<SpriteEntry?> WalkPoseSprites(CharacterDefinition who)
+    private List<SpriteEntry?> WalkPoseSprites(CharacterDefinition who, string poseName = "Walking")
     {
         var list = new List<SpriteEntry?>();
-        var pose = _poseDatabase.Poses.FirstOrDefault(p => p.Name == "Walking" && who.PoseSprites.ContainsKey(p.Id));
+        var pose = _poseDatabase.Poses.FirstOrDefault(p => p.Name == poseName && who.PoseSprites.ContainsKey(p.Id));
         foreach (var facing in new[] { SpriteDirection.South, SpriteDirection.North, SpriteDirection.East, SpriteDirection.West })
         {
             var link = pose is null ? null : who.PoseSprites[pose.Id].Resolve(facing);
@@ -1031,6 +1031,11 @@ public partial class MainWindow
                 int n = LookOf(sprite, file);
                 if (n < 0 || instance.X < 0 || instance.Y < 0 || instance.X >= world.Width || instance.Y >= world.Height) continue;
                 int objFlags = (def.IsSolid ? 1 : 0) | (def.IsPortable && def.Type != ObjectType.Door ? 2 : 0), other = 0xFFFF;
+                if (def.Type == ObjectType.Chair) // a chair (sit.s): walked onto, sat on facing its way - S 0, N 1, E 2, W 3 (Nuvie U6Actor::sit_on_chair)
+                {
+                    objFlags &= ~1;
+                    other = 0xFFF0 | (instance.Facing switch { SpriteDirection.North => 1, SpriteDirection.East => 2, SpriteDirection.West => 3, _ => 0 });
+                }
                 if (def.Type == ObjectType.Door)
                 {
                     // A door: its other look (open while closed, closed while open); closed it stops walkers, open it doesn't.
@@ -2216,9 +2221,9 @@ public partial class MainWindow
         }
         if (PlayerCharacter() is { } handAvatar) HandPoints(handAvatar, pack.AvatarSprite);
         // Walking looks (Windows: the Walking pose while one moves, U6GameWindow.Schedules.cs / PlayerWalk.cs): 4 facings each (walk.s).
-        int WalkSprites(CharacterDefinition who)
+        int WalkSprites(CharacterDefinition who, string poseName = "Walking")
         {
-            var sprites = WalkPoseSprites(who);
+            var sprites = WalkPoseSprites(who, poseName);
             bool Has(SpriteEntry? s) => s?.Frames.FirstOrDefault()?.FilePath is { } f && File.Exists(f);
             if (!sprites.Any(Has)) return -1;
             int first = spritePixels.Count;
@@ -2232,6 +2237,15 @@ public partial class MainWindow
             return first;
         }
         if (PlayerCharacter() is { } walker && WalkSprites(walker) is int aw and >= 0) pack.AvatarWalk = aw;
+        // Sitting (issues.odt 2026-12-08 - sit.s): the Sit pose, 4 ways, as the Walking looks.
+        if (PlayerCharacter() is { } sitter && WalkSprites(sitter, "Sit") is int asit and >= 0) pack.AvatarSit = asit;
+        var sitNames = new HashSet<int>();
+        foreach (var sitC in _characterDatabase.Characters.Where(c => !c.IsTestPlayer))
+        {
+            int sn = pack.NameOf(sitC.Name);
+            if (sitNames.Contains(sn) || pack.SitLooks.Count >= 32) continue;
+            if (WalkSprites(sitC, "Sit") is int ss and >= 0) { pack.SitLooks.Add((sn, ss)); sitNames.Add(sn); }
+        }
         var walkNames = new HashSet<int>();
         foreach (var wc in _characterDatabase.Characters.Where(c => !c.IsTestPlayer))
         {

@@ -38,6 +38,7 @@ ParseWalk:
         iny
         jsr ParseCharSpr
         jsr ParseQty            ; version 75: stacks (qty.s)
+        jsr ParseSit            ; version 76: chairs (sit.s)
         stz WmN
         rts
 CrossSpr: .dw $FFFF

@@ -434,7 +434,7 @@ public static class SuperHiRes
 /// </summary>
 public sealed class AppleIIgsGamePack
 {
-    public const ushort Version = 75;
+    public const ushort Version = 76;
     public ushort[] Palette { get; set; } = new ushort[16];
     /// <summary>The 24-bit pictures reduced into it (the editor's Colour Preview and the check; not written).</summary>
     public AppleIIgsPreviewData? Preview { get; set; }
@@ -503,6 +503,9 @@ public sealed class AppleIIgsGamePack
     public int QtyDigitSprite { get; set; } = 0xFFFF;
     public List<(int Object, int Quantity)> Quantities { get; } = new();
     private int[] _objectPlace = Array.Empty<int>();
+    /// <summary>Version 76 (sit.s): the Avatar's first Sit sprite ($FFFF none) and the characters' (name, first Sit sprite: S, N, E, W).</summary>
+    public int AvatarSit { get; set; } = 0xFFFF;
+    public List<(int Name, int Sprite)> SitLooks { get; } = new();
     /// <summary>you say, bye, no help, funny no response, talk, nothing, talking to yourself.</summary>
     public List<string> Words { get; } = new() { "you say: ", "bye", "\"I cannot help thee with that.\"", "Funny, no response.", "Talk", "nothing", "Talking to yourself?",
         "You see {0}.", "{1} gets {0}.", "Not possible.", "Out of range!", "Look", "Get", "Use", "Locked.", "Drop", "Where?", "{1} drops {0}.",
@@ -1168,6 +1171,9 @@ public sealed class AppleIIgsGamePack
         w.Write((ushort)QtyDigitSprite); // version 75: stacks (qty.s)
         w.Write((ushort)Quantities.Count);
         foreach (var (o, q) in Quantities) { w.Write((ushort)(o >= 0 && o < _objectPlace.Length ? _objectPlace[o] : 0)); w.Write((ushort)Math.Clamp(q, 1, 999)); }
+        w.Write((ushort)AvatarSit); // version 76: chairs (sit.s)
+        w.Write((ushort)Math.Min(SitLooks.Count, 32));
+        foreach (var (sn, ss) in SitLooks.Take(32)) { w.Write((ushort)sn); w.Write((ushort)ss); }
         return ms.ToArray();
     }
 

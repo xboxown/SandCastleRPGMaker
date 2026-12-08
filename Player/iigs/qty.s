@@ -17,6 +17,7 @@ ParseQty:
         iny
         iny
         sty QtyY
+        sty QtyY2
         jsr QtyMem
         bcs .out
         jsr QtyOn
@@ -31,14 +32,18 @@ ParseQty:
         lda [Ptr],y             ; how many
         iny
         iny
+        sty QtyY2
         phy
         ldy QtyI
         sta [SvPtr],y
         ply
         dec QtyT
         bra .l
-.done:  jmp QtyOff
-.out:   rts
+.done:  jsr QtyOff
+        ldy QtyY2
+        rts
+.out:   ldy QtyY2
+        rts
 
 ; SvPtr (a saved game's, the path search's - kept) on the counts while they are read or changed.
 QtyOn:  lda SvPtr
@@ -276,6 +281,7 @@ QtyBytes: .dw 0
 QtyDigit: .dw $FFFF
 QtyT:     .dw 0
 QtyY:     .dw 0
+QtyY2:    .dw 0
 QtyI:     .dw 0
 QtyN:     .dw 0
 QtyD:     .dw 0
