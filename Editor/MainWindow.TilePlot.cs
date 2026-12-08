@@ -274,6 +274,7 @@ public partial class MainWindow
         kit.Restamp(x0, y0, x1, y1, MountainTileAt, SetMountainTile, Inside, TileKitAlso(kit));
         foreach (var other in _objectDatabase.TileKits.Where(k => k != kit && k.CountsAlso.Contains(kit.Id)))
             other.Restamp(x0, y0, x1, y1, MountainTileAt, SetMountainTile, Inside, TileKitAlso(other));
+        if (_kitOnOverlay && !erase) FillGroundUnderOverlay(x0 - 1, y0 - 1, x1 + 1, y1 + 1, kit.GroundTile); // no black under the shore (MainWindow.Overlay.cs)
         if (kit.Kind == TileKitKind.Cliff) DrawHeights();
         StatusText.Text = erase
             ? (kit.GroundTile < 0 && !_kitOnOverlay ? "Taken away - the kit has no ground tile, so the cells are left empty (Tools > Tile Kits > the ground round it)." : $"Taken away ({changed} cell(s)).")

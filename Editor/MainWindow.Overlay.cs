@@ -9,6 +9,7 @@ namespace SandcastleRpgMaker.Editor;
 public partial class MainWindow
 {
     private MenuItem? _overlayMenuItem;
+    private MenuItem? _fillUnderMenuItem;
 
     /// <summary>The tile a hand-painted square gets (Ultima 6 / 5 - Ultima6tile.txt T6): one of the tile's variants (Tile Properties >
     /// Variants) or itself, picked by the square's place - the same square always the same one, a big field not looking tiled.</summary>
@@ -26,6 +27,56 @@ public partial class MainWindow
 
     private string _tilesetSpriteNameForVariants => _map?.Tileset.TilesetSpriteName ?? "";
 
+    /// <summary>issues.odt 2026-12-08: an overlay tile over empty ground showed black through its see-through pixels (a shore's corner
+    /// beside water). Each overlay square in the box with no ground under it gets a ground: the kit's "ground round it" if it has
+    /// one, else the ground most of its neighbours have (the water beside the shore) - again and again until no more can be
+    /// filled, so a long shore over nothing fills from its ends. One step back (Undo) takes it away.</summary>
+    private int FillGroundUnderOverlay(int x0, int y0, int x1, int y1, int groundTile = -1)
+    {
+        if (_map is null || !IsUltima6 || _currentFloor > 1 || _map.OverlayLayer() is not { } over) return 0;
+        var ground = _map.Layers[0];
+        x0 = Math.Max(0, x0); y0 = Math.Max(0, y0); x1 = Math.Min(_map.Width - 1, x1); y1 = Math.Min(_map.Height - 1, y1);
+        int filled = 0;
+        for (int pass = 0; pass < 64; pass++)
+        {
+            var now = new List<(int X, int Y, int Tile)>();
+            for (int y = y0; y <= y1; y++)
+                for (int x = x0; x <= x1; x++)
+                {
+                    if (over.GetTile(x, y, _map.Width) < 0 || ground.GetTile(x, y, _map.Width) >= 0) continue;
+                    int pick = groundTile;
+                    if (pick < 0)
+                    {
+                        var count = new Dictionary<int, int>();
+                        for (int dy = -1; dy <= 1; dy++)
+                            for (int dx = -1; dx <= 1; dx++)
+                            {
+                                int nx = x + dx, ny = y + dy;
+                                if ((dx == 0 && dy == 0) || nx < 0 || ny < 0 || nx >= _map.Width || ny >= _map.Height) continue;
+                                int g = ground.GetTile(nx, ny, _map.Width);
+                                if (g >= 0 && over.GetTile(nx, ny, _map.Width) < 0) count[g] = count.GetValueOrDefault(g) + (dx == 0 || dy == 0 ? 2 : 1); // (ground with nothing over it: the real neighbour)
+                            }
+                        if (count.Count == 0)
+                            for (int dy = -1; dy <= 1; dy++)
+                                for (int dx = -1; dx <= 1; dx++)
+                                {
+                                    int nx = x + dx, ny = y + dy;
+                                    if ((dx == 0 && dy == 0) || nx < 0 || ny < 0 || nx >= _map.Width || ny >= _map.Height) continue;
+                                    int g = ground.GetTile(nx, ny, _map.Width);
+                                    if (g >= 0) count[g] = count.GetValueOrDefault(g) + 1;
+                                }
+                        if (count.Count > 0) pick = count.OrderByDescending(kv => kv.Value).First().Key;
+                    }
+                    if (pick >= 0) now.Add((x, y, pick));
+                }
+            if (now.Count == 0) break;
+            foreach (var (x, y, t) in now) { SetTileUndoable(ground, x, y, t); MarkChunk(x, y); }
+            filled += now.Count;
+            if (groundTile >= 0) break;
+        }
+        return filled;
+    }
+
     private void ApplyOverlayMenu()
     {
         if (_overlayMenuItem is null)
@@ -39,8 +90,23 @@ public partial class MainWindow
             };
             DrawMenu.Items.Add(new Separator());
             DrawMenu.Items.Add(_overlayMenuItem);
+            _fillUnderMenuItem = new MenuItem { Header = "Fill the ground under the overlay",
+                ToolTip = "Ultima 6 / 5: every overlay tile with no ground under it (black through its see-through pixels) gets the ground its neighbours have - the water beside a shore. Undo takes it back." };
+            _fillUnderMenuItem.Click += (_, _) =>
+            {
+                if (_map is null) return;
+                UndoCheckpoint();
+                _deferChunks = true; // (drawn once, at the end)
+                int n;
+                try { n = FillGroundUnderOverlay(0, 0, _map.Width - 1, _map.Height - 1); }
+                finally { FlushChunks(); }
+                UndoCheckpoint();
+                StatusText.Text = n == 0 ? "Every overlay tile has ground under it already." : $"Ground put under {n} overlay tile(s).";
+            };
+            DrawMenu.Items.Add(_fillUnderMenuItem);
         }
         _overlayMenuItem.Visibility = IsUltima6 ? Visibility.Visible : Visibility.Collapsed;
+        if (_fillUnderMenuItem is not null) _fillUnderMenuItem.Visibility = _overlayMenuItem.Visibility;
         if (!IsUltima6) { _overlayMenuItem.IsChecked = false; _paintOnOverlay = false; }
     }
 }
