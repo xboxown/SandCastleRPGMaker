@@ -4,7 +4,7 @@
 ; The view: 11 x 11 squares, each a 16 x 16 tile (2 x 2 cells), the Avatar in the middle. The cursor keys walk (also W A S D
 ; and I J K L); a blocked square: the border flashes. Build: Player/build_c64.sh
 
-DATA    = $3000
+DATA    = $3800
 SCREEN  = $c000
 BITMAP  = $e000
 COLOUR  = $d800
@@ -61,23 +61,11 @@ main:   jsr GETIN
         beq main
         ldx #0
         ldy #0
-        cmp #$91                ; cursor up
-        beq .up
-        cmp #'W'
-        beq .up
-        cmp #'I'
+        cmp #$91                ; cursor up (SHIFT + CRSR down)
         beq .up
         cmp #$11                ; cursor down
         beq .down
-        cmp #'S'
-        beq .down
-        cmp #'K'
-        beq .down
-        cmp #$9d                ; cursor left
-        beq .left
-        cmp #'A'
-        beq .left
-        cmp #'J'
+        cmp #$9d                ; cursor left (SHIFT + CRSR right)
         beq .left
         cmp #$1d                ; cursor right
         beq .right
@@ -90,7 +78,17 @@ main:   jsr GETIN
 .ng:    cmp #'Z'                ; Ztats
         bne .nz
         jmp ztats
-.nz:    cmp #'E'                ; Enter, Klimb: the square's Run Event Here pages
+.nz:    cmp #'A'                ; Attack
+        bne .na
+        jmp attackkey
+.na:    cmp #' '                ; Space: pass a turn
+        bne .np
+        lda #<mpass
+        ldy #>mpass
+        jsr say
+        jsr aturn
+        jmp main
+.np:    cmp #'E'                ; Enter, Klimb: the square's Run Event Here pages
         beq .run
         cmp #'K'
         bne .nk
@@ -101,12 +99,7 @@ main:   jsr GETIN
         ldy #>mwhat
         jsr say
 .ran:   jmp main
-.nk:
-        cmp #'D'
-        beq .right
-        cmp #'L'
-        beq .right
-        jmp main
+.nk:    jmp main
 .up:    dey
         jmp .go
 .down:  iny
@@ -120,14 +113,14 @@ main:   jsr GETIN
         clc
         adc dx
         sta nx
-        cmp mapw              ; off the map's edge (or below 0: 255): no step
-        bcs .blocked
+        cmp mapw              ; off the map's edge (or below 0: 255): no step - on a combat map, escaped
+        bcs .edge
         lda py
         clc
         adc dy
         sta ny
         cmp maph
-        bcs .blocked
+        bcs .edge
         ldy nx
         ldx ny
         jsr tileat
@@ -144,12 +137,15 @@ main:   jsr GETIN
         lda ny
         sta py
         jsr saydir              ; North, South, East, West - as Ultima 5
-        jsr movepeople          ; a turn: the people take theirs
         jsr drawview
-        jsr drawpeople
         lda #1                  ; the square's event: stepped on
         jsr squareevent
+        jsr aturn               ; a turn: the people take theirs (and a fight may start)
         jmp main
+.edge:  lda incombat
+        beq .blocked
+        jsr saydir
+        jmp escape
 .blocked:
         jsr saydir
         lda #<mblocked
@@ -165,8 +161,7 @@ main:   jsr GETIN
         bne .w
         lda #0
         sta $d020
-        jsr movepeople
-        jsr drawpeople
+        jsr aturn
         jmp main
 
 ; the tile number at square (Y, X = row): A
@@ -179,17 +174,18 @@ tileat: lda rowlo,x
 
 ; ---- the view ----
 drawview:
+        jsr setcam
         lda #0
         sta vy
 .row:   lda #0
         sta vx
-.col:   lda py                  ; the square: (px - 5 + vx, py - 5 + vy)
+.col:   lda camy                ; the square: (camx - 5 + vx, camy - 5 + vy)
         clc
         adc vy
         sec
         sbc #HALF
         sta ty
-        lda px
+        lda camx
         clc
         adc vx
         sec
@@ -711,9 +707,15 @@ people: lda MAPAREA+2
         lda (src),y
         sta petalkhi,x
         iny
+        lda (src),y
+        sta pehp,x
+        iny
+        lda (src),y
+        sta pestr,x
+        iny
         inx
         bne .p
-.looks: rts
+.looks: jmp gonepeople          ; the ones defeated before stay gone
 
 ; the game's looks (DATA+37, 64 bytes each) into the sprites' memory - once
 looks:  lda DATA+37
@@ -798,6 +800,16 @@ movepeople:
         bpl .one
         rts
 .one:   ldx who
+        lda pex,x
+        cmp #255
+        beq .next               ; gone (killed)
+        lda peflag,x
+        and #2
+        beq .wander
+        jsr chaseway            ; hostile: toward the Avatar
+        bcs .next
+        jmp .try
+.wander:
         lda peflag,x
         and #1
         beq .next
@@ -805,6 +817,7 @@ movepeople:
         bmi .next               ; half the time: stays
         and #3
         tay
+.try:
         ldx who
         lda pex,x
         clc
@@ -850,9 +863,9 @@ drawpeople:
 .each:  cpx npeople
         bne .in
         jmp .rest
-.in:    lda pex,x               ; in the view: x - px + 5 in 0..10
+.in:    lda pex,x               ; in the view: x - camx + 5 in 0..10
         sec
-        sbc px
+        sbc camx
         clc
         adc #HALF
         cmp #VIEW
@@ -860,7 +873,7 @@ drawpeople:
         sta tx
         lda pey,x
         sec
-        sbc py
+        sbc camy
         clc
         adc #HALF
         cmp #VIEW
@@ -922,6 +935,8 @@ pelook:  .fill MAXPEOPLE
 peflag:  .fill MAXPEOPLE
 petalklo: .fill MAXPEOPLE
 petalkhi: .fill MAXPEOPLE
+pehp:     .fill MAXPEOPLE
+pestr:    .fill MAXPEOPLE
 lookcol: .fill 31
 
 ; ---- talking (T, a way): the character's talk, the editor's event code (Engine/AppleIIgsTalk.cs) run here ----
@@ -947,32 +962,16 @@ askway:
         ldy #0
         cmp #$91
         beq .n
-        cmp #'W'
-        beq .n
-        cmp #'I'
-        beq .n
         ldx #0
         ldy #1
         cmp #$11
-        beq .w
-        cmp #'S'
-        beq .w
-        cmp #'K'
         beq .w
         ldx #255
         ldy #0
         cmp #$9d
         beq .e
-        cmp #'A'
-        beq .e
-        cmp #'J'
-        beq .e
         ldx #1
         cmp #$1d
-        beq .e
-        cmp #'D'
-        beq .e
-        cmp #'L'
         beq .e
         sec
         rts
@@ -1510,7 +1509,7 @@ lbuf:     .fill 17
 vars:     .fill 256
 
 ; ---- the maps: each loaded from the disk by the 1581's code (marry.s serves it) ----
-MAPAREA = $6800
+MAPAREA = $7000
 
 ; load map A: its entry in the maps' list (8 bytes: track, sector, key, width, height, start x, y) asked of the drive, its chunk
 ; received at MAPAREA; then its rows, its people, its events
@@ -2095,6 +2094,464 @@ num:      .word 0
 nlead:    .byte 0
 carry:    .fill MAXCARRY
 taken:    .fill 128
+
+; ---- combat, as Ultima 5: a hostile one reaches you - "Combat!" - the map's combat map with its own monsters; A and a way
+; attacks; the monsters chase and strike; all dead: "Victory!" (the one that started it gone for good); off the edge: "Escaped!" ----
+
+; a turn has passed: the people take theirs; in a fight the monsters strike; out of one, a hostile one next to you starts it
+aturn:  jsr movepeople
+        jsr drawpeople
+        lda incombat
+        beq .out
+        jsr foesstrike
+        jsr anyfoe
+        bcs .done
+        jmp victory
+.done:  rts
+.out:   lda grace               ; just escaped: a few turns' start
+        beq .look
+        dec grace
+        rts
+.look:  ldx #0
+.f:     cpx npeople
+        beq .done
+        lda peflag,x
+        and #2
+        beq .n
+        jsr nexttome
+        bcc .n
+        jmp startcombat
+.n:     inx
+        bne .f
+        rts
+
+; is person X right next to the Avatar (a square away, corners too)? carry set if so
+nexttome:
+        lda pex,x
+        cmp #255
+        beq .no
+        sec
+        sbc px
+        clc
+        adc #1
+        cmp #3
+        bcs .no
+        lda pey,x
+        sec
+        sbc py
+        clc
+        adc #1
+        cmp #3
+        bcs .no
+        sec
+        rts
+.no:    clc
+        rts
+
+; any hostile one left? carry set if so
+anyfoe: ldx #0
+.f:     cpx npeople
+        beq .none
+        lda pex,x
+        cmp #255
+        beq .n
+        lda peflag,x
+        and #2
+        bne .yes
+.n:     inx
+        bne .f
+.none:  clc
+        rts
+.yes:   sec
+        rts
+
+; the way (Y: 0 north, 1 east, 2 south, 3 west) person X steps toward the Avatar - the longer way first; carry set: none
+chaseway:
+        lda px
+        sec
+        sbc pex,x
+        sta cdx
+        lda py
+        sec
+        sbc pey,x
+        sta cdy
+        lda cdx                 ; |dx| and |dy|
+        bpl .ax
+        eor #$ff
+        clc
+        adc #1
+.ax:    sta tmp
+        lda cdy
+        bpl .ay
+        eor #$ff
+        clc
+        adc #1
+.ay:    sta tmp+1
+        ora tmp
+        beq .none
+        lda tmp
+        cmp tmp+1
+        bcc .vert
+        lda cdx                 ; across
+        bmi .w
+        ldy #1
+        clc
+        rts
+.w:     ldy #3
+        clc
+        rts
+.vert:  lda cdy
+        bmi .nn
+        ldy #2
+        clc
+        rts
+.nn:    ldy #0
+        clc
+        rts
+.none:  sec
+        rts
+
+; the fight starts with person X: the party goes to the map's combat map, the monsters there the fight
+startcombat:
+        lda MAPAREA+13
+        cmp #255
+        beq .no                 ; this map has no combat map: no fight
+        stx trigger
+        lda curmap
+        sta retmap
+        lda px
+        sta retx
+        lda py
+        sta rety
+        lda #<mcombat
+        ldy #>mcombat
+        jsr say
+        lda MAPAREA+13
+        jsr loadmap
+        lda MAPAREA+14
+        sta px
+        lda MAPAREA+15
+        sta py
+        lda #1
+        sta incombat
+        jsr drawview
+        jsr drawpeople
+.no:    rts
+
+; A and a way: strike whoever is there
+attackkey:
+        lda #<mattack
+        ldy #>mattack
+        jsr say
+        jsr askway
+        bcc .w
+        jmp main
+.w:     lda px
+        clc
+        adc dx
+        sta nx
+        lda py
+        clc
+        adc dy
+        sta ny
+        lda nx
+        ldy ny
+        jsr someone
+        bcc .nothing
+        cpx #255
+        beq .nothing
+        stx foe
+        jsr random              ; about 5 in 8 land
+        cmp #160
+        bcs .miss
+        ldy #4                  ; the damage: 1 + a random part of strength / 3 + 2
+        jsr avatarstat
+        jsr div3
+        clc
+        adc #2
+        jsr randomupto
+        clc
+        adc #1
+        sta tmp
+        ldx foe
+        lda pehp,x
+        sec
+        sbc tmp
+        sta pehp,x
+        beq .killed
+        bcc .killed
+        lda #<mhit
+        ldy #>mhit
+        jsr say
+        jmp .turn
+.killed:
+        ldx foe
+        lda #255
+        sta pex,x
+        sta pey,x
+        lda #<mkilled
+        ldy #>mkilled
+        jsr say
+        jmp .turn
+.miss:  lda #<mmissed
+        ldy #>mmissed
+        jsr say
+        jmp .turn
+.nothing:
+        lda #<mnothing2
+        ldy #>mnothing2
+        jsr say
+.turn:  jsr aturn
+        jmp main
+
+; the monsters next to the Avatar strike: about half land, 1 + a random part of their strength / 3 + 1
+foesstrike:
+        ldx #0
+.f:     cpx npeople
+        beq .done
+        lda peflag,x
+        and #2
+        beq .n
+        jsr nexttome
+        bcc .n
+        stx foe
+        jsr random
+        bmi .miss
+        ldx foe
+        lda pestr,x
+        jsr div3
+        clc
+        adc #1
+        jsr randomupto
+        clc
+        adc #1
+        sta tmp
+        jsr hurtavatar
+        lda #<mhurt
+        ldy #>mhurt
+        jsr say
+        lda #2                  ; the border flashes red
+        sta $d020
+        ldx #0
+.w:     dex
+        bne .w
+        lda #0
+        sta $d020
+.miss:  ldx foe
+.n:     inx
+        bne .f
+.done:  rts
+
+; the Avatar loses tmp hit points (DATA+45's first word); at 0: dead
+hurtavatar:
+        lda DATA+45
+        sta src
+        lda DATA+46
+        sta src+1
+        ldy #0
+        lda (src),y
+        sec
+        sbc tmp
+        sta (src),y
+        iny
+        lda (src),y
+        sbc #0
+        sta (src),y
+        bmi .dead
+        dey
+        ora (src),y
+        beq .dead
+        rts
+.dead:  lda #0
+        ldy #0
+        sta (src),y
+        iny
+        sta (src),y
+        lda #<mdied
+        ldy #>mdied
+        jsr say
+.end:   inc $d020               ; the game is over: the border flickers
+        jmp .end
+
+; the Avatar's number Y (DATA+45: 0 hits, 4 strength, 6 dexterity...): A (its low byte)
+avatarstat:
+        lda DATA+45
+        sta src
+        lda DATA+46
+        sta src+1
+        lda (src),y
+        rts
+
+; A / 3 (A up to 255)
+div3:   ldx #0
+.l:     cmp #3
+        bcc .d
+        sbc #3
+        inx
+        bne .l
+.d:     txa
+        rts
+
+; a random number 0 .. A-1 (A at least 1)
+randomupto:
+        sta rmax
+        jsr random
+.l:     cmp rmax
+        bcc .d
+        sec
+        sbc rmax
+        jmp .l
+.d:     rts
+
+; all the monsters dead: back where the party was, the one that started it gone for good
+victory:
+        lda #<mvictory
+        ldy #>mvictory
+        jsr say
+        lda retmap              ; its defeat bit (as a taken thing's: 4 bytes a map)
+        asl
+        asl
+        sta tmp
+        lda trigger
+        lsr
+        lsr
+        lsr
+        clc
+        adc tmp
+        tax
+        lda trigger
+        and #7
+        tay
+        lda bitsof,y
+        ora defeated,x
+        sta defeated,x
+        jmp backout
+
+; off the combat map's edge: back, the monster still there (a few turns' start)
+escape: lda #<mescaped
+        ldy #>mescaped
+        jsr say
+        lda #3
+        sta grace
+backout:
+        lda #0
+        sta incombat
+        lda retmap
+        jsr loadmap
+        lda retx
+        sta px
+        lda rety
+        sta py
+        jsr drawview
+        jsr drawpeople
+        jmp main
+
+; after a map is loaded: the people defeated there before stay gone
+gonepeople:
+        ldx #0
+.p:     cpx npeople
+        beq .done
+        stx thing
+        lda curmap
+        asl
+        asl
+        sta tmp
+        txa
+        lsr
+        lsr
+        lsr
+        clc
+        adc tmp
+        tay
+        lda thing
+        and #7
+        tax
+        lda bitsof,x
+        and defeated,y
+        beq .n
+        ldx thing
+        lda #255
+        sta pex,x
+        sta pey,x
+.n:     ldx thing
+        inx
+        bne .p
+.done:  rts
+
+mcombat:  .scr "combat!"
+          .byte 0
+mattack:  .scr "attack-"
+          .byte 0
+mhit:     .scr "hit!"
+          .byte 0
+mmissed:  .scr "missed!"
+          .byte 0
+mkilled:  .scr "killed!"
+          .byte 0
+mhurt:    .scr "you are hit!"
+          .byte 0
+mdied:    .scr "thou art dead!"
+          .byte 0
+mvictory: .scr "victory!"
+          .byte 0
+mescaped: .scr "escaped!"
+          .byte 0
+mpass:    .scr "pass"
+          .byte 0
+incombat: .byte 0
+grace:    .byte 0
+retmap:   .byte 0
+retx:     .byte 0
+rety:     .byte 0
+trigger:  .byte 0
+foe:      .byte 0
+cdx:      .byte 0
+cdy:      .byte 0
+rmax:     .byte 0
+defeated: .fill 128
+
+; where the view looks: the Avatar - or, on a combat map, its middle (the whole fight in view, as Ultima 5); the Avatar's
+; sprite where it stands in the view
+setcam: lda px
+        ldy py
+        ldx incombat
+        beq .set
+        lda mapw
+        lsr
+        pha
+        lda maph
+        lsr
+        tay
+        pla
+.set:   sta camx
+        sty camy
+        lda px                  ; the Avatar's sprite: 24 + (px - camx + 5) * 16 - 4
+        sec
+        sbc camx
+        clc
+        adc #HALF
+        asl
+        asl
+        asl
+        asl
+        clc
+        adc #20
+        sta $d000
+        lda py
+        sec
+        sbc camy
+        clc
+        adc #HALF
+        asl
+        asl
+        asl
+        asl
+        clc
+        adc #48
+        sta $d001
+        rts
+camx:   .byte 0
+camy:   .byte 0
 
 ; ---- data ----
 px:     .byte 0

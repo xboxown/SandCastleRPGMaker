@@ -12,7 +12,7 @@ namespace SandcastleRpgMaker.Engine;
 /// </summary>
 public static class Commodore64Pack
 {
-    public const int Base = 0x3000, Top = 0xC000, TileBytes = 40;
+    public const int Base = 0x3800, Top = 0xC000, TileBytes = 40;
 
     private static (int R, int G, int B) Rgb(int index) { uint c = Commodore64Limits.Palette[index]; return ((int)(c >> 16) & 255, (int)(c >> 8) & 255, (int)c & 255); }
 
@@ -133,6 +133,11 @@ public static class Commodore64Pack
         public int Width, Height, StartX, StartY;
         public Func<int, int, (string Key, uint[]? Picture, bool Blocked)> Square = (_, _) => ("", null, false);
         public List<(int X, int Y, uint[] Picture, byte[]? Talk)> People = new();
+        /// <summary>Each person's fighting: hostile (their faction attacks the Avatar's), hit points, strength - in People's order.</summary>
+        public List<(bool Hostile, int Hits, int Strength)> Fighters = new();
+        /// <summary>Ultima 5's combat (Maps tab): the map its fights move to (its place in the list; -1: none); on a combat map, where
+        /// the Avatar starts (its first party start square).</summary>
+        public int CombatMap = -1, CombatStartX, CombatStartY;
         public List<(int X, int Y, byte[] Code)> Events = new();
         /// <summary>Things that can be picked up (Get): their square's look without them, their name.</summary>
         public List<(int X, int Y, string Name)> Things = new();
@@ -143,7 +148,7 @@ public static class Commodore64Pack
     public static int[] AvatarStats = new int[8];
 
     /// <summary>Where a map is loaded (the map's chunk: its squares, people, events, their code).</summary>
-    public const int MapArea = 0x6800;
+    public const int MapArea = 0x7000;
 
     /// <summary>The disk's key for a map's chunk (each its own).</summary>
     public static ushort MapKey(ushort key, int map) { ushort k = (ushort)(key ^ (map + 1) * 0x1D31); return k == 0 ? (ushort)0x5EED : k; }
@@ -157,8 +162,9 @@ public static class Commodore64Pack
     ///   key (2), width, height, start x, y.
     ///   42 the names (16 screen codes each), 44 how many, 45 the Avatar's numbers (8 words: hits, most, STR, DEX, INT, level, exp, mana).
     ///   a map's chunk: width, height, people, their table (word), squares (word), events, their table (word), things (word 10, count 12:
-    ///   x, y, the tile without it, its name) - 16 bytes; then the
-    ///   squares (a tile a square), the people (x, y, look, wanders, talk address), the events (x, y, code address), the code.
+    ///   x, y, the tile without it, its name), its combat map 13 (255 none), on a combat map the Avatar's start 14, 15 - 16 bytes; then the
+    ///   squares (a tile a square), the people (x, y, look, flags 1 wanders 2 hostile, talk address, hit points, strength - 8 bytes),
+    ///   the events (x, y, code address), the code.
     /// </summary>
     public static byte[] PackGame(List<Map> maps, int startMap, uint[]? avatar, string avatarName, D81Disk disk, ushort key, int[]? stats = null)
     {
@@ -217,19 +223,20 @@ public static class Commodore64Pack
                 things.AddRange(new[] { (byte)t.X, (byte)t.Y, (byte)gi, (byte)NameIndex(t.Name) });
                 nthings++;
             }
-            var people = m.People.Where(p => lookOf.ContainsKey(p.Picture) && p.X < w && p.Y < h).Take(Commodore64Limits.MaxCharactersPerMap).ToList();
+            var people = m.People.Select((p, i) => (p, f: i < m.Fighters.Count ? m.Fighters[i] : (false, 10, 10))).Where(t => lookOf.ContainsKey(t.p.Picture) && t.p.X < w && t.p.Y < h).Take(Commodore64Limits.MaxCharactersPerMap).ToList();
             var events = m.Events.Where(e => e.X < w && e.Y < h && e.Code.Length > 0).Take(255).ToList();
             var chunk = new List<byte>(new byte[16]);
             int squaresAt = MapArea + chunk.Count; chunk.AddRange(squares);
             int peopleAt = MapArea + chunk.Count;
-            int eventsAt = peopleAt + people.Count * 6;
+            int eventsAt = peopleAt + people.Count * 8;
             int codeAt = eventsAt + events.Count * 4;
             var code = new List<byte>();
-            foreach (var p in people)
+            foreach (var (p, f) in people)
             {
                 int at = p.Talk is { Length: > 0 } ? codeAt + code.Count : 0;
                 if (p.Talk is { Length: > 0 }) code.AddRange(p.Talk);
-                chunk.AddRange(new[] { (byte)p.X, (byte)p.Y, (byte)lookOf[p.Picture], (byte)1, (byte)at, (byte)(at >> 8) });
+                // x, y, look, flags (1 wanders, 2 hostile), talk, hit points, strength
+                chunk.AddRange(new[] { (byte)p.X, (byte)p.Y, (byte)lookOf[p.Picture], (byte)(1 | (f.Item1 ? 2 : 0)), (byte)at, (byte)(at >> 8), (byte)Math.Clamp(f.Item2, 1, 255), (byte)Math.Clamp(f.Item3, 1, 255) });
             }
             foreach (var e in events)
             {
@@ -240,6 +247,8 @@ public static class Commodore64Pack
             chunk.AddRange(code);
             int thingsAt = MapArea + chunk.Count; chunk.AddRange(things);
             chunk[10] = (byte)thingsAt; chunk[11] = (byte)(thingsAt >> 8); chunk[12] = (byte)nthings;
+            chunk[13] = (byte)(m.CombatMap >= 0 && m.CombatMap < maps.Count ? m.CombatMap : 255);
+            chunk[14] = (byte)Math.Clamp(m.CombatStartX, 0, w - 1); chunk[15] = (byte)Math.Clamp(m.CombatStartY, 0, h - 1);
             if (MapArea + chunk.Count > Top) throw new InvalidOperationException($"Map {mi + 1} with its people and events is {chunk.Count} bytes - the Commodore 64 holds {Top - MapArea} for a map.");
             chunk[0] = (byte)w; chunk[1] = (byte)h; chunk[2] = (byte)people.Count; chunk[3] = (byte)peopleAt; chunk[4] = (byte)(peopleAt >> 8);
             chunk[5] = (byte)squaresAt; chunk[6] = (byte)(squaresAt >> 8); chunk[7] = (byte)events.Count; chunk[8] = (byte)eventsAt; chunk[9] = (byte)(eventsAt >> 8);

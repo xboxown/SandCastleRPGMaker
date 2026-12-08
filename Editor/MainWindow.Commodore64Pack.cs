@@ -92,6 +92,10 @@ public partial class MainWindow
                 byte[]? talk = null;
                 if (who.TalkCommands.Count > 0) { AppleIIgsTalk.Compile(who.TalkCommands, Variable, out var code, world: WorldIndex); talk = code; }
                 m.People.Add((placed.X, placed.Y, pic, talk));
+                // Fighting: hostile (their faction attacks the Avatar's; everyone on a combat map), hit points, strength.
+                int Num(BuiltInStatKind kind, int fallback) => _statDatabase.Stats.FirstOrDefault(st => st.Kind == kind) is { } sd && who.StatValues.TryGetValue(sd.Id, out var v) && int.TryParse(v, out int n) && n > 0 ? n : fallback;
+                bool hostile = world.IsCombatMap || (player is not null && _factionDatabase.BehaviorToward(who.FactionId, player.FactionId) == FactionBehavior.Attack);
+                m.Fighters.Add((hostile, Num(BuiltInStatKind.Hits, 10), Num(BuiltInStatKind.Strength, 10)));
             }
             // The square events: stepped on (1), stepped off (3), E / K - By Run Event Here (4), Always (5); variable conditions kept.
             foreach (var ev in world.Events.Where(e => e.Floor <= 1 && e.X >= 0 && e.Y >= 0))
@@ -127,6 +131,9 @@ public partial class MainWindow
                 AppleIIgsTalk.CompileEvent(pages, Variable, out var code, out _, world: WorldIndex);
                 m.Events.Add((ev.X, ev.Y, code));
             }
+            // Ultima 5's combat: the combat map this map's fights use; on a combat map, the Avatar's start (its first party start).
+            m.CombatMap = world.CombatMapId >= 0 ? worlds.FindIndex(w => w.Id == world.CombatMapId) : -1;
+            if (world.CombatStarts.FirstOrDefault(cs => !cs.Foe) is { } start) { m.CombatStartX = start.X; m.CombatStartY = start.Y; }
             maps.Add(m);
         }
         // The Avatar's numbers for Ztats: hits, most hits, strength, dexterity, intelligence, level, experience, mana.
