@@ -44,6 +44,7 @@ start:  sei
         jsr sprite
         jsr looks
         jsr showname
+        jsr startgear
         lda DATA+4              ; the starting map, from the disk (the 1581 serves it)
         jsr loadmap
         lda DATA+5
@@ -88,7 +89,10 @@ main:   jsr GETIN
         jsr say
         jsr aturn
         jmp main
-.np:    cmp #'H'                ; Hole up and camp
+.np:    cmp #'R'                ; Ready weapons and armour
+        bne .nr
+        jmp readykey
+.nr:    cmp #'H'                ; Hole up and camp
         bne .nh
         jmp holeup
 .nh:    cmp #'E'                ; Enter, Klimb: the square's Run Event Here pages
@@ -716,6 +720,12 @@ people: lda MAPAREA+2
         lda (src),y
         sta pestr,x
         iny
+        lda (src),y
+        sta pewpn,x
+        iny
+        lda (src),y
+        sta pearm,x
+        iny
         inx
         bne .p
 .looks: jmp gonepeople          ; the ones defeated before stay gone
@@ -940,6 +950,8 @@ petalklo: .fill MAXPEOPLE
 petalkhi: .fill MAXPEOPLE
 pehp:     .fill MAXPEOPLE
 pestr:    .fill MAXPEOPLE
+pewpn:    .fill MAXPEOPLE
+pearm:    .fill MAXPEOPLE
 lookcol: .fill 31
 
 ; ---- talking (T, a way): the character's talk, the editor's event code (Engine/AppleIIgsTalk.cs) run here ----
@@ -1939,6 +1951,29 @@ ztats:  lda #<DATA+18
         ldx #<mmp
         ldy #>mmp
         jsr saystat
+        jsr findweapon          ; the weapon readied (or bare hands), all the armour readied
+        bcc .hands
+        ldx rj
+        lda carry,x
+        pha
+        lda #<mweapon
+        ldy #>mweapon
+        jsr say
+        pla
+        jsr sayname
+        jmp .arm
+.hands: lda #<mhands
+        ldy #>mhands
+        jsr say
+.arm:   jsr armourtotal
+        sta num
+        lda #0
+        sta num+1
+        ldx #<marmour
+        ldy #>marmour
+        jsr statlabel
+        jsr putnum
+        jsr statsay
         lda ncarry
         bne .some
         lda #<mnone
@@ -2069,7 +2104,7 @@ mget:     .scr "get-"
           .byte 0
 mnothing2: .scr "nothing there."
           .byte 0
-mfull:    .scr "can't carry more."
+mfull:    .scr "pack is full."
           .byte 0
 mnone:    .scr "carries nothing."
           .byte 0
@@ -2267,16 +2302,21 @@ attackkey:
         jsr random              ; about 5 in 8 land
         cmp #160
         bcs .miss
-        ldy #4                  ; the damage: 1 + a random part of strength / 3 + 2
-        jsr avatarstat
-        jsr div3
-        clc
-        adc #2
-        jsr randomupto
-        clc
-        adc #1
-        sta tmp
+        jsr weaponpow           ; the damage (blow): strength, the readied weapon, less the foe's armour
+        sta bw
         ldx foe
+        lda pearm,x
+        sta ba
+        ldy #4
+        jsr avatarstat
+        jsr blow
+        sta tmp
+        bne .dmg
+        lda #<mnoeffect
+        ldy #>mnoeffect
+        jsr say
+        jmp .turn
+.dmg:   ldx foe
         lda pehp,x
         sec
         sbc tmp
@@ -2307,7 +2347,7 @@ attackkey:
 .turn:  jsr aturn
         jmp main
 
-; the monsters next to the Avatar strike: about half land, 1 + a random part of their strength / 3 + 1
+; the monsters next to the Avatar strike: about half land, the damage a blow
 foesstrike:
         ldx #0
 .f:     cpx npeople
@@ -2320,16 +2360,20 @@ foesstrike:
         stx foe
         jsr random
         bmi .miss
+        jsr armourtotal         ; the damage (blow): its strength, its weapon, less the Avatar's readied armour
+        sta ba
         ldx foe
+        lda pewpn,x
+        sta bw
         lda pestr,x
-        jsr div3
-        clc
-        adc #1
-        jsr randomupto
-        clc
-        adc #1
+        jsr blow
         sta tmp
-        jsr hurtavatar
+        bne .hurt
+        lda #<mholds
+        ldy #>mholds
+        jsr say
+        jmp .miss
+.hurt:  jsr hurtavatar
         lda #<mhurt
         ldy #>mhurt
         jsr say
@@ -2644,6 +2688,262 @@ mcamping:  .scr "camping..."
            .byte 0
 mrested:   .scr "party rested."
            .byte 0
+
+; ---- equipment (Ultima 5's Ready): each thing carried has its readied bit (rdy); a weapon (one at a time) and armour ----
+; the Avatar's starting things (DATA+49 how many, DATA+50 them: the name, 1 readied)
+startgear:
+        lda DATA+49
+        cmp #MAXCARRY+1
+        bcc .n
+        lda #MAXCARRY
+.n:     sta ncarry
+        lda DATA+50
+        sta src
+        lda DATA+51
+        sta src+1
+        ldx #0
+        ldy #0
+.c:     cpx ncarry
+        beq .d
+        lda (src),y
+        sta carry,x
+        iny
+        lda (src),y
+        sta rdy,x
+        iny
+        inx
+        bne .c
+.d:     rts
+
+; what the name A is (DATA+47, 2 bytes a name): ikind (0 a thing, 1 a weapon, 2 armour), ipow (its damage or points)
+iteminfo:
+        sta tmp
+        lda #0
+        sta tmp+1
+        asl tmp
+        rol tmp+1
+        lda DATA+47
+        clc
+        adc tmp
+        sta src
+        lda DATA+48
+        adc tmp+1
+        sta src+1
+        ldy #0
+        lda (src),y
+        sta ikind
+        iny
+        lda (src),y
+        sta ipow
+        rts
+
+; the weapon readied: carry set, rj = its place in the pack, ipow its damage; carry clear: bare hands
+findweapon:
+        lda #0
+        sta rj
+.l:     lda rj
+        cmp ncarry
+        bcs .no
+        tax
+        lda rdy,x
+        beq .n
+        lda carry,x
+        jsr iteminfo
+        lda ikind
+        cmp #1
+        bne .n
+        sec
+        rts
+.n:     inc rj
+        bne .l
+.no:    clc
+        rts
+
+; the damage of the Avatar's weapon: A (bare hands 1, as the Windows engine)
+weaponpow:
+        jsr findweapon
+        bcc .bare
+        lda ipow
+        rts
+.bare:  lda #1
+        rts
+
+; all the armour readied: A (at most 120)
+armourtotal:
+        lda #0
+        sta atot
+        sta rj
+.l:     lda rj
+        cmp ncarry
+        bcs .d
+        tax
+        lda rdy,x
+        beq .n
+        lda carry,x
+        jsr iteminfo
+        lda ikind
+        cmp #2
+        bne .n
+        lda atot
+        clc
+        adc ipow
+        cmp #121
+        bcc .s
+        lda #120
+.s:     sta atot
+.n:     inc rj
+        bne .l
+.d:     lda atot
+        rts
+
+; a blow that landed (Exult's apply_damage, as U6GameWindow.Weapons.cs WeaponDamage): A = strength, bw the weapon's damage, ba
+; the armour. 1 + random(strength / 3) (if any) + 1 + random(weapon), less 1 + random(armour) (if any); at least 0. A = it.
+blow:   jsr div3
+        sta bs
+        lda #0
+        sta bd
+        lda bs
+        beq .w
+        jsr randomupto
+        clc
+        adc #1
+        sta bd
+.w:     lda bw
+        bne .w2
+        lda #1
+.w2:    jsr randomupto
+        sec
+        adc bd
+        sta bd
+        lda ba
+        beq .d
+        jsr randomupto
+        clc
+        adc #1
+        sta bs
+        lda bd
+        sec
+        sbc bs
+        bcs .s
+        lda #0
+.s:     sta bd
+.d:     lda bd
+        rts
+
+; R: each weapon and armour carried in turn - Y readies it (or puts it away), N or Space the next, another key: done
+readykey:
+        lda #<mready
+        ldy #>mready
+        jsr say
+        lda #0
+        sta thing
+        sta gotany
+.i:     lda thing
+        cmp ncarry
+        bcc .i2
+        jmp .end
+.i2:    tax
+        lda carry,x
+        jsr iteminfo
+        lda ikind
+        bne .i3
+        jmp .next
+.i3:    inc gotany
+        ldx thing
+        lda carry,x
+        jsr sayname
+        ldx thing
+        lda rdy,x
+        beq .ask
+        lda #<munready
+        ldy #>munready
+        jmp .q
+.ask:   lda #<maskready
+        ldy #>maskready
+.q:     jsr say
+.k:     jsr GETIN
+        beq .k
+        cmp #'N'
+        beq .next
+        cmp #' '
+        beq .next
+        cmp #'Y'
+        bne .done
+        ldx thing
+        lda rdy,x
+        eor #1
+        sta rdy,x
+        beq .off
+        lda ikind               ; a weapon readied: the one in hand before is put away
+        cmp #1
+        bne .on
+        lda #0
+        sta rj
+.w:     lda rj
+        cmp ncarry
+        beq .on
+        cmp thing
+        beq .wn
+        tax
+        lda rdy,x
+        beq .wn
+        lda carry,x
+        jsr iteminfo
+        lda ikind
+        cmp #1
+        bne .wn
+        ldx rj
+        lda #0
+        sta rdy,x
+.wn:    inc rj
+        jmp .w
+.on:    lda #<mreadied
+        ldy #>mreadied
+        jsr say
+        jmp .next
+.off:   lda #<mputaway
+        ldy #>mputaway
+        jsr say
+.next:  inc thing
+        jmp .i
+.end:   lda gotany
+        bne .done
+        lda #<mnoready
+        ldy #>mnoready
+        jsr say
+.done:  jmp main
+
+mready:    .scr "ready-"
+           .byte 0
+maskready: .scr "ready it? y/n"
+           .byte 0
+munready:  .scr "put away? y/n"
+           .byte 0
+mreadied:  .scr "readied."
+           .byte 0
+mputaway:  .scr "put away."
+           .byte 0
+mnoready:  .scr "none to ready."
+           .byte 0
+mweapon:   .scr "weapon:"
+           .byte 0
+mhands:    .scr "weapon: hands"
+           .byte 0
+marmour:   .scr "armour "
+           .byte 0
+mnoeffect: .scr "no effect!"
+           .byte 0
+mholds:    .scr "armour holds!"
+           .byte 0
+rdy:       .fill MAXCARRY
+ikind:     .byte 0
+ipow:      .byte 0
+rj:        .byte 0
+atot:      .byte 0
+bw:        .byte 0
+ba:        .byte 0
+bs:        .byte 0
+bd:        .byte 0
 
 ; ---- data ----
 px:     .byte 0

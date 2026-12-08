@@ -77,7 +77,7 @@ public partial class MainWindow
             m.Square = (x, y) => Build(x, y, true);
             m.Ground = (x, y) => Build(x, y, false);
             foreach (var o in world.Objects.Where(o => o.ContainerInstanceId < 0))
-                if (_objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId) is { } td && Takeable(td)) m.Things.Add((o.X, o.Y, td.Name));
+                if (_objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId) is { } td && Takeable(td)) { var (tk, tp) = C64Kind(td); m.Things.Add((o.X, o.Y, td.Name, tk, tp)); }
             // The people (not the main character): their Idle look facing south; their Talk.
             foreach (var placed in world.Characters.Take(Commodore64Limits.MaxCharactersPerMap))
             {
@@ -95,7 +95,8 @@ public partial class MainWindow
                 // Fighting: hostile (their faction attacks the Avatar's; everyone on a combat map), hit points, strength.
                 int Num(BuiltInStatKind kind, int fallback) => _statDatabase.Stats.FirstOrDefault(st => st.Kind == kind) is { } sd && who.StatValues.TryGetValue(sd.Id, out var v) && int.TryParse(v, out int n) && n > 0 ? n : fallback;
                 bool hostile = world.IsCombatMap || (player is not null && _factionDatabase.BehaviorToward(who.FactionId, player.FactionId) == FactionBehavior.Attack);
-                m.Fighters.Add((hostile, Num(BuiltInStatKind.Hits, 10), Num(BuiltInStatKind.Strength, 10)));
+                var (weapon, armour) = C64Gear(who);
+                m.Fighters.Add((hostile, Num(BuiltInStatKind.Hits, 10), Num(BuiltInStatKind.Strength, 10), weapon, armour));
             }
             // The square events: stepped on (1), stepped off (3), E / K - By Run Event Here (4), Always (5); variable conditions kept.
             foreach (var ev in world.Events.Where(e => e.Floor <= 1 && e.X >= 0 && e.Y >= 0))
@@ -141,7 +142,42 @@ public partial class MainWindow
         int hits = Stat(BuiltInStatKind.Hits);
         var stats = new[] { hits, hits, Stat(BuiltInStatKind.Strength), Stat(BuiltInStatKind.Dexterity), Stat(BuiltInStatKind.Intelligence),
             Math.Max(1, Stat(BuiltInStatKind.Level)), Stat(BuiltInStatKind.Exp), Stat(BuiltInStatKind.Mana) };
-        var data = Commodore64Pack.PackGame(maps, 0, AvatarPictures().FirstOrDefault(), player?.Name ?? "Avatar", disk, key, stats);
+        // The Avatar's starting things (Character Editor > Inventory): weapons and armour worn or held start readied.
+        var startItems = new List<(string, int, int, bool)>();
+        if (player is not null)
+        {
+            var worn = player.EquippedSlots.Values.Concat(player.CustomEquippedSlots.Values).ToHashSet();
+            foreach (var it in player.Inventory.Where(i => i.Category == ReferencedItemCategory.Object))
+                if (_objectDatabase.Objects.FirstOrDefault(d => d.Id == it.ItemId) is { } def)
+                {
+                    var (k, p) = C64Kind(def);
+                    startItems.Add((def.Name, k, p, worn.Contains(it.InstanceId)));
+                }
+        }
+        var data = Commodore64Pack.PackGame(maps, 0, AvatarPictures().FirstOrDefault(), player?.Name ?? "Avatar", disk, key, stats, startItems);
         return Commodore64Pack.GamePrg(playerPrg, data);
+    }
+
+    /// <summary>A thing on the C64: 1 a weapon (its damage), 2 armour (its points), else 0 - as the Ultima 6 engine reads them
+    /// (U6GameWindow.Weapons.cs: Weapon.Damage, Armor.ArmorPoints).</summary>
+    private static (int Kind, int Power) C64Kind(WorldObject def) => def.Type switch
+    {
+        ObjectType.Weapon => (1, Math.Clamp(def.Weapon.Damage, 1, 120)),
+        ObjectType.Armor => (2, Math.Clamp(def.Armor.ArmorPoints, 1, 120)),
+        _ => (0, 0)
+    };
+
+    /// <summary>A character's fighting gear on the C64: the weapon worn or held (bare hands 1) and all the armour worn.</summary>
+    private (int Weapon, int Armour) C64Gear(CharacterDefinition who)
+    {
+        int weapon = 1, armour = 0;
+        foreach (int id in who.EquippedSlots.Values.Concat(who.CustomEquippedSlots.Values))
+            if (who.Inventory.FirstOrDefault(i => i.InstanceId == id) is { Category: ReferencedItemCategory.Object } it
+                && _objectDatabase.Objects.FirstOrDefault(d => d.Id == it.ItemId) is { } def)
+            {
+                if (def.Type == ObjectType.Weapon) weapon = Math.Max(weapon, Math.Clamp(def.Weapon.Damage, 1, 120));
+                else if (def.Type == ObjectType.Armor) armour += Math.Max(0, def.Armor.ArmorPoints);
+            }
+        return (weapon, Math.Min(armour, 120));
     }
 }

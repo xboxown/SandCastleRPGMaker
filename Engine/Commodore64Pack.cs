@@ -133,14 +133,16 @@ public static class Commodore64Pack
         public int Width, Height, StartX, StartY;
         public Func<int, int, (string Key, uint[]? Picture, bool Blocked)> Square = (_, _) => ("", null, false);
         public List<(int X, int Y, uint[] Picture, byte[]? Talk)> People = new();
-        /// <summary>Each person's fighting: hostile (their faction attacks the Avatar's), hit points, strength - in People's order.</summary>
-        public List<(bool Hostile, int Hits, int Strength)> Fighters = new();
+        /// <summary>Each person's fighting: hostile (their faction attacks the Avatar's), hit points, strength, their weapon's damage
+        /// (bare hands 1), all their armour - in People's order.</summary>
+        public List<(bool Hostile, int Hits, int Strength, int Weapon, int Armour)> Fighters = new();
         /// <summary>Ultima 5's combat (Maps tab): the map its fights move to (its place in the list; -1: none); on a combat map, where
         /// the Avatar starts (its first party start square).</summary>
         public int CombatMap = -1, CombatStartX, CombatStartY;
         public List<(int X, int Y, byte[] Code)> Events = new();
-        /// <summary>Things that can be picked up (Get): their square's look without them, their name.</summary>
-        public List<(int X, int Y, string Name)> Things = new();
+        /// <summary>Things that can be picked up (Get): their square's look without them, their name, what they are (0 a thing,
+        /// 1 a weapon, 2 armour) and its power (a weapon's damage, armour's points).</summary>
+        public List<(int X, int Y, string Name, int Kind, int Power)> Things = new();
         public Func<int, int, (string Key, uint[]? Picture, bool Blocked)>? Ground;
     }
 
@@ -160,16 +162,31 @@ public static class Commodore64Pack
     ///   base: "U5", tiles, maps, start map, start x, y, sprite colour, shared colours 1, 2; words: tiles 10, maps' list 12, flags 14,
     ///   sprite 16; 18-33 the Avatar's name; 37 looks, 39 how many, 40 their colours. The maps' list: 8 bytes a map - track, sector,
     ///   key (2), width, height, start x, y.
-    ///   42 the names (16 screen codes each), 44 how many, 45 the Avatar's numbers (8 words: hits, most, STR, DEX, INT, level, exp, mana).
+    ///   42 the names (16 screen codes each), 44 how many, 45 the Avatar's numbers (8 words: hits, most, STR, DEX, INT, level, exp, mana),
+    ///   47 what each name is (2 bytes a name: 0 a thing, 1 a weapon, 2 armour; its power), 49 how many things the Avatar starts with,
+    ///   50 them (2 bytes each: the name, 1 readied) - 52 bytes in all.
     ///   a map's chunk: width, height, people, their table (word), squares (word), events, their table (word), things (word 10, count 12:
     ///   x, y, the tile without it, its name), its combat map 13 (255 none), on a combat map the Avatar's start 14, 15 - 16 bytes; then the
-    ///   squares (a tile a square), the people (x, y, look, flags 1 wanders 2 hostile, talk address, hit points, strength - 8 bytes),
+    ///   squares (a tile a square), the people (x, y, look, flags 1 wanders 2 hostile, talk address, hit points, strength, weapon,
+    ///   armour - 10 bytes),
     ///   the events (x, y, code address), the code.
     /// </summary>
-    public static byte[] PackGame(List<Map> maps, int startMap, uint[]? avatar, string avatarName, D81Disk disk, ushort key, int[]? stats = null)
+    public static byte[] PackGame(List<Map> maps, int startMap, uint[]? avatar, string avatarName, D81Disk disk, ushort key, int[]? stats = null,
+        List<(string Name, int Kind, int Power, bool Ready)>? startItems = null)
     {
         var names = new List<string>();
-        int NameIndex(string n) { n = n.Length > 16 ? n[..16] : n; int i = names.IndexOf(n); if (i < 0) { if (names.Count >= 255) return 0; names.Add(n); i = names.Count - 1; } return i; }
+        var kindOf = new Dictionary<int, (int Kind, int Power)>();
+        int NameIndex(string n, int kind = 0, int power = 0)
+        {
+            n = n.Length > 16 ? n[..16] : n;
+            int i = names.IndexOf(n);
+            if (i < 0) { if (names.Count >= 255) return 0; names.Add(n); i = names.Count - 1; }
+            if (kind != 0 && !kindOf.ContainsKey(i)) kindOf[i] = (kind, Math.Clamp(power, 1, 120));
+            return i;
+        }
+        // The Avatar's starting things (MAXCARRY 32 on the C64).
+        var start = new List<byte>();
+        foreach (var it in (startItems ?? new()).Take(32)) { start.Add((byte)NameIndex(it.Name, it.Kind, it.Power)); start.Add((byte)(it.Ready && it.Kind != 0 ? 1 : 0)); }
         if (maps.Count == 0) throw new InvalidOperationException("There is no map.");
         var tiles = new List<byte[]>();
         var flags = new List<byte>();
@@ -220,23 +237,24 @@ public static class Commodore64Pack
                     tiles.Add(gpic is null ? new byte[TileBytes] : Tile(gpic));
                     flags.Add((byte)(gblocked ? 1 : 0));
                 }
-                things.AddRange(new[] { (byte)t.X, (byte)t.Y, (byte)gi, (byte)NameIndex(t.Name) });
+                things.AddRange(new[] { (byte)t.X, (byte)t.Y, (byte)gi, (byte)NameIndex(t.Name, t.Kind, t.Power) });
                 nthings++;
             }
-            var people = m.People.Select((p, i) => (p, f: i < m.Fighters.Count ? m.Fighters[i] : (false, 10, 10))).Where(t => lookOf.ContainsKey(t.p.Picture) && t.p.X < w && t.p.Y < h).Take(Commodore64Limits.MaxCharactersPerMap).ToList();
+            var people = m.People.Select((p, i) => (p, f: i < m.Fighters.Count ? m.Fighters[i] : (false, 10, 10, 1, 0))).Where(t => lookOf.ContainsKey(t.p.Picture) && t.p.X < w && t.p.Y < h).Take(Commodore64Limits.MaxCharactersPerMap).ToList();
             var events = m.Events.Where(e => e.X < w && e.Y < h && e.Code.Length > 0).Take(255).ToList();
             var chunk = new List<byte>(new byte[16]);
             int squaresAt = MapArea + chunk.Count; chunk.AddRange(squares);
             int peopleAt = MapArea + chunk.Count;
-            int eventsAt = peopleAt + people.Count * 8;
+            int eventsAt = peopleAt + people.Count * 10;
             int codeAt = eventsAt + events.Count * 4;
             var code = new List<byte>();
             foreach (var (p, f) in people)
             {
                 int at = p.Talk is { Length: > 0 } ? codeAt + code.Count : 0;
                 if (p.Talk is { Length: > 0 }) code.AddRange(p.Talk);
-                // x, y, look, flags (1 wanders, 2 hostile), talk, hit points, strength
-                chunk.AddRange(new[] { (byte)p.X, (byte)p.Y, (byte)lookOf[p.Picture], (byte)(1 | (f.Item1 ? 2 : 0)), (byte)at, (byte)(at >> 8), (byte)Math.Clamp(f.Item2, 1, 255), (byte)Math.Clamp(f.Item3, 1, 255) });
+                // x, y, look, flags (1 wanders, 2 hostile), talk, hit points, strength, weapon, armour
+                chunk.AddRange(new[] { (byte)p.X, (byte)p.Y, (byte)lookOf[p.Picture], (byte)(1 | (f.Item1 ? 2 : 0)), (byte)at, (byte)(at >> 8), (byte)Math.Clamp(f.Item2, 1, 255), (byte)Math.Clamp(f.Item3, 1, 255),
+                    (byte)Math.Clamp(f.Item4, 1, 120), (byte)Math.Clamp(f.Item5, 0, 120) });
             }
             foreach (var e in events)
             {
@@ -257,7 +275,7 @@ public static class Commodore64Pack
             directory.AddRange(new[] { (byte)at2.Track, (byte)at2.Sector, (byte)mk, (byte)(mk >> 8), (byte)w, (byte)h, (byte)Math.Clamp(m.StartX, 0, w - 1), (byte)Math.Clamp(m.StartY, 0, h - 1) });
         }
         var me = SpriteShared(avatar ?? new uint[256], multi1, multi2);
-        var o = new List<byte>(new byte[48]);
+        var o = new List<byte>(new byte[52]);
         int tilesAt = Base + o.Count; foreach (var t in tiles) o.AddRange(t);
         int flagsAt = Base + o.Count; o.AddRange(flags); o.AddRange(new byte[256 - flags.Count]); // 256: any tile number reads a flag
         int spriteAt = Base + o.Count; o.AddRange(me.Data);
@@ -266,6 +284,8 @@ public static class Commodore64Pack
         int dirAt = Base + o.Count; o.AddRange(directory);
         int namesAt = Base + o.Count; foreach (var n in names) for (int i = 0; i < 16; i++) o.Add(i < n.Length ? Commodore64Build.ScreenCode(n[i]) : (byte)32);
         int statsAt = Base + o.Count; foreach (int v in (stats ?? new int[8]).Concat(new int[8]).Take(8)) { o.Add((byte)Math.Clamp(v, 0, 65535)); o.Add((byte)(Math.Clamp(v, 0, 65535) >> 8)); }
+        int kindsAt = Base + o.Count; for (int i = 0; i < names.Count; i++) { var kp = kindOf.TryGetValue(i, out var v) ? v : (0, 0); o.Add((byte)kp.Item1); o.Add((byte)kp.Item2); }
+        int startAt = Base + o.Count; o.AddRange(start);
         if (Base + o.Count > MapArea) throw new InvalidOperationException($"The game's tiles and looks are {o.Count} bytes - the Commodore 64 holds {MapArea - Base} (fewer different squares or looks).");
         var head = o;
         head[0] = (byte)'U'; head[1] = (byte)'5';
@@ -277,6 +297,7 @@ public static class Commodore64Pack
         for (int i = 0; i < 16; i++) head[18 + i] = i < avatarName.Length ? Commodore64Build.ScreenCode(avatarName[i]) : (byte)32;
         Word(37, looksAt); head[39] = (byte)looks.Count; Word(40, coloursAt);
         Word(42, namesAt); head[44] = (byte)names.Count; Word(45, statsAt);
+        Word(47, kindsAt); head[49] = (byte)(start.Count / 2); Word(50, startAt);
         return o.ToArray();
     }
 

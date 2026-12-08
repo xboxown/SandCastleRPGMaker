@@ -12,5 +12,6 @@ The user (2026-12-03) pulled the C64 forward right after Windows U5 (before the 
 - Lessons: bitmap under kernal ROM - read it with $01=$35; MC letters' colour is colour RAM (doesn't scroll); 1581 CIA $4001 inputs: bit0 DATA in, bit2 CLK in, 1 = low; outputs bit1 DATA, bit3 CLK.
 - Test: dtest console (H:\_sandcastle_test_temp\dtest) builds t3.d81; c64t\drive.py drives VICE remote monitor (keybuf + screenshot).
 Done since: Get/pack/Ztats (b807), combat with combat maps, hostile chase, A attack, Victory/Escape/death (b813); cursor keys only (A = Attack). Test keys via monitor: > 0277 <petscii> / > c6 n / x (c64t/fight.py).
-Still to do: party members, healing/rest, equipment, more event ops (give/take/hp/formulas), schedules, 3D dungeons (flat), SID sound, disk-flip screen, 2-bit fast protocol, Mega65 after.
+b819 H hole up; b820 equipment: R ready (Y/N per weapon/armour), starting items (DATA+49/50, worn = readied), item kinds per name (DATA+47: kind 1 weapon 2 armour, power), people 10 bytes (+weapon, armour), damage = Exult apply_damage as U6GameWindow.Weapons.cs (blow). Text lines max 16 letters. Code ends ~$33A0 (DATA $3800). dtest refs H:\_sandcastle_test_temp\buildout DLLs - copy fresh Engine/Editor dlls there first.
+Still to do: party members, more event ops (give/take/hp/formulas), schedules, 3D dungeons (flat), SID sound, disk-flip screen, 2-bit fast protocol, Mega65 after.
 **How to apply:** keep proving each step in VICE with true drive emulation. See [[ultima5-decisions]], [[vice-location]].
