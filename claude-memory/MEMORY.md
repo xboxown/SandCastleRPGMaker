@@ -69,3 +69,4 @@
 - [VICE location](vice-location.md) — H:\GTK3VICE-3.10-win64\bin: x64sc, c1541 (D81), petcat; 1581 ROM in DRIVES
 - [C64 player](c64-player.md) — U5 C64 status b805: 1581 marriage resident, maps from disk, talk/events; layout, lessons, VICE test harness
 - [1581 as second computer](c64-drive-coprocessor.md) — user 2026-12-08: schedules, lighting, AI etc. run in the 1581 (~50% of the game); after issues.odt + C64 list
+- [issues.odt #6](issues-odt-2026-12-08.md) — 2026-12-08 U6/IIgs list done b814-b818; answers in issues-answers-2026-12-08.txt until issues.odt is closed; C player behind since b748
