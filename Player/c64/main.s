@@ -13,6 +13,24 @@ GETIN   = $ffe4
 VIEW    = 11
 HALF    = 5
 
+; tables kept in the free 1 KB between the screen matrix and the sprites ($C400-$C7FF), cleared at the start
+vars     = $c400
+defeated = $c500
+taken    = $c580
+carry    = $c600
+rdy      = $c620
+pex      = $c640
+pey      = $c660
+pelook   = $c680
+peflag   = $c6a0
+petalklo = $c6c0
+petalkhi = $c6e0
+pehp     = $c700
+pestr    = $c720
+pewpn    = $c740
+pearm    = $c760
+pename   = $c780
+
 ; zero page (BASIC's, free while the game runs)
 src     = $22                   ; 2
 dst     = $24                   ; 2
@@ -51,6 +69,7 @@ start:  sei
         sta px
         lda DATA+6
         sta py
+        jsr placeparty
         lda $d012               ; the random numbers start somewhere
         ora #1
         sta rnd
@@ -137,12 +156,22 @@ main:   jsr GETIN
         bne .blocked
         lda nx
         ldy ny
-        jsr someone             ; someone standing there: no step
-        bcs .blocked
+        jsr someone             ; someone standing there: no step - but the party's own (out of a fight): they swap
+        bcc .free
+        lda incombat
+        bne .blocked
+        lda peflag,x
+        and #4
+        beq .blocked
+.free:  lda px
+        sta oldx
+        lda py
+        sta oldy
         lda nx
         sta px
         lda ny
         sta py
+        jsr followparty
         jsr saydir              ; North, South, East, West - as Ultima 5
         jsr drawview
         lda #1                  ; the square's event: stepped on
@@ -351,6 +380,12 @@ clearall:
         sta COLOUR+$2e8,x
         inx
         bne .s
+.t:     sta $c400,x             ; the tables at $C400-$C7FF
+        sta $c500,x
+        sta $c600,x
+        sta $c700,x
+        inx
+        bne .t
         rts
 
 ; the row tables (25 screen rows: bitmap, screen, colour), the map's rows, the tiles' records
@@ -726,9 +761,13 @@ people: lda MAPAREA+2
         lda (src),y
         sta pearm,x
         iny
+        lda (src),y
+        sta pename,x
+        iny
         inx
         bne .p
-.looks: jmp gonepeople          ; the ones defeated before stay gone
+.looks: jsr gonepeople          ; the ones defeated (or who joined the party) before stay gone
+        jmp addparty            ; the party with the Avatar
 
 ; the game's looks (DATA+37, 64 bytes each) into the sprites' memory - once
 looks:  lda DATA+37
@@ -942,16 +981,6 @@ who:     .byte 0
 slot:    .byte 0
 enable:  .byte 0
 rnd:     .byte 1
-pex:     .fill MAXPEOPLE
-pey:     .fill MAXPEOPLE
-pelook:  .fill MAXPEOPLE
-peflag:  .fill MAXPEOPLE
-petalklo: .fill MAXPEOPLE
-petalkhi: .fill MAXPEOPLE
-pehp:     .fill MAXPEOPLE
-pestr:    .fill MAXPEOPLE
-pewpn:    .fill MAXPEOPLE
-pearm:    .fill MAXPEOPLE
 lookcol: .fill 31
 
 ; ---- talking (T, a way): the character's talk, the editor's event code (Engine/AppleIIgsTalk.cs) run here ----
@@ -1014,6 +1043,7 @@ talkway:
         bcc .nobody
         cpx #255
         beq .nobody
+        stx talker
         lda petalkhi,x
         beq .silent
         sta pc+1
@@ -1074,7 +1104,9 @@ runtalk:
         bne .n2
         jmp .ask
 .n2:    cmp #3
-        beq .jump
+        bne .fb01093
+        jmp .jump
+.fb01093:
         cmp #4
         bne .n4
         jmp .setv
@@ -1082,7 +1114,9 @@ runtalk:
         bne .n5
         jmp .ifv
 .n5:    cmp #$1b
-        beq .more
+        bne .fb11103
+        jmp .more
+.fb11103:
         cmp #7
         beq .map
         cmp #9
@@ -1091,7 +1125,19 @@ runtalk:
         beq .item
         cmp #11
         beq .hit
+        cmp #8
+        beq .party
         rts                     ; END, and what isn't done yet
+.party: jsr fetch16             ; PARTY u16 map, u16 who ($FFFF $FFFF: the one talked to), u8 1 join / 0 leave
+        jsr fetch16
+        lda tmp+1
+        sta jwho
+        jsr fetch
+        ldx jwho
+        cpx #$ff
+        bne .pn
+        jsr joinop
+.pn:    jmp runtalk
 .hit:   jmp runtalk             ; the page's commands follow
 .trig:  jsr fetch               ; TRIG u8 trigger, u16 the next page
         sta tsave
@@ -1521,8 +1567,6 @@ tleft:    .word 0
 slen:     .word 0
 wbuf:     .fill 17
 lbuf:     .fill 17
-vars:     .fill 256
-
 ; ---- the maps: each loaded from the disk by the 1581's code (marry.s serves it) ----
 MAPAREA = $7000
 
@@ -1670,6 +1714,8 @@ settle: nop
 ; the event on the square (px, py) for a trigger (A: 1 stepped on, 4 E / K - Run Event Here); carry set if there was one
 squareevent:
         sta wanttrig
+        lda #255                ; no one is talked to
+        sta talker
         ldx #0
         lda evtab
         sta src
@@ -1724,6 +1770,7 @@ afterrun:
         bne .y
         lda mapsy
 .y:     sta py
+        jsr placeparty
         lda #255
         sta gomap
         jsr drawview
@@ -1979,7 +2026,7 @@ ztats:  lda #<DATA+18
         lda #<mnone
         ldy #>mnone
         jsr say
-        jmp main
+        jmp zparty
 .some:  lda #<mcarries
         ldy #>mcarries
         jsr say
@@ -1992,7 +2039,7 @@ ztats:  lda #<DATA+18
         lda thing
         cmp ncarry
         bne .c
-        jmp main
+        jmp zparty
 
 ; 16 screen codes at A/Y said as a line
 say16:  sta src
@@ -2130,15 +2177,15 @@ ncarry:   .byte 0
 soff:     .byte 0
 num:      .word 0
 nlead:    .byte 0
-carry:    .fill MAXCARRY
-taken:    .fill 128
-
 ; ---- combat, as Ultima 5: a hostile one reaches you - "Combat!" - the map's combat map with its own monsters; A and a way
 ; attacks; the monsters chase and strike; all dead: "Victory!" (the one that started it gone for good); off the edge: "Escaped!" ----
 
 ; a turn has passed: the people take theirs; in a fight the monsters strike; out of one, a hostile one next to you starts it
 aturn:  jsr movepeople
-        jsr drawpeople
+        lda incombat
+        beq .d0
+        jsr partyfight
+.d0:    jsr drawpeople
         lda incombat
         beq .out
         jsr foesstrike
@@ -2165,18 +2212,24 @@ aturn:  jsr movepeople
 
 ; is person X right next to the Avatar (a square away, corners too)? carry set if so
 nexttome:
+        lda px
+        sta tgx
+        lda py
+        sta tgy
+; is person X a square from (tgx, tgy)? carry set if so
+adjacent:
         lda pex,x
         cmp #255
         beq .no
         sec
-        sbc px
+        sbc tgx
         clc
         adc #1
         cmp #3
         bcs .no
         lda pey,x
         sec
-        sbc py
+        sbc tgy
         clc
         adc #1
         cmp #3
@@ -2206,10 +2259,16 @@ anyfoe: ldx #0
 ; the way (Y: 0 north, 1 east, 2 south, 3 west) person X steps toward the Avatar - the longer way first; carry set: none
 chaseway:
         lda px
+        sta tgx
+        lda py
+        sta tgy
+; the way person X steps toward (tgx, tgy)
+chaseto:
+        lda tgx
         sec
         sbc pex,x
         sta cdx
-        lda py
+        lda tgy
         sec
         sbc pey,x
         sta cdy
@@ -2272,6 +2331,7 @@ startcombat:
         sta py
         lda #1
         sta incombat
+        jsr placeparty
         jsr drawview
         jsr drawpeople
 .no:    rts
@@ -2298,6 +2358,9 @@ attackkey:
         bcc .nothing
         cpx #255
         beq .nothing
+        lda peflag,x
+        and #4
+        bne .nothing
         stx foe
         jsr random              ; about 5 in 8 land
         cmp #160
@@ -2356,8 +2419,12 @@ foesstrike:
         and #2
         beq .n
         jsr nexttome
-        bcc .n
-        stx foe
+        bcs .me
+        stx foe                 ; not next to the Avatar: next to one of the party?
+        jsr strikeally
+        ldx foe
+        jmp .n
+.me:    stx foe
         jsr random
         bmi .miss
         jsr armourtotal         ; the damage (blow): its strength, its weapon, less the Avatar's readied armour
@@ -2489,6 +2556,7 @@ backout:
         sta px
         lda rety
         sta py
+        jsr placeparty
         jsr drawview
         jsr drawpeople
         jmp main
@@ -2555,8 +2623,6 @@ foe:      .byte 0
 cdx:      .byte 0
 cdy:      .byte 0
 rmax:     .byte 0
-defeated: .fill 128
-
 ; where the view looks: the Avatar - or, on a combat map, its middle (the whole fight in view, as Ultima 5); the Avatar's
 ; sprite where it stands in the view
 setcam: lda px
@@ -2673,6 +2739,7 @@ holeup: lda #<mholeup
         lda #0
         iny
         sta (src),y
+        jsr healparty
         lda #<mrested
         ldy #>mrested
         jsr say
@@ -2935,7 +3002,6 @@ mnoeffect: .scr "no effect!"
            .byte 0
 mholds:    .scr "armour holds!"
            .byte 0
-rdy:       .fill MAXCARRY
 ikind:     .byte 0
 ipow:      .byte 0
 rj:        .byte 0
@@ -2944,6 +3010,512 @@ bw:        .byte 0
 ba:        .byte 0
 bs:        .byte 0
 bd:        .byte 0
+
+; ---- the party (Ultima 5): up to 5 with the Avatar - Join Party in a talk (the one talked to); they follow, fight, heal ----
+; Each one: name, look, hit points, most, strength, weapon, armour; on a map they are people too (ptslot: their place in the
+; people, 255 none) - flag 4, their pehp their place in the party.
+MAXPARTY = 5
+
+; join (A = 1) or leave (A = 0): the one talked to (talker)
+joinop: sta jflag
+        ldx talker
+        cpx #255
+        bne .t
+        rts
+.t:     lda jflag
+        bne .join
+        jmp .leave
+.join:  lda peflag,x
+        and #4
+        beq .j1
+        rts                     ; one of us already
+.j1:    lda nparty
+        cmp #MAXPARTY
+        bcc .j2
+        lda #<mpfull
+        ldy #>mpfull
+        jmp say
+.j2:    ldy nparty
+        lda pename,x
+        sta ptname,y
+        lda pelook,x
+        sta ptlook,y
+        lda pehp,x
+        sta pthp,y
+        sta ptmax,y
+        lda pestr,x
+        sta ptstr,y
+        lda pewpn,x
+        sta ptwpn,y
+        lda pearm,x
+        sta ptarm,y
+        txa
+        sta ptslot,y
+        tya
+        sta pehp,x
+        lda #4
+        sta peflag,x
+        inc nparty
+        stx thing               ; gone from this map for good (as the defeated): they go with the party
+        lda curmap
+        asl
+        asl
+        sta tmp
+        txa
+        lsr
+        lsr
+        lsr
+        clc
+        adc tmp
+        tay
+        lda thing
+        and #7
+        tax
+        lda bitsof,x
+        ora defeated,y
+        sta defeated,y
+        ldx thing
+        lda pename,x
+        jsr sayname
+        lda #<mjoins
+        ldy #>mjoins
+        jmp say
+.leave: lda peflag,x
+        and #4
+        bne .l1
+        rts
+.l1:    lda #1                  ; a wanderer again here (gone when the map is loaded again)
+        sta peflag,x
+        lda pehp,x
+        sta pm
+        tay
+        lda ptname,y
+        jsr sayname
+        lda #<mleaves
+        ldy #>mleaves
+        jsr say
+.sh:    ldy pm                  ; the ones after move up
+        iny
+        cpy nparty
+        bcs .last
+        lda ptname,y
+        sta ptname-1,y
+        lda ptlook,y
+        sta ptlook-1,y
+        lda pthp,y
+        sta pthp-1,y
+        lda ptmax,y
+        sta ptmax-1,y
+        lda ptstr,y
+        sta ptstr-1,y
+        lda ptwpn,y
+        sta ptwpn-1,y
+        lda ptarm,y
+        sta ptarm-1,y
+        lda ptslot,y
+        sta ptslot-1,y
+        cmp #255
+        beq .s2
+        tax
+        lda pm
+        sta pehp,x
+.s2:    inc pm
+        jmp .sh
+.last:  dec nparty
+        rts
+
+; after a map's people are read: the party's living ones are people too (placed by placeparty)
+addparty:
+        ldy #0
+.m:     cpy nparty
+        beq .d
+        lda #255
+        sta ptslot,y
+        lda pthp,y
+        beq .n
+        ldx npeople
+        cpx #MAXPEOPLE
+        bcs .n
+        txa
+        sta ptslot,y
+        lda #255
+        sta pex,x
+        sta pey,x
+        lda ptlook,y
+        sta pelook,x
+        lda #4
+        sta peflag,x
+        lda #0
+        sta petalklo,x
+        sta petalkhi,x
+        tya
+        sta pehp,x
+        lda ptstr,y
+        sta pestr,x
+        lda ptwpn,y
+        sta pewpn,x
+        lda ptarm,y
+        sta pearm,x
+        lda ptname,y
+        sta pename,x
+        inc npeople
+.n:     iny
+        bne .m
+.d:     rts
+
+; the party where the Avatar is (they step out behind) - in a fight, beside the Avatar where there is room
+placeparty:
+        ldx #0
+.m:     cpx nparty
+        bne .one
+        rts
+.one:   ldy ptslot,x
+        cpy #255
+        beq .n
+        lda px
+        sta pex,y
+        lda py
+        sta pey,y
+        lda incombat
+        beq .n
+        stx pm
+        sty pslot
+        lda px
+        clc
+        adc offx,x
+        sta nx
+        lda py
+        clc
+        adc offy,x
+        sta ny
+        lda nx
+        cmp mapw
+        bcs .k
+        lda ny
+        cmp maph
+        bcs .k
+        ldy nx
+        ldx ny
+        jsr tileat
+        tax
+        lda flags,x
+        and #1
+        bne .k
+        lda nx
+        ldy ny
+        jsr someone
+        bcs .k
+        ldx pslot
+        lda nx
+        sta pex,x
+        lda ny
+        sta pey,x
+.k:     ldx pm
+.n:     inx
+        jmp .m
+offx:   .byte 255, 1, 254, 2, 0
+offy:   .byte 0, 0, 0, 0, 1
+
+; the Avatar stepped (from oldx, oldy): each one of the party steps where the one before stood - not in a fight
+followparty:
+        lda incombat
+        bne .d
+        ldx #0
+.m:     cpx nparty
+        beq .d
+        ldy ptslot,x
+        cpy #255
+        beq .n
+        lda pex,y
+        pha
+        lda oldx
+        sta pex,y
+        pla
+        sta oldx
+        lda pey,y
+        pha
+        lda oldy
+        sta pey,y
+        pla
+        sta oldy
+.n:     inx
+        bne .m
+.d:     rts
+
+; a fight's turn for the party: each one strikes a foe next to them, else steps toward one
+partyfight:
+        ldx #0
+.m:     cpx nparty
+        bne .one
+        rts
+.one:   stx pm
+        ldy ptslot,x
+        cpy #255
+        bne .o2
+        jmp .nx
+.o2:    sty pslot
+        lda pex,y
+        sta tgx
+        lda pey,y
+        sta tgy
+        ldx #0
+.f:     cpx npeople
+        beq .walk
+        lda peflag,x
+        and #2
+        beq .fn
+        jsr adjacent
+        bcc .fn
+        jmp .strike
+.fn:    inx
+        bne .f
+.walk:  ldx #0                  ; toward the first foe still standing
+.g:     cpx npeople
+        bne .g2
+        jmp .nx
+.g2:    lda pex,x
+        cmp #255
+        beq .gn
+        lda peflag,x
+        and #2
+        bne .go
+.gn:    inx
+        bne .g
+.go:    lda pex,x
+        sta tgx
+        lda pey,x
+        sta tgy
+        ldx pslot
+        jsr chaseto
+        bcc .fb23284
+        jmp .nx
+.fb23284:
+        ldx pslot
+        lda pex,x
+        clc
+        adc wayx,y
+        sta nx
+        lda pey,x
+        clc
+        adc wayy,y
+        sta ny
+        lda nx
+        cmp mapw
+        bcc .fb33298
+        jmp .nx
+.fb33298:
+        lda ny
+        cmp maph
+        bcs .nx
+        ldy nx
+        ldx ny
+        jsr tileat
+        tax
+        lda flags,x
+        and #1
+        bne .nx
+        lda nx
+        ldy ny
+        jsr someone
+        bcs .nx
+        ldx pslot
+        lda nx
+        sta pex,x
+        lda ny
+        sta pey,x
+        jmp .nx
+.strike:
+        stx foe
+        jsr random              ; about 5 in 8 land, as the Avatar's
+        cmp #160
+        bcs .nx
+        ldx pm
+        lda ptwpn,x
+        sta bw
+        ldx foe
+        lda pearm,x
+        sta ba
+        ldx pm
+        lda ptstr,x
+        jsr blow
+        beq .nx
+        sta tmp
+        ldx foe
+        lda pehp,x
+        sec
+        sbc tmp
+        sta pehp,x
+        beq .kill
+        bcs .nx
+.kill:  ldx foe
+        lda #255
+        sta pex,x
+        sta pey,x
+        lda #<mkilled
+        ldy #>mkilled
+        jsr say
+.nx:    ldx pm
+        inx
+        jmp .m
+
+; the foe (foe) not next to the Avatar strikes one of the party next to it (about half land)
+strikeally:
+        ldx #0
+.m:     cpx nparty
+        bne .one
+        rts
+.one:   stx pm
+        ldy ptslot,x
+        cpy #255
+        beq .n
+        lda pex,y
+        sta tgx
+        lda pey,y
+        sta tgy
+        ldx foe
+        jsr adjacent
+        bcc .n
+        jsr random
+        bpl .hit
+        rts
+.hit:   ldx pm
+        lda ptarm,x
+        sta ba
+        ldx foe
+        lda pewpn,x
+        sta bw
+        lda pestr,x
+        jsr blow
+        bne .hurt
+        rts
+.hurt:  sta tmp2
+        ldx pm
+        lda ptname,x
+        jsr sayname
+        ldx pm
+        lda pthp,x
+        sec
+        sbc tmp2
+        beq .dead
+        bcc .dead
+        sta pthp,x
+        lda #<mallyhit
+        ldy #>mallyhit
+        jmp say
+.dead:  lda #0
+        sta pthp,x
+        ldy ptslot,x
+        lda #255
+        sta pex,y
+        sta pey,y
+        sta ptslot,x
+        lda #<mkilled
+        ldy #>mkilled
+        jmp say
+.n:     ldx pm
+        inx
+        jmp .m
+
+; Hole up: the living ones heal as the Avatar (most / 3 + 1, at most the most)
+healparty:
+        ldx #0
+.m:     cpx nparty
+        beq .d
+        lda pthp,x
+        beq .n
+        stx pm
+        lda ptmax,x
+        jsr div3
+        clc
+        adc #1
+        ldx pm
+        clc
+        adc pthp,x
+        bcs .f
+        cmp ptmax,x
+        bcc .s
+.f:     lda ptmax,x
+.s:     sta pthp,x
+.n:     inx
+        bne .m
+.d:     rts
+
+; Ztats after the Avatar: each one of the party - the name, HP hits/most (or dead), STR
+zparty: ldx #0
+.m:     cpx nparty
+        bne .one
+        jmp main
+.one:   stx pm
+        lda ptname,x
+        jsr sayname
+        ldx pm
+        lda pthp,x
+        bne .alive
+        lda #<mdead
+        ldy #>mdead
+        jsr say
+        jmp .n
+.alive: sta num
+        lda #0
+        sta num+1
+        ldx #<mhp
+        ldy #>mhp
+        jsr statlabel
+        jsr putnum
+        lda #'/'
+        ldx llen
+        sta lbuf,x
+        inc llen
+        ldx pm
+        lda ptmax,x
+        sta num
+        lda #0
+        sta num+1
+        jsr putnum
+        jsr statsay
+        ldx pm
+        lda ptstr,x
+        sta num
+        lda #0
+        sta num+1
+        ldx #<mstr
+        ldy #>mstr
+        jsr statlabel
+        jsr putnum
+        jsr statsay
+.n:     ldx pm
+        inx
+        jmp .m
+
+mjoins:   .scr "joins the party."
+          .byte 0
+mleaves:  .scr "leaves us."
+          .byte 0
+mpfull:   .scr "party is full."
+          .byte 0
+mallyhit: .scr "is hit!"
+          .byte 0
+mdead:    .scr "dead"
+          .byte 0
+nparty:   .byte 0
+ptname:   .fill MAXPARTY
+ptlook:   .fill MAXPARTY
+pthp:     .fill MAXPARTY
+ptmax:    .fill MAXPARTY
+ptstr:    .fill MAXPARTY
+ptwpn:    .fill MAXPARTY
+ptarm:    .fill MAXPARTY
+ptslot:   .fill MAXPARTY
+talker:   .byte 255
+jflag:    .byte 0
+jwho:     .byte 0
+pm:       .byte 0
+pslot:    .byte 0
+oldx:     .byte 0
+oldy:     .byte 0
+tgx:      .byte 0
+tgy:      .byte 0
+tmp2:     .byte 0
 
 ; ---- data ----
 px:     .byte 0

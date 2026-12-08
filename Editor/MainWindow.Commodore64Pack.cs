@@ -92,6 +92,7 @@ public partial class MainWindow
                 byte[]? talk = null;
                 if (who.TalkCommands.Count > 0) { AppleIIgsTalk.Compile(who.TalkCommands, Variable, out var code, world: WorldIndex); talk = code; }
                 m.People.Add((placed.X, placed.Y, pic, talk));
+                m.PeopleNames.Add(who.Name);
                 // Fighting: hostile (their faction attacks the Avatar's; everyone on a combat map), hit points, strength.
                 int Num(BuiltInStatKind kind, int fallback) => _statDatabase.Stats.FirstOrDefault(st => st.Kind == kind) is { } sd && who.StatValues.TryGetValue(sd.Id, out var v) && int.TryParse(v, out int n) && n > 0 ? n : fallback;
                 bool hostile = world.IsCombatMap || (player is not null && _factionDatabase.BehaviorToward(who.FactionId, player.FactionId) == FactionBehavior.Attack);

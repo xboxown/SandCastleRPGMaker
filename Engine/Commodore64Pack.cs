@@ -136,6 +136,8 @@ public static class Commodore64Pack
         /// <summary>Each person's fighting: hostile (their faction attacks the Avatar's), hit points, strength, their weapon's damage
         /// (bare hands 1), all their armour - in People's order.</summary>
         public List<(bool Hostile, int Hits, int Strength, int Weapon, int Armour)> Fighters = new();
+        /// <summary>Each person's name (Join Party: the party's names in Ztats) - in People's order.</summary>
+        public List<string> PeopleNames = new();
         /// <summary>Ultima 5's combat (Maps tab): the map its fights move to (its place in the list; -1: none); on a combat map, where
         /// the Avatar starts (its first party start square).</summary>
         public int CombatMap = -1, CombatStartX, CombatStartY;
@@ -168,7 +170,7 @@ public static class Commodore64Pack
     ///   a map's chunk: width, height, people, their table (word), squares (word), events, their table (word), things (word 10, count 12:
     ///   x, y, the tile without it, its name), its combat map 13 (255 none), on a combat map the Avatar's start 14, 15 - 16 bytes; then the
     ///   squares (a tile a square), the people (x, y, look, flags 1 wanders 2 hostile, talk address, hit points, strength, weapon,
-    ///   armour - 10 bytes),
+    ///   armour, name - 11 bytes),
     ///   the events (x, y, code address), the code.
     /// </summary>
     public static byte[] PackGame(List<Map> maps, int startMap, uint[]? avatar, string avatarName, D81Disk disk, ushort key, int[]? stats = null,
@@ -240,21 +242,21 @@ public static class Commodore64Pack
                 things.AddRange(new[] { (byte)t.X, (byte)t.Y, (byte)gi, (byte)NameIndex(t.Name, t.Kind, t.Power) });
                 nthings++;
             }
-            var people = m.People.Select((p, i) => (p, f: i < m.Fighters.Count ? m.Fighters[i] : (false, 10, 10, 1, 0))).Where(t => lookOf.ContainsKey(t.p.Picture) && t.p.X < w && t.p.Y < h).Take(Commodore64Limits.MaxCharactersPerMap).ToList();
+            var people = m.People.Select((p, i) => (p, f: i < m.Fighters.Count ? m.Fighters[i] : (false, 10, 10, 1, 0), n: i < m.PeopleNames.Count ? m.PeopleNames[i] : "someone")).Where(t => lookOf.ContainsKey(t.p.Picture) && t.p.X < w && t.p.Y < h).Take(Commodore64Limits.MaxCharactersPerMap).ToList();
             var events = m.Events.Where(e => e.X < w && e.Y < h && e.Code.Length > 0).Take(255).ToList();
             var chunk = new List<byte>(new byte[16]);
             int squaresAt = MapArea + chunk.Count; chunk.AddRange(squares);
             int peopleAt = MapArea + chunk.Count;
-            int eventsAt = peopleAt + people.Count * 10;
+            int eventsAt = peopleAt + people.Count * 11;
             int codeAt = eventsAt + events.Count * 4;
             var code = new List<byte>();
-            foreach (var (p, f) in people)
+            foreach (var (p, f, pn) in people)
             {
                 int at = p.Talk is { Length: > 0 } ? codeAt + code.Count : 0;
                 if (p.Talk is { Length: > 0 }) code.AddRange(p.Talk);
                 // x, y, look, flags (1 wanders, 2 hostile), talk, hit points, strength, weapon, armour
                 chunk.AddRange(new[] { (byte)p.X, (byte)p.Y, (byte)lookOf[p.Picture], (byte)(1 | (f.Item1 ? 2 : 0)), (byte)at, (byte)(at >> 8), (byte)Math.Clamp(f.Item2, 1, 255), (byte)Math.Clamp(f.Item3, 1, 255),
-                    (byte)Math.Clamp(f.Item4, 1, 120), (byte)Math.Clamp(f.Item5, 0, 120) });
+                    (byte)Math.Clamp(f.Item4, 1, 120), (byte)Math.Clamp(f.Item5, 0, 120), (byte)NameIndex(pn) });
             }
             foreach (var e in events)
             {
