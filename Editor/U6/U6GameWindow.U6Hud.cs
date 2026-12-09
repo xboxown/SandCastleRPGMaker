@@ -438,6 +438,7 @@ public partial class U6GameWindow
         RenderOptions.SetBitmapScalingMode(number, BitmapScalingMode.NearestNeighbor);
         Canvas.SetLeft(number, x + (w - digits.PixelWidth) / 2);
         Canvas.SetTop(number, y + h - digits.PixelHeight);
+        U6QuantityDigits.Pulse(number, quantity, _sprites); // the built-in digits pulse
         holder.Children.Add(number);
     }
 

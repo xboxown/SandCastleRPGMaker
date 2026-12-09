@@ -106,6 +106,7 @@ public partial class U6GameWindow
         var number = new Image { Source = digits, Width = digits.PixelWidth, Height = digits.PixelHeight, Stretch = Stretch.None, IsHitTestVisible = false,
             HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom };
         RenderOptions.SetBitmapScalingMode(number, BitmapScalingMode.NearestNeighbor);
+        U6QuantityDigits.Pulse(number, quantity, _sprites); // the built-in digits pulse
         grid.Children.Add(number);
         return grid;
     }

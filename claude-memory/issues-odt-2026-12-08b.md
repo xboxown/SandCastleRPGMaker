@@ -20,7 +20,7 @@ New issues appended under the b814-b818 answers in issues.odt (pictures media/im
 Seen in img25: dozens of slings scattered on the map round the Avatar after using the backbag (its 64+ starting slings?) - check.
 Order: these first (issues.odt rule), then back to the C64 list / C player catch-up. Related: [[issues-odt-2026-12-08]], [[apple-iigs-modes]].
 
-**b824 done (all 7) + answers appended to issues.odt.** Open question to the user: should the built-in quantity digits pulse? (now steady white).
+**b824 done (all 7) + answers appended to issues.odt.** User said YES: built-in digits pulse - done b825 (Windows PulseShades swap, IIgs digit sprites animated).
 Causes: sprites registered after pack.Sprites was filled (crosshairs etc.) - now appended at the end of MakeAppleIIgsPack; IIgs held arrows:
 KEGS repeats only on $C000 reads + events never came - HeldArrow in walk.s walks on (StepPace); flicker: DrawBank/OffBegin/OffEnd draw the
 grid in bank $01 then MVN; stacks: GAME.DAT 77 StackMost (name, most), QtyCanJoin/QtyJoinApply in Get.

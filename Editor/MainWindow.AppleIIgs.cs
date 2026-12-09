@@ -2322,6 +2322,25 @@ public partial class MainWindow
         {
             pack.QtyDigitSprite = spritePixels.Count;
             for (int d = 0; d < 10; d++) spritePixels.Add((U6QuantityDigits.DigitPixels(d, _spriteDatabase), 6, 7));
+            // The built-in digits pulse (as Windows: U6QuantityDigits.PulseShades, a quarter second each) - the shades the palette
+            // has as greys (another colour in its place would flash): each digit an animated sprite.
+            if (U6QuantityDigits.Sprite(_spriteDatabase) is null)
+            {
+                var shades = U6QuantityDigits.PulseShades.Where(sh =>
+                {
+                    int i = SuperHiRes.Nearest(pack.Palette, sh, true);
+                    if (i < 0 || i >= pack.Palette.Length) return false;
+                    int c = pack.Palette[i], r = (c >> 8) & 15, g = (c >> 4) & 15, b = c & 15;
+                    return Math.Max(r, Math.Max(g, b)) - Math.Min(r, Math.Min(g, b)) <= 2 && r >= 6;
+                }).ToList();
+                if (shades.Count == 4 && pack.SpriteAnims.Count + 10 <= 254)
+                    for (int d = 0; d < 10; d++)
+                    {
+                        int firstShade = spritePixels.Count;
+                        foreach (var sh in shades.Skip(1)) spritePixels.Add((U6QuantityDigits.DigitPixels(d, _spriteDatabase, sh), 6, 7));
+                        pack.SpriteAnims.Add((pack.QtyDigitSprite + d, firstShade, 4, 15, false));
+                    }
+            }
         }
         foreach (var (px, w, h) in spritePixels) pack.Sprites.Add((w, h, SuperHiRes.Pack(px, w, h, pack.Palette, spriteZeroIsClear: true)));
         pack.Font = IIgsFont();

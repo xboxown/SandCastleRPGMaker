@@ -31,7 +31,7 @@ public static class U6QuantityDigits
         : $"\"{SpriteName}\" digits are exactly {Width} x {Height} pixels each (this one is {pixelWidth} x {pixelHeight}): three of them fit under a 16-pixel thing, as Ultima 6's.";
 
     /// <summary>One digit, 6 x 7: the digit at 1,1 (3 x 5), a dark outline round it - the Apple IIgs's (qty.s).</summary>
-    public static uint[] DigitPixels(int d, SpriteDatabase sprites)
+    public static uint[] DigitPixels(int d, SpriteDatabase sprites, uint white = 0xFFFFFFFFu)
     {
         var own = Sprite(sprites);
         var f = own is null ? null : LoadPixels(own.Frames[d].FilePath);
@@ -39,7 +39,7 @@ public static class U6QuantityDigits
         for (int y = 0; y < Height; y++)
             for (int x = 0; x < Width; x++)
             {
-                uint c = f is not null ? f.Pixels[Math.Min(y, f.H - 1) * f.W + Math.Min(x, f.W - 1)] : (Builtin[d][y] >> (Width - 1 - x) & 1) != 0 ? 0xFFFFFFFFu : 0;
+                uint c = f is not null ? f.Pixels[Math.Min(y, f.H - 1) * f.W + Math.Min(x, f.W - 1)] : (Builtin[d][y] >> (Width - 1 - x) & 1) != 0 ? white : 0;
                 if ((c >> 24) != 0) px[(y + 1) * 6 + x + 1] = c | 0xFF000000u;
             }
         var outlined = (uint[])px.Clone();
@@ -58,7 +58,21 @@ public static class U6QuantityDigits
     }
 
     /// <summary>The number drawn (white on a dark outline), one pixel between digits; null for 1 or less.</summary>
-    public static BitmapSource? Picture(int quantity, SpriteDatabase sprites)
+    /// <summary>The built-in digits pulse (the user, 2026-12-08): white, light grey, grey, light grey - a second round, a quarter each.
+    /// The maker's own Quantity Digits stay as drawn.</summary>
+    public static readonly uint[] PulseShades = { 0xFFFFFFFFu, 0xFFCCCCCCu, 0xFF999999u, 0xFFCCCCCCu };
+
+    /// <summary>The number's image pulsing (built-in digits only): its four shades in turn, for ever.</summary>
+    public static void Pulse(System.Windows.Controls.Image number, int quantity, SpriteDatabase sprites)
+    {
+        if (Sprite(sprites) is not null || quantity <= 1) return;
+        var anim = new System.Windows.Media.Animation.ObjectAnimationUsingKeyFrames { Duration = TimeSpan.FromSeconds(1), RepeatBehavior = System.Windows.Media.Animation.RepeatBehavior.Forever };
+        for (int i = 0; i < PulseShades.Length; i++)
+            anim.KeyFrames.Add(new System.Windows.Media.Animation.DiscreteObjectKeyFrame(Picture(quantity, sprites, PulseShades[i]), System.Windows.Media.Animation.KeyTime.FromTimeSpan(TimeSpan.FromSeconds(i * 0.25))));
+        number.BeginAnimation(System.Windows.Controls.Image.SourceProperty, anim);
+    }
+
+    public static BitmapSource? Picture(int quantity, SpriteDatabase sprites, uint white = 0xFFFFFFFFu)
     {
         if (quantity <= 1) return null;
         string text = Math.Min(quantity, MostInAStack).ToString();
@@ -74,7 +88,7 @@ public static class U6QuantityDigits
                 {
                     uint c;
                     if (frames?[d] is { } f) c = f.Pixels[Math.Min(y, f.H - 1) * f.W + Math.Min(x, f.W - 1)];
-                    else c = (Builtin[d][y] >> (Width - 1 - x) & 1) != 0 ? 0xFFFFFFFFu : 0;
+                    else c = (Builtin[d][y] >> (Width - 1 - x) & 1) != 0 ? white : 0;
                     if ((c >> 24) == 0) continue;
                     px[(y + 1) * w + ox + x] = c;
                 }

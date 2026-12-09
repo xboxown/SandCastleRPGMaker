@@ -365,6 +365,7 @@ QtyDraw:
         sta SprId
         lda QtyGrid
         bne .grid
+        jsr SprAnimSwap         ; the built-in digits pulse: its frame now (the view drawn again as it moves - sprite.s)
         lda QtyX                ; the map: DrawSprite stands it on CellX + 8 - 3, CellY + 16 - 7
         sec
         sbc #5
@@ -375,7 +376,16 @@ QtyDraw:
         sta CellY
         jsr DrawSprite0
         bra .next
-.grid:  lda QtyX
+.grid:  lda SprAnimSeen           ; in the grid: its frame now, the grid drawn again as it moves (as ShowOne's icons)
+        sta QtySeen
+        stz SprAnimSeen
+        jsr SprAnimSwap
+        lda SprAnimSeen
+        ora InvAnimSeen
+        sta InvAnimSeen
+        lda QtySeen
+        sta SprAnimSeen
+        lda QtyX
         sta CellX
         lda QtyYy
         sta CellY
@@ -408,6 +418,7 @@ QtySaveBlock:
         rts
 
 QtyH:     .dd 0
+QtySeen:  .dw 0
 QtyKeep:  .dd 0
 QtyP:     .dd 0
 QtyBytes: .dw 0
