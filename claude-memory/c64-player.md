@@ -17,5 +17,12 @@ b821 party: PARTY op 8 (Join/Leave, Activator = talker) - up to 5 (ptname..ptslo
 b822 extra.s: the player's 2nd part at $0800-$0FFF (free after boot), a hidden disk chunk (header DATA+52: track, sector, key) fetched at start via getchunk; main runtalk sends ops it lacks to EXTRA ($0800 jmp xop; carry set = end talk). Does ITEM pages, GIVE, TAKE, HP, STAT (C64 stat words 0-7 via its own Env.Stat), WAIT, PLAY/MUSIC/KILL skipped, CALC + IFX formulas (16-bit stack: + - * / % compares and/or/not random chance min max abs clamp, STAT, HAVE, game fn hp/maxhp/x/y/partysize/stat/items - Avatar only). Item names shared editor->packer (PackGame itemNames seed). build_c64.sh makes mainsyms.s from main.sym. extra.bin 1912 of 2048 bytes. Test helper c64t/keyspeek.py (keys then monitor cmds).
 b829: extra.s moved to $0400-$0F7F (old text screen, free after boot; max 2944 bytes; EXTRA+3 = xlight); main.s ends $37B9.
 The user's own I:\Ultima5C64 project has no map yet - test with dtest (env C64HOUR, C64CAVE=1, C64TORCH=1) + c64t/shot.py / fight.py.
-Still to do: 3D dungeons (flat), SID sound, disk-flip screen, Mega65 after; faster unscrambling (dlfsr) if loads still feel slow.
+b830 3D dungeons on the C64 (flat colours): extra2.s at $D000-$DFFF = RAM under the I/O (unused: looks end $CFFF, no char ROM in
+bank 3) - loaded via MAPAREA at start (extra.s xinit, DATA+107 chunk; header 111 bytes), runs through extra.s dbank ($01=$34, sei,
+RAM NMI vector -> rti). Map chunk header 32 bytes: 24 dungeon, 25/27 north/west edge arrays ((w+1)x(h+1)), 29 slots (48 x 3: look
+bit7 seen + colour, kind, key name), 31 ceiling<<4|floor. View: 22x22 cells, rings by max(|dx|,|dy|) with planes 11,8,5,3,1 (45 deg),
+diagonal cells = 2 colours (4 MC patterns). Hooks in main.s: EXTRA+6 drawview, +9 walking, +12 movepeople walls, +15 drawpeople
+(person ahead = sprite 1, doubled at depth 1), +18 xinit. Dungeon maps max 64x64. extra.bin 2683/2944, extra2.bin 862/4096, main
+ends $37DD. Proven in VICE: corridor, Blocked!, turn right. Not tested: a person in the view, a key-locked wall.
+Still to do: SID sound, disk-flip screen, Mega65 after; faster unscrambling (dlfsr) if loads still feel slow.
 **How to apply:** keep proving each step in VICE with true drive emulation. See [[ultima5-decisions]], [[vice-location]].

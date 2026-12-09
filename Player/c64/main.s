@@ -81,6 +81,7 @@ start:  sei
         lda #>EXTRA
         sta dst+1
         jsr getchunk
+        jsr EXTRA+18            ; extra.s: the RAM's NMI vector, extra2.s to $D000
 .nox:   lda DATA+56             ; the clock: the hour the game starts (the minute of the day kept too)
         sta hour
         tax
@@ -168,7 +169,12 @@ main:   jsr GETIN
 .right: inx
 .go:    stx dx
         sty dy
-        lda px
+        jsr EXTRA+9             ; a 3D dungeon (extra.s): ahead / back by the facing, Left / Right turn, its walls
+        bcc .step
+        beq .turned
+        jmp .blocked            ; (a wall)
+.turned: jmp main               ; (turned)
+.step:  lda px
         clc
         adc dx
         sta nx
@@ -243,7 +249,10 @@ tileat: lda rowlo,x
 
 ; ---- the view ----
 drawview:
-        jsr setcam
+        jsr EXTRA+6             ; a 3D dungeon: extra.s draws it
+        bcc .flat
+        rts
+.flat:  jsr setcam
         jsr lightview
         lda #0
         sta sidx
@@ -973,7 +982,10 @@ movepeople:
         jmp .next
 .fb2971:
         ldx who
-        lda nx
+        jsr EXTRA+12            ; a 3D dungeon's wall in the way (extra.s)
+        bcc .mv
+        jmp .next
+.mv:    lda nx
         sta pex,x
         lda ny
         sta pey,x
@@ -983,7 +995,10 @@ wayy:   .byte 255, 0, 1, 0
 
 ; the people in the view as sprites 1-7 (the nearest first found; more than 7 in view: the rest wait their turn on screen)
 drawpeople:
-        lda #1
+        jsr EXTRA+15            ; a 3D dungeon: whoever stands ahead (extra.s)
+        bcc .flat
+        rts
+.flat:  lda #1
         sta slot
         lda #1
         sta enable

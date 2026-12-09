@@ -9,7 +9,7 @@ namespace SandcastleRpgMaker.Editor;
 /// same compiler as the Apple IIgs's (Engine/AppleIIgsTalk.cs).</summary>
 public partial class MainWindow
 {
-    private byte[] Commodore64Game(D81Disk disk, ushort key, byte[] playerPrg, byte[]? extra = null)
+    private byte[] Commodore64Game(D81Disk disk, ushort key, byte[] playerPrg, byte[]? extra = null, byte[]? extra2 = null)
     {
         var worlds = _worlds.Count > 0 ? _worlds.Take(Commodore64Limits.MaxMaps).ToList() : _map is null ? new List<MapData>() : new List<MapData> { _map };
         if (worlds.Count == 0) throw new InvalidOperationException("There is no map.");
@@ -168,6 +168,19 @@ public partial class MainWindow
                     m.Lights.Add((o.X, o.Y, U6Lighting.ObjectLevel(ld.Light.Brightness)));
             m.MinutesPerTurn = world.U5MinutesPerTurn;
             foreach (var z in world.Zones.Where(z => Zones.IsCave(z) && z.Floor == 1)) m.Caves.Add((z.X, z.Y, z.Width, z.Height)); // always dark
+            if (world.IsDungeon3D)
+            {
+                // Ultima 5's 3D dungeon: drawn from the party's eyes in flat colours on the C64 (each slot's own colour; no pictures)
+                m.Dungeon = true;
+                foreach (var e in world.DungeonWalls.Where(e => e.Slot > 0)) m.Walls[(e.X, e.Y, e.Side == "W")] = e.Slot;
+                for (int si = 1; si <= DungeonWalls.SlotCount; si++)
+                {
+                    var slot = _systemSettings.Ultima6.DungeonWallSlots.FirstOrDefault(d => d.Slot == si);
+                    m.Slots.Add(slot is null ? (false, 0, 2, "") : (slot.Kind != DungeonObstruction.Open || slot.HasPicture, C64ColourOf(slot.Colour, 12), (int)slot.Kind, slot.Kind == DungeonObstruction.LockedKey ? slot.KeyItem : ""));
+                }
+                m.CeilingColour = C64ColourOf(world.DungeonLook.CeilingColour, 11);
+                m.FloorColour = C64ColourOf(world.DungeonLook.FloorColour, 9);
+            }
 
             m.CombatMap = world.CombatMapId >= 0 ? worlds.FindIndex(w => w.Id == world.CombatMapId) : -1;
             if (world.CombatStarts.FirstOrDefault(cs => !cs.Foe) is { } start) { m.CombatStartX = start.X; m.CombatStartY = start.Y; }
@@ -191,8 +204,17 @@ public partial class MainWindow
                 }
         }
         var data = Commodore64Pack.PackGame(maps, 0, AvatarPictures().FirstOrDefault(), player?.Name ?? "Avatar", disk, key, stats, startItems, extra, itemNames,
-            _systemSettings.Clock.StartHour, Commodore64Pack.LightSteps(_systemSettings.DayNight));
+            _systemSettings.Clock.StartHour, Commodore64Pack.LightSteps(_systemSettings.DayNight), extra2);
         return Commodore64Pack.GamePrg(playerPrg, data);
+    }
+
+    /// <summary>A colour (#RRGGBB) as the nearest of the C64's 16.</summary>
+    private static int C64ColourOf(string text, int fallback)
+    {
+        text = (text ?? "").Trim().TrimStart('#');
+        if (text.Length == 8) text = text[2..];
+        return text.Length == 6 && int.TryParse(text, System.Globalization.NumberStyles.HexNumber, null, out int v)
+            ? Commodore64Limits.NearestIndex((byte)(v >> 16), (byte)(v >> 8), (byte)v) : fallback;
     }
 
     /// <summary>A thing on the C64: 1 a weapon (its damage), 2 armour (its points), else 0 - as the Ultima 6 engine reads them

@@ -18,6 +18,17 @@ with open('c64/mainsyms.s', 'w') as f:
     for v, k in zip(lines[0::2], lines[1::2]):
         if '.' not in k: f.write(f'{k} = ${v}\n')
 EOF
-"$PY" c64/asm6502.py c64/extra.s --raw -o ../Editor/Runtimes/C64/extra.bin
+"$PY" c64/asm6502.py c64/extra.s --raw -o ../Editor/Runtimes/C64/extra.bin -s c64/extra.sym
+# extra2.s ($D000, under the I/O chips): main.s's and extra.s's labels as its equates
+"$PY" - <<'EOF'
+main = set(open('c64/main.sym').read().split()[1::2])
+lines = open('c64/extra.sym').read().split()
+with open('c64/extrasyms.s', 'w') as f:
+    f.write('; extra.s labels for extra2.s - made by build_c64.sh\n')
+    for v, k in zip(lines[0::2], lines[1::2]):
+        if '.' not in k and k not in main: f.write(f'{k} = ${v}\n')
+EOF
+"$PY" c64/asm6502.py c64/extra2.s --raw -o ../Editor/Runtimes/C64/extra2.bin
+"$PY" -c "import os,sys; n=os.path.getsize('../Editor/Runtimes/C64/extra2.bin'); sys.exit('extra2.bin is %d bytes - more than 4096 (\$D000-\$DFFF)' % n if n > 4096 else 0)"
 "$PY" -c "import os,sys; n=os.path.getsize('../Editor/Runtimes/C64/extra.bin'); sys.exit('extra.bin is %d bytes - more than 2944 ($0400-$0F7F)' % n if n > 2944 else 0)"
-echo "built Editor/Runtimes/C64/boot.prg, game.prg and extra.bin"
+echo "built Editor/Runtimes/C64/boot.prg, game.prg, extra.bin and extra2.bin"

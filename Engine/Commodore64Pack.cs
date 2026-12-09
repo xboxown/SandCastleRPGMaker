@@ -153,6 +153,13 @@ public static class Commodore64Pack
         public List<(int X, int Y, int Level)> Lights = new();
         /// <summary>Ultima 5's minutes a turn on this map (Maps tab).</summary>
         public int MinutesPerTurn = 1;
+        /// <summary>A 3D dungeon (Maps tab; Ultima 5): its walls - the slot on each square's north (West false) or west edge, x up to the
+        /// width and y up to the height (the far edges too); the 48 slots (seen, its C64 colour, its kind, a key's name); the ceiling's
+        /// and floor's C64 colours.</summary>
+        public bool Dungeon;
+        public Dictionary<(int X, int Y, bool West), int> Walls = new();
+        public List<(bool Seen, int Colour, int Kind, string Key)> Slots = new();
+        public int CeilingColour = 11, FloorColour = 9;
         /// <summary>The map's Cave zones (Zones: always dark - night's light; ground floor).</summary>
         public List<(int X, int Y, int W, int H)> Caves = new();
     }
@@ -260,18 +267,19 @@ public static class Commodore64Pack
     ///   47 what each name is (2 bytes a name: 0 a thing, 1 a weapon, 2 armour; its power), 49 how many things the Avatar starts with,
     ///   50 them (2 bytes each: the name, 1 readied), 52 extra.s's chunk (track, sector, key: the player's second part, loaded at
     ///   $0400 at the start; track 0 none), 56 the hour the game starts, 58 the day's light steps (how many; 59 16 minutes low,
-    ///   75 high, 91 levels) - 107 bytes in all.
+    ///   75 high, 91 levels), 107 extra2.s's chunk (track, sector, key: the third part, at $D000 under the I/O chips) - 111 bytes.
     ///   a map's chunk: width, height, people, their table (word), squares (word), events, their table (word), things (word 10, count 12:
     ///   x, y, the tile without it, its name), its combat map 13 (255 none), on a combat map the Avatar's start 14, 15, its drive chunk
     ///   16-19 (track, sector, key - DriveChunk, read by the 1581 itself), 20 the minutes a turn, 21 its Cave zones (how many; 22 where -
-    ///   x, y, width, height each, after the things) - 24 bytes; then the
+    ///   x, y, width, height each, after the things), 24 a 3D dungeon (25 its north edges, 27 west edges, 29 the 48 slots, 31 the
+    ///   ceiling's and floor's colours) - 32 bytes; then the
     ///   squares (a tile a square), the people (x, y, look, flags 1 wanders 2 hostile, talk address, hit points, strength, weapon,
     ///   armour, name - 11 bytes),
     ///   the events (x, y, code address), the code.
     /// </summary>
     public static byte[] PackGame(List<Map> maps, int startMap, uint[]? avatar, string avatarName, D81Disk disk, ushort key, int[]? stats = null,
         List<(string Name, int Kind, int Power, bool Ready)>? startItems = null, byte[]? extra = null, List<(string Name, int Kind, int Power)>? itemNames = null,
-        int startHour = 6, List<(int Minute, int Level)>? lightSteps = null)
+        int startHour = 6, List<(int Minute, int Level)>? lightSteps = null, byte[]? extra2 = null)
     {
         var names = new List<string>();
         var kindOf = new Dictionary<int, (int Kind, int Power)>();
@@ -353,7 +361,7 @@ public static class Commodore64Pack
             var sched = people.Select(t => t.i < m.Schedules.Count ? m.Schedules[t.i] : new List<(int, int, int, int)>()).ToList();
             ushort dk = MapKey(key, 100 + mi);
             var dat = disk.AddHidden(DriveChunk(sched, m.Lights, lightSteps ?? new() { (0, 0) }, w, h), dk);
-            var chunk = new List<byte>(new byte[24]);
+            var chunk = new List<byte>(new byte[32]);
             chunk[16] = (byte)dat.Track; chunk[17] = (byte)dat.Sector; chunk[18] = (byte)dk; chunk[19] = (byte)(dk >> 8);
             chunk[20] = (byte)Math.Clamp(m.MinutesPerTurn, 0, 60);
             int squaresAt = MapArea + chunk.Count; chunk.AddRange(squares);
@@ -381,6 +389,30 @@ public static class Commodore64Pack
             int cavesAt = MapArea + chunk.Count;
             foreach (var c in caves) chunk.AddRange(new[] { (byte)c.X, (byte)c.Y, (byte)Math.Min(255, Math.Min(c.W, w - c.X)), (byte)Math.Min(255, Math.Min(c.H, h - c.Y)) });
             chunk[21] = (byte)caves.Count; chunk[22] = (byte)cavesAt; chunk[23] = (byte)(cavesAt >> 8);
+            if (m.Dungeon)
+            {
+                // Ultima 5's 3D dungeon (Player/c64/extra.s xdview): (width + 1) x (height + 1) north edges, the same of west edges,
+                // the 48 slots (look: bit 7 seen, the low 4 its colour; kind; the key's name), the ceiling's / floor's colours.
+                if (w > 64 || h > 64) throw new InvalidOperationException($"Map {mi + 1} is a 3D dungeon of {w} x {h} - the Commodore 64 holds 64 x 64 at most for a dungeon level.");
+                int w1 = w + 1, h1 = h + 1;
+                var north = new byte[w1 * h1]; var west = new byte[w1 * h1];
+                foreach (var ((ex, ey, isWest), slot) in m.Walls)
+                    if (ex >= 0 && ey >= 0 && ex <= w && ey <= h && slot > 0 && slot <= 48) (isWest ? west : north)[ey * w1 + ex] = (byte)slot;
+                int northAt = MapArea + chunk.Count; chunk.AddRange(north);
+                int westAt = MapArea + chunk.Count; chunk.AddRange(west);
+                int slotsAt = MapArea + chunk.Count;
+                for (int si = 0; si < 48; si++)
+                {
+                    (bool Seen, int Colour, int Kind, string Key) sl = si < m.Slots.Count ? m.Slots[si] : (false, 0, 2, "");
+                    chunk.Add((byte)((sl.Seen ? 0x80 : 0) | (sl.Colour & 15)));
+                    chunk.Add((byte)Math.Clamp(sl.Kind, 0, 7));
+                    chunk.Add((byte)(sl.Key.Trim().Length > 0 ? NameIndex(sl.Key.Trim()) : 255));
+                }
+                chunk[24] = 1;
+                chunk[25] = (byte)northAt; chunk[26] = (byte)(northAt >> 8); chunk[27] = (byte)westAt; chunk[28] = (byte)(westAt >> 8);
+                chunk[29] = (byte)slotsAt; chunk[30] = (byte)(slotsAt >> 8);
+                chunk[31] = (byte)(((m.CeilingColour & 15) << 4) | (m.FloorColour & 15));
+            }
             chunk[10] = (byte)thingsAt; chunk[11] = (byte)(thingsAt >> 8); chunk[12] = (byte)nthings;
             chunk[13] = (byte)(m.CombatMap >= 0 && m.CombatMap < maps.Count ? m.CombatMap : 255);
             chunk[14] = (byte)Math.Clamp(m.CombatStartX, 0, w - 1); chunk[15] = (byte)Math.Clamp(m.CombatStartY, 0, h - 1);
@@ -392,7 +424,7 @@ public static class Commodore64Pack
             directory.AddRange(new[] { (byte)at2.Track, (byte)at2.Sector, (byte)mk, (byte)(mk >> 8), (byte)w, (byte)h, (byte)Math.Clamp(m.StartX, 0, w - 1), (byte)Math.Clamp(m.StartY, 0, h - 1) });
         }
         var me = SpriteShared(avatar ?? new uint[256], multi1, multi2);
-        var o = new List<byte>(new byte[107]);
+        var o = new List<byte>(new byte[111]);
         int tilesAt = Base + o.Count; foreach (var t in tiles) o.AddRange(t);
         int flagsAt = Base + o.Count; o.AddRange(flags); o.AddRange(new byte[256 - flags.Count]); // 256: any tile number reads a flag
         int spriteAt = Base + o.Count; o.AddRange(me.Data);
@@ -426,6 +458,13 @@ public static class Commodore64Pack
             ushort ek = MapKey(key, 250);
             var ex = disk.AddHidden(extra, ek);
             head[52] = (byte)ex.Track; head[53] = (byte)ex.Sector; head[54] = (byte)ek; head[55] = (byte)(ek >> 8);
+        }
+        if (extra2 is { Length: > 0 })
+        {
+            if (extra2.Length > 0x1000) throw new InvalidOperationException("extra2.bin is more than 4 KB ($D000-$DFFF) - rebuild Player/c64.");
+            ushort ek2 = MapKey(key, 251);
+            var ex2 = disk.AddHidden(extra2, ek2);
+            head[107] = (byte)ex2.Track; head[108] = (byte)ex2.Sector; head[109] = (byte)ek2; head[110] = (byte)(ek2 >> 8);
         }
         return o.ToArray();
     }

@@ -12,6 +12,11 @@ xp      = $38                   ; 2 a number of the Avatar's
 * = $0400
         jmp xop
         jmp xlight              ; EXTRA+3: LIGHT's values for the 1581 (main.s lightview)
+        jmp xdview              ; EXTRA+6: a 3D dungeon's view (main.s drawview)
+        jmp xdkey               ; EXTRA+9: its keys and walls (main.s walking)
+        jmp xdwall              ; EXTRA+12: its walls for the people (main.s movepeople)
+        jmp xdpeople            ; EXTRA+15: whoever stands ahead (main.s drawpeople)
+        jmp xinit               ; EXTRA+18: at the start - extra2.s to $D000
 
 xop:    ldx #NOPS-1
 .l:     cmp ops,x
@@ -885,6 +890,288 @@ xlight: ldy #0
         sbc camy
         sta cbuf+7
         rts
+
+; ---- Ultima 5's 3D dungeons on the Commodore 64 (U6GameWindow.Dungeon3D.cs, Editor/DungeonRenderer.cs; flat colours - the
+; C64's limit): a map marked "3D dungeon" is seen from the party's eyes - its walls on the edges between squares (the map chunk:
+; MAPAREA+24 a dungeon, +25 the north edges, +27 the west edges - (width + 1) x (height + 1) slots each, +29 the 48 slots: look
+; (bit 7 seen, the low 4 its colour), kind, key's name; +31 the ceiling's colour * 16 + the floor's). The view's 22 x 22 cells:
+; each in a ring of depth (planes 11, 8, 5, 3, 1 cells from the middle - 45 degrees) and a zone (a side wall, the ceiling or floor,
+; or the diagonal between them - two colours, a triangle each). Up walks ahead, Down steps back, Left and Right turn.
+
+; EXTRA+6 (main.s drawview): a dungeon - drawn by extra2.s (carry set); else carry clear
+xdview: lda MAPAREA+24
+        bne .dun
+        clc
+        rts
+.dun:   lda curmap              ; a new map: facing north
+        cmp dlastm
+        beq .same
+        sta dlastm
+        lda #0
+        sta dfac
+.same:  jsr dsizes
+        ldx #<D2VIEW
+        ldy #>D2VIEW
+        jsr dbank
+        sec
+        rts
+
+D2VIEW   = $d000
+D2GATHER = $d003
+D2STOPS  = $d006
+
+; a call into extra2.s ($D000, the RAM under the I/O chips: X / Y the routine): the I/O and the kernal switched out and no
+; interrupts while it runs; A comes back (flags set by it)
+dbank:  stx dbj+1
+        sty dbj+2
+        sei
+        lda #$34
+        sta $01
+dbj:    jsr D2VIEW
+        tax
+        lda #$36
+        sta $01
+        cli
+        txa
+        rts
+
+; EXTRA+18 (main.s, at the start): the NMI vector in RAM an RTI (a RESTORE while extra2.s runs does nothing); extra2.s's chunk
+; (DATA+107: track, sector, key) received at MAPAREA, then copied to $D000-$DFFF
+xinit:  lda #<xrti
+        sta $fffa
+        lda #>xrti
+        sta $fffb
+        lda DATA+107
+        beq .x
+        lda #<(DATA+107)
+        sta src
+        lda #>(DATA+107)
+        sta src+1
+        lda #<MAPAREA
+        sta dst
+        lda #>MAPAREA
+        sta dst+1
+        jsr getchunk
+        lda #<MAPAREA
+        sta src
+        lda #>MAPAREA
+        sta src+1
+        lda #0
+        sta dst
+        lda #$d0
+        sta dst+1
+        sei
+        lda #$34
+        sta $01
+        ldy #0
+        ldx #16
+.p:     lda (src),y
+        sta (dst),y
+        iny
+        bne .p
+        inc src+1
+        inc dst+1
+        dex
+        bne .p
+        lda #$36
+        sta $01
+        cli
+.x:     rts
+xrti:   rti
+
+xdkey:  lda MAPAREA+24
+        bne .dun
+        clc
+        rts
+.dun:   jsr dsizes
+        lda dx
+        beq .ud
+        bmi .tl
+        inc dfac
+        lda #<mturnr
+        ldy #>mturnr
+        jmp .turn
+.tl:    dec dfac
+        lda #<mturnl
+        ldy #>mturnl
+.turn:  jsr say
+        lda dfac
+        and #3
+        sta dfac
+        jsr drawview
+        jsr drawpeople
+        lda #0
+        sec
+        rts
+.ud:    lda dfac                ; Up: ahead; Down: back
+        ldy dy
+        bmi .a
+        clc
+        adc #2
+        and #3
+.a:     tax
+        stx dway
+        lda wayx,x
+        sta dx
+        lda wayy,x
+        sta dy
+        lda px
+        sta dex
+        lda py
+        sta dey
+        lda #255
+        sta dwho
+        lda dway
+        ldx #<D2STOPS
+        ldy #>D2STOPS
+        jsr dbank
+        bne .wall
+        clc
+        rts
+.wall:  lda #1
+        sec
+        rts
+
+; EXTRA+12 (main.s movepeople, X = who, nx / ny where it goes): a dungeon wall in the way - carry set
+xdwall: lda MAPAREA+24
+        bne .dun
+        clc
+        rts
+.dun:   stx dwho
+        jsr dsizes
+        lda pex,x
+        sta dex
+        lda pey,x
+        sta dey
+        lda ny                  ; the way: N, E, S, W
+        cmp dey
+        beq .h
+        lda #0                  ; north (a row up)
+        bcc .w
+        lda #2                  ; south
+        bne .w
+.h:     lda nx
+        cmp dex
+        lda #1                  ; east
+        bcs .w
+        lda #3                  ; west
+.w:     ldx #<D2STOPS
+        ldy #>D2STOPS
+        jsr dbank
+        cmp #1                  ; (carry: 1 stops)
+        ldx dwho
+        rts
+
+dsizes: ldx mapw                ; (width + 1, height + 1)
+        inx
+        stx dw1
+        ldx maph
+        inx
+        stx dh1
+        rts
+
+; EXTRA+15 (main.s drawpeople): a dungeon - the first one standing ahead (depths 1 - 3, before a wall) as sprite 1, doubled when
+; one square away; the Avatar's own sprite off (it is the eye) - carry set; else carry clear
+xdpeople:
+        lda MAPAREA+24
+        bne .dun
+        lda #0                  ; (no doubled sprites on a flat map)
+        sta $d017
+        sta $d01d
+        clc
+        rts
+.dun:   jsr dsizes
+        ldx #<D2GATHER          ; (dfk; the squares ahead)
+        ldy #>D2GATHER
+        jsr dbank
+        lda #0
+        sta $d015
+        lda px
+        sta dsx
+        lda py
+        sta dsy
+        ldx #1
+.k:     cpx #4
+        beq .none
+        cpx dfk
+        beq .k2
+        bcs .none               ; behind a wall
+.k2:    stx dk
+        lda dsx
+        clc
+        adc dfx
+        sta dsx
+        lda dsy
+        clc
+        adc dfy
+        sta dsy
+        lda dsx
+        ldy dsy
+        jsr someone
+        bcs .seen
+        ldx dk
+        inx
+        bne .k
+.none:  sec
+        rts
+.seen:  lda pelook,x            ; sprite 1: its look and colour
+        tay
+        clc
+        adc #(LOOKS-SCREEN)/64
+        sta SCREEN+$3f9
+        lda lookcol,y
+        sta $d028
+        ldx dk
+        lda dsprx-1,x
+        sta $d002
+        lda dspry-1,x
+        sta $d003
+        lda #0
+        cpx #1
+        bne .e
+        lda #2
+.e:     sta $d017               ; one square away: doubled
+        sta $d01d
+        lda #2
+        sta $d015
+        sec
+        rts
+
+
+dsprx:  .byte 88, 100, 100      ; sprite 1's x, y at depths 1 - 3 (its picture in the view's middle, standing on that square)
+dspry:  .byte 154, 152, 136
+mturnl: .scr "turn left"
+        .byte 0
+mturnr: .scr "turn right"
+        .byte 0
+dfac:   .byte 0                 ; facing: 0 N, 1 E, 2 S, 3 W
+dlastm: .byte 255
+dfront: .fill 4
+dsides: .fill 8
+dlat:   .fill 8
+dfk:    .byte 0
+dfx:    .byte 0
+dfy:    .byte 0
+drx:    .byte 0
+dry:    .byte 0
+dsx:    .byte 0
+dsy:    .byte 0
+dex:    .byte 0
+dey:    .byte 0
+dk:     .byte 0
+dway:   .byte 0
+dwho:   .byte 0
+dw1:    .byte 0
+dh1:    .byte 0
+dprod:  .word 0
+dcx:    .byte 0
+dcy:    .byte 0
+dax:    .byte 0
+day:    .byte 0
+dr:     .byte 0
+dt:     .byte 0
+dsel:   .byte 0
+dcol:   .byte 0
 
 xi:     .byte 0
 xwho:   .byte 0
