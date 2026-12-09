@@ -15,7 +15,7 @@ namespace SandcastleRpgMaker.Editor;
 public partial class MainWindow
 {
     private bool IsCommodore64 => IsUltima5 && _projectMachine == GameMachine.Commodore64;
-    private MenuItem? _c64CheckMenuItem, _c64EmulatorMenuItem, _c64BootMenuItem;
+    private MenuItem? _c64CheckMenuItem, _c64EmulatorMenuItem, _c64BootMenuItem, _c64SidMenuItem;
     private Separator? _c64Separator;
 
     private void ApplyCommodore64Tools()
@@ -30,12 +30,22 @@ public partial class MainWindow
             _c64BootMenuItem = new MenuItem { Header = "Commodore 64 Boot Screen...", ToolTip = "The words of the C64's first screen (inside the green * frame) and the key wait" };
             _c64BootMenuItem.Click += (_, _) => EditCommodore64BootScreen();
             ToolsMenu.Items.Insert(0, _c64BootMenuItem);
+            _c64SidMenuItem = new MenuItem { Header = "SID Composer...", ToolTip = "Music and sound effects for the C64's SID: a tracker, every SID control on knobs, .SID import, and a composer you ask in your own words" };
+            _c64SidMenuItem.Click += (_, _) => OpenSidComposer();
+            ToolsMenu.Items.Insert(0, _c64SidMenuItem);
             ToolsMenu.Items.Insert(0, _c64Separator);
             ToolsMenu.Items.Insert(0, _c64EmulatorMenuItem);
             ToolsMenu.Items.Insert(0, _c64CheckMenuItem);
         }
         var show = IsCommodore64 ? Visibility.Visible : Visibility.Collapsed;
-        _c64CheckMenuItem.Visibility = _c64EmulatorMenuItem!.Visibility = _c64Separator!.Visibility = _c64BootMenuItem!.Visibility = show;
+        _c64CheckMenuItem.Visibility = _c64EmulatorMenuItem!.Visibility = _c64Separator!.Visibility = _c64BootMenuItem!.Visibility = _c64SidMenuItem!.Visibility = show;
+    }
+
+    /// <summary>Tools > SID Composer (Commodore 64 mode): saved songs go into the Sound Editor's list.</summary>
+    private void OpenSidComposer(ResourceEntry? entry = null)
+    {
+        var window = new SidComposerWindow(_resourceDatabase, entry) { Owner = this };
+        window.Show();
     }
 
     // ---- The check ------------------------------------------------------------------------------------------------
@@ -57,8 +67,8 @@ public partial class MainWindow
             if (m.Objects.Count > Commodore64Limits.MaxObjectsPerMap) problems.Add($"Map \"{m.MapName}\" has {m.Objects.Count} objects: {Commodore64Limits.MaxObjectsPerMap} at most.");
         }
         if (_videoDatabase.Videos.Count > 0) problems.Add($"Note: the project has {_videoDatabase.Videos.Count} video(s): the Commodore 64 plays none - they are left out.");
-        int samples = _resourceDatabase.Entries.Count(r => r.Kind is ResourceKind.Sound or ResourceKind.Music);
-        if (samples > 0) problems.Add($"Note: {samples} sound(s) and music: the Commodore 64 plays SID sound - the game makes SID sounds of its own for now.");
+        int samples = _resourceDatabase.Entries.Count(r => r.Kind is ResourceKind.Sound or ResourceKind.Music && r.SidSong is null);
+        if (samples > 0) problems.Add($"Note: {samples} sound(s) and music not made in the SID Composer: the Commodore 64 plays only SID songs (Tools > SID Composer) - they are left out.");
         try
         {
             var tiles = new HashSet<string>();

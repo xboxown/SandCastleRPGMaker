@@ -30,5 +30,5 @@ with open('c64/extrasyms.s', 'w') as f:
 EOF
 "$PY" c64/asm6502.py c64/extra2.s --raw -o ../Editor/Runtimes/C64/extra2.bin
 "$PY" -c "import os,sys; n=os.path.getsize('../Editor/Runtimes/C64/extra2.bin'); sys.exit('extra2.bin is %d bytes - more than 4096 (\$D000-\$DFFF)' % n if n > 4096 else 0)"
-"$PY" -c "import os,sys; n=os.path.getsize('../Editor/Runtimes/C64/extra.bin'); sys.exit('extra.bin is %d bytes - more than 2944 ($0400-$0F7F)' % n if n > 2944 else 0)"
+"$PY" -c "import os,sys; n=os.path.getsize('../Editor/Runtimes/C64/extra.bin'); sys.exit('extra.bin is %d bytes - more than 3148 ($0334-$0F7F)' % n if n > 3148 else 0)"
 echo "built Editor/Runtimes/C64/boot.prg, game.prg, extra.bin and extra2.bin"

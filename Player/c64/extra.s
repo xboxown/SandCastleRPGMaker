@@ -1,15 +1,15 @@
-; Sandcastle RPG Maker - the Ultima 5 Commodore 64 player's second part, at $0400-$0F7F (the old text screen and the boot
+; Sandcastle RPG Maker - the Ultima 5 Commodore 64 player's second part, at $0334-$0F7F (the cassette buffer, the old text screen and the boot
 ; program's place - free once the game's bitmap is up and the boot program has handed over; shade follows at $0F80): the event commands past main.s's own - Give Item, Remove Item, an item's event pages, Change HP,
 ; Change Stat, Wait, Calculate and the conditions' formulas (Engine/ScriptExpression.cs CompileIIgs: a stack of 16-bit
 ; numbers). A hidden chunk of the disk, sent by the 1581 at the start (main.s loadextra). Built by Player/build_c64.sh after
 ; main.s - mainsyms.s holds main.s's labels.
-; main.s's runtalk calls $0400 with an op it doesn't do itself (A): carry clear - done, the talk goes on; set - it ends.
+; main.s's runtalk calls $0334 with an op it doesn't do itself (A): carry clear - done, the talk goes on; set - it ends.
 
         .include "mainsyms.s"
 
 xp      = $38                   ; 2 a number of the Avatar's
 
-* = $0400
+* = $0334
         jmp xop
         jmp xlight              ; EXTRA+3: LIGHT's values for the 1581 (main.s lightview)
         jmp xdview              ; EXTRA+6: a 3D dungeon's view (main.s drawview)
@@ -18,6 +18,7 @@ xp      = $38                   ; 2 a number of the Avatar's
         jmp xdpeople            ; EXTRA+15: whoever stands ahead (main.s drawpeople)
         jmp xinit               ; EXTRA+18: at the start - extra2.s to $D000
         jmp xdisk               ; EXTRA+21: before map A is loaded - its disk (main.s loadmap)
+        jmp xmapsong            ; EXTRA+24: the map's music (main.s loadmap's end)
 
 xop:    ldx #NOPS-1
 .l:     cmp ops,x
@@ -303,18 +304,49 @@ xwait:  jsr fetch16
 .n:     dec tmp
 .t:     rts
 
-; PLAY u16 sound, u8 volume - no sound on the Commodore 64 yet
+; PLAY u16 sound, u8 volume - a SID song (its number in the music bank): a sound effect on voice 3, or music
 xplay:  jsr fetch16
         jsr fetch
+        lda tmp
+        jsr splay
         clc
         rts
 
-; MUSIC u16 sound, u8 loop, u8 volume, u16 fade - no music yet
+; MUSIC u16 sound, u8 loop, u8 volume, u16 fade - the SID song as the music
 xmusic: jsr fetch16
+        lda tmp
+        pha
         jsr fetch16
         jsr fetch16
+        pla
+        jsr smusic
         clc
         rts
+
+; song A: an effect (its flags: 1) or music
+splay:  sta ssong
+        php
+        sei
+        lda $01
+        pha
+        lda #$34                ; (the bank showing)
+        sta $01
+        lda ssong
+        jsr sblock
+        ldy #5
+        lda (sp),y
+        sta stmp
+        pla
+        sta $01
+        plp
+        lda stmp
+        and #1
+        beq .m
+        lda ssong
+        jmp seffect
+.m:     lda ssong
+        jmp smusic
+ssong:  .byte 0
 
 ; KILL who - not on the Commodore 64 yet
 xkilln: jsr fetch16
@@ -322,483 +354,13 @@ xkilln: jsr fetch16
         clc
         rts
 
-; CALC u16 variable, a formula
-xcalc:  jsr fetch16
-        lda tmp
-        asl
-        sta xvar
-        jsr eval
-        bcs .bad
-        ldx xvar
-        lda xr
-        sta vars,x
-        lda xr+1
-        sta vars+1,x
-        clc
-.bad:   rts
-
-; IFX a formula, u16 the place if it is 0
-xifx:   jsr eval
-        bcs .bad
-        jsr fetch16
-        lda xr
-        ora xr+1
-        bne .ok
-        jsr goto
-.ok:    clc
-.bad:   rts
-
-; ---- a formula: its ops (each a byte, some with values after it), 0 at the end - xr; carry set: an op not on the C64 ----
-eval:   lda #0
-        sta xsp
-elp:    jsr fetch
-        cmp #0
-        bne .op
-        jsr popa
-        lda xa
-        sta xr
-        lda xa+1
-        sta xr+1
-        clc
-        rts
-.op:    cmp #35
-        bne .t
-        jmp egame
-.t:     cmp #27
-        bcs .bad
-        tax
-        lda ehi-1,x
-        beq .bad                ; (25: not on the Commodore 64)
-        pha
-        lda elo-1,x
-        pha
-        rts
-.bad:   sec
-        rts
-elo:    .byte <(e1-1), <(e2-1), <(e3-1), <(e4-1), <(e5-1), <(e6-1), <(e7-1), <(e8-1), <(e9-1), <(e10-1), <(e11-1), <(e12-1), <(e13-1)
-        .byte <(e14-1), <(e15-1), <(e16-1), <(e17-1), <(e18-1), <(e19-1), <(e20-1), <(e21-1), <(e22-1), <(e23-1), <(e24-1), 0, <(e26-1)
-ehi:    .byte >(e1-1), >(e2-1), >(e3-1), >(e4-1), >(e5-1), >(e6-1), >(e7-1), >(e8-1), >(e9-1), >(e10-1), >(e11-1), >(e12-1), >(e13-1)
-        .byte >(e14-1), >(e15-1), >(e16-1), >(e17-1), >(e18-1), >(e19-1), >(e20-1), >(e21-1), >(e22-1), >(e23-1), >(e24-1), 0, >(e26-1)
-
-pusha:  ldx xsp
-        cpx #16
-        bcs .f
-        lda xa
-        sta xslo,x
-        lda xa+1
-        sta xshi,x
-        inc xsp
-.f:     rts
-pop1:   ldx xsp
-        beq .z
-        dex
-        stx xsp
-        lda xslo,x
-        ldy xshi,x
-        rts
-.z:     lda #0
-        tay
-        rts
-popa:   jsr pop1
-        sta xa
-        sty xa+1
-        rts
-popb:   jsr pop1
-        sta xb
-        sty xb+1
-        rts
-bin:    jsr popb
-        jmp popa
-; push A (0 / 1) as a truth
-pushbool:
-        sta xa
-        lda #0
-        sta xa+1
-        jsr pusha
-        jmp elp
-pushgo: jsr pusha
-        jmp elp
-
-e1:     jsr fetch16             ; a number
-        lda tmp
-        sta xa
-        lda tmp+1
-        sta xa+1
-        jmp pushgo
-e2:     jsr fetch16             ; a variable
-        lda tmp
-        asl
-        tax
-        lda vars,x
-        sta xa
-        lda vars+1,x
-        sta xa+1
-        jmp pushgo
-e3:     jsr bin                 ; +
-        lda xa
-        clc
-        adc xb
-        sta xa
-        lda xa+1
-        adc xb+1
-        sta xa+1
-        jmp pushgo
-e4:     jsr bin                 ; -
-        lda xa
-        sec
-        sbc xb
-        sta xa
-        lda xa+1
-        sbc xb+1
-        sta xa+1
-        jmp pushgo
-e5:     jsr bin                 ; *
-        jsr mul
-        jmp pushgo
-e6:     jsr bin                 ; /
-        jsr div
-        jmp pushgo
-e7:     jsr bin                 ; %
-        jsr div
-        lda xm
-        sta xa
-        lda xm+1
-        sta xa+1
-        jmp pushgo
-e8:     jsr popa                ; - (negative)
-        jsr nega
-        jmp pushgo
-e9:     jsr bin                 ; =
-        jsr cmpab
-        lda xeq
-        jmp pushbool
-e10:    jsr bin                 ; !=
-        jsr cmpab
-        lda xeq
-        eor #1
-        jmp pushbool
-e11:    jsr bin                 ; <
-        jsr cmpab
-        lda xlt
-        jmp pushbool
-e12:    jsr bin                 ; >
-        jsr cmpab
-        lda xlt
-        ora xeq
-        eor #1
-        jmp pushbool
-e13:    jsr bin                 ; <=
-        jsr cmpab
-        lda xlt
-        ora xeq
-        jmp pushbool
-e14:    jsr bin                 ; >=
-        jsr cmpab
-        lda xlt
-        eor #1
-        jmp pushbool
-e15:    jsr bin                 ; and
-        jsr truths
-        and xt
-        jmp pushbool
-e16:    jsr bin                 ; or
-        jsr truths
-        ora xt
-        jmp pushbool
-e17:    jsr popa                ; not
-        lda xa
-        ora xa+1
-        beq .t
-        lda #0
-        jmp pushbool
-.t:     lda #1
-        jmp pushbool
-e18:    jsr bin                 ; random(a, b): a to b
-        lda xb
-        sec
-        sbc xa
-        sta xt
-        lda xb+1
-        sbc xa+1
-        bmi .a                  ; b below a: a
-        bne .big
-        lda xt
-        cmp #255
-        bcs .big
-        adc #1
-        jmp .r
-.big:   lda #255
-.r:     jsr randomupto
-        clc
-        adc xa
-        sta xa
-        bcc .a
-        inc xa+1
-.a:     jmp pushgo
-e19:    jsr popa                ; chance(p): p in 100
-        lda #100
-        jsr randomupto
-        sta xb
-        lda #0
-        sta xb+1
-        jsr cmpab               ; p < r: no
-        lda xlt
-        ora xeq
-        eor #1
-        jmp pushbool
-e20:    jsr bin                 ; min
-        jsr cmpab
-        lda xlt
-        bne .k
-        jsr bina
-.k:     jmp pushgo
-e21:    jsr bin                 ; max
-        jsr cmpab
-        lda xlt
-        beq .k
-        jsr bina
-.k:     jmp pushgo
-e22:    jsr popa                ; abs
-        lda xa+1
-        bpl .k
-        jsr nega
-.k:     jmp pushgo
-e23:    jsr popb                ; clamp(x, low, high)
-        lda xb
-        sta xc
-        lda xb+1
-        sta xc+1
-        jsr bin                 ; xa x, xb low
-        jsr cmpab
-        lda xlt
-        beq .hi
-        jsr bina                ; below low: low
-        jmp pushgo
-.hi:    lda xc
-        sta xb
-        lda xc+1
-        sta xb+1
-        jsr cmpab
-        lda xlt
-        ora xeq
-        bne .k
-        jsr bina                ; above high: high
-.k:     jmp pushgo
-e24:    jsr fetch               ; STAT u8 the Avatar's number
-        jsr statof
-        jmp pushgo
-e26:    jsr fetch16             ; HAVE u16 name
-        lda tmp
-        jsr havecount
-        beq .n
-        lda #1
-.n:     jmp pushbool
-
-; the game's (op 35): u8 what, who (u16 map, u16 place: $FFFF the Avatar); 15 stat + u8 the number; 16 items + u16 name
-egame:  jsr fetch
-        sta xw
-        jsr fetch16
-        lda tmp+1
-        sta xwho
-        jsr fetch16
-        lda xw
-        cmp #15
-        bne .n15
-        jsr fetch
-        sta xi
-        jmp .who
-.n15:   cmp #16
-        bne .who
-        jsr fetch16
-        lda tmp
-        sta xi
-.who:   lda #0
-        sta xa
-        sta xa+1
-        lda xwho
-        cmp #$ff
-        bne .go                 ; someone else's: 0 on the Commodore 64
-        lda xw
-        cmp #1                  ; hp
-        bne .f2
-        lda #0
-        jsr statof
-        jmp .go
-.f2:    cmp #2                  ; maxhp
-        bne .f3
-        lda #1
-        jsr statof
-        jmp .go
-.f3:    cmp #3                  ; x
-        bne .f4
-        lda px
-        sta xa
-        jmp .go
-.f4:    cmp #4                  ; y
-        bne .f10
-        lda py
-        sta xa
-        jmp .go
-.f10:   cmp #10                 ; party size
-        bne .f15
-        ldx nparty
-        inx
-        stx xa
-        jmp .go
-.f15:   cmp #15                 ; stat
-        bne .f16
-        lda xi
-        jsr statof
-        jmp .go
-.f16:   cmp #16                 ; items
-        bne .go
-        lda xi
-        jsr havecount
-        sta xa
-.go:    jmp pushgo
-
-; the Avatar's number A into xa (0 past the 8)
-statof: cmp #8
-        bcs .z
-        jsr statp
-        ldy #0
-        lda (xp),y
-        sta xa
-        iny
-        lda (xp),y
-        sta xa+1
-        rts
-.z:     lda #0
-        sta xa
-        sta xa+1
-        rts
-
-bina:   lda xb
-        sta xa
-        lda xb+1
-        sta xa+1
-        rts
-; xa and xb as truths: A (xa) and xt (xb), 0 or 1
-truths: lda xb
-        ora xb+1
-        beq .b
-        lda #1
-.b:     sta xt
-        lda xa
-        ora xa+1
-        beq .a
-        lda #1
-.a:     rts
-; xa against xb (signed): xlt 1 if less, xeq 1 if equal
-cmpab:  lda #0
-        sta xlt
-        sta xeq
-        lda xa
-        cmp xb
-        lda xa+1
-        sbc xb+1
-        bvc .v
-        eor #$80
-.v:     bpl .ge
-        inc xlt
-.ge:    lda xa
-        cmp xb
-        bne .ne
-        lda xa+1
-        cmp xb+1
-        bne .ne
-        inc xeq
-.ne:    rts
-nega:   lda #0
-        sec
-        sbc xa
-        sta xa
-        lda #0
-        sbc xa+1
-        sta xa+1
-        rts
-; xa * xb (the low 16 bits: signed as well)
-mul:    lda #0
-        sta xm
-        sta xm+1
-        ldx #16
-.l:     lsr xb+1
-        ror xb
-        bcc .s
-        lda xm
-        clc
-        adc xa
-        sta xm
-        lda xm+1
-        adc xa+1
-        sta xm+1
-.s:     asl xa
-        rol xa+1
-        dex
-        bne .l
-        lda xm
-        sta xa
-        lda xm+1
-        sta xa+1
-        rts
-; xa / xb (signed, toward 0): xa, the remainder xm (the sign of xa); by 0: 0
-div:    lda xb
-        ora xb+1
-        bne .ok
-        sta xa
-        sta xa+1
-        sta xm
-        sta xm+1
-        rts
-.ok:    lda xa+1
-        sta xsa
-        eor xb+1
-        sta xsq
-        lda xa+1
-        bpl .pa
-        jsr nega
-.pa:    lda xb+1
-        bpl .pb
-        lda #0
-        sec
-        sbc xb
-        sta xb
-        lda #0
-        sbc xb+1
-        sta xb+1
-.pb:    lda #0
-        sta xm
-        sta xm+1
-        ldx #16
-.l:     asl xa
-        rol xa+1
-        rol xm
-        rol xm+1
-        lda xm
-        sec
-        sbc xb
-        tay
-        lda xm+1
-        sbc xb+1
-        bcc .s
-        sta xm+1
-        sty xm
-        inc xa
-.s:     dex
-        bne .l
-        lda xsq
-        bpl .q
-        jsr nega
-.q:     lda xsa
-        bpl .r
-        lda #0
-        sec
-        sbc xm
-        sta xm
-        lda #0
-        sbc xm+1
-        sta xm+1
-.r:     rts
+; CALC u16 variable, a formula / IFX a formula, u16 the place if it is 0 - worked out in extra2.s (under the I/O chips; carry kept)
+xcalc:  ldx #<D2CALC
+        ldy #>D2CALC
+        jmp dbank
+xifx:   ldx #<D2IFX
+        ldy #>D2IFX
+        jmp dbank
 
 xname:  .byte 0
 xkind:  .byte 0
@@ -920,6 +482,9 @@ xdview: lda MAPAREA+24
 D2VIEW   = $d000
 D2GATHER = $d003
 D2STOPS  = $d006
+D2CALC   = $d009
+D2IFX    = $d00c
+D2BANK   = $d00f
 
 ; a call into extra2.s ($D000, the RAM under the I/O chips: X / Y the routine): the I/O and the kernal switched out and no
 ; interrupts while it runs; A comes back (flags set by it)
@@ -974,8 +539,20 @@ xinit:  lda #<xrti
         inc dst+1
         dex
         bne .p
+        lda D2BANK              ; the music bank's address (still in all-RAM)
+        sta sbank
+        lda D2BANK+1
+        sta sbank+1
         lda #$36
         sta $01
+        lda $0314               ; the SID player in the interrupt (the kernal's after it)
+        sta soldirq
+        lda $0315
+        sta soldirq+1
+        lda #<sirq
+        sta $0314
+        lda #>sirq
+        sta $0315
         cli
 .x:     rts
 xrti:   rti
@@ -1254,6 +831,420 @@ xpadd:  tya                     ; xp + Y
 xdreq:  .byte 40, 0, 0, 0       ; the header's chain (40/0, then the directory), not scrambled
 xdcur:  .byte 1                 ; the disk in the drive (the first: the boot disk)
 xdwant: .byte 0
+
+sp      = $fb                   ; 2 the player's stream (sid), its instrument (sq); the bank (sbank)
+sq      = $fd
+sbank   = $3a
+
+; ---- the SID player (Engine/SidSong.cs Compile's bytes; the editor's SidPlayer plays them the same way) ----
+; Songs live in the music bank under the I/O chips (after extra2.s: its address at $D00F): 96 frequencies low, 96 high (notes
+; C-0 ... B-7, PAL), how many songs, each song's address. 50 times a second (the kernal's interrupt, chained) each voice works
+; through its stream with the I/O switched out (the bank read straight), into a copy of the SID's registers - then the copy goes
+; into the SID ($D400-$D418) with the I/O back in. A new note: its gate off a frame, then on (a hard restart). An effect borrows
+; voice 3 (the music's voice 3 kept, given back when the effect ends).
+
+; EXTRA+24 (main.s loadmap): the map's music (MAPAREA+32: a song of the bank, 254 its own, 255 none) - started unless playing
+xmapsong:
+        lda MAPAREA+32          ; (254: the map's own song, in its chunk - always started: a new map, a new place for it)
+        cmp #254
+        beq .go
+        cmp smus
+        beq .s
+.go:    jmp smusic
+.s:     rts
+
+; music: song A (255: silence)
+smusic: sta smus
+        php
+        sei
+        lda $01
+        pha
+        lda #$34
+        sta $01
+        lda smus
+        cmp #$ff
+        bne .go
+        lda #0
+        sta sact
+        sta sact+1
+        lda sfxon
+        bne .q
+        sta sact+2
+        jmp .q
+.go:    jsr sblock              ; sp = the song's block
+        ldy #1                  ; the filter: cutoff, resonance, mode and volume
+        lda (sp),y
+        sta shadow+22
+        iny
+        lda (sp),y
+        sta shadow+21
+        iny
+        lda (sp),y
+        sta shadow+23
+        iny
+        lda (sp),y
+        sta shadow+24
+        ldx #2
+.v:     cpx #2                  ; voice 3 borrowed by an effect: the music's start goes to the kept copy
+        bne .set
+        lda sfxon
+        beq .set
+        jsr sswap
+        jsr sstart
+        jsr sswap
+        jmp .nv
+.set:   jsr sstart
+.nv:    dex
+        bpl .v
+.q:     pla
+        sta $01
+        plp
+        rts
+
+; an effect: song A on voice 3 (its first voice's stream), the music's voice 3 kept
+seffect:
+        sta stmp
+        php
+        sei
+        lda $01
+        pha
+        lda #$34
+        sta $01
+        lda sfxon
+        bne .k                  ; (an effect already: the music's voice 3 is kept already)
+        jsr skeep
+.k:     lda stmp
+        jsr sblock
+        ldx #2
+        lda #0                  ; (its first voice's stream)
+        jsr sstart2
+        lda #1
+        sta sfxon
+        pla
+        sta $01
+        plp
+        rts
+
+; sp = song A's block (in the bank: after the frequencies, how many, then the addresses; 254: the map's own, MAPAREA+33)
+sblock: cmp #254
+        bne .bank
+        lda MAPAREA+33
+        sta sp
+        lda MAPAREA+34
+        sta sp+1
+        rts
+.bank:  asl
+        tay
+        lda sbank
+        clc
+        adc #193
+        sta sp
+        lda sbank+1
+        adc #0
+        sta sp+1
+        lda (sp),y
+        pha
+        iny
+        lda (sp),y
+        sta sp+1
+        pla
+        sta sp
+        rts
+
+; voice X from the block at sp: its own stream (sstart) or stream A (sstart2)
+sstart: txa
+sstart2:
+        asl
+        clc
+        adc #6
+        tay
+        lda (sp),y
+        clc
+        adc sp
+        sta spl,x
+        sta sbl,x
+        iny
+        lda (sp),y
+        adc sp+1
+        sta sph,x
+        sta sbh,x
+        lda sp
+        sta ssbl,x
+        lda sp+1
+        sta ssbh,x
+        lda #1
+        sta sdur,x
+        sta scd,x
+        sta sact,x
+        lda #0
+        sta sin,x
+        sta ssl,x
+        sta sgp,x
+        sta sct,x
+        rts
+
+; voice 3's state (its entry in each of the 15 per-voice arrays: every third byte from spl+2) to the kept copy, back, or swapped
+skeep:  ldy #0
+.l:     lda spl+2,y
+        sta skept,y
+        iny
+        iny
+        iny
+        cpy #45
+        bne .l
+        rts
+sback:  ldy #0
+.l:     lda skept,y
+        sta spl+2,y
+        iny
+        iny
+        iny
+        cpy #45
+        bne .l
+        rts
+sswap:  ldy #0
+.l:     lda spl+2,y
+        pha
+        lda skept,y
+        sta spl+2,y
+        pla
+        sta skept,y
+        iny
+        iny
+        iny
+        cpy #45
+        bne .l
+        rts
+
+; the interrupt: each voice a frame on, the copy into the SID, then the kernal's own
+sirq:   lda $01
+        pha
+        lda #$34
+        sta $01
+        ldx #2
+.v:     lda sact,x
+        beq .n
+        jsr svoice
+.n:     dex
+        bpl .v
+        pla
+        sta $01
+        ldx #24
+.c:     lda shadow,x
+        sta $d400,x
+        dex
+        bpl .c
+        jmp (soldirq)
+
+; voice X a frame on
+svoice: lda sgp,x               ; the gate on, a frame after a new note's
+        beq .ng
+        lda #0
+        sta sgp,x
+        lda sct,x
+        ora #1
+        sta sct,x
+.ng:    lda ssl,x               ; a slide: the frequency + slide * 16
+        beq .ns
+        ldy #0
+        sty stmp+1
+        cmp #$80
+        bcc .pos
+        dec stmp+1
+.pos:   asl
+        rol stmp+1
+        asl
+        rol stmp+1
+        asl
+        rol stmp+1
+        asl
+        rol stmp+1
+        clc
+        adc sfl,x
+        sta sfl,x
+        lda sfh,x
+        adc stmp+1
+        sta sfh,x
+.ns:    dec sdur,x
+        bne .w
+        jsr sfetch
+.w:     ldy sreg,x
+        lda sfl,x
+        sta shadow,y
+        lda sfh,x
+        sta shadow+1,y
+        lda sct,x
+        sta shadow+4,y
+        rts
+
+; voice X's stream read till a note, a rest, a wait or the end
+sfetch: lda spl,x
+        sta sp
+        lda sph,x
+        sta sp+1
+.l:     jsr snext
+        cmp #$60
+        bcs .op
+        jsr snote               ; a note: its frequency, its instrument
+        lda #1
+        sta sgp,x
+        jmp .dur
+.op:    cmp #$60
+        bne .o1
+        jsr snext               ; the duration
+        sta scd,x
+        jmp .l
+.o1:    cmp #$61
+        bne .o2
+        jsr snext               ; the instrument
+        sta sin,x
+        jmp .l
+.o2:    cmp #$62
+        bne .o3
+        lda sct,x               ; a rest: the gate off
+        and #$fe
+        sta sct,x
+        jmp .dur
+.o3:    cmp #$63
+        bne .o4
+        jsr snext               ; a slide
+        sta ssl,x
+        jmp .l
+.o4:    cmp #$64
+        bne .o5
+        lda sbl,x               ; back to the start
+        sta sp
+        lda sbh,x
+        sta sp+1
+        jmp .l
+.o5:    cmp #$66
+        bne .o6
+        jsr snext               ; the cutoff
+        sta shadow+22
+        jmp .l
+.o6:    cmp #$67
+        beq .dur                ; wait: the note goes on
+        cmp #$68
+        bne .end
+        jsr snext               ; legato: the pitch only
+        tay
+        jsr sfreq
+        jmp .dur
+.end:   lda #0                  ; the end ($65)
+        sta sact,x
+        lda sct,x
+        and #$fe
+        sta sct,x
+        cpx #2
+        bne .x
+        lda sfxon               ; an effect over: the music's voice 3 back
+        beq .x
+        lda #0
+        sta sfxon
+        jsr sback
+        jmp .x
+.dur:   lda scd,x
+        sta sdur,x
+.x:     lda sp
+        sta spl,x
+        lda sp+1
+        sta sph,x
+        rts
+snext:  ldy #0
+        lda (sp),y
+        inc sp
+        bne .s
+        inc sp+1
+.s:     rts
+
+; a note A: the frequency (sfreq, Y = the note), the instrument's control (gate off), envelope, pulse width, filter
+snote:  tay
+        jsr sfreq
+        lda ssbl,x              ; sq = the block + 12 + the instrument * 6
+        sta sq
+        lda ssbh,x
+        sta sq+1
+        lda sin,x
+        asl
+        sta stmp
+        asl
+        clc
+        adc stmp
+        adc #12
+        clc
+        adc sq
+        sta sq
+        bcc .h
+        inc sq+1
+.h:     ldy #0
+        lda (sq),y
+        and #$fe
+        sta sct,x
+        lda sreg,x
+        sta stmp
+        ldy #1                  ; attack / decay, sustain / release, the pulse width
+        lda (sq),y
+        ldy stmp
+        sta shadow+5,y
+        ldy #2
+        lda (sq),y
+        ldy stmp
+        sta shadow+6,y
+        ldy #3
+        lda (sq),y
+        ldy stmp
+        sta shadow+2,y
+        ldy #4
+        lda (sq),y
+        ldy stmp
+        sta shadow+3,y
+        ldy #5                  ; filtered: its bit in $D417
+        lda (sq),y
+        and #1
+        beq .nf
+        lda sbit,x
+        ora shadow+23
+        sta shadow+23
+        rts
+.nf:    lda sbit,x
+        eor #$ff
+        and shadow+23
+        sta shadow+23
+        rts
+sfreq:  lda (sbank),y           ; the bank's frequencies: 96 low, then 96 high
+        sta sfl,x
+        tya
+        clc
+        adc #96
+        tay
+        lda (sbank),y
+        sta sfh,x
+        rts
+
+sreg:    .byte 0, 7, 14
+sbit:    .byte 1, 2, 4
+smus:    .byte $ff
+sfxon:   .byte 0
+soldirq: .word $ea31
+stmp:    .word 0
+; each voice's state (3 bytes each array, voice 1, 2, 3; voice 3's kept in skept while an effect plays)
+spl:    .fill 3
+sph:    .fill 3
+sbl:    .fill 3
+sbh:    .fill 3
+ssbl:   .fill 3
+ssbh:   .fill 3
+sdur:   .fill 3
+scd:    .fill 3
+sin:    .fill 3
+ssl:    .fill 3
+sfl:    .fill 3
+sfh:    .fill 3
+sact:   .fill 3
+sgp:    .fill 3
+sct:    .fill 3
+skept:  .fill 45
+shadow: .fill 25
 
 xi:     .byte 0
 xwho:   .byte 0

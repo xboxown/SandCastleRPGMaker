@@ -30,6 +30,15 @@ public partial class MainWindow
             if (i < 0) { if (itemNames.Count >= 200) return 0; itemNames.Add((name, kind, power)); i = itemNames.Count - 1; }
             return i;
         }
+        // SID songs (the SID Composer's): a map's own music (Edit > Map Ambient Sounds: the first that is one) goes with the map; every
+        // other - the sound effects, the combat music, the songs events play - in the music bank (Play Sound / Play Music: its number)
+        var sidSongs = _resourceDatabase.Entries.Where(r => r.SidSong is not null).ToList();
+        SidSong? SongOf(int id) => sidSongs.FirstOrDefault(r => r.Id == id) is { } r && SidSong.FromJson(r.SidSong!) is { } s ? s : null;
+        int MapSongId(MapData w) => new[] { w.Ambient.DaySoundId, w.Ambient.DawnSoundId, w.Ambient.DuskSoundId, w.Ambient.NightSoundId }.FirstOrDefault(id => SongOf(id) is not null, -1);
+        var ownSongs = worlds.Select(MapSongId).Where(id => id >= 0).ToHashSet();
+        int combatId = _systemSettings.Combat.Music.Battle.MusicId;
+        var bankIds = sidSongs.Select(r => r.Id).Where(id => !ownSongs.Contains(id) || id == combatId).ToList();
+        int SoundNumber(int id) => bankIds.IndexOf(id); // (-1: not in the bank - a map's own music only)
         var env = new AppleIIgsTalk.Env
         {
             Item = (category, itemId) =>
@@ -118,7 +127,7 @@ public partial class MainWindow
                     looks[who.Id] = pic;
                 }
                 byte[]? talk = null;
-                if (who.TalkCommands.Count > 0) { AppleIIgsTalk.Compile(who.TalkCommands, Variable, out var code, world: WorldIndex, env: env); talk = code; }
+                if (who.TalkCommands.Count > 0) { AppleIIgsTalk.Compile(who.TalkCommands, Variable, out var code, sound: SoundNumber, world: WorldIndex, env: env); talk = code; }
                 m.People.Add((placed.X, placed.Y, pic, talk));
                 m.PeopleNames.Add(who.Name);
                 // Its schedule (Exult's 3-hour periods), as the Apple IIgs packs it: its spot, or where it was placed.
@@ -161,7 +170,7 @@ public partial class MainWindow
                     pages.Add(new AppleIIgsTalk.EventPage(trigger, -1, 2, conds, page.Commands));
                 }
                 if (pages.Count == 0) continue;
-                AppleIIgsTalk.CompileEvent(pages, Variable, out var code, out _, world: WorldIndex, env: env);
+                AppleIIgsTalk.CompileEvent(pages, Variable, out var code, out _, sound: SoundNumber, world: WorldIndex, env: env);
                 m.Events.Add((ev.X, ev.Y, code));
             }
             // Ultima 5's combat: the combat map this map's fights use; on a combat map, the Avatar's start (its first party start).
@@ -171,6 +180,8 @@ public partial class MainWindow
                     m.Lights.Add((o.X, o.Y, U6Lighting.ObjectLevel(ld.Light.Brightness)));
             m.MinutesPerTurn = world.U5MinutesPerTurn;
             foreach (var z in world.Zones.Where(z => Zones.IsCave(z) && z.Floor == 1)) m.Caves.Add((z.X, z.Y, z.Width, z.Height)); // always dark
+            if (world.IsCombatMap && bankIds.IndexOf(combatId) is int ci and >= 0) m.SongIndex = ci; // a fight: the combat music
+            else if (MapSongId(world) is int ms and >= 0) m.Song = SongOf(ms)!.Compile(); // its own music, in its chunk
             if (world.IsDungeon3D)
             {
                 // Ultima 5's 3D dungeon: drawn from the party's eyes in flat colours on the C64 (each slot's own colour; no pictures)
@@ -209,7 +220,7 @@ public partial class MainWindow
         var data = Commodore64Pack.PackGame(maps, 0, AvatarPictures().FirstOrDefault(), player?.Name ?? "Avatar", disk, key, stats, startItems, extra, itemNames,
             _systemSettings.Clock.StartHour, Commodore64Pack.LightSteps(_systemSettings.DayNight), extra2,
             n => { var more = new D81Disk(Commodore64Build.DiskFileName(_currentProjectName ?? "GAME") + " " + n, "D" + n); _c64MoreDisks.Add(more); return more; },
-            n => _systemSettings.Ultima6.Hud.DiskSwap.Message.Replace("{0}", n.ToString()).Replace("{$}", _systemSettings.Ultima6.Hud.DiskSwap.NameOf(n, _currentProjectName ?? "Disk")));
+            n => _systemSettings.Ultima6.Hud.DiskSwap.Message.Replace("{0}", n.ToString()).Replace("{$}", _systemSettings.Ultima6.Hud.DiskSwap.NameOf(n, _currentProjectName ?? "Disk")), bankSongs: bankIds.Select(id => SongOf(id)!.Compile()).ToList());
         return Commodore64Pack.GamePrg(playerPrg, data);
     }
 

@@ -5,7 +5,7 @@
 ; and I J K L); a blocked square: the border flashes. Build: Player/build_c64.sh
 
 DATA    = $3800
-EXTRA   = $0400                 ; extra.s: the event commands past main.s's own, the light's level (loaded at the start, $0400-$0F7F)
+EXTRA   = $0334                 ; extra.s: the event commands past main.s's own, the light, dungeons, disks, the SID player ($0334-$0F7F)
 shade   = $0f80                 ; the light of the 11 x 11 squares in view (0-4), from the 1581 (cop.s LIGHT) - after extra.s
 pway    = $c7a0                 ; each person's way by its schedule, from the 1581 (cop.s TURN)
 SCREEN  = $c000
@@ -70,7 +70,7 @@ start:  sei
         sta EXTRA
         lda #$60
         sta EXTRA+1
-        lda DATA+52             ; extra.s's chunk (track, sector, key) - the 1581 sends it to $0400
+        lda DATA+52             ; extra.s's chunk (track, sector, key) - the 1581 sends it to $0334
         beq .nox
         lda #<(DATA+52)
         sta src
@@ -1732,7 +1732,7 @@ loadmap:
         jsr drvcmd
         jsr getbyte             ; done
         cli
-.nd:    rts
+.nd:    jmp EXTRA+24            ; the map's music (extra.s)
 
 ; a command to the 1581 (cop.s): $FF, A, then cbuf+2 on - X bytes in all; interrupts off till its answer is read (then cli)
 drvcmd: sta cbuf+1

@@ -73,3 +73,4 @@
 - [issues.odt #7](issues-odt-2026-12-08b.md) — 2026-12-08 evening: IIgs cross/cursor garbage, container preview+limit, flicker, Move target, held keys, rocks stacking (U6 only)
 - [issues.odt #8](issues-odt-2026-12-08c.md) — 2026-12-08 night (issues.odt replaced): shore anim, kit bump, Move/use in bags, light needs hand, sling, C64 limits; C player WIP
 - [Emulator testing liked](emulator-testing-liked.md) — user enjoys Claude running KEGS/VICE/C player itself to test; keep doing it with screenshots
+- [SID composer](sid-composer.md) — b833 C64 SID: composer window + rule-based AI, .SID import (6502 emu), C64 IRQ player, music bank under I/O

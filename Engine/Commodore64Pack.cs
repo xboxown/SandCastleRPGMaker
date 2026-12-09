@@ -160,6 +160,10 @@ public static class Commodore64Pack
         public Dictionary<(int X, int Y, bool West), int> Walls = new();
         public List<(bool Seen, int Colour, int Kind, string Key)> Slots = new();
         public int CeilingColour = 11, FloorColour = 9;
+        /// <summary>The map's music on the C64: its own SID song (compiled; kept in its chunk), or a song of the music bank (combat
+        /// maps: the combat music), 255 none.</summary>
+        public byte[]? Song;
+        public int SongIndex = 255;
         /// <summary>The map's Cave zones (Zones: always dark - night's light; ground floor).</summary>
         public List<(int X, int Y, int W, int H)> Caves = new();
     }
@@ -273,7 +277,8 @@ public static class Commodore64Pack
     ///   x, y, the tile without it, its name), its combat map 13 (255 none), on a combat map the Avatar's start 14, 15, its drive chunk
     ///   16-19 (track, sector, key - DriveChunk, read by the 1581 itself), 20 the minutes a turn, 21 its Cave zones (how many; 22 where -
     ///   x, y, width, height each, after the things), 24 a 3D dungeon (25 its north edges, 27 west edges, 29 the 48 slots, 31 the
-    ///   ceiling's and floor's colours) - 32 bytes; then the
+    ///   ceiling's and floor's colours), 32 its music (a song of the bank; 254 its own: 33 where, in this chunk; 255 none) -
+    ///   35 bytes; then the
     ///   squares (a tile a square), the people (x, y, look, flags 1 wanders 2 hostile, talk address, hit points, strength, weapon,
     ///   armour, name - 11 bytes),
     ///   the events (x, y, code address), the code.
@@ -281,7 +286,8 @@ public static class Commodore64Pack
     public static byte[] PackGame(List<Map> maps, int startMap, uint[]? avatar, string avatarName, D81Disk disk, ushort key, int[]? stats = null,
         List<(string Name, int Kind, int Power, bool Ready)>? startItems = null, byte[]? extra = null, List<(string Name, int Kind, int Power)>? itemNames = null,
         int startHour = 6, List<(int Minute, int Level)>? lightSteps = null, byte[]? extra2 = null,
-        Func<int, D81Disk>? anotherDisk = null, Func<int, string>? swapWords = null, bool everyMapOnItsOwnDisk = false)
+        Func<int, D81Disk>? anotherDisk = null, Func<int, string>? swapWords = null, bool everyMapOnItsOwnDisk = false,
+        List<byte[]>? bankSongs = null)
     {
         var names = new List<string>();
         var kindOf = new Dictionary<int, (int Kind, int Power)>();
@@ -383,7 +389,7 @@ public static class Commodore64Pack
             var mdisk = disks[DiskFor(sectorsGuess, mi)];
             mapDisk.Add(disks.IndexOf(mdisk) + 1);
             var dat = mdisk.AddHidden(driveChunk, dk);
-            var chunk = new List<byte>(new byte[32]);
+            var chunk = new List<byte>(new byte[35]);
             chunk[16] = (byte)dat.Track; chunk[17] = (byte)dat.Sector; chunk[18] = (byte)dk; chunk[19] = (byte)(dk >> 8);
             chunk[20] = (byte)Math.Clamp(m.MinutesPerTurn, 0, 60);
             int squaresAt = MapArea + chunk.Count; chunk.AddRange(squares);
@@ -411,6 +417,13 @@ public static class Commodore64Pack
             int cavesAt = MapArea + chunk.Count;
             foreach (var c in caves) chunk.AddRange(new[] { (byte)c.X, (byte)c.Y, (byte)Math.Min(255, Math.Min(c.W, w - c.X)), (byte)Math.Min(255, Math.Min(c.H, h - c.Y)) });
             chunk[21] = (byte)caves.Count; chunk[22] = (byte)cavesAt; chunk[23] = (byte)(cavesAt >> 8);
+            chunk[32] = (byte)(m.Song is { Length: > 0 } ? 254 : Math.Clamp(m.SongIndex, 0, 255)); // its music (Player/c64 sid: 254 its own)
+            if (m.Song is { Length: > 0 })
+            {
+                int songAt = MapArea + chunk.Count;
+                chunk.AddRange(m.Song);
+                chunk[33] = (byte)songAt; chunk[34] = (byte)(songAt >> 8);
+            }
             if (m.Dungeon)
             {
                 // Ultima 5's 3D dungeon (Player/c64/extra.s xdview): (width + 1) x (height + 1) north edges, the same of west edges,
@@ -501,12 +514,36 @@ public static class Commodore64Pack
         }
         if (extra2 is { Length: > 0 })
         {
+            extra2 = WithMusicBank(extra2, bankSongs ?? new());
             if (extra2.Length > 0x1000) throw new InvalidOperationException("extra2.bin is more than 4 KB ($D000-$DFFF) - rebuild Player/c64.");
             ushort ek2 = MapKey(key, 251);
             var ex2 = disk.AddHidden(extra2, ek2);
             head[107] = (byte)ex2.Track; head[108] = (byte)ex2.Sector; head[109] = (byte)ek2; head[110] = (byte)(ek2 >> 8);
         }
         return o.ToArray();
+    }
+
+    /// <summary>
+    /// The music bank after extra2.s (under the I/O chips; Player/c64/extra.s's SID player): the 96 notes' frequencies (low bytes, then
+    /// high), how many songs, each one's address, the songs (SidSong.Compile) - its address written into extra2's $D00F. The sound
+    /// effects, the combat music and the songs events play; a map's own music travels in its chunk.
+    /// </summary>
+    public static byte[] WithMusicBank(byte[] extra2, List<byte[]> songs)
+    {
+        int bankAt = 0xD000 + extra2.Length;
+        var bank = new List<byte>();
+        for (int n = 0; n < 96; n++) bank.Add((byte)SidSong.Frequency(n));
+        for (int n = 0; n < 96; n++) bank.Add((byte)(SidSong.Frequency(n) >> 8));
+        var list = songs.Take(31).ToList();
+        bank.Add((byte)list.Count);
+        int at = bankAt + bank.Count + list.Count * 2;
+        foreach (var s in list) { bank.Add((byte)at); bank.Add((byte)(at >> 8)); at += s.Length; }
+        foreach (var s in list) bank.AddRange(s);
+        int room = 0x1000 - extra2.Length;
+        if (bank.Count > room) throw new InvalidOperationException($"The Commodore 64's music bank (the sound effects, the combat music and the songs events play) is {bank.Count} bytes - {room} fit under the I/O chips. Shorter songs, fewer of them, or give a map its own music (Edit > Map Ambient Sounds) - a map's own goes with the map.");
+        var o = extra2.Concat(bank).ToArray();
+        o[0x0F] = (byte)bankAt; o[0x10] = (byte)(bankAt >> 8);
+        return o;
     }
 
     /// <summary>Words in lines of at most width letters (a word too long is cut).</summary>
