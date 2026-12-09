@@ -1,16 +1,17 @@
-; Sandcastle RPG Maker - the Ultima 5 Commodore 64 player's second part, at $0800-$0FFF (free once the boot program has
-; handed over): the event commands past main.s's own - Give Item, Remove Item, an item's event pages, Change HP,
+; Sandcastle RPG Maker - the Ultima 5 Commodore 64 player's second part, at $0400-$0F7F (the old text screen and the boot
+; program's place - free once the game's bitmap is up and the boot program has handed over; shade follows at $0F80): the event commands past main.s's own - Give Item, Remove Item, an item's event pages, Change HP,
 ; Change Stat, Wait, Calculate and the conditions' formulas (Engine/ScriptExpression.cs CompileIIgs: a stack of 16-bit
 ; numbers). A hidden chunk of the disk, sent by the 1581 at the start (main.s loadextra). Built by Player/build_c64.sh after
 ; main.s - mainsyms.s holds main.s's labels.
-; main.s's runtalk calls $0800 with an op it doesn't do itself (A): carry clear - done, the talk goes on; set - it ends.
+; main.s's runtalk calls $0400 with an op it doesn't do itself (A): carry clear - done, the talk goes on; set - it ends.
 
         .include "mainsyms.s"
 
 xp      = $38                   ; 2 a number of the Avatar's
 
-* = $0800
+* = $0400
         jmp xop
+        jmp xlight              ; EXTRA+3: LIGHT's values for the 1581 (main.s lightview)
 
 xop:    ldx #NOPS-1
 .l:     cmp ops,x
@@ -796,6 +797,95 @@ div:    lda xb
 xname:  .byte 0
 xkind:  .byte 0
 xcnt:   .byte 0
+; ---- LIGHT's values (main.s lightview -> cbuf+2 - 7 for the 1581's cop.s dlight) ----
+; The Avatar's globe level, as Engine/U6Lighting.AmbientLevel and U6GameWindow.Lighting.cs: the day's light steps (DATA+58: how
+; many, then 16 minutes low, 16 high, 16 levels - the last step at or before now; 0 = day, nothing dark); in a Cave zone of the
+; map (MAPAREA+21: how many, +22 where - x, y, width, height each) always night's 4; dark, and a light readied in the party
+; (kind 3: held and lit) - at least 8 (PartyLightLevel). Then the view's middle and the Avatar from it.
+xlight: ldy #0
+        ldx #0
+.b:     cpx DATA+58
+        beq .got
+        lda mday
+        cmp DATA+59,x
+        lda mday+1
+        sbc DATA+75,x
+        bcc .got
+        ldy DATA+91,x
+        inx
+        bne .b
+.got:   sty xt                  ; the level
+        lda MAPAREA+21          ; the Cave zones: how many
+        beq .nc
+        sta xsq
+        lda MAPAREA+22
+        sta xp
+        lda MAPAREA+23
+        sta xp+1
+.cz:    ldy #0
+        lda px
+        sec
+        sbc (xp),y              ; from its left
+        bcc .cnx
+        ldy #2
+        cmp (xp),y              ; inside its width
+        bcs .cnx
+        ldy #1
+        lda py
+        sec
+        sbc (xp),y
+        bcc .cnx
+        ldy #3
+        cmp (xp),y
+        bcs .cnx
+        lda #4                  ; in a Cave: night's level, always
+        sta xt
+        bne .nc
+.cnx:   lda xp
+        clc
+        adc #4
+        sta xp
+        bcc .cn2
+        inc xp+1
+.cn2:   dec xsq
+        bne .cz
+.nc:    lda xt
+        beq .set                ; day: nothing dark
+        cmp #8
+        bcs .set
+        ldx #0                  ; a light readied (kind 3): at least 8
+.lt:    cpx ncarry
+        beq .set0
+        lda rdy,x
+        beq .ln
+        stx xsa
+        lda carry,x
+        jsr iteminfo
+        ldx xsa
+        lda ikind
+        cmp #3
+        bne .ln
+        lda #8
+        sta xt
+        bne .set0
+.ln:    inx
+        bne .lt
+.set0:  lda xt
+.set:   sta cbuf+2
+        lda camx
+        sta cbuf+4
+        lda camy
+        sta cbuf+5
+        lda px
+        sec
+        sbc camx
+        sta cbuf+6
+        lda py
+        sec
+        sbc camy
+        sta cbuf+7
+        rts
+
 xi:     .byte 0
 xwho:   .byte 0
 xw:     .byte 0

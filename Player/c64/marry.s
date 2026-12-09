@@ -3,12 +3,12 @@
 ; on the 1581's 6502 reads the hidden sectors itself (its job queue), unscrambles them with its own processor, and sends them over
 ; the serial bus's CLK and DATA lines with our own handshaked protocol - the C64 never asks DOS again, and never pulls ATN.
 ;
-; The protocol, one byte (the drive sends):
-;   drive: CLK low (a byte ready) ...... C64: sees CLK low, DATA low ...... drive: sees DATA low, CLK released
-;   C64: sees CLK high, DATA released, waits ...... then 8 bits, the highest first:
-;   C64: DATA low (asks for a bit), waits ...... drive: sees DATA low, CLK low for a 1 (released for a 0)
-;   C64: reads CLK, DATA released, waits ...... drive: sees DATA high, CLK released
-; A count byte before each sector's bytes (0: the end).
+; The protocol, one byte (the drive sends - b829, twice as fast as a two-way handshake a bit):
+;   C64: DATA low (ready) ...... drive: sees DATA low, CLK low (a byte ready) ...... C64: sees CLK low, then 8 edges of DATA
+;   (high, low, high ... low), each asking for the next bit, the highest first ...... drive: sees each edge, puts that bit on CLK at
+;   once (low = 1) - within ~9 of the C64's cycles; the C64 reads CLK 16 cycles after its edge (no timing but that: a bad line or
+;   a sprite only makes the C64 slower) ...... C64: a 9th edge (DATA high) - got it ...... drive: CLK released ...... C64: sees it.
+; A count byte before each sector's bytes (0: the end). The C64 sends (requests, cop.s commands) with the old handshake a bit.
 
 SETLFS  = $ffba
 SETNAM  = $ffbd
@@ -135,38 +135,38 @@ marry:  ; the drive code's settings: where the game's chain starts, the key
 
 ; one byte from the 1581 (the protocol above) - A, flags set by it
 getbyte:
-.ready: bit $dd00               ; CLK in is bit 6: 0 = low (the drive has a byte)
+        lda busdata             ; DATA low: ready for a byte
+        sta $dd00
+.ready: bit $dd00               ; CLK in (bit 6): 0 = low - a byte ready
         bvs .ready
-        lda busdata             ; DATA low: seen
+        txa
+        pha
+        ldx #4
+.two:   lda busfree             ; an edge (DATA high): the next bit - the 1581 has it on CLK within ~9 of our cycles
         sta $dd00
-.ack:   bit $dd00
-        bvc .ack                ; until CLK is high again
-        lda busfree
-        sta $dd00
-        jsr settle
-        ldx #8
-.bit:   lda busdata             ; ask for a bit
-        sta $dd00
-        jsr settle
+        jsr bwait               ; (16 cycles from the edge to the read)
         lda $dd00               ; CLK in: 0 = low = a 1
         asl                     ; bit 6 to bit 7
         asl                     ; ... to the carry: 0 for a 1
         rol value
-        lda busfree
+        lda busdata             ; an edge (DATA low): the next bit
         sta $dd00
-        jsr settle
+        jsr bwait
+        lda $dd00
+        asl
+        asl
+        rol value
         dex
-        bne .bit
+        bne .two
+        lda busfree             ; the 9th edge (DATA high): got it
+        sta $dd00
+.free:  bit $dd00               ; until the 1581 lets CLK go
+        bvc .free
+        pla
+        tax
         lda value
         eor #$ff                ; (the bits came in inverted)
-        rts
-
-settle: nop                     ; a jsr and these: ~24 cycles - longer than the 1581 takes to answer
-        nop
-        nop
-        nop
-        nop
-        rts
+bwait:  rts
 
 busfree: .byte 0
 busdata: .byte 0
@@ -253,36 +253,42 @@ dlfsr:  txa
         lda dkey
         rts
 
-; one byte to the C64 (the protocol above)
+; one byte to the C64 (the protocol above): wait for DATA low (the C64 ready), CLK low (a byte); each edge of DATA asks for the
+; next bit - put on CLK at once (X holds it ready: ~17 of our cycles from the edge, ~9 of the C64's); the 9th edge (DATA high):
+; CLK released. X and Y kept.
 dsend:  sta dbyte
-        lda #$08                ; CLK low: a byte ready
-        sta DPORT
-.d1:    lda DPORT               ; until DATA is low (in bit 0 = 1)
-        lsr
-        bcc .d1
-        lda #0                  ; CLK released
-        sta DPORT
-.d2:    lda DPORT               ; until DATA is high
-        lsr
-        bcs .d2
         txa
         pha
-        ldx #8
-.d3:    lda DPORT               ; the C64 asks for a bit: DATA low
+.i:     lda DPORT               ; until DATA is low (in bit 0 = 1)
         lsr
-        bcc .d3
-        asl dbyte               ; the next bit, highest first
-        lda #0
-        bcc .d4
-        lda #$08                ; a 1: CLK low
-.d4:    sta DPORT
-.d5:    lda DPORT               ; until DATA is high
+        bcc .i
+        lda #$08                ; CLK low: a byte ready
+        sta DPORT
+        lda #4
+        sta dsb
+.b:     asl dbyte               ; the next bit (highest first): CLK low for a 1
+        ldx #0
+        bcc .h
+        ldx #$08
+.h:     lda DPORT               ; the edge: DATA high
         lsr
-        bcs .d5
-        lda #0
-        sta DPORT               ; CLK released
-        dex
-        bne .d3
+        bcs .h
+        stx DPORT
+        asl dbyte
+        ldx #0
+        bcc .l
+        ldx #$08
+.l:     lda DPORT               ; the edge: DATA low
+        lsr
+        bcc .l
+        stx DPORT
+        dec dsb
+        bne .b
+.e:     lda DPORT               ; the 9th edge: DATA high - the C64 has the byte
+        lsr
+        bcs .e
+        lda #0                  ; CLK released
+        sta DPORT
         pla
         tax
         rts

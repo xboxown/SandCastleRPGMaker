@@ -153,6 +153,8 @@ public static class Commodore64Pack
         public List<(int X, int Y, int Level)> Lights = new();
         /// <summary>Ultima 5's minutes a turn on this map (Maps tab).</summary>
         public int MinutesPerTurn = 1;
+        /// <summary>The map's Cave zones (Zones: always dark - night's light; ground floor).</summary>
+        public List<(int X, int Y, int W, int H)> Caves = new();
     }
 
     /// <summary>
@@ -257,10 +259,12 @@ public static class Commodore64Pack
     ///   42 the names (16 screen codes each), 44 how many, 45 the Avatar's numbers (8 words: hits, most, STR, DEX, INT, level, exp, mana),
     ///   47 what each name is (2 bytes a name: 0 a thing, 1 a weapon, 2 armour; its power), 49 how many things the Avatar starts with,
     ///   50 them (2 bytes each: the name, 1 readied), 52 extra.s's chunk (track, sector, key: the player's second part, loaded at
-    ///   $0800 at the start; track 0 none), 56 the hour the game starts - 58 bytes in all.
+    ///   $0400 at the start; track 0 none), 56 the hour the game starts, 58 the day's light steps (how many; 59 16 minutes low,
+    ///   75 high, 91 levels) - 107 bytes in all.
     ///   a map's chunk: width, height, people, their table (word), squares (word), events, their table (word), things (word 10, count 12:
     ///   x, y, the tile without it, its name), its combat map 13 (255 none), on a combat map the Avatar's start 14, 15, its drive chunk
-    ///   16-19 (track, sector, key - DriveChunk, read by the 1581 itself), 20 the minutes a turn - 24 bytes; then the
+    ///   16-19 (track, sector, key - DriveChunk, read by the 1581 itself), 20 the minutes a turn, 21 its Cave zones (how many; 22 where -
+    ///   x, y, width, height each, after the things) - 24 bytes; then the
     ///   squares (a tile a square), the people (x, y, look, flags 1 wanders 2 hostile, talk address, hit points, strength, weapon,
     ///   armour, name - 11 bytes),
     ///   the events (x, y, code address), the code.
@@ -373,6 +377,10 @@ public static class Commodore64Pack
             }
             chunk.AddRange(code);
             int thingsAt = MapArea + chunk.Count; chunk.AddRange(things);
+            var caves = m.Caves.Where(c => c.X < w && c.Y < h && c.W > 0 && c.H > 0).Take(8).ToList();
+            int cavesAt = MapArea + chunk.Count;
+            foreach (var c in caves) chunk.AddRange(new[] { (byte)c.X, (byte)c.Y, (byte)Math.Min(255, Math.Min(c.W, w - c.X)), (byte)Math.Min(255, Math.Min(c.H, h - c.Y)) });
+            chunk[21] = (byte)caves.Count; chunk[22] = (byte)cavesAt; chunk[23] = (byte)(cavesAt >> 8);
             chunk[10] = (byte)thingsAt; chunk[11] = (byte)(thingsAt >> 8); chunk[12] = (byte)nthings;
             chunk[13] = (byte)(m.CombatMap >= 0 && m.CombatMap < maps.Count ? m.CombatMap : 255);
             chunk[14] = (byte)Math.Clamp(m.CombatStartX, 0, w - 1); chunk[15] = (byte)Math.Clamp(m.CombatStartY, 0, h - 1);
@@ -384,7 +392,7 @@ public static class Commodore64Pack
             directory.AddRange(new[] { (byte)at2.Track, (byte)at2.Sector, (byte)mk, (byte)(mk >> 8), (byte)w, (byte)h, (byte)Math.Clamp(m.StartX, 0, w - 1), (byte)Math.Clamp(m.StartY, 0, h - 1) });
         }
         var me = SpriteShared(avatar ?? new uint[256], multi1, multi2);
-        var o = new List<byte>(new byte[58]);
+        var o = new List<byte>(new byte[107]);
         int tilesAt = Base + o.Count; foreach (var t in tiles) o.AddRange(t);
         int flagsAt = Base + o.Count; o.AddRange(flags); o.AddRange(new byte[256 - flags.Count]); // 256: any tile number reads a flag
         int spriteAt = Base + o.Count; o.AddRange(me.Data);
@@ -408,9 +416,13 @@ public static class Commodore64Pack
         Word(42, namesAt); head[44] = (byte)names.Count; Word(45, statsAt);
         Word(47, kindsAt); head[49] = (byte)(start.Count / 2); Word(50, startAt);
         head[56] = (byte)Math.Clamp(startHour, 0, 23);
+        // The day's light steps (the C64 works out the Avatar's globe level: extra.s xlight): how many, minutes low, high, levels.
+        var steps = (lightSteps ?? new() { (0, 0) }).Take(16).ToList();
+        head[58] = (byte)steps.Count;
+        for (int i = 0; i < steps.Count; i++) { head[59 + i] = (byte)steps[i].Minute; head[75 + i] = (byte)(steps[i].Minute >> 8); head[91 + i] = (byte)steps[i].Level; }
         if (extra is { Length: > 0 })
         {
-            if (extra.Length > 0x800) throw new InvalidOperationException("extra.bin is more than 2 KB - rebuild Player/c64.");
+            if (extra.Length > 0xB80) throw new InvalidOperationException("extra.bin is more than 2944 bytes ($0400-$0F7F) - rebuild Player/c64.");
             ushort ek = MapKey(key, 250);
             var ex = disk.AddHidden(extra, ek);
             head[52] = (byte)ex.Track; head[53] = (byte)ex.Sector; head[54] = (byte)ek; head[55] = (byte)(ek >> 8);

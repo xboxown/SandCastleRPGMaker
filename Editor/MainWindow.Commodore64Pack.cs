@@ -167,6 +167,8 @@ public partial class MainWindow
                 if (_objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId) is { Type: ObjectType.LightSource } ld && (o.StartsLit ?? ld.Light.StartsLit))
                     m.Lights.Add((o.X, o.Y, U6Lighting.ObjectLevel(ld.Light.Brightness)));
             m.MinutesPerTurn = world.U5MinutesPerTurn;
+            foreach (var z in world.Zones.Where(z => Zones.IsCave(z) && z.Floor == 1)) m.Caves.Add((z.X, z.Y, z.Width, z.Height)); // always dark
+
             m.CombatMap = world.CombatMapId >= 0 ? worlds.FindIndex(w => w.Id == world.CombatMapId) : -1;
             if (world.CombatStarts.FirstOrDefault(cs => !cs.Foe) is { } start) { m.CombatStartX = start.X; m.CombatStartY = start.Y; }
             maps.Add(m);
@@ -199,6 +201,7 @@ public partial class MainWindow
     {
         ObjectType.Weapon => (1, Math.Clamp(def.Weapon.Damage, 1, 120)),
         ObjectType.Armor => (2, Math.Clamp(def.Armor.ArmorPoints, 1, 120)),
+        ObjectType.LightSource => (3, 1), // readied (R): held and lit - the Avatar's globe at least 8 when dark
         _ => (0, 0)
     };
 

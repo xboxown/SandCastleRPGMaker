@@ -19,5 +19,5 @@ with open('c64/mainsyms.s', 'w') as f:
         if '.' not in k: f.write(f'{k} = ${v}\n')
 EOF
 "$PY" c64/asm6502.py c64/extra.s --raw -o ../Editor/Runtimes/C64/extra.bin
-"$PY" -c "import os,sys; n=os.path.getsize('../Editor/Runtimes/C64/extra.bin'); sys.exit('extra.bin is %d bytes - more than 2 KB ($0800-$0FFF)' % n if n > 2048 else 0)"
+"$PY" -c "import os,sys; n=os.path.getsize('../Editor/Runtimes/C64/extra.bin'); sys.exit('extra.bin is %d bytes - more than 2944 ($0400-$0F7F)' % n if n > 2944 else 0)"
 echo "built Editor/Runtimes/C64/boot.prg, game.prg and extra.bin"

@@ -5,7 +5,7 @@
 ; and I J K L); a blocked square: the border flashes. Build: Player/build_c64.sh
 
 DATA    = $3800
-EXTRA   = $0800                 ; extra.s: the event commands past main.s's own (loaded at the start)
+EXTRA   = $0400                 ; extra.s: the event commands past main.s's own, the light's level (loaded at the start, $0400-$0F7F)
 shade   = $0f80                 ; the light of the 11 x 11 squares in view (0-4), from the 1581 (cop.s LIGHT) - after extra.s
 pway    = $c7a0                 ; each person's way by its schedule, from the 1581 (cop.s TURN)
 SCREEN  = $c000
@@ -70,7 +70,7 @@ start:  sei
         sta EXTRA
         lda #$60
         sta EXTRA+1
-        lda DATA+52             ; extra.s's chunk (track, sector, key) - the 1581 sends it to $0800
+        lda DATA+52             ; extra.s's chunk (track, sector, key) - the 1581 sends it to $0400
         beq .nox
         lda #<(DATA+52)
         sta src
@@ -1802,18 +1802,7 @@ lightview:
         sta dark
         lda hasdrv
         beq .d
-        lda mday
-        sta cbuf+2
-        lda mday+1
-        sta cbuf+3
-        lda camx
-        sta cbuf+4
-        lda camy
-        sta cbuf+5
-        lda px
-        sta cbuf+6
-        lda py
-        sta cbuf+7
+        jsr EXTRA+3             ; extra.s xlight: the Avatar's level, the view's middle, the Avatar from it
         lda #3
         ldx #8
         jsr drvcmd
@@ -1903,33 +1892,42 @@ csend:  sta cbyte
         tax
         rts
 
-; one byte from the 1581 (as the boot program's getbyte)
+; one byte from the 1581 (as the boot program's getbyte; marry.s tells the protocol): DATA low - ready; the 1581 pulls CLK low
+; when it has the byte; then each edge of DATA (8: high, low, ... low) asks for the next bit (the highest first), which the 1581 puts
+; on CLK (low = 1); a 9th edge (high) - got it, and the 1581 lets CLK go. Twice as fast as a bit's own two-way handshake.
 getbyte:
+        lda busdata             ; DATA low: ready for a byte
+        sta $dd00
 .ready: bit $dd00               ; CLK in (bit 6): 0 = low - a byte ready
         bvs .ready
-        lda busdata
+        txa
+        pha
+        ldx #4
+.two:   lda busfree             ; an edge (DATA high): the next bit - the 1581 has it on CLK within ~9 of our cycles
         sta $dd00
-.ack:   bit $dd00
-        bvc .ack
-        lda busfree
+        jsr bwait               ; (16 cycles from the edge to the read)
+        lda $dd00               ; CLK in: 0 = low = a 1
+        asl                     ; bit 6 to bit 7
+        asl                     ; ... to the carry: 0 for a 1
+        rol value
+        lda busdata             ; an edge (DATA low): the next bit
         sta $dd00
-        jsr settle
-        ldx #8
-.bit:   lda busdata
-        sta $dd00
-        jsr settle
+        jsr bwait
         lda $dd00
         asl
         asl
         rol value
-        lda busfree
-        sta $dd00
-        jsr settle
         dex
-        bne .bit
+        bne .two
+        lda busfree             ; the 9th edge (DATA high): got it
+        sta $dd00
+.free:  bit $dd00               ; until the 1581 lets CLK go
+        bvc .free
+        pla
+        tax
         lda value
-        eor #$ff
-        rts
+        eor #$ff                ; (the bits came in inverted)
+bwait:  rts
 
 settle: nop
         nop

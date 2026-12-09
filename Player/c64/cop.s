@@ -59,7 +59,7 @@ drad    = $0389
 dw      = $038A
 dmax    = $038B
 drnd    = $038C
-dnl     = $038D                 ; LIGHT's 6 values: the minute of the day (2), the view's middle, the Avatar
+dnl     = $038D                 ; LIGHT's 6 values: the Avatar's level, -, the view's middle, the Avatar from it
 dnh     = $038E
 dcx     = $038F
 dcy     = $0390
@@ -74,6 +74,7 @@ gy      = $0398
 dsy     = $0399
 dto     = $039A
 dv      = $039B
+dsb     = $039C                 ; marry.s dsend: bits to go (two at a time)
 
 dcmd:   jsr drecv
         cmp #1
@@ -356,34 +357,14 @@ drandto:
         rts
 
 ; ---- LIGHT ----
-dlight: ldx #0                  ; the minute of the day (2), the view's middle x, y, the Avatar's x, y
-.v:     jsr drecv
+dlight: ldx #0                  ; the Avatar's globe level (worked out by the C64: extra.s xlight), -, the view's middle x, y,
+.v:     jsr drecv               ; the Avatar from it x, y
         sta dnl,x
         inx
         cpx #6
         bne .v
-        lda dpx                 ; the Avatar: from the view's middle
-        sec
-        sbc dcx
-        sta dax
-        lda dpy
-        sec
-        sbc dcy
-        sta day
-        lda #0                  ; the level: the last step at or before now
-        sta dlev
-        ldy #0
-.b:     cpy CNB
-        beq .got
         lda dnl
-        cmp CBLO,y
-        lda dnh
-        sbc CBHI,y
-        bcc .got
-        lda CBLV,y
         sta dlev
-        iny
-        bne .b
 .got:   lda dlev
         jsr dsend
         lda dlev
@@ -394,9 +375,9 @@ dlight: ldx #0                  ; the minute of the day (2), the view's middle x
 .z:     sta SHADE,x
         dex
         bpl .z
-        lda dax                 ; the Avatar's globe
+        lda dpx                 ; the Avatar's globe
         sta gcx
-        lda day
+        lda dpy
         sta gcy
         lda dlev
         jsr dglobe

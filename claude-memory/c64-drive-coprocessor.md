@@ -26,4 +26,8 @@ with Nuvie globes = 4 d^2 thresholds a level, exact; packer LightSteps = exact m
 $0300-$03FF. C64: clock (hour/minute/mday, map minutes a turn), Ztats TIME, darkening = AND dither masks while drawing tiles,
 people hidden in black squares. main.s code ends $37D1 (46 bytes left below $3800). boot.prg now reaches $129C - fine:
 jmp via golo (low copy of cfgload).
-Not yet: party light sources (torches), caves always dark, monster AI in the drive, Mega65 (C64-side copy of cop.s).
+b829: LIGHT now gets the Avatar's level worked out by the C64 (extra.s xlight: DATA+58 light steps, Cave zones MAPAREA+21..23 -> 4,
+readied light kind 3 -> at least 8); drive dlight lost its step loop (CNB/CB tables in the drive chunk now unused). Fast link: drive
+dsend = edge-per-bit (C64 DATA edges, drive answers on CLK, 9th edge = got it; dsb=$039C) - 219K -> 126K C64 cycles a sector; the
+rest is dlfsr unscrambling (a table would speed it). Drive code $0500-$09D1 (46 bytes free). Measuring: c64t/loadtime2.py, drvtime.py.
+Not yet: monster AI in the drive (no room), Mega65 (C64-side copy of cop.s).
