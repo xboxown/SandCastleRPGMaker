@@ -267,7 +267,8 @@ public static class Commodore64Pack
     ///   47 what each name is (2 bytes a name: 0 a thing, 1 a weapon, 2 armour; its power), 49 how many things the Avatar starts with,
     ///   50 them (2 bytes each: the name, 1 readied), 52 extra.s's chunk (track, sector, key: the player's second part, loaded at
     ///   $0400 at the start; track 0 none), 56 the hour the game starts, 58 the day's light steps (how many; 59 16 minutes low,
-    ///   75 high, 91 levels), 107 extra2.s's chunk (track, sector, key: the third part, at $D000 under the I/O chips) - 111 bytes.
+    ///   75 high, 91 levels), 107 extra2.s's chunk (track, sector, key: the third part, at $D000 under the I/O chips), 111 each map's disk
+    ///   (32; 0: one disk), 143 the words asked for each disk (word), 145 how many disks - 146 bytes.
     ///   a map's chunk: width, height, people, their table (word), squares (word), events, their table (word), things (word 10, count 12:
     ///   x, y, the tile without it, its name), its combat map 13 (255 none), on a combat map the Avatar's start 14, 15, its drive chunk
     ///   16-19 (track, sector, key - DriveChunk, read by the 1581 itself), 20 the minutes a turn, 21 its Cave zones (how many; 22 where -
@@ -279,7 +280,8 @@ public static class Commodore64Pack
     /// </summary>
     public static byte[] PackGame(List<Map> maps, int startMap, uint[]? avatar, string avatarName, D81Disk disk, ushort key, int[]? stats = null,
         List<(string Name, int Kind, int Power, bool Ready)>? startItems = null, byte[]? extra = null, List<(string Name, int Kind, int Power)>? itemNames = null,
-        int startHour = 6, List<(int Minute, int Level)>? lightSteps = null, byte[]? extra2 = null)
+        int startHour = 6, List<(int Minute, int Level)>? lightSteps = null, byte[]? extra2 = null,
+        Func<int, D81Disk>? anotherDisk = null, Func<int, string>? swapWords = null, bool everyMapOnItsOwnDisk = false)
     {
         var names = new List<string>();
         var kindOf = new Dictionary<int, (int Kind, int Power)>();
@@ -318,6 +320,22 @@ public static class Commodore64Pack
             looks.Add(SpriteShared(pic, multi1, multi2));
         }
         var directory = new List<byte>();
+        // The disks (the D81 holds 800 KB): a map and its drive chunk go on the first disk with room - the first keeps room for the
+        // player and the game's base (they go on it last); a game too big for one is spread over more (anotherDisk: disk 2, 3 ...).
+        var disks = new List<D81Disk> { disk };
+        var mapDisk = new List<int>();
+        const int ReserveOnFirst = 170; // sectors: the player's code and data ($1000-$6FFF), extra.s, extra2.s, the boot program
+        int DiskFor(int sectors, int mapIndex)
+        {
+            for (int d = 0; d < disks.Count; d++)
+            {
+                if (everyMapOnItsOwnDisk && mapIndex > 0 && d == 0) continue; // (the tests: a second disk with few maps)
+                if (disks[d].FreeSectors - (d == 0 ? ReserveOnFirst : 0) >= sectors) return d;
+            }
+            if (anotherDisk is null || disks.Count >= 9) throw new InvalidOperationException("The game doesn't fit on its disks (9 D81s at most) - fewer or smaller maps.");
+            disks.Add(anotherDisk(disks.Count + 1));
+            return disks.Count - 1;
+        }
         for (int mi = 0; mi < maps.Count; mi++)
         {
             var m = maps[mi];
@@ -360,7 +378,11 @@ public static class Commodore64Pack
             // The 1581's chunk for this map: the schedules (in the people's order), the lights, the day's light.
             var sched = people.Select(t => t.i < m.Schedules.Count ? m.Schedules[t.i] : new List<(int, int, int, int)>()).ToList();
             ushort dk = MapKey(key, 100 + mi);
-            var dat = disk.AddHidden(DriveChunk(sched, m.Lights, lightSteps ?? new() { (0, 0) }, w, h), dk);
+            var driveChunk = DriveChunk(sched, m.Lights, lightSteps ?? new() { (0, 0) }, w, h);
+            int sectorsGuess = (w * h + 8000 + 253) / 254 + 4; // (the map's chunk at most: its squares and its people, events, walls)
+            var mdisk = disks[DiskFor(sectorsGuess, mi)];
+            mapDisk.Add(disks.IndexOf(mdisk) + 1);
+            var dat = mdisk.AddHidden(driveChunk, dk);
             var chunk = new List<byte>(new byte[32]);
             chunk[16] = (byte)dat.Track; chunk[17] = (byte)dat.Sector; chunk[18] = (byte)dk; chunk[19] = (byte)(dk >> 8);
             chunk[20] = (byte)Math.Clamp(m.MinutesPerTurn, 0, 60);
@@ -420,11 +442,11 @@ public static class Commodore64Pack
             chunk[0] = (byte)w; chunk[1] = (byte)h; chunk[2] = (byte)people.Count; chunk[3] = (byte)peopleAt; chunk[4] = (byte)(peopleAt >> 8);
             chunk[5] = (byte)squaresAt; chunk[6] = (byte)(squaresAt >> 8); chunk[7] = (byte)events.Count; chunk[8] = (byte)eventsAt; chunk[9] = (byte)(eventsAt >> 8);
             ushort mk = MapKey(key, mi);
-            var at2 = disk.AddHidden(chunk.ToArray(), mk);
+            var at2 = mdisk.AddHidden(chunk.ToArray(), mk);
             directory.AddRange(new[] { (byte)at2.Track, (byte)at2.Sector, (byte)mk, (byte)(mk >> 8), (byte)w, (byte)h, (byte)Math.Clamp(m.StartX, 0, w - 1), (byte)Math.Clamp(m.StartY, 0, h - 1) });
         }
         var me = SpriteShared(avatar ?? new uint[256], multi1, multi2);
-        var o = new List<byte>(new byte[111]);
+        var o = new List<byte>(new byte[146]);
         int tilesAt = Base + o.Count; foreach (var t in tiles) o.AddRange(t);
         int flagsAt = Base + o.Count; o.AddRange(flags); o.AddRange(new byte[256 - flags.Count]); // 256: any tile number reads a flag
         int spriteAt = Base + o.Count; o.AddRange(me.Data);
@@ -435,6 +457,19 @@ public static class Commodore64Pack
         int statsAt = Base + o.Count; foreach (int v in (stats ?? new int[8]).Concat(new int[8]).Take(8)) { o.Add((byte)Math.Clamp(v, 0, 65535)); o.Add((byte)(Math.Clamp(v, 0, 65535) >> 8)); }
         int kindsAt = Base + o.Count; for (int i = 0; i < names.Count; i++) { var kp = kindOf.TryGetValue(i, out var v) ? v : (0, 0); o.Add((byte)kp.Item1); o.Add((byte)kp.Item2); }
         int startAt = Base + o.Count; o.AddRange(start);
+        // The words asked for each disk (Ultima 6 settings > Disk Swap screen: {0} the disk's number, {$} its name) in lines of the
+        // text area's 16 letters, a 0 after each line, another after a disk's lines.
+        int swapAt = Base + o.Count;
+        if (disks.Count > 1)
+            for (int d = 1; d <= disks.Count; d++)
+            {
+                foreach (var line in WrapC64((swapWords?.Invoke(d) ?? $"Please insert disk {d} and press a key.").Trim(), 16))
+                {
+                    foreach (char ch in line) o.Add(Commodore64Build.ScreenCode(char.ToLowerInvariant(ch) is >= 'a' and <= 'z' ? char.ToLowerInvariant(ch) : ch));
+                    o.Add(0);
+                }
+                o.Add(0);
+            }
         if (Base + o.Count > MapArea) throw new InvalidOperationException($"The game's tiles and looks are {o.Count} bytes - the Commodore 64 holds {MapArea - Base} (fewer different squares or looks).");
         var head = o;
         head[0] = (byte)'U'; head[1] = (byte)'5';
@@ -448,6 +483,11 @@ public static class Commodore64Pack
         Word(42, namesAt); head[44] = (byte)names.Count; Word(45, statsAt);
         Word(47, kindsAt); head[49] = (byte)(start.Count / 2); Word(50, startAt);
         head[56] = (byte)Math.Clamp(startHour, 0, 23);
+        if (disks.Count > 1) // each map's disk (111 on: 1 - 9) and the words asked for each (143), how many disks (145)
+        {
+            for (int i = 0; i < mapDisk.Count && i < 32; i++) head[111 + i] = (byte)mapDisk[i];
+            head[143] = (byte)swapAt; head[144] = (byte)(swapAt >> 8); head[145] = (byte)disks.Count;
+        }
         // The day's light steps (the C64 works out the Avatar's globe level: extra.s xlight): how many, minutes low, high, levels.
         var steps = (lightSteps ?? new() { (0, 0) }).Take(16).ToList();
         head[58] = (byte)steps.Count;
@@ -467,6 +507,22 @@ public static class Commodore64Pack
             head[107] = (byte)ex2.Track; head[108] = (byte)ex2.Sector; head[109] = (byte)ek2; head[110] = (byte)(ek2 >> 8);
         }
         return o.ToArray();
+    }
+
+    /// <summary>Words in lines of at most width letters (a word too long is cut).</summary>
+    public static List<string> WrapC64(string text, int width)
+    {
+        var lines = new List<string>();
+        var line = "";
+        foreach (var word in text.Replace("\r", "").Split(new[] { ' ', '\n' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            string w = word.Length > width ? word[..width] : word;
+            if (line.Length == 0) line = w;
+            else if (line.Length + 1 + w.Length <= width) line += " " + w;
+            else { lines.Add(line); line = w; }
+        }
+        if (line.Length > 0) lines.Add(line);
+        return lines;
     }
 
     /// <summary>The disk's hidden game: the player's code (game.prg, at $1000) padded to $3000, then the data.</summary>

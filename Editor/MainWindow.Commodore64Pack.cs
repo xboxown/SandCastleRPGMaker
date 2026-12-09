@@ -9,6 +9,9 @@ namespace SandcastleRpgMaker.Editor;
 /// same compiler as the Apple IIgs's (Engine/AppleIIgsTalk.cs).</summary>
 public partial class MainWindow
 {
+    /// <summary>The disks after the first the last C64 build made (disk 2, 3 ...), written beside it.</summary>
+    private readonly List<D81Disk> _c64MoreDisks = new();
+
     private byte[] Commodore64Game(D81Disk disk, ushort key, byte[] playerPrg, byte[]? extra = null, byte[]? extra2 = null)
     {
         var worlds = _worlds.Count > 0 ? _worlds.Take(Commodore64Limits.MaxMaps).ToList() : _map is null ? new List<MapData>() : new List<MapData> { _map };
@@ -204,7 +207,9 @@ public partial class MainWindow
                 }
         }
         var data = Commodore64Pack.PackGame(maps, 0, AvatarPictures().FirstOrDefault(), player?.Name ?? "Avatar", disk, key, stats, startItems, extra, itemNames,
-            _systemSettings.Clock.StartHour, Commodore64Pack.LightSteps(_systemSettings.DayNight), extra2);
+            _systemSettings.Clock.StartHour, Commodore64Pack.LightSteps(_systemSettings.DayNight), extra2,
+            n => { var more = new D81Disk(Commodore64Build.DiskFileName(_currentProjectName ?? "GAME") + " " + n, "D" + n); _c64MoreDisks.Add(more); return more; },
+            n => _systemSettings.Ultima6.Hud.DiskSwap.Message.Replace("{0}", n.ToString()).Replace("{$}", _systemSettings.Ultima6.Hud.DiskSwap.NameOf(n, _currentProjectName ?? "Disk")));
         return Commodore64Pack.GamePrg(playerPrg, data);
     }
 

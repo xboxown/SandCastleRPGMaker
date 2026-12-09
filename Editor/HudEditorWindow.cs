@@ -92,7 +92,7 @@ public sealed class HudEditorWindow : Window
         left.Children.Add(MakeButton(ProjectSession.IsUltima5 ? "Ultima 5 starter layout" : "Ultima 6 starter layout", StarterLayout));
         left.Children.Add(Note("Puts the pieces where Ultima 6 has them (Nuvie): the world at 8,8 (160 x 160), the panel at 176,8, the messages at 176,112, the ten command buttons at 8,176 with the date over them. Pieces already there stay; move anything anywhere."));
         if (ProjectSession.IsAppleIIgs) // Ultima 6 Apple IIgs mode: the screen that asks for another floppy
-            left.Children.Add(MakeButton("Disk Swap screen (Apple IIgs)...", () => new DiskSwapScreenWindow(_u6.Hud.DiskSwap, _sprites, _resources) { Owner = this }.ShowDialog()));
+            left.Children.Add(MakeButton("Disk Swap screen (Apple IIgs, Commodore 64)...", () => new DiskSwapScreenWindow(_u6.Hud.DiskSwap, _sprites, _resources) { Owner = this }.ShowDialog()));
         Grid.SetColumn(left, 0);
         root.Children.Add(new ScrollViewer { Content = left, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
         Grid.SetColumn((UIElement)root.Children[^1], 0);

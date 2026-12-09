@@ -54,7 +54,7 @@ public static class Commodore64Build
         for (int i = 0; i + 4 <= boot.Length; i++)
             if (boot[i] == 'S' && boot[i + 1] == 'C' && boot[i + 2] == 'F' && boot[i + 3] == 'G') { cfg = i; break; }
         if (cfg < 0 || cfg + 13 + TextLines * TextWidth > boot.Length) throw new InvalidOperationException("boot.prg has no configuration block (SCFG) - rebuild Player/c64.");
-        var disk = new D81Disk(diskName);
+        var disk = new D81Disk(diskName, "D1"); // (each disk's ID: D1, D2 ... - the C64 checks it when it asks for another disk)
         var gamePrg = makeGame(disk, key);
         var at = disk.AddHidden(gamePrg.Skip(2).ToArray(), key);
         boot[cfg + 4] = (byte)(settings.WaitForKey ? 1 : 0);

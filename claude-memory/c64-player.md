@@ -24,5 +24,13 @@ bit7 seen + colour, kind, key name), 31 ceiling<<4|floor. View: 22x22 cells, rin
 diagonal cells = 2 colours (4 MC patterns). Hooks in main.s: EXTRA+6 drawview, +9 walking, +12 movepeople walls, +15 drawpeople
 (person ahead = sprite 1, doubled at depth 1), +18 xinit. Dungeon maps max 64x64. extra.bin 2683/2944, extra2.bin 862/4096, main
 ends $37DD. Proven in VICE: corridor, Blocked!, turn right. Not tested: a person in the view, a key-locked wall.
-Still to do: SID sound, disk-flip screen, Mega65 after; faster unscrambling (dlfsr) if loads still feel slow.
+b831 disk flip: PackGame spreads maps over D81s (anotherDisk; disk 1 keeps 170 sectors for the player), disk IDs D1..D9, DATA+111 each
+map's disk, +143 swap words (HUD Editor > Disk Swap screen message, 16-col lines), +145 count (header 146). extra.s xdisk (EXTRA+21,
+called at loadmap): red border, words, key, reads 40/0 raw (key 0) into MAPAREA, checks ID. Editor writes GAME_2.d81..., Test the
+Engine passes a VICE fliplist (Alt+N). Proven in VICE (dtest C64DISKS=1; c64t/flipdbg.py attach). Only the words of the Disk Swap
+screen are used on the C64 (no picture/animation/sound yet). extra.bin 2849/2944 - nearly full: move more into extra2 ($D000).
+Also b831: AI Artist hidden in C64 mode; Sprite Composer C64 palette + 16 px; event #RRGGBB fields get C64 swatches + snap.
+SID (user 2026-12-09): import .SID tunes (C64 only) AND a SID composer with knobs/gadgets for all SID features + built-in AI that
+composes; SID sound effects too. NOT STARTED. User then wants a pause for 2 Ultima 6 Apple IIgs issues.
+Still to do: SID (above), Mega65 after; faster unscrambling (dlfsr) if loads still feel slow.
 **How to apply:** keep proving each step in VICE with true drive emulation. See [[ultima5-decisions]], [[vice-location]].

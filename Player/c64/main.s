@@ -1678,6 +1678,7 @@ MAPAREA = $7000
 ; load map A: its entry in the maps' list (8 bytes: track, sector, key, width, height, start x, y) asked of the drive, its chunk
 ; received at MAPAREA; then its rows, its people, its events
 loadmap:
+        jsr EXTRA+21            ; extra.s: the map's disk in the drive (asked for, checked)
         sta curmap
         asl
         asl

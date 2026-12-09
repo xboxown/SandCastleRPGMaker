@@ -37,6 +37,8 @@ public partial class MainWindow
         ApplyCommodore64Tools(); // (MainWindow.Commodore64.cs)
         if (_toolButtons.TryGetValue("Sound Mixer", out var mixer)) mixer.Visibility = SoundMixerMenuItem.Visibility;
         if (_toolButtons.TryGetValue("Video Library", out var video)) video.Visibility = VideoLibraryMenuItem.Visibility;
+        AiArtistMenuItem.Visibility = IsCommodore64 ? Visibility.Collapsed : Visibility.Visible; // Commodore 64 mode: no AI Artist (the user, 2026-12-09)
+        if (_toolButtons.TryGetValue("AI Artist", out var aiArtist)) aiArtist.Visibility = AiArtistMenuItem.Visibility;
         if (_convertAudioMenuItem is null)
         {
             _convertAudioMenuItem = new MenuItem { Header = "Convert Audio...", ToolTip = "Apple IIgs: makes SND sounds (8-bit, mono, 22 kHz or less) from WAV, MP3, OGG, FLAC or IFF files and puts them in the Sound Editor as snd1, snd2..." };

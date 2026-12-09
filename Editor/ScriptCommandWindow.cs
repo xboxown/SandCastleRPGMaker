@@ -89,8 +89,28 @@ public class ScriptCommandWindow : FactionCommandWindowBase
                 Rows.Children.Add(box);
                 _boxes[field.Key] = box;
                 bool formula = false;
+                bool c64Colour = ProjectSession.IsCommodore64 && field.Label.Contains("#RRGGBB");
+                if (c64Colour) // Commodore 64 mode: a colour is one of the C64's 16 - picked from its palette
+                {
+                    var swatches = new WrapPanel { Margin = new Thickness(0, 2, 0, 0) };
+                    for (int ci = 0; ci < Commodore64Limits.Palette.Length; ci++)
+                    {
+                        uint p = Commodore64Limits.Palette[ci];
+                        string hex = $"#{p & 0xFFFFFF:X6}";
+                        var swatch = new Button { Width = 20, Height = 18, Margin = new Thickness(1), ToolTip = Commodore64Limits.ColourNames[ci] + " " + hex, // (System.Windows.Media)
+                            Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb((byte)(p >> 16), (byte)(p >> 8), (byte)p)) };
+                        swatch.Click += (_, _) => box.Text = hex;
+                        swatches.Children.Add(swatch);
+                    }
+                    Rows.Children.Add(swatches);
+                }
                 _savers.Add(c =>
                 {
+                    if (c64Colour && box.Text.Trim().TrimStart('#') is { Length: 6 } h && int.TryParse(h, System.Globalization.NumberStyles.HexNumber, null, out int v))
+                    {
+                        uint near = Commodore64Limits.Palette[Commodore64Limits.NearestIndex((byte)(v >> 16), (byte)(v >> 8), (byte)v)];
+                        box.Text = $"#{near & 0xFFFFFF:X6}"; // (the nearest of the C64's 16)
+                    }
                     if (formula && ScriptExpression.Check(box.Text) is { } error)
                     {
                         MessageBox.Show(this, $"{field.Label}: {error}.", Title, MessageBoxButton.OK, MessageBoxImage.Warning);

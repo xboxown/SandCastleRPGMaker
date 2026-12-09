@@ -139,11 +139,14 @@ public partial class MainWindow
         byte[]? extra = File.Exists(extraPath) ? File.ReadAllBytes(extraPath) : null;
         string extra2Path = Path.Combine(C64RuntimeFolder, "extra2.bin"); // its third part ($D000 under the I/O: the 3D dungeons)
         byte[]? extra2 = File.Exists(extra2Path) ? File.ReadAllBytes(extra2Path) : null;
+        _c64MoreDisks.Clear();
         var bytes = Commodore64Build.BuildD81(_currentProjectName ?? "GAME", _systemSettings.Commodore64, File.ReadAllBytes(boot),
             (disk, key) => Commodore64Game(disk, key, player, extra, extra2), // the maps hidden first, then the player and the game's base (MainWindow.Commodore64Pack.cs)
             Commodore64Build.KeyFor(_currentProjectId ?? Guid.Empty));
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllBytes(path, bytes);
+        for (int i = 0; i < _c64MoreDisks.Count; i++) File.WriteAllBytes(Commodore64DiskPath(path, i + 2), _c64MoreDisks[i].Build()); // disk 2, 3 ...
+        foreach (int n in Enumerable.Range(_c64MoreDisks.Count + 2, 8)) if (File.Exists(Commodore64DiskPath(path, n))) File.Delete(Commodore64DiskPath(path, n)); // (an older, bigger build's)
         return true;
     }
 
@@ -156,6 +159,9 @@ public partial class MainWindow
         catch (Exception ex) { MessageBox.Show(this, "The D81 couldn't be made: " + ex.Message, "Build", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
         MessageBox.Show(this, $"The Commodore 64 disk:\n{path}\n\nA D81 for a 1581 drive (only a 1581: the game runs its own code in the drive). Its directory shows the one boot program; the game itself is hidden and scrambled. The player is the start of the Ultima 5 player - it grows build by build.", "Build", MessageBoxButton.OK, MessageBoxImage.Information);
     }
+
+    /// <summary>Disk n of a game whose first disk is path: "GAME.d81", "GAME_2.d81" ...</summary>
+    private static string Commodore64DiskPath(string first, int n) => n <= 1 ? first : Path.Combine(Path.GetDirectoryName(first)!, Path.GetFileNameWithoutExtension(first) + "_" + n + ".d81");
 
     /// <summary>Test the Engine: the D81 in VICE (x64sc), drive 8 a 1581 emulated in full (its CPU runs our code).</summary>
     private void LaunchCommodore64Test()
@@ -170,10 +176,19 @@ public partial class MainWindow
             System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
             {
                 FileName = vice, UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(vice)!,
-                Arguments = $"-drive8type 1581 -drive8truedrive -8 \"{path}\" -autostart \"{path}\""
+                Arguments = $"-drive8type 1581 -drive8truedrive -8 \"{path}\" -autostart \"{path}\"" + FlipList(path)
             });
         }
         catch (Exception ex) { MessageBox.Show(this, "VICE couldn't start: " + ex.Message, "Test the Engine", MessageBoxButton.OK, MessageBoxImage.Warning); }
+    }
+
+    /// <summary>A game on more than one disk: VICE's flip list of them (Alt+N puts the next disk in drive 8).</summary>
+    private string FlipList(string first)
+    {
+        if (_c64MoreDisks.Count == 0) return "";
+        string list = Path.Combine(Path.GetDirectoryName(first)!, "c64test.vfl");
+        File.WriteAllText(list, "# Vice fliplist file\n\nUNIT 8\n" + string.Join("\n", Enumerable.Range(1, _c64MoreDisks.Count + 1).Select(n => Commodore64DiskPath(first, n))) + "\n");
+        return $" -flipname \"{list}\"";
     }
 
     /// <summary>Tools > Commodore 64 Boot Screen: the words inside the green * frame, and the key wait.</summary>

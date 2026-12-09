@@ -25,6 +25,18 @@ public sealed class D81Disk
 
     private int Offset(int track, int sector) => ((track - 1) * Sectors + sector) * 256;
 
+    /// <summary>The sectors not yet used (the directory track not counted).</summary>
+    public int FreeSectors
+    {
+        get
+        {
+            int free = 0;
+            for (int t = 1; t <= Tracks; t++)
+                if (t != DirTrack) for (int s = 0; s < Sectors; s++) if (!_used[t, s]) free++;
+            return free;
+        }
+    }
+
     /// <summary>The next free sector, track 1 upward (the directory track skipped).</summary>
     private (int T, int S) Allocate()
     {

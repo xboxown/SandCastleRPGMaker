@@ -54,6 +54,14 @@ public partial class SpriteComposerWindow : Window
     {
         _sprites = sprites;
         Title = "Sprite Composer - characters from a skeleton and parts, every pose and direction";
+        if (ProjectSession.IsCommodore64) // Ultima 5 Commodore 64 mode: the C64's 16 colours, its 16 x 16 pictures
+        {
+            Title += " (Commodore 64: its 16 colours, 16 pixels tall)";
+            _colours.ItemsSource = new[] { "Commodore 64's 16" };
+            _colours.SelectedIndex = 0;
+            _spriteHeight.Maximum = Commodore64Limits.MaxSpriteHeight;
+            _spriteHeight.Value = Commodore64Limits.MaxSpriteHeight;
+        }
         Width = 1320;
         Height = 880;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
@@ -315,19 +323,26 @@ public partial class SpriteComposerWindow : Window
         if (_partOptions.Children.Count == 0) _partOptions.Children.Add(new TextBlock { Text = "(none yet)", Opacity = 0.6, FontSize = 11 });
     }
 
-    /// <summary>A colour: the named colours the words know, or any as #RRGGBB.</summary>
+    /// <summary>The Commodore 64's 16 colours as R, G, B bytes (the composer's palette in C64 mode).</summary>
+    private static readonly byte[] C64Palette = Commodore64Limits.Palette.SelectMany(p => new[] { (byte)(p >> 16), (byte)(p >> 8), (byte)p }).ToArray();
+
+    /// <summary>A colour: the named colours the words know, or any as #RRGGBB (Commodore 64 mode: its 16 only).</summary>
     private void PickColour(string region, Button anchor)
     {
         var popup = new Popup { PlacementTarget = anchor, Placement = PlacementMode.Bottom, StaysOpen = false };
         var panel = new StackPanel { Background = Brushes.White, Margin = new Thickness(0) };
         var swatches = new UniformGrid { Columns = 8, Margin = new Thickness(4) };
-        foreach (var (name, hex) in ComposerWords.ColourNames.GroupBy(c => c.Value).Select(g => (g.First().Key, g.Key)))
+        var choices = ProjectSession.IsCommodore64
+            ? Commodore64Limits.Palette.Select((p, i) => (Commodore64Limits.ColourNames[i], $"#{p & 0xFFFFFF:X6}"))
+            : ComposerWords.ColourNames.GroupBy(c => c.Value).Select(g => (g.First().Key, g.Key));
+        foreach (var (name, hex) in choices)
         {
             var b = new Button { Width = 22, Height = 22, Margin = new Thickness(1), ToolTip = name, Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex)) };
             b.Click += (_, _) => { _recipe.Colours[region] = hex; popup.IsOpen = false; RecipeToControls(); RedrawAll(); };
             swatches.Children.Add(b);
         }
         panel.Children.Add(swatches);
+        if (ProjectSession.IsCommodore64) { popup.Child = new Border { BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1), Child = panel }; popup.IsOpen = true; return; }
         var hexRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(4) };
         var hexBox = new TextBox { Width = 80, Text = _recipe.Colours.TryGetValue(region, out var now) ? now : "#808080" };
         var ok = new Button { Content = "Use", Margin = new Thickness(4, 0, 0, 0), Padding = new Thickness(6, 0, 6, 0) };
@@ -351,7 +366,7 @@ public partial class SpriteComposerWindow : Window
     /// <summary>Frames as the sprite will be: the colours cut down together (one palette for the whole set), an outline.</summary>
     private List<PixelImage> Finish(List<(int W, int H, byte[] Rgba)> frames)
     {
-        byte[]? palette = _colours.SelectedIndex switch
+        byte[]? palette = ProjectSession.IsCommodore64 ? C64Palette : _colours.SelectedIndex switch
         {
             4 => SpriteMaker.Ega16,
             1 or 2 or 3 => SpriteMaker.MedianCut(frames.SelectMany(f => f.Rgba).ToArray(), _colours.SelectedIndex == 1 ? 64 : _colours.SelectedIndex == 2 ? 32 : 16),

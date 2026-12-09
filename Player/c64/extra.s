@@ -17,6 +17,7 @@ xp      = $38                   ; 2 a number of the Avatar's
         jmp xdwall              ; EXTRA+12: its walls for the people (main.s movepeople)
         jmp xdpeople            ; EXTRA+15: whoever stands ahead (main.s drawpeople)
         jmp xinit               ; EXTRA+18: at the start - extra2.s to $D000
+        jmp xdisk               ; EXTRA+21: before map A is loaded - its disk (main.s loadmap)
 
 xop:    ldx #NOPS-1
 .l:     cmp ops,x
@@ -1172,6 +1173,87 @@ dr:     .byte 0
 dt:     .byte 0
 dsel:   .byte 0
 dcol:   .byte 0
+
+; ---- the disk flip (a game on more than one disk: DATA+111 each map's disk, +143 the words asked for each, +145 how many) ----
+; map A's disk not the one in the drive: the words (Ultima 6 settings > Disk Swap screen) said, a key waited for, the disk's header
+; (40/0, the chain read raw - key 0) read into MAPAREA and its ID checked ("D" and its number); asked again till it's the one. A kept.
+xdisk:  pha
+        tax
+        lda DATA+111,x
+        bne .chk
+        jmp .ok                 ; (0: a game on one disk)
+.chk:   cmp xdcur
+        bne .other
+        jmp .ok
+.other: sta xdwant
+.ask:   lda #2                  ; (the border red while it waits)
+        sta $d020
+        lda DATA+143            ; the words for disk xdwant: past the lines of the ones before
+        sta xp
+        lda DATA+144
+        sta xp+1
+        ldx xdwant
+.skip:  dex
+        beq .say
+.sk1:   ldy #0                  ; a line (or the end of a disk's: an empty one)
+        lda (xp),y
+        pha
+.sk2:   lda (xp),y
+        iny
+        cmp #0
+        bne .sk2
+        jsr xpadd
+        pla
+        bne .sk1
+        jmp .skip
+.say:   ldy #0
+        lda (xp),y
+        beq .key
+        lda xp
+        ldy xp+1
+        jsr say
+        ldy #0
+.sl:    lda (xp),y
+        iny
+        cmp #0
+        bne .sl
+        jsr xpadd
+        jmp .say
+.key:   jsr GETIN
+        beq .key
+        lda #0
+        sta $d020
+        sta MAPAREA+$14         ; (a disk that couldn't be read leaves nothing to match)
+        lda #<xdreq
+        sta src
+        lda #>xdreq
+        sta src+1
+        lda #<MAPAREA
+        sta dst
+        lda #>MAPAREA
+        sta dst+1
+        jsr getchunk
+        lda MAPAREA+$14         ; the header's ID (bytes $16, $17: sent from its third byte)
+        cmp #$44                ; "D"
+        bne .ask
+        lda MAPAREA+$15
+        sec
+        sbc #$30
+        cmp xdwant
+        bne .ask
+        sta xdcur
+.ok:    pla
+        rts
+xpadd:  tya                     ; xp + Y
+        clc
+        adc xp
+        sta xp
+        bcc .x
+        inc xp+1
+.x:     rts
+xdreq:  .byte 40, 0, 0, 0       ; the header's chain (40/0, then the directory), not scrambled
+xdcur:  .byte 1                 ; the disk in the drive (the first: the boot disk)
+xdwant: .byte 0
 
 xi:     .byte 0
 xwho:   .byte 0
