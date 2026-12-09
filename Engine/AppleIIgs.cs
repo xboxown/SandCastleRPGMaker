@@ -434,7 +434,7 @@ public static class SuperHiRes
 /// </summary>
 public sealed class AppleIIgsGamePack
 {
-    public const ushort Version = 76;
+    public const ushort Version = 77;
     public ushort[] Palette { get; set; } = new ushort[16];
     /// <summary>The 24-bit pictures reduced into it (the editor's Colour Preview and the check; not written).</summary>
     public AppleIIgsPreviewData? Preview { get; set; }
@@ -506,6 +506,8 @@ public sealed class AppleIIgsGamePack
     /// <summary>Version 76 (sit.s): the Avatar's first Sit sprite ($FFFF none) and the characters' (name, first Sit sprite: S, N, E, W).</summary>
     public int AvatarSit { get; set; } = 0xFFFF;
     public List<(int Name, int Sprite)> SitLooks { get; } = new();
+    /// <summary>Version 77 (qty.s): the things that stack - their name and the most in one stack (Get joins a carried stack).</summary>
+    public List<(int Name, int Most)> StackMost { get; } = new();
     /// <summary>you say, bye, no help, funny no response, talk, nothing, talking to yourself.</summary>
     public List<string> Words { get; } = new() { "you say: ", "bye", "\"I cannot help thee with that.\"", "Funny, no response.", "Talk", "nothing", "Talking to yourself?",
         "You see {0}.", "{1} gets {0}.", "Not possible.", "Out of range!", "Look", "Get", "Use", "Locked.", "Drop", "Where?", "{1} drops {0}.",
@@ -1174,6 +1176,8 @@ public sealed class AppleIIgsGamePack
         w.Write((ushort)AvatarSit); // version 76: chairs (sit.s)
         w.Write((ushort)Math.Min(SitLooks.Count, 32));
         foreach (var (sn, ss) in SitLooks.Take(32)) { w.Write((ushort)sn); w.Write((ushort)ss); }
+        w.Write((ushort)Math.Min(StackMost.Count, 64)); // version 77: what stacks (qty.s)
+        foreach (var (kn, km) in StackMost.Take(64)) { w.Write((ushort)kn); w.Write((ushort)Math.Clamp(km, 1, 999)); }
         return ms.ToArray();
     }
 

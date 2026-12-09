@@ -42,11 +42,14 @@ public partial class ContainerEditorWindow : Window
     /// <summary>Real, confirmed fix, same real bug class found in the runtime's own container gump - BuildFramePreview/BuildContentsPreview both rebuild their whole canvas on every single MouseMove during a drag, and every discarded SpriteAnimator's own DispatcherTimer would otherwise just keep running forever, orphaned, never garbage-collected just because nothing references it anymore.</summary>
     private readonly List<SpriteAnimator> _framePreviewAnimators = new();
     private readonly List<SpriteAnimator> _contentsPreviewAnimators = new();
+    /// <summary>An Ultima 6 (or 5) project: decided once as the window opens - its layout and its preview follow it.</summary>
+    private readonly bool _isU6;
 
     public ContainerEditorWindow(ContainerDatabase containers, SpriteDatabase sprites, BookDatabase books, ObjectDatabase objects, ResourceDatabase resources, VariableDatabase variables, StatDatabase stats, CharacterDatabase characters)
     {
         InitializeComponent();
-        if (ProjectSession.IsUltima6) // Ultima 6: no volume, no location, no open view of its own (ContainerEditorWindow.U6.cs)
+        _isU6 = ProjectSession.IsUltima6;
+        if (_isU6) // Ultima 6: no volume, no location, no open view of its own (ContainerEditorWindow.U6.cs)
         {
             foreach (var box in new FrameworkElement[] { VolumeBox, MaxVolumeBox, CurrentVolumeText })
                 if (box.Parent is FrameworkElement holder) holder.Visibility = Visibility.Collapsed;
@@ -802,6 +805,7 @@ public partial class ContainerEditorWindow : Window
         foreach (var oldAnimator in _contentsPreviewAnimators) oldAnimator.Stop();
         _contentsPreviewAnimators.Clear();
         ContentsPreviewCanvas.Children.Clear();
+        if (_isU6) { BuildU6ContentsPreview(); return; } // Ultima 6: the picked thing alone, its own size (ContainerEditorWindow.U6.cs)
 
         var bodyGroup = _sprites.Groups.FirstOrDefault(g => g.Name == container.PaperDollSpriteGroup);
         var bodySprite = bodyGroup?.Sprites.FirstOrDefault(s => s.Name == container.PaperDollSpriteName)
@@ -1009,7 +1013,7 @@ public partial class ContainerEditorWindow : Window
         {
             if (container.U6Capacity is int cells && container.StartingContents.Count >= cells)
             {
-                MessageBox.Show($"It's full - {container.U6Columns} x {container.U6Rows} cells hold {cells} things (the first cell is the container itself). Raise Across or Down to hold more.", "Container Editor", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show($"It's full - {container.U6Columns} x {container.U6Rows} cells hold {cells} things (the first cell is the container itself). Raise Columns or Rows to hold more.", "Container Editor", MessageBoxButton.OK, MessageBoxImage.Warning);
                 return;
             }
             container.StartingContents.Add(newItem);

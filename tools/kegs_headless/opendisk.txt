@@ -1,0 +1,5 @@
+wait 1800
+dbl 285 140
+wait 600
+shot /mnt/h/_sandcastle_test_temp/odt7/k_finder.raw
+quit

@@ -319,7 +319,11 @@ MainLoop:
         tool $0A06              ; GetNextEvent
         pla
         bne .ev
-        jsr IdleTurn            ; nothing pressed: the world goes on (combat.s)
+        jsr HeldArrow           ; an arrow still held: the next step, as Windows walks on (walk.s; issues.odt 2026-12-08)
+        bcc .idle
+        sta Key
+        brl .disp
+.idle:  jsr IdleTurn            ; nothing pressed: the world goes on (combat.s)
         bra MainLoop
 .ev:
         lda EvRec               ; a click: as a key, or done (mouse.s)
@@ -744,7 +748,7 @@ ParseData:
         bne .bad
         ldy #4
         lda [DataPtr],y
-        cmp #76
+        cmp #77
         beq .known
 .bad:   sec
         rts

@@ -1,0 +1,16 @@
+wait 1800
+dbl 285 140
+wait 600
+move 36 50
+dbl 38 50
+wait 900
+click 163 145
+wait 1500
+kdown 3d
+wait 40
+kup 3d
+wait 30
+shot /mnt/h/_sandcastle_test_temp/odt7/r1.raw
+wait 120
+shot /mnt/h/_sandcastle_test_temp/odt7/r2.raw
+quit

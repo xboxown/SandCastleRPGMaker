@@ -39,6 +39,7 @@ ParseWalk:
         jsr ParseCharSpr
         jsr ParseQty            ; version 75: stacks (qty.s)
         jsr ParseSit            ; version 76: chairs (sit.s)
+        jsr ParseStk            ; version 77: what stacks, how many in one stack (qty.s)
         stz WmN
         rts
 CrossSpr: .dw $FFFF
@@ -227,6 +228,35 @@ AvFresh:
         jsr SprAnimRestart      ; (sprite.s)
         pla
 .o:     rts
+
+; Walking on while an arrow is held (Windows: StepPlayerContinuous - not the keyboard's repeats, which never came through:
+; holding an arrow walked one square, issues.odt 2026-12-08): after an arrow's step, that arrow still down - carry set, A = it
+; (StepPace keeps Windows' 4.5 squares a second).
+HeldArrow:
+        lda Mode
+        bne .no
+        lda WkArrow
+        beq .no
+        jsr KeyHeld
+        bcc .no
+        sep #$20
+        .a8
+        lda >$E0C000            ; the key down (its code, waiting or not)
+        rep #$20
+        .a16
+        and #$007F
+        cmp #$08
+        beq .yes
+        cmp #$15
+        beq .yes
+        cmp #$0A
+        beq .yes
+        cmp #$0B
+        beq .yes
+.no:    clc
+        rts
+.yes:   sec
+        rts
 
 ; Carry set if a key is down now (the keyboard's any-key-down, $C010 bit 7). A key waiting at $C000 counts as down and is left
 ; for the Event Manager to take (reading $C010 clears it).

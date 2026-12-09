@@ -80,9 +80,13 @@ public partial class U6GameWindow
     }
 
     /// <summary>Move into the open bag: taken from where it is and put in.</summary>
-    private bool PutInOpenBag(CharacterDefinition owner, InventoryItemInstance item)
+    private bool PutInOpenBag(CharacterDefinition owner, InventoryItemInstance item) => _hudOpenBag is { } bag && PutInBag(owner, item, bag);
+
+    /// <summary>Move onto a bag carried (in the panel): the thing goes into it - as the Apple IIgs (verbs.s GridTarget) and Ultima 6,
+    /// where a thing dropped on a bag goes inside (issues.odt 2026-12-08: from one container to another).</summary>
+    private bool PutInBag(CharacterDefinition owner, InventoryItemInstance item, InventoryItemInstance bag)
     {
-        if (_hudOpenBag is not { } bag || ReferenceEquals(item, bag)) return false;
+        if (ReferenceEquals(item, bag) || item.Contents.Contains(bag)) return false;
         if (ContainerDef(bag.ItemId) is { } data && U6BagFull(data, bag, item)) { StatusText.Text = $"\"{data.Name}\" is full."; return false; }
         if (TakeFromCarrier(owner, item.Category, item.ItemId, Math.Max(1, item.Quantity)) is not { } taken) return false;
         bag.Contents.AddRange(taken);

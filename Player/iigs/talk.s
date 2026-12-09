@@ -131,6 +131,7 @@ RestoreRect:
         beq .done
         lda RH
         beq .done
+        jsr OffNote             ; drawn off the screen: copied on at the end (inventory.s)
 .row:   lda RY                  ; offset = RY * 160 + RX / 2
         asl a
         asl a
@@ -151,7 +152,7 @@ RestoreRect:
         clc
         adc #$2000
         sta RScr
-        lda #$00E1
+        lda DrawBank
         sta RScr+2
         lda HasHud
         beq .black
@@ -1074,6 +1075,6 @@ DrawPic:
         clc
         adc #$2000
         sta Scr
-        lda #$00E1
+        lda DrawBank
         sta Scr+2
         jmp BlitRows

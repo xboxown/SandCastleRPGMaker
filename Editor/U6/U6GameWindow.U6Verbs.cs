@@ -463,6 +463,8 @@ public partial class U6GameWindow
                 return;
             }
             if (cell.Slot is null && _hudOpenBag is not null) { HudAct(itemName, () => PutInOpenBag(member, picked.Item), W("Gets", itemName, member.Name)); return; } // into the open bag
+            if (cell.Slot is null && item is { Category: ReferencedItemCategory.Container } bagThere && !ReferenceEquals(bagThere, picked.Item))
+            { HudAct(itemName, () => PutInBag(member, picked.Item, bagThere), W("Gets", itemName, member.Name)); return; } // onto a bag carried: into it
             if (cell.Slot is { } slot) HudAct(itemName, () => TryEquipInSlot(origin, member, slot), W("Readies", itemName, member.Name));
             else HudAct(itemName, () => DropOnCharacter(origin, member), W("Unreadies", itemName, member.Name));
             return;

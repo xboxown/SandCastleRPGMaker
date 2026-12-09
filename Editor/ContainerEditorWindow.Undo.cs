@@ -77,6 +77,13 @@ public partial class ContainerEditorWindow
                 pasted.InstanceId = 0;
                 pasted.ContainerX = Math.Clamp(at.X - 16, bounds.X, bounds.X + bounds.Width - 32);
                 pasted.ContainerY = Math.Clamp(at.Y - 16, bounds.Y, bounds.Y + bounds.Height - 32);
+                if (ProjectSession.IsUltima6) // Ultima 6: one thing a cell, as Add (issues.odt 2026-12-08)
+                {
+                    if (container.U6Capacity is int cells && container.StartingContents.Count >= cells)
+                    { MessageBox.Show(this, $"It's full - {container.U6Columns} x {container.U6Rows} cells hold {cells} things (the first cell is the container itself).", "Container Editor", MessageBoxButton.OK, MessageBoxImage.Warning); break; }
+                    container.StartingContents.Add(pasted);
+                    continue;
+                }
                 double volume = container.StartingContents.Sum(ResolveItemVolume) + ResolveItemVolume(pasted);
                 if (volume > container.MaxVolume) { MessageBox.Show(this, $"This won't fit - the contents would total {volume:0.##}, but Max Volume is {container.MaxVolume:0.##}.", "Container Editor", MessageBoxButton.OK, MessageBoxImage.Warning); break; }
                 container.StartingContents.Add(pasted);

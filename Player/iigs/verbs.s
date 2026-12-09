@@ -408,6 +408,9 @@ PickCell:
         bne .notgold
         jmp GetGold
 .notgold:
+        jsr ObjFlags            ; a stack of it carried: it joins that (no cell of its own - qty.s, as Windows)
+        jsr QtyCanJoin
+        bcs .room
         jsr AvatarHasRoom       ; every cell full: not taken (charspr.s)
         bcs .room
         lda #W_CARRYFULL
@@ -420,13 +423,19 @@ PickCell:
         jmp PromptLine
 .light: lda MvWIdx
         jsr ObjAt
-        jsr ObjFlags            ; carried now: off the map (no longer in the way), in the grid
+        lda QtyJoinTo           ; joining a stack: its count added, this one gone
+        cmp #$FFFF
+        beq .own
+        jsr ObjFlags
+        jsr QtyJoinApply
+        bra .took
+.own:   jsr ObjFlags            ; carried now: off the map (no longer in the way), in the grid
         ora #64
         sta [ItemPtr],y
         ldy #14                 ; the Avatar's
         lda #$FFFF
         sta [ItemPtr],y
-        jsr FreeCell
+.took:  jsr FreeCell
         jsr ObjFlags            ; picked up from here; what is carried changed (events.s)
         ldy #8
         lda [ItemPtr],y
@@ -985,9 +994,9 @@ GridVerb:
         lda Verb
         cmp #VERB_MOVE
         bne .look
-        lda GridRec             ; Move: "Where?" - the map's cursor (Tab: the grid's)
-        sta ItemPtr
-        lda GridRec+2
+        lda GridRec             ; Move: "Where?" - in the grid still, as Windows asks in the panel (issues.odt 2026-12-08):
+        sta ItemPtr             ; a bag picked - into it, the open bag's place - in or out of it, anywhere else - carried;
+        lda GridRec+2           ; 0-9 - to a member; Tab - the map's cursor
         sta ItemPtr+2
         jsr IndexOf
         sta MoveIdx
@@ -1001,10 +1010,9 @@ GridVerb:
         sta CurX
         lda PY
         sta CurY
-        lda #4
+        lda #5
         sta Mode
-        jsr RefreshInventory
-        jmp DrawView
+        jmp RefreshInventory
 .look:  stz Mode
         lda Verb
         cmp #VERB_LOOK

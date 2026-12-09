@@ -38,6 +38,40 @@ public partial class ContainerEditorWindow
             behavior.Children.Insert(solid, title);
             spritesGroup.Visibility = Visibility.Collapsed; // the locked sprite, the open view's background, its sounds, close button and item frame
         }
+
+        // Starting Contents: the preview is the picked thing alone (BuildU6ContentsPreview) - its note says so; picking one to add shows it too.
+        if (ContentsPreviewCanvas.Parent is Border pb && pb.Parent is Panel pp && pp.Children.IndexOf(pb) is int pi and > 0 && pp.Children[pi - 1] is TextBlock note)
+        {
+            _u6PreviewNote = note;
+            note.Text = "Preview - the thing picked in the list below (or picked above to add), as it looks in the game; an animated one plays. Ultima 6: one thing to a cell - Columns x Rows of the Properties tab decide how many it holds.";
+        }
+        ContentsItemCombo.SelectionChanged += (_, _) => { if (ContainerListBox.SelectedItem is ContainerData c) BuildContentsPreview(c); };
+    }
+
+    private TextBlock? _u6PreviewNote;
+
+    /// <summary>Ultima 6's Starting Contents preview (issues.odt 2026-12-08): not Ultima 7's free canvas - the thing picked in the list
+    /// (or the one about to be added), at its own size doubled, its frames played if it is animated.</summary>
+    private void BuildU6ContentsPreview()
+    {
+        ContentsPreviewCanvas.Background = System.Windows.Media.Brushes.Transparent;
+        var (category, id) = _selectedContentsItem is { } picked ? (picked.Category, picked.ItemId)
+            : ContentsCategoryCombo.SelectedItem is StartingContentsChoice { Category: var c } ? (c, ContentsItemCombo.SelectedItem switch
+            {
+                BookData b => b.Id, WorldObject o => o.Id, ContainerData k => k.Id, _ => -1
+            }) : (ReferencedItemCategory.Object, -1);
+        var sprite = id < 0 ? null : DollLook.ItemSprite(category, id, _objects, _books, Database, _sprites);
+        int w = 16, h = 16;
+        if (sprite?.Frames.FirstOrDefault()?.FilePath is { } f && System.IO.File.Exists(f))
+            try { var bmp = new System.Windows.Media.Imaging.BitmapImage(new Uri(f)); w = Math.Max(8, bmp.PixelWidth); h = Math.Max(8, bmp.PixelHeight); } catch { }
+        double scale = Math.Clamp(Math.Floor(96.0 / Math.Max(w, h)), 1, 4);
+        ContentsPreviewCanvas.Width = w * scale; ContentsPreviewCanvas.Height = h * scale;
+        if (ContentsPreviewCanvas.Parent is Border border) { border.Width = w * scale + 2; border.Height = h * scale + 2; border.Background = new System.Windows.Media.SolidColorBrush(System.Windows.Media.Color.FromRgb(0x22, 0x22, 0x22)); }
+        if (sprite is null || sprite.Frames.Count == 0) return;
+        var img = new Image { Width = w * scale, Height = h * scale, Stretch = System.Windows.Media.Stretch.Fill, IsHitTestVisible = false };
+        System.Windows.Media.RenderOptions.SetBitmapScalingMode(img, System.Windows.Media.BitmapScalingMode.NearestNeighbor);
+        _contentsPreviewAnimators.Add(new SpriteAnimator(sprite, img, _resources));
+        ContentsPreviewCanvas.Children.Add(img);
     }
 
     /// <summary>The grid's fields for this container: X and Y are the HUD's Carried Items' (locked), Across / Down / Cell size its own.</summary>

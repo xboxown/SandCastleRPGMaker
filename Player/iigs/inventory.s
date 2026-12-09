@@ -15,7 +15,8 @@ RefreshInventory:
         lda GridCols
         bne .grid
 .count: jmp CountCarried
-.grid:  lda GridX
+.grid:  jsr OffBegin             ; drawn off the screen, then copied on: no flicker (issues.odt 2026-12-08)
+        lda GridX
         sta RX
         lda GridY
         sta RY
@@ -58,6 +59,7 @@ RefreshInventory:
         dec Item
         brl .l
 .done:  jsr ShowWorn            ; what is worn, in its slot (wear.s)
+        jsr OffEnd
         lda Mode
         cmp #5
         bne .out
@@ -216,11 +218,12 @@ TimesCell:
         lda MulR
         rts
 
-; The grid's cursor: a frame round the picked cell.
+; The grid's cursor: the crosshairs on the picked cell, else a frame round it.
 DrawInvCursor:
         lda GridCols
-        beq .out
-        lda InvSel              ; its cell, as RefreshInventory put it
+        bne .go
+        rts
+.go:    lda InvSel              ; its cell, as RefreshInventory put it
         cmp #$FFFF              ; (the Character Sprite - charspr.s)
         bne .cell
         jsr CsCursorRect
@@ -246,7 +249,27 @@ DrawInvCursor:
         clc
         adc GridCell
         sta CurRect+4
-.frame: lda KeyColor
+.frame: lda CrossSpr             ; the crosshairs (System Settings > Mouse Pointers), as on the map - issues.odt 2026-12-08
+        cmp #$FFFF
+        beq .fr
+        sta SprId
+        lda CurRect+2           ; in the middle of the cell (or the Character Sprite)
+        clc
+        adc CurRect+6
+        lsr a
+        sec
+        sbc #8
+        and #$FFFE
+        sta CellX
+        lda CurRect
+        clc
+        adc CurRect+4
+        lsr a
+        sec
+        sbc #8
+        sta CellY
+        jmp DrawPic
+.fr:    lda KeyColor
         cmp #$FFFF
         bne .c
         lda Bright
@@ -256,6 +279,96 @@ DrawInvCursor:
         pea #CurRect
         tool $5404              ; FrameRect
 .out:   rts
+
+; ---- Off the screen: RestoreRect and DrawPic draw in bank $01 (the screen-sized buffer the view uses - the panel's part is
+; free) while OffOn; each rect restored is noted, and OffEnd copies them all onto the screen at once ----
+OffBegin:
+        lda #$0001
+        sta DrawBank
+        stz OffN
+        lda #1
+        sta OffOn
+        rts
+
+; RestoreRect's rect (RX, RY, RW, RH) noted (16 at most; more: the screen itself from then on)
+OffNote:
+        lda OffOn
+        beq .o
+        lda OffN
+        cmp #16*2
+        bcc .k
+        jsr OffEnd              ; full: what is drawn so far copied on, the rest straight onto the screen
+        rts
+.k:     tax
+        lda RX
+        sta OffRX,x
+        lda RY
+        sta OffRY,x
+        lda RW
+        sta OffRW,x
+        lda RH
+        sta OffRH,x
+        inx
+        inx
+        stx OffN
+.o:     rts
+
+; every rect noted: bank $01 onto the screen, a row at a time
+OffEnd:
+        lda OffOn
+        beq .o
+        stz OffOn
+        jsr CurOff
+        ldx #0
+.r:     cpx OffN
+        bcs .d
+        stx OffI
+        lda OffRH,x
+        sta T5
+        lda OffRW,x
+        lsr a
+        dec a
+        sta T4                  ; bytes - 1
+        lda OffRY,x             ; offset = y * 160 + x / 2
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        sta T3
+        asl a
+        asl a
+        clc
+        adc T3
+        sta T3
+        lda OffRX,x
+        lsr a
+        clc
+        adc T3
+        clc
+        adc #$2000
+        sta T3
+.row:   lda T3
+        tax
+        tay
+        lda T4
+        phb
+        mvn $01,$E1
+        plb
+        lda T3
+        clc
+        adc #160
+        sta T3
+        dec T5
+        bne .row
+        ldx OffI
+        inx
+        inx
+        bra .r
+.d:     stz OffN
+.o:     lda #$00E1
+        sta DrawBank
+        rts
 
 ; *: the panel's other view.
 ToggleView:
@@ -401,6 +514,10 @@ InvKey:
         beq .pick
         cmp #' '
         beq .pick
+        jsr GiveDigit           ; Move: a member's number gives it to them (owner.s) - in the grid too
+        bcc .nd
+        rts
+.nd:    lda Key
         jsr ArrowDelta
         bcc .out
         lda T3                  ; up / down: a row; left / right: a cell
@@ -576,3 +693,11 @@ DropHere:
 
 InvAnimSeen:  .dw 0             ; an animated thing is in the grid or a slot (sprite.s SprAnimRun draws them again)
 InvSeenKeep:  .dw 0
+DrawBank:     .dw $00E1         ; where RestoreRect and DrawPic draw: the screen, or bank $01 while the grid is drawn
+OffOn:        .dw 0
+OffN:         .dw 0
+OffI:         .dw 0
+OffRX:        .ds 32
+OffRY:        .ds 32
+OffRW:        .ds 32
+OffRH:        .ds 32

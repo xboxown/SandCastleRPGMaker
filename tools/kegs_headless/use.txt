@@ -1,0 +1,15 @@
+wait 1800
+move 30 40
+move 36 50
+dbl 36 50
+wait 900
+click 163 145
+wait 1500
+shot /mnt/h/_sandcastle_test_temp/odt7/k_game.raw
+key 20
+wait 120
+shot /mnt/h/_sandcastle_test_temp/odt7/k_use.raw
+key 30
+wait 120
+shot /mnt/h/_sandcastle_test_temp/odt7/k_tab.raw
+quit

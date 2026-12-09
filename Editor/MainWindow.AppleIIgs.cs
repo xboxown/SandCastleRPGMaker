@@ -2516,6 +2516,13 @@ public partial class MainWindow
         for (int i = 0; i < 48; i++) objects.Add((0xFFFF, 0xFFFF, 0, 32, 0xFFFF, 0xFFFF, 0xFFFF, -1));
         pack.Objects.AddRange(objects);
         foreach (var (so, sq) in stackCounts.OrderBy(kv => kv.Key)) pack.Quantities.Add((so, sq));
+        // What stacks and how many in one stack (Get joins a carried stack - Windows TryCombineIntoContents / MostInStack).
+        foreach (var sd in _objectDatabase.Objects.Where(Stacks))
+        {
+            int sn = pack.NameOf(sd.Name);
+            if (pack.StackMost.Any(k => k.Name == sn)) continue;
+            pack.StackMost.Add((sn, sd.MaxStackSize > 0 ? Math.Min(sd.MaxStackSize, U6QuantityDigits.MostInAStack) : ObjectTypes.MaxQuantity));
+        }
         pack.Characters.AddRange(characters);
         pack.PortraitRect = portraitRect;
         if (carriedPiece is not null && cell > 0) pack.CarriedGrid = (carriedPiece.X, carriedPiece.Y, Math.Clamp(carriedPiece.Columns, 1, 16), Math.Clamp(carriedPiece.Rows, 1, 12), cell);
@@ -2658,6 +2665,14 @@ public partial class MainWindow
         pack.MapWidth = start.Width; pack.MapHeight = start.Height; pack.Map = map;
         pack.StartX = start.StartX >= 0 && start.StartX < start.Width ? start.StartX : start.Width / 2;
         pack.StartY = start.StartY >= 0 && start.StartY < start.Height ? start.StartY : start.Height / 2;
+        // Sprites first met after the list went into the pack (the crosshairs, plants' and stations' looks, traps' missiles): in
+        // too - their numbers pointed past the last sprite, and the IIgs drew whatever memory followed (issues.odt 2026-12-08:
+        // a column of noise instead of the crosshairs).
+        for (int i = pack.Sprites.Count; i < spritePixels.Count; i++)
+        {
+            var (px, w, h) = spritePixels[i];
+            pack.Sprites.Add((w, h, SuperHiRes.Pack(px, w, h, pack.Palette, spriteZeroIsClear: true)));
+        }
         return pack;
     }
 

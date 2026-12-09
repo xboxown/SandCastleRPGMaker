@@ -117,6 +117,139 @@ QtyMem: lda QtyH
         sta QtyBytes
         rts
 
+; GAME.DAT version 77: the things that stack - u16 count, each (name, the most in one stack: Object Editor > Bundle).
+STK_MAX = 64
+ParseStk:
+        lda [Ptr],y
+        cmp #STK_MAX+1
+        bcc .n
+        lda #STK_MAX
+.n:     asl a
+        asl a
+        sta StkT
+        iny
+        iny
+        ldx #0
+.c:     cpx StkT
+        bcs .d
+        lda [Ptr],y
+        sta StkTab,x
+        iny
+        iny
+        inx
+        inx
+        bra .c
+.d:     rts
+
+; A = a name -> A = the most in one stack of it, 0: it doesn't stack.
+StkMost:
+        ldx #0
+.f:     cpx StkT
+        bcs .no
+        cmp StkTab,x
+        beq .y
+        inx
+        inx
+        inx
+        inx
+        bra .f
+.y:     lda StkTab+2,x
+        rts
+.no:    lda #0
+        rts
+
+; Get (verbs.s): the thing at ItemPtr - a stack of the same thing the Avatar carries with room for it (Windows:
+; TryCombineIntoContents)? Carry set: QtyJoinTo = that one. ItemPtr kept.
+QtyCanJoin:
+        lda #$FFFF
+        sta QtyJoinTo
+        ldy #8
+        lda [ItemPtr],y
+        sta QtyNm
+        jsr StkMost
+        bne .s
+        clc
+        rts
+.s:     sta QtyMost
+        lda ItemPtr
+        sta QtyKp
+        lda ItemPtr+2
+        sta QtyKp+2
+        jsr IndexOf
+        sta QtyMe
+        jsr QtyOf
+        sta QtyCnt
+        stz QtyI2
+        lda ObjPtr
+        sta ItemPtr
+        lda ObjPtr+2
+        sta ItemPtr+2
+.l:     lda QtyI2
+        cmp ObjCount
+        bcs .none
+        cmp QtyMe
+        beq .n
+        ldy #8
+        lda [ItemPtr],y
+        cmp QtyNm
+        bne .n
+        ldy #6                  ; carried, not gone, not in a bag
+        lda [ItemPtr],y
+        and #$F000+96+256
+        cmp #64
+        bne .n
+        ldy #14                 ; the Avatar's
+        lda [ItemPtr],y
+        cmp #$FFFF
+        bne .n
+        lda QtyI2
+        jsr QtyOf
+        clc
+        adc QtyCnt
+        cmp QtyMost
+        beq .yes
+        bcs .n
+.yes:   lda QtyI2
+        sta QtyJoinTo
+        jsr .back
+        sec
+        rts
+.n:     inc QtyI2
+        lda #16
+        jsr NextItem
+        bra .l
+.none:  jsr .back
+        clc
+        rts
+.back:  lda QtyKp
+        sta ItemPtr
+        lda QtyKp+2
+        sta ItemPtr+2
+        rts
+
+; The thing at ItemPtr joins stack QtyJoinTo: its count added there, the thing gone.
+QtyJoinApply:
+        jsr IndexOf
+        jsr QtyOf
+        sta QtyCnt
+        ldy #6
+        lda [ItemPtr],y
+        ora #32
+        sta [ItemPtr],y
+        lda QtyH
+        ora QtyH+2
+        beq .o
+        lda QtyJoinTo
+        asl a
+        tay
+        jsr QtyOn
+        lda [SvPtr],y
+        clc
+        adc QtyCnt
+        sta [SvPtr],y
+        jsr QtyOff
+.o:     rts
+
 ; A = object -> A = how many (1 with no memory).
 QtyOf:  asl a
         tay
@@ -281,6 +414,15 @@ QtyBytes: .dw 0
 QtyDigit: .dw $FFFF
 QtyT:     .dw 0
 QtyY:     .dw 0
+StkT:     .dw 0
+StkTab:   .ds STK_MAX*4
+QtyJoinTo: .dw $FFFF
+QtyNm:    .dw 0
+QtyMost:  .dw 0
+QtyMe:    .dw 0
+QtyCnt:   .dw 0
+QtyI2:    .dw 0
+QtyKp:    .dd 0
 QtyY2:    .dw 0
 QtyI:     .dw 0
 QtyN:     .dw 0
