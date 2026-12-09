@@ -2837,10 +2837,32 @@ static int execute(Run *r, const Cmd *c)
             }
             return 1;
         }
+        case C_U6EnterCave:
+            /* Enter Cave (U6GameWindow.Cave.cs - Nuvie's U6UseCode::enter_dungeon): only the leader goes in by stepping on the mouth
+               (anyone else walks over it), not in solo mode; the cave's name said (by a party member, if in the party and alive);
+               then the party is there - Change Map, no fade */
+            if (r->byStepping && r->activator > 0) { lastResult = 1; return 1; }
+            if (u6_solo_on()) { u6_say(u6_word("NotInSolo")); lastResult = 0; return 1; }
+            {
+                char words[600]; snprintf(words, sizeof words, "%s", param(c, "Name"));
+                char *w = words; while (*w == ' ') w++;
+                if (*w)
+                {
+                    if (strcmp(param(c, "BySomeone"), "True")) u6_say(w);
+                    else
+                    {
+                        const char *sp = param(c, "Speaker");
+                        int actor = !strcmp(sp, "Player") || !sp[0] ? 0 : world_actor_by_character(atoi(sp));
+                        if (actor >= 0 && (actor == 0 || items_in_party(world_actor_character(actor))) && !vitals_dead(world_actor_character(actor)))
+                        { char line[700]; snprintf(line, sizeof line, "%s: \"%s\"", world_actor_name(actor), w); u6_say(line); }
+                    }
+                }
+            }
+            /* fall through: Change Map, no fade */
         case C_ChangeMap:
         {
             /* to another world (Maps tab): the party goes there as a loaded game does; this event goes no further */
-            int world = atoi(param(c, "World")), fade = !strcmp(param(c, "Fade"), "True");
+            int world = atoi(param(c, "World")), fade = c->type == C_ChangeMap && !strcmp(param(c, "Fade"), "True");
             int hasSpot = param(c, "X")[0] && param(c, "Y")[0], x = atoi(param(c, "X")), y = atoi(param(c, "Y"));
             int floorOf = param(c, "Floor")[0] ? atoi(param(c, "Floor")) : 1;
             if (world > 0 && world != num(get(get((cJSON *)world_json(), "Project"), "Map"), "Id", 0))

@@ -239,8 +239,51 @@ IsLight:
 ILt:    .dw 0
 
 ; Use on a light (ObjRec on the map, or GridRec carried): lit <-> out.
+; Ultima 6 (Nuvie's U6UseCode::torch; issues.odt 2026-12-08): a light is lit in a hand - one carried elsewhere (the pack, a bag)
+; goes into a free hand first (right, then left: worn - slot 10 / 11 in the flags' top bits); both full: "No free hand".
+W_NOFREEHAND = 134
 ToggleLight:
         ldy #10
+        lda [ItemPtr],y
+        and #$0100              ; lit: put out where it is
+        bne .flip
+        ldy #6
+        lda [ItemPtr],y
+        and #$F000
+        cmp #$A000              ; in the right hand
+        beq .flip
+        cmp #$B000              ; in the left hand
+        beq .flip
+        lda ItemPtr
+        sta TlKeep
+        lda ItemPtr+2
+        sta TlKeep+2
+        lda #10
+        jsr WornIn
+        ldx #$A000
+        bcc .hand
+        lda #11
+        jsr WornIn
+        ldx #$B000
+        bcc .hand
+        jsr .back
+        jsr NewLine
+        lda #W_NOFREEHAND
+        jsr Format
+        jmp PromptLine
+.hand:  stx TlSlot
+        jsr .back
+        ldy #6                  ; worn in that hand: carried, out of any bag
+        lda [ItemPtr],y
+        and #$0FFF-256
+        ora TlSlot
+        ora #64
+        sta [ItemPtr],y
+        ldy #14
+        lda CurOwner
+        sta [ItemPtr],y
+        jsr RecalcGear
+.flip:  ldy #10
         lda [ItemPtr],y
         eor #$0100
         sta [ItemPtr],y
@@ -254,6 +297,13 @@ ToggleLight:
         jsr RefreshInventory
         jsr DrawView
         jmp PromptLine
+.back:  lda TlKeep
+        sta ItemPtr
+        lda TlKeep+2
+        sta ItemPtr+2
+        rts
+TlKeep: .dd 0
+TlSlot: .dw 0
 
 ; ---- darkness ----
 

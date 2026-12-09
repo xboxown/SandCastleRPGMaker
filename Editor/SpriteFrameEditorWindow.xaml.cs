@@ -638,10 +638,17 @@ public partial class SpriteFrameEditorWindow : Window
         return border;
     }
 
+    /// <summary>Ultima 5 Commodore 64 mode (issues.odt 2026-12-08): a picture the C64 can hold - at most 16 x 16 (the player's tiles
+    /// and the VIC-II sprites it makes of characters and things); null if it fits.</summary>
+    private static string? C64TooBig(int w, int h) =>
+        ProjectSession.IsCommodore64 && (w > Commodore64Limits.MaxSpriteWidth || h > Commodore64Limits.MaxSpriteHeight)
+            ? $"Commodore 64: a picture is at most {Commodore64Limits.MaxSpriteWidth} x {Commodore64Limits.MaxSpriteHeight} pixels (this one is {w} x {h}) - a tile, a character or a thing, as the VIC-II and the player draw them."
+            : null;
+
     private void DrawNewFrame()
     {
         // Its other frames' size (a tileset's tiles must all match); none yet: Ultima 6's 16 x 16, else 32 x 32.
-        string suggested = ProjectSession.IsUltima6 ? "16x16" : "32x32";
+        string suggested = ProjectSession.IsUltima6 || ProjectSession.IsCommodore64 ? "16x16" : "32x32";
         if (_sprite.Frames.FirstOrDefault() is { } first && System.IO.File.Exists(first.FilePath))
         {
             try { var b = new BitmapImage(new Uri(first.FilePath)); suggested = $"{b.PixelWidth}x{b.PixelHeight}"; } catch { }
@@ -657,6 +664,7 @@ public partial class SpriteFrameEditorWindow : Window
             MessageBox.Show("Enter a size like 32x32.", "New Drawn Frame", MessageBoxButton.OK, MessageBoxImage.Warning);
             return;
         }
+        if (C64TooBig(w, h) is { } why) { MessageBox.Show(why, "New Drawn Frame", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
 
         var newFrame = new SpriteFrame { DurationMs = (int)(1000.0 / Math.Max(1, _sprite.Fps)) };
         var drawing = new SpriteDrawingWindow(_sprite, newFrame, w, h) { Owner = this };
@@ -953,6 +961,11 @@ public partial class SpriteFrameEditorWindow : Window
         if (converter.ShowDialog() != true || converter.Result.Count == 0) return;
 
         int defaultDuration = (int)(1000.0 / Math.Max(1, _sprite.Fps));
+        if (ProjectSession.IsCommodore64 && converter.Result.FirstOrDefault(f => System.IO.File.Exists(f.FilePath)) is { } firstCut)
+        {
+            try { var probe = new BitmapImage(new Uri(firstCut.FilePath)); if (C64TooBig(probe.PixelWidth, probe.PixelHeight) is { } big) { MessageBox.Show(big, "Import Strip", MessageBoxButton.OK, MessageBoxImage.Warning); return; } }
+            catch { }
+        }
         PushUndoSnapshot();
         foreach (var frame in converter.Result)
         {
@@ -985,6 +998,11 @@ public partial class SpriteFrameEditorWindow : Window
                     var probe = new BitmapImage(new Uri(file));
                     if (U6QuantityDigits.Problem(probe.PixelWidth, probe.PixelHeight) is { } why) { failures.Add($"{System.IO.Path.GetFileName(file)}: not added - {why}"); continue; }
                 }
+                catch { }
+            }
+            if (ProjectSession.IsCommodore64)
+            {
+                try { var probe = new BitmapImage(new Uri(file)); if (C64TooBig(probe.PixelWidth, probe.PixelHeight) is { } big) { failures.Add($"{System.IO.Path.GetFileName(file)}: not added - {big}"); continue; } }
                 catch { }
             }
             _sprite.Frames.Add(new SpriteFrame { FilePath = file, DurationMs = defaultDuration });

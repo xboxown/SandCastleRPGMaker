@@ -234,8 +234,7 @@ public partial class MainWindow
         int wx = WrapX(x), wy = WrapY(y);
         if (!IsInsideMap(wx, wy)) return;
         SetTileUndoable(PaintLayer, wx, wy, tile); // kept for Undo (MainWindow.Undo.cs)
-        if (ReferenceEquals(PaintLayer, CurrentFloorLayer)) PaintCellVisual(wx, wy, tile);
-        else MarkChunk(wx, wy); // the overlay: drawn with the ground's chunk
+        RefreshCellVisual(wx, wy); // the ground, moving if animated, and the overlay over it
     }
 
     /// <summary>The tile a newly painted cell starts as: rock of the brush's level (automatic height: level 1; the kit picks the rest).</summary>

@@ -9,7 +9,7 @@ namespace SandcastleRpgMaker.Editor;
 public partial class MainWindow
 {
     private MenuItem? _overlayMenuItem;
-    private MenuItem? _fillUnderMenuItem;
+    private MenuItem? _fillUnderMenuItem, _sameUnderMenuItem;
 
     /// <summary>The tile a hand-painted square gets (Ultima 6 / 5 - Ultima6tile.txt T6): one of the tile's variants (Tile Properties >
     /// Variants) or itself, picked by the square's place - the same square always the same one, a big field not looking tiled.</summary>
@@ -31,19 +31,22 @@ public partial class MainWindow
     /// beside water). Each overlay square in the box with no ground under it gets a ground: the kit's "ground round it" if it has
     /// one, else the ground most of its neighbours have (the water beside the shore) - again and again until no more can be
     /// filled, so a long shore over nothing fills from its ends. One step back (Undo) takes it away.</summary>
-    private int FillGroundUnderOverlay(int x0, int y0, int x1, int y1, int groundTile = -1)
+    /// <param name="replace">issues.odt 2026-12-08 (the sea animates, the water under its shore doesn't): every overlay square's ground
+    /// made the same as beside it, not only the empty ones - the animated sea's own tile under its shore.</param>
+    private int FillGroundUnderOverlay(int x0, int y0, int x1, int y1, int groundTile = -1, bool replace = false)
     {
         if (_map is null || !IsUltima6 || _currentFloor > 1 || _map.OverlayLayer() is not { } over) return 0;
         var ground = _map.Layers[0];
         x0 = Math.Max(0, x0); y0 = Math.Max(0, y0); x1 = Math.Min(_map.Width - 1, x1); y1 = Math.Min(_map.Height - 1, y1);
         int filled = 0;
+        var done = new HashSet<(int, int)>(); // (replace: each square once; its new ground then counts for the ones after it)
         for (int pass = 0; pass < 64; pass++)
         {
             var now = new List<(int X, int Y, int Tile)>();
             for (int y = y0; y <= y1; y++)
                 for (int x = x0; x <= x1; x++)
                 {
-                    if (over.GetTile(x, y, _map.Width) < 0 || ground.GetTile(x, y, _map.Width) >= 0) continue;
+                    if (over.GetTile(x, y, _map.Width) < 0 || (!replace && ground.GetTile(x, y, _map.Width) >= 0) || (replace && done.Contains((x, y)))) continue;
                     int pick = groundTile;
                     if (pick < 0)
                     {
@@ -54,9 +57,9 @@ public partial class MainWindow
                                 int nx = x + dx, ny = y + dy;
                                 if ((dx == 0 && dy == 0) || nx < 0 || ny < 0 || nx >= _map.Width || ny >= _map.Height) continue;
                                 int g = ground.GetTile(nx, ny, _map.Width);
-                                if (g >= 0 && over.GetTile(nx, ny, _map.Width) < 0) count[g] = count.GetValueOrDefault(g) + (dx == 0 || dy == 0 ? 2 : 1); // (ground with nothing over it: the real neighbour)
+                                if (g >= 0 && (over.GetTile(nx, ny, _map.Width) < 0 || done.Contains((nx, ny)))) count[g] = count.GetValueOrDefault(g) + (dx == 0 || dy == 0 ? 2 : 1); // (ground with nothing over it: the real neighbour)
                             }
-                        if (count.Count == 0)
+                        if (count.Count == 0 && !replace)
                             for (int dy = -1; dy <= 1; dy++)
                                 for (int dx = -1; dx <= 1; dx++)
                                 {
@@ -70,7 +73,7 @@ public partial class MainWindow
                     if (pick >= 0) now.Add((x, y, pick));
                 }
             if (now.Count == 0) break;
-            foreach (var (x, y, t) in now) { SetTileUndoable(ground, x, y, t); MarkChunk(x, y); }
+            foreach (var (x, y, t) in now) { done.Add((x, y)); if (ground.GetTile(x, y, _map.Width) != t) SetTileUndoable(ground, x, y, t); RefreshCellVisual(x, y); } // (moving water under the shore)
             filled += now.Count;
             if (groundTile >= 0) break;
         }
@@ -104,9 +107,24 @@ public partial class MainWindow
                 StatusText.Text = n == 0 ? "Every overlay tile has ground under it already." : $"Ground put under {n} overlay tile(s).";
             };
             DrawMenu.Items.Add(_fillUnderMenuItem);
+            _sameUnderMenuItem = new MenuItem { Header = "Ground under the overlay: the same as beside it",
+                ToolTip = "Ultima 6 / 5: every overlay tile's ground made the ground beside it (where there is no overlay) - the animated sea's own tile under its shore, so the water there moves too. Undo takes it back." };
+            _sameUnderMenuItem.Click += (_, _) =>
+            {
+                if (_map is null) return;
+                UndoCheckpoint();
+                _deferChunks = true;
+                int n;
+                try { n = FillGroundUnderOverlay(0, 0, _map.Width - 1, _map.Height - 1, -1, replace: true); }
+                finally { FlushChunks(); }
+                UndoCheckpoint();
+                StatusText.Text = $"The ground under {n} overlay tile(s) is now the ground beside it.";
+            };
+            DrawMenu.Items.Add(_sameUnderMenuItem);
         }
         _overlayMenuItem.Visibility = IsUltima6 ? Visibility.Visible : Visibility.Collapsed;
         if (_fillUnderMenuItem is not null) _fillUnderMenuItem.Visibility = _overlayMenuItem.Visibility;
+        if (_sameUnderMenuItem is not null) _sameUnderMenuItem.Visibility = _overlayMenuItem.Visibility;
         if (!IsUltima6) { _overlayMenuItem.IsChecked = false; _paintOnOverlay = false; }
     }
 }

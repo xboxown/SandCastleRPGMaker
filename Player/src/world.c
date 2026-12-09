@@ -145,6 +145,13 @@ static char error_text[512], title[256], mapName[128];
 static int mapW, mapH, tileW = 32, tileH = 32;
 static int wraps; /* Maps tab: "Wraps around the edges" (Ultima V / VI): off the east edge and back on the west */
 static int *floors[MAX_FLOORS + 1]; /* floors[1] = the ground; NULL = none painted */
+/* Ultima 6 / 5's tile system (b809-b812, Editor: MapData): the overlay - a second tile layer of the ground, drawn over it, whose tile
+   gives the square its rules where it has one (MapData.RulesTile); the ground's heights (0-3: a cliff between squares of other
+   heights, unless one apart with a ramp); each square's rules from its rules tile - sight (0 as it is, 1 blocks, 2 never),
+   missiles stopped, slow ground, ramp. */
+static int *overlay;
+static unsigned char *heights, *sightRule, *noMissiles, *slowGround, *rampTile;
+static int cliffFromX = -1, cliffFromY = -1; /* a step's square it comes from (try_step's cliff check), -1: none */
 static char sheetNames[8][128]; static int sheetCount;
 static unsigned char *walkable; /* per ground cell */
 static int *underTile;          /* per ground cell: the tile drawn under its tile (Tile Properties "UnderTileIndex"), -1 none */
@@ -205,6 +212,59 @@ static const Sprite *link_of(cJSON *o) { return o ? sprite_find(str(o, "SpriteGr
 
 /* An Ultima 6 project (its manifest's Style): the U6 engine's own rules here (u6.c has its HUD). */
 static int is_u6(void) { return !strcmp(str(get(get(gameJson, "Project"), "Manifest"), "Style"), "Ultima6"); }
+
+/* A square stops missiles (Tile Properties > Stops arrows, bolts and spells - T5). */
+int world_blocks_missiles(int x, int y)
+{
+    if (!noMissiles || x < 0 || y < 0 || x >= mapW || y >= mapH) return 0;
+    return noMissiles[y * mapW + x];
+}
+
+/* A tile's Tile Properties (NULL: none). */
+static cJSON *tile_props(cJSON *byKey, int tile)
+{
+    if (tile < 0) return NULL;
+    char key[200];
+    int slot = tile / 100000;
+    snprintf(key, sizeof key, "%s:%d", slot < sheetCount ? sheetNames[slot] : "", tile % 100000);
+    return get(byKey, key);
+}
+
+/* Square i's rules: from the overlay's tile where it has one, else the ground's (MapData.RulesTile); the tile under the ground's. */
+static void cell_rules(cJSON *byKey, int i)
+{
+    int ground = floors[1] ? floors[1][i] : -1;
+    int rules = overlay && overlay[i] >= 0 ? overlay[i] : ground;
+    walkable[i] = 1; water[i] = 0; liquid[i] = 0; underTile[i] = -1;
+    if (sightRule) { sightRule[i] = 0; noMissiles[i] = 0; slowGround[i] = 0; rampTile[i] = 0; }
+    cJSON *g = tile_props(byKey, ground);
+    if (g && num(g, "UnderTileIndex", -1) >= 0) underTile[i] = (ground / 100000) * 100000 + num(g, "UnderTileIndex", -1);
+    cJSON *props = tile_props(byKey, rules);
+    if (rules < 0 || !props) return;
+    if (!flag(props, "Walkable")) walkable[i] = 0;
+    if (flag(props, "IsWater")) water[i] = 1;
+    if (num(props, "U8Liquid", 0) > 0) liquid[i] = (unsigned char)num(props, "U8Liquid", 0);
+    if (sightRule)
+    {
+        sightRule[i] = (unsigned char)num(props, "Sight", 0);
+        noMissiles[i] = flag(props, "BlocksMissiles");
+        slowGround[i] = num(props, "SlowMinutes", 0) > 0;
+        rampTile[i] = flag(props, "Ramp");
+    }
+}
+
+/* A cliff between two squares next to each other (U6GameWindow.Dungeon3D.cs CliffStops): their heights differ - by more than one,
+   or by one with no ramp on either. */
+static int cliff_between(int fx, int fy, int tx, int ty)
+{
+    if (!heights || (fx == tx && fy == ty)) return 0;
+    if (wraps) { fx = (fx + mapW) % mapW; fy = (fy + mapH) % mapH; tx = (tx + mapW) % mapW; ty = (ty + mapH) % mapH; }
+    if (fx < 0 || fy < 0 || tx < 0 || ty < 0 || fx >= mapW || fy >= mapH || tx >= mapW || ty >= mapH) return 0;
+    int hf = heights[fy * mapW + fx], ht = heights[ty * mapW + tx];
+    if (hf == ht) return 0;
+    if (abs(hf - ht) == 1 && (rampTile[fy * mapW + fx] || rampTile[ty * mapW + tx])) return 0;
+    return 1;
+}
 /* An Ultima 8 project: the map's cells are square here (the copied Ultima 7 engine's own coordinates) and drawn as diamonds
    (U8ProjectionCanvas, Pentagram's ItemSorter): map point (x, y) goes to (x - y + originX, (x + y) / 2) on the screen. */
 static int u8View;                  /* the Ultima 8 view is on (an Ultima 8 project) */
@@ -580,6 +640,7 @@ static int try_step(int l, int t, int w, int d, int lift, int height)
         return highest;
     }
     if (l < 0 || t < 0 || l + w > mapW * unitsX || t + d > mapH * unitsY) return -1;
+    if (heights && cliffFromX >= 0 && cliff_between(cliffFromX, cliffFromY, (l + w / 2) / unitsX, (t + d / 2) / unitsY)) { step_refused("a cliff", l, t, w, d, lift, height, NULL, 0); return -1; }
     static const Body *here[512], *solids[2048];
     int ns = 0;
     if (stepWindowOn && l >= stepWindowL && t >= stepWindowT && l + w <= stepWindowR && t + d <= stepWindowB)
@@ -775,9 +836,21 @@ int world_build(cJSON *root)
     cJSON_ArrayForEach(e, get(tileset, "ExtraSheetNames")) if (sheetCount < 8) snprintf(sheetNames[sheetCount++], sizeof sheetNames[0], "%s", e->valuestring);
     int first = 1;
     cJSON *layer;
+    free(overlay); overlay = NULL;
     cJSON_ArrayForEach(layer, get(map, "Layers"))
     {
         int floor = first ? 1 : num(layer, "Floor", 1);
+        if (!first && floor <= 1 && !strcmp(str(layer, "Name"), "Overlay"))
+        {
+            /* the overlay (MapData.OverlayLayer): drawn over the ground, its rules the square's */
+            overlay = (int *)malloc(sizeof(int) * (size_t)(mapW * mapH));
+            int i = 0, packedCount = 0;
+            const int *packed = cJSON_GetPackedInts(get(layer, "TileIndices"), &packedCount);
+            for (; i < packedCount && i < mapW * mapH; i++) overlay[i] = packed[i];
+            if (!packed) cJSON_ArrayForEach(e, get(layer, "TileIndices")) if (i < mapW * mapH) overlay[i++] = e->valueint;
+            for (; i < mapW * mapH; i++) overlay[i] = -1;
+            continue;
+        }
         first = 0;
         if (floor < 1 || floor > MAX_FLOORS || floors[floor]) continue;
         if (floor > 1 && is_u6()) continue; /* Ultima 6 has no upper floors: buildings are one floor (U6GameWindow.Floors NoUpperFloors) */
@@ -794,20 +867,28 @@ int world_build(cJSON *root)
     free(liquid); liquid = (unsigned char *)calloc((size_t)(mapW * mapH), 1);
     underTile = (int *)malloc(sizeof(int) * (size_t)(mapW * mapH));
     cJSON *byKey = get(get(project, "TileProperties"), "ByTileKey");
-    for (int i = 0; i < mapW * mapH; i++)
+    free(sightRule); free(noMissiles); free(slowGround); free(rampTile); free(heights);
+    sightRule = (unsigned char *)calloc((size_t)(mapW * mapH), 1);
+    noMissiles = (unsigned char *)calloc((size_t)(mapW * mapH), 1);
+    slowGround = (unsigned char *)calloc((size_t)(mapW * mapH), 1);
+    rampTile = (unsigned char *)calloc((size_t)(mapW * mapH), 1);
+    for (int i = 0; i < mapW * mapH; i++) cell_rules(byKey, i);
+    /* the ground's heights (MapData.Heights; none: all 0 - no cliffs) */
+    heights = NULL;
     {
-        walkable[i] = 1;
-        underTile[i] = -1;
-        int tile = floors[1] ? floors[1][i] : -1;
-        if (tile < 0) continue;
-        char key[200];
-        int slot = tile / 100000;
-        snprintf(key, sizeof key, "%s:%d", slot < sheetCount ? sheetNames[slot] : "", tile % 100000);
-        cJSON *props = get(byKey, key);
-        if (props && !flag(props, "Walkable")) walkable[i] = 0;
-        if (props && flag(props, "IsWater")) water[i] = 1;
-        if (props && num(props, "U8Liquid", 0) > 0) liquid[i] = (unsigned char)num(props, "U8Liquid", 0);
-        if (props && num(props, "UnderTileIndex", -1) >= 0) underTile[i] = slot * 100000 + num(props, "UnderTileIndex", -1);
+        cJSON *hs = get(map, "Heights");
+        int n = 0, any = 0;
+        const int *packed = cJSON_GetPackedInts(hs, &n);
+        if (!packed) n = cJSON_GetArraySize(hs);
+        if (n >= mapW * mapH)
+        {
+            heights = (unsigned char *)calloc((size_t)(mapW * mapH), 1);
+            int i = 0;
+            if (packed) for (; i < mapW * mapH; i++) heights[i] = (unsigned char)packed[i];
+            else cJSON_ArrayForEach(e, hs) if (i < mapW * mapH) heights[i++] = (unsigned char)e->valueint;
+            for (i = 0; i < mapW * mapH; i++) if (heights[i]) any = 1;
+            if (!any) { free(heights); heights = NULL; }
+        }
     }
 
     /* Things: objects on the map, placed books and containers. */
@@ -1437,6 +1518,8 @@ void world_update(int dx, int dy, double seconds)
         player.walkingNow = 1;
         player.shownPose = -1; /* walking on: the pose an event gave is over */
         double distance = TILES_PER_SECOND * tileW * seconds;
+        { int pcx = (int)floor(player.px / tileW), pcy = (int)floor(player.py / tileH); /* slow ground (Tile Properties, T5): half speed */
+          if (slowGround && pcx >= 0 && pcy >= 0 && pcx < mapW && pcy < mapH && slowGround[pcy * mapW + pcx]) distance /= 2; }
         /* As the Windows engine at its 60 frames a second: never more than half a unit at a time, each piece's footprint tried in
            turn. A slow frame (the PS2's 20-odd, a hitch) moved the whole way at once could cross two units - a stair's two lifts,
            refused as a drop or a climb too high, over and over: stuck halfway up or down the stairs. */
@@ -1450,8 +1533,10 @@ void world_update(int dx, int dy, double seconds)
             player_foot(player.px, player.py, &l0, &t0);
             player_foot(nx, ny, &l1, &t1);
             if (l1 == l0 && t1 == t0) { player.px = nx; player.py = ny; continue; }
+            cliffFromX = (int)floor(player.px / tileW); cliffFromY = (int)floor(player.py / tileH); /* a cliff's edge stops the step */
             int lift = player.levitateMs > 0 ? fly_room(l1, t1, player.sizeX, player.sizeY, player.lift, player.sizeZ) /* floating: room at this height */
                                              : try_step(l1, t1, player.sizeX, player.sizeY, player.lift, player.sizeZ);
+            cliffFromX = -1;
             if (lift >= 0) { player.px = nx; player.py = ny; player.lift = lift; wrap_actor(&player, 1); }
             else { if (step_debug()) fprintf(stderr, "PLAYER step refused: foot %d,%d -> %d,%d lift %d\n", l0, t0, l1, t1, player.lift); ask_aside(0, l1, t1, dx, dy); break; } /* Actor::is_really_blocked: a character in the way is asked to move aside */
         }
@@ -1700,6 +1785,46 @@ static void blit_box(const Picture *p, int x, int y, int bw, int bh)
             d[i] = a >= 255 ? c : blend_px(d[i], c, a);
         }
     }
+}
+
+/* A tile's animation (Tile Properties > Animation: a TileAnimations sprite; U6GameWindow.TileAnimation.cs) - kept by tile. */
+typedef struct TileAnim { int tile; const Sprite *sprite; int ownPace; } TileAnim;
+static TileAnim tileAnims[512]; static int tileAnimCount = -1;
+static const TileAnim *tile_anim(int tile)
+{
+    if (tileAnimCount < 0) tileAnimCount = 0;
+    for (int i = 0; i < tileAnimCount; i++) if (tileAnims[i].tile == tile) return tileAnims[i].sprite ? &tileAnims[i] : NULL;
+    TileAnim a = { tile, NULL, 0 };
+    cJSON *props = tile_props(get(get(get(gameJson, "Project"), "TileProperties"), "ByTileKey"), tile);
+    const char *name = str(props, "AnimationSpriteName");
+    if (name[0])
+    {
+        const Sprite *sp = sprite_find("TileAnimations", name);
+        if (!sp) sp = sprite_find("", name);
+        if (sp && sp->frameCount > 1) { a.sprite = sp; a.ownPace = flag(props, "AnimationOwnPace"); }
+    }
+    if (tileAnimCount < 512) tileAnims[tileAnimCount++] = a;
+    return a.sprite ? &tileAnims[tileAnimCount - 1] : NULL;
+}
+
+static const Picture *tile_picture(int tile, uint32_t ms);
+/* The tile at a square now: an animated one's frame (all in step, or its own pace by its place - AnimatedFrame). */
+static const Picture *tile_picture_at(int tile, int x, int y, uint32_t ms)
+{
+    const TileAnim *a = tile < 0 || !is_u6() ? NULL : tile_anim(tile);
+    if (!a) return tile_picture(tile, ms);
+    int total = 0;
+    for (int i = 0; i < a->sprite->frameCount; i++) total += a->sprite->frames[i].ms > 20 ? a->sprite->frames[i].ms : 20;
+    if (total <= 0) return tile_picture(tile, ms);
+    uint32_t t = ms + (a->ownPace ? ((uint32_t)(x * 73856093) ^ (uint32_t)(y * 19349663)) % (uint32_t)total : 0);
+    int into = (int)(t % (uint32_t)total);
+    for (int i = 0; i < a->sprite->frameCount; i++)
+    {
+        int f = a->sprite->frames[i].ms > 20 ? a->sprite->frames[i].ms : 20;
+        if (into < f) return frame_picture(&a->sprite->frames[i]);
+        into -= f;
+    }
+    return frame_picture(&a->sprite->frames[a->sprite->frameCount - 1]);
 }
 
 static const Picture *tile_picture(int tile, uint32_t ms)
@@ -2018,7 +2143,10 @@ static int blocks_sight(int x, int y)
     if (x < 0 || y < 0 || x >= mapW || y >= mapH) return 1;
     if (in_sight_window(x, y) && sightBlock[y - sightT][x - sightL]) return 1;
     int i = y * mapW + x;
-    return floors[1] && floors[1][i] >= 0 && !walkable[i] && !water[i];
+    if (sightRule && sightRule[i] == 1) return 1; /* Tile Properties > Sight: always blocks (a forest) */
+    if (sightRule && sightRule[i] == 2) return 0; /* never blocks (bars, a fence) */
+    int rules = overlay && overlay[i] >= 0 ? overlay[i] : floors[1] ? floors[1][i] : -1;
+    return rules >= 0 && !walkable[i] && !water[i];
 }
 
 static void sight_update(uint32_t ms)
@@ -2432,7 +2560,8 @@ static void draw_world_once(uint32_t *pixels, uint32_t ms)
             if (floors[1])
             {
                 if (underTile[y * mapW + x] >= 0) blit_box(tile_picture(underTile[y * mapW + x], ms), x * tileW - cx, y * tileH - cy, tileW, tileH); /* its tile under it */
-                blit_box(tile_picture(floors[1][y * mapW + x], ms), x * tileW - cx, y * tileH - cy, tileW, tileH);
+                blit_box(tile_picture_at(floors[1][y * mapW + x], x, y, ms), x * tileW - cx, y * tileH - cy, tileW, tileH);
+                if (overlay && overlay[y * mapW + x] >= 0) blit_box(tile_picture_at(overlay[y * mapW + x], x, y, ms), x * tileW - cx, y * tileH - cy, tileW, tileH); /* the overlay over it */
             }
 
     int count = 0;
@@ -2959,7 +3088,10 @@ static int mover_step(const Actor *a, int fl, int ft, int l, int t, int lift)
     if (a->movement == 1) return sea_step(a, l, t, lift);
     if (a->movement == 2) return air_step(a, fl, ft, l, t, lift);
     if (a->movement == 4) return ghost_step(a, l, t, lift);
-    return try_step(l, t, a->sizeX, a->sizeY, lift, a->sizeZ);
+    cliffFromX = (fl + a->sizeX / 2) / unitsX; cliffFromY = (ft + a->sizeY / 2) / unitsY; /* a cliff stops it (CliffStops) */
+    int r = try_step(l, t, a->sizeX, a->sizeY, lift, a->sizeZ);
+    cliffFromX = -1;
+    return r;
 }
 
 /* A flier that can't fly (knocked out, asleep, paralyzed, killed) falls onto whatever is under it. */
@@ -3141,6 +3273,7 @@ static int find_path_core(Actor *a, int gx, int gy, int goalFloor, int allowPart
             double toX = cell_cx(cur.x) + DX[d] * tileW, toY = cell_cy(cur.y) + DY[d] * tileH; /* the next cell's middle, over the seam if it's there */
             if (wraps) { nx = (nx + mapW) % mapW; ny = (ny + mapH) % mapH; }
             if (nx < 0 || ny < 0 || nx >= mapW || ny >= mapH) continue;
+            if (cliff_between(cur.x, cur.y, nx, ny)) continue; /* a cliff's edge (Schedules.cs EdgeStops) */
             if (!goalFloor && index[KEY(nx, ny, 0)] >= 0 && nodes[index[KEY(nx, ny, 0)]].cost <= cur.cost + 1) continue;
             double fx = cur.px, fy = cur.py; /* from its spot in this cell */
             int spotOx = 0, spotOy = 0;
@@ -4709,21 +4842,7 @@ int world_set_tile(int x, int y, int onFloor, int tile)
     floors[onFloor][y * mapW + x] = tile;
     if (onFloor == 1)
     {
-        cJSON *byKey = get(get(get(gameJson, "Project"), "TileProperties"), "ByTileKey");
-        walkable[y * mapW + x] = 1;
-        underTile[y * mapW + x] = -1;
-        if (tile >= 0)
-        {
-            char key[200];
-            int slot = tile / 100000;
-            snprintf(key, sizeof key, "%s:%d", slot < sheetCount ? sheetNames[slot] : "", tile % 100000);
-            cJSON *props = get(byKey, key);
-            if (props && !flag(props, "Walkable")) walkable[y * mapW + x] = 0;
-            water[y * mapW + x] = props && flag(props, "IsWater");
-            liquid[y * mapW + x] = props ? (unsigned char)num(props, "U8Liquid", 0) : 0;
-            if (props && num(props, "UnderTileIndex", -1) >= 0) underTile[y * mapW + x] = slot * 100000 + num(props, "UnderTileIndex", -1);
-        }
-        else { water[y * mapW + x] = 0; liquid[y * mapW + x] = 0; }
+        cell_rules(get(get(get(gameJson, "Project"), "TileProperties"), "ByTileKey"), y * mapW + x); /* (the overlay's rules still first) */
         return 1;
     }
     /* an upper floor's slab: added, or taken away */
@@ -5624,6 +5743,7 @@ void world_save(cJSON *map, cJSON *runtime, cJSON *(*extra)(int uid, cJSON *entr
     cJSON_ArrayForEach(layer, get(map, "Layers"))
     {
         int f = first ? 1 : num(layer, "Floor", 1);
+        if (!first && f <= 1 && !strcmp(str(layer, "Name"), "Overlay")) { if (overlay) set_item(layer, "TileIndices", cJSON_CreatePackedInts(overlay, mapW * mapH)); continue; } /* the overlay: its own tiles */
         first = 0;
         if (f < 1 || f > MAX_FLOORS || !floors[f]) continue;
         set_item(layer, "TileIndices", cJSON_CreatePackedInts(floors[f], mapW * mapH)); /* one block, printed as the array it is */

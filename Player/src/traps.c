@@ -103,7 +103,7 @@ static void spring(int trap, cJSON *def, int victim)
 
 /* ---------------- Projectiles ---------------- */
 
-typedef struct Flying { int used, objectId, shooter, shooterUid, lift; double x, y, vx, vy, travelled; } Flying;
+typedef struct Flying { int used, objectId, shooter, shooterUid, lift; double x, y, vx, vy, travelled; int fromX, fromY; } Flying;
 static Flying flying[32];
 
 /* A projectile sets off from a point (map pixels) one way. shooter: a character (or -1), shooterUid: a trap (or 0). */
@@ -115,7 +115,7 @@ static void launch(int objectId, double x, double y, double dx, double dy, int l
     if (!f || !def) return;
     if (fabs(dx) < 0.001 && fabs(dy) < 0.001) dy = 1;
     double length = sqrt(dx * dx + dy * dy), speed = (dbl(p, "SpeedTiles", 24) > 1 ? dbl(p, "SpeedTiles", 24) : 1) * 8;
-    *f = (Flying){ 1, objectId, shooter, shooterUid, lift, x, y, dx / length * speed, dy / length * speed, 0 };
+    *f = (Flying){ 1, objectId, shooter, shooterUid, lift, x, y, dx / length * speed, dy / length * speed, 0, (int)floor(x / world_tile_w()), (int)floor(y / world_tile_h()) };
     world_sound_at_point(num(p, "LaunchSoundResourceId", -1), x, y, lift);
 }
 
@@ -156,6 +156,10 @@ static int check_hit(Flying *f)
         if (al >= l + size || l >= al + aw || at >= t + d || t >= at + ad) continue;
         end_flight(f, a);
         return 1;
+    }
+    { /* a tile that stops missiles (bars, a high wall's top - Tile Properties, T5): not the shooter's own square */
+        int tx = (int)floor(f->x / world_tile_w()), ty = (int)floor(f->y / world_tile_h());
+        if ((tx != f->fromX || ty != f->fromY) && world_blocks_missiles(tx, ty)) { end_flight(f, -1); return 1; }
     }
     int shooterUid = f->shooterUid, none = -1;
     if (world_blocked(l, t, size, d, f->lift, f->lift + 1, &shooterUid, shooterUid ? 1 : 0, &none, 0)) { end_flight(f, -1); return 1; }

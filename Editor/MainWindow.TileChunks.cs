@@ -34,8 +34,30 @@ public partial class MainWindow
             MapCanvas.Children.Add(image);
             _mapCellVisuals[(x, y)] = image;
             _mapCellAnimators[(x, y)] = new SpriteAnimator(animationSprite, image, _resourceDatabase);
+            // Ultima 6 / 5: the overlay's tile over the moving ground (issues.odt 2026-12-08: the sea under its shore stood still) - the
+            // chunk draws the overlay under this picture, so the square's own overlay goes over it.
+            if (_currentFloor <= 1 && _map?.OverlayLayer() is { } over && over.GetTile(x, y, _map.Width) is int o and >= 0 && TileSource(o) is { } top)
+            {
+                var overImage = new Image { Source = top, Width = _tileset.TileWidth, Height = _tileset.TileHeight, IsHitTestVisible = false };
+                RenderOptions.SetBitmapScalingMode(overImage, BitmapScalingMode.NearestNeighbor);
+                Canvas.SetLeft(overImage, x * CellW);
+                Canvas.SetTop(overImage, y * CellH);
+                MapCanvas.Children.Add(overImage);
+                _mapCellOverlays[(x, y)] = overImage;
+            }
         }
         MarkChunk(x, y);
+    }
+
+    private readonly Dictionary<(int X, int Y), Image> _mapCellOverlays = new();
+
+    /// <summary>A square drawn again from what it is now: its ground (moving, if animated) and its overlay over it - after painting
+    /// the ground or the overlay, erasing, filling under the overlay.</summary>
+    private void RefreshCellVisual(int x, int y)
+    {
+        if (_map is null) return;
+        int ground = _map.LayerForFloor(_currentFloor)?.GetTile(x, y, _map.Width) ?? -1;
+        PaintCellVisual(x, y, ground);
     }
 
     /// <summary>A cell's own animated picture, stopped and taken away.</summary>
@@ -43,6 +65,7 @@ public partial class MainWindow
     {
         if (_mapCellAnimators.Remove((x, y), out var animator)) animator.Stop();
         if (_mapCellVisuals.Remove((x, y), out var image)) MapCanvas.Children.Remove(image);
+        if (_mapCellOverlays.Remove((x, y), out var over)) MapCanvas.Children.Remove(over);
     }
 
     private void MarkChunk(int x, int y)

@@ -371,6 +371,10 @@ public class BundleSettings
 /// <summary>Ammo settings (Exult's ammo info).</summary>
 public class AmmoSettings
 {
+    /// <summary>Ultima 6 / 5 (issues.odt 2026-12-08: the sling never shot its rocks): an ammo's family - its Family, or with none its own
+    /// name (as the Object Editor's lists join a weapon and its ammo).</summary>
+    public static string FamilyOf(WorldObject ammo) => ammo.Ammo.Family.Trim().Length > 0 ? ammo.Ammo.Family.Trim() : ammo.Name.Trim();
+
     /// <summary>The paperdoll slot it goes into when picked up (empty: the Backpack/Pouch, then the hands).</summary>
     public EquipmentSlot? PreferredEquipSlot { get; set; }
     public string? PreferredCustomSlotName { get; set; }

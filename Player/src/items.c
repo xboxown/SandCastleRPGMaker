@@ -1212,7 +1212,11 @@ static int same_family(const char *a, const char *b)
 static int is_ammo_of(const Item *it, const char *family)
 {
     if (object_type(it) != 5) return 0;
-    return same_family(str(get(def_of(CAT_OBJECT, it->itemId), "Ammo"), "Family"), family);
+    cJSON *d = def_of(CAT_OBJECT, it->itemId);
+    const char *own = str(get(d, "Ammo"), "Family");
+    while (*own == ' ') own++;
+    if (!*own && u6_on()) own = str(d, "Name"); /* Ultima 6: no Family - its own name (AmmoSettings.FamilyOf) */
+    return same_family(own, family);
 }
 
 static Item *ammo_inside(Item *container, const char *family, Item **holder)

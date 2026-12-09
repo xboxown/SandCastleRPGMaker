@@ -268,11 +268,16 @@ public partial class U6GameWindow
         if (TryUseDoll(item, obj, () => TryFireEventPages(item, obj.EventPages, BookTriggerConditionBased.ByUseItem, -1, $"You use \"{obj.Name}\" - event fired."))) return true; // it opens a paperdoll
         if (obj.Type == ObjectType.LightSource)
         {
-            // Lit in a hand or set down - not inside a container, the pack or a paperdoll.
-            if (source is ContainerOrigin or BackpackOrigin or DollItemOrigin && item.IsLitRuntime != true)
+            // Ultima 6 (Nuvie's U6UseCode::torch; issues.odt 2026-12-08): a light is lit in a hand - one carried elsewhere (the pack, a
+            // bag) is readied into a free hand first; both hands full: "No free hand to hold it." (System Settings > Ultima 6 > Words).
+            var holder = source switch { SlotOrigin s => s.Character, BackpackOrigin b => b.Character, _ => HudMember ?? _player };
+            bool inHand = holder is not null && ItemsInSlots(holder).Any(e => ReferenceEquals(e.Item, item) && (Equals(e.Slot, EquipmentSlot.RightHand) || Equals(e.Slot, EquipmentSlot.LeftHand)));
+            if (!inHand && item.IsLitRuntime != true)
             {
-                StatusText.Text = $"Take \"{obj.Name}\" out first - hold it in a hand, or set it down, to light it.";
-                return true;
+                if (holder is null) return true;
+                var hand = new[] { EquipmentSlot.RightHand, EquipmentSlot.LeftHand }.Where(h => !holder.EquippedSlots.ContainsKey(h)).Cast<EquipmentSlot?>().FirstOrDefault();
+                if (hand is null || !TryEquipInSlot(source, holder, hand.Value)) { U6Say(W("NoFreeHand")); return true; }
+                RefreshHudPanel();
             }
             UseCarriedLight(item, obj);
             return true;

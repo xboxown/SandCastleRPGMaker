@@ -3039,8 +3039,9 @@ int u6_read_book(int bookId)
 
 /* ======================= Scenes (U6GameWindow.U6Scene): a black screen, pictures, words, choices ======================= */
 
-typedef struct ScenePart { char name[40]; const Sprite *sprite; int x, y, w, h, fit; char *text; char font[48]; uint32_t colour; } ScenePart;
+typedef struct ScenePart { char name[40]; const Sprite *sprite; int x, y, w, h, fit; char *text; char font[48]; uint32_t colour; int animated; uint32_t animStart; } ScenePart;
 #define SCENE_MAX 64
+static int animActive, animToken, animOwnScene, animSkip, animDone; /* Play Animation Scene (below) */
 static int sceneOn, sceneX, sceneY, sceneW, sceneH; static uint32_t sceneColour;
 static ScenePart sceneParts[SCENE_MAX]; static int scenePartCount;
 static int sceneKeyToken;                                              /* Scene Wait For Key: its token (0 none) */
@@ -3079,7 +3080,7 @@ static void begin_scene(int gameViewOnly, const char *colour)
 static void end_scene(void)
 {
     scene_remove("");
-    sceneOn = 0; sceneKeyToken = 0; choiceToken = 0;
+    sceneOn = 0; sceneKeyToken = 0; choiceToken = 0; animActive = 0;
 }
 
 /* Words with {formula} filled in (a variable's value - any formula in braces). */
@@ -3100,6 +3101,16 @@ static void scene_words(const char *text, char *out, size_t size)
     out[n] = 0;
 }
 
+/* Play Animation Scene (U6GameWindow.AnimScene.cs): its frames once, each for its time; then the event goes on (a key or a click
+   skips it, if so); a scene it opened itself closed after it, one already up left up. */
+static void anim_finish(void)
+{
+    if (!animActive) return;
+    animActive = 0;
+    if (animOwnScene) end_scene(); else scene_remove("__anim");
+    if (animToken) { int t = animToken; animToken = 0; events_doll_answered(t, 1); }
+}
+
 void u6_draw_scene(uint32_t *pixels, uint32_t ms)
 {
     if (!sceneOn) return;
@@ -3110,8 +3121,15 @@ void u6_draw_scene(uint32_t *pixels, uint32_t ms)
         ScenePart *p = &sceneParts[i];
         if (p->sprite)
         {
-            const Picture *pic = sprite_picture_at(p->sprite, ms);
-            if (p->fit) draw_sprite_fit(p->sprite, sceneX + p->x, sceneY + p->y, p->w, p->h, ms);
+            uint32_t at = ms;
+            if (p->animated)
+            {
+                if (p->animated == 1) { p->animStart = ms; p->animated = 2; } /* its first frame now */
+                at = ms - p->animStart;
+                if (at >= (uint32_t)(p->sprite->totalMs > 0 ? p->sprite->totalMs : 1)) { at = (uint32_t)(p->sprite->totalMs > 0 ? p->sprite->totalMs - 1 : 0); animDone = 1; }
+            }
+            const Picture *pic = sprite_picture_at(p->sprite, at);
+            if (p->fit) draw_sprite_fit(p->sprite, sceneX + p->x, sceneY + p->y, p->w, p->h, at);
             else if (pic) blit_fill(pic, sceneX + p->x, sceneY + p->y, p->w, p->h, 0);
         }
         else if (p->text)
@@ -3125,6 +3143,7 @@ void u6_draw_scene(uint32_t *pixels, uint32_t ms)
             cJSON_Delete(piece);
         }
     }
+    if (animDone) { animDone = 0; anim_finish(); }
 }
 
 /* Lines wrapped to a width, joined by '\n' (into a new string). */
@@ -3198,6 +3217,7 @@ static int scene_key(const PlatformEvent *e)
         else if (k[0] >= 'A' && k[0] <= 'Z' && !k[1]) { const char *at = strchr(choiceKeys, k[0]); if (at) answer_scene_choice((int)(at - choiceKeys)); }
         return 1;
     }
+    if (animActive && animSkip) { anim_finish(); return 1; } /* Play Animation Scene: skipped */
     if (sceneKeyToken) { int t = sceneKeyToken; sceneKeyToken = 0; scene_remove("__waitkey"); events_doll_answered(t, 1); }
     return 1;
 }
@@ -3211,6 +3231,7 @@ static int scene_click(int x, int y)
         if (x - sceneX >= choiceX && i >= 0 && i < choiceCount) answer_scene_choice(i);
         return 1;
     }
+    if (animActive && animSkip) { anim_finish(); return 1; } /* Play Animation Scene: skipped */
     if (sceneKeyToken) { int t = sceneKeyToken; sceneKeyToken = 0; scene_remove("__waitkey"); events_doll_answered(t, 1); }
     return 1;
 }
@@ -3751,6 +3772,47 @@ static int making_command(int type, cJSON *params, int who, int token, double (*
 
 static int run_level_event(const char *name, int who);
 
+/* HUD Panel's Who: a character id, Player (the main character), Activator; -1 none. */
+static int hud_who(const char *who, int whoCharacter, int activator)
+{
+    (void)whoCharacter;
+    if (!who[0] || !strcmp(who, "Activator")) return activator >= 0 ? activator : world_actor_character(0);
+    if (!strcmp(who, "Player")) return world_actor_character(0);
+    return atoi(who) > 0 ? atoi(who) : -1;
+}
+
+/* The character the panel shows now. */
+static int member_shown_character(void) { int m = member_shown(); return m >= 0 ? world_actor_character(m) : world_actor_character(0); }
+
+/* Open a carried bag: the first bag (by its name, or any) a character carries - in their bags too. */
+static Item *bag_in(Item **list, int n, const char *name)
+{
+    for (int i = 0; i < n; i++)
+    {
+        Item *it = list[i];
+        if (items_category(it) != 5) continue; /* a container */
+        if (!name[0] || !strcasecmp(items_name(items_category(it), items_item_id(it)), name)) return it;
+    }
+    for (int i = 0; i < n; i++)
+    {
+        if (items_category(list[i]) != 5) continue;
+        Item **inside; int c = items_contents(list[i], &inside);
+        Item *found = bag_in(inside, c, name);
+        if (found) return found;
+    }
+    return NULL;
+}
+static Item *find_carried_bag(int characterId, const char *name)
+{
+    Item *all[128];
+    int n = items_loose(characterId, all, 96);
+    n += items_worn(characterId, all + n, 128 - n);
+    while (*name == ' ') name++;
+    return bag_in(all, n, name);
+}
+
+int u6_solo_on(void) { return soloMode; }
+
 int u6_command(int type, cJSON *params, int whoCharacter, int activator, int token, double (*formula)(const char *key))
 {
     char text[1200];
@@ -3793,6 +3855,51 @@ int u6_command(int type, cJSON *params, int whoCharacter, int activator, int tok
         case C_U6TitleAction:
             title_action(str(params, "Action"));
             return 1;
+        case C_U6SayText: /* Say In Text Area: no waiting (U6GameWindow.U6Keys.cs) */
+            scene_words(str(params, "Text"), text, sizeof text);
+            u6_say(text);
+            return 1;
+        case C_U6PlayAnimScene:
+        {
+            const Sprite *s = sprite_find(str(params, "SpriteGroup"), str(params, "SpriteName"));
+            if (!s) s = sprite_find("", str(params, "SpriteName"));
+            if (!s || s->frameCount <= 0) return -1;
+            if (animActive) anim_finish();
+            animOwnScene = !sceneOn;
+            if (animOwnScene) begin_scene(!strcmp(str(params, "Area"), "The Game View"), "#000000");
+            scene_remove("__anim");
+            ScenePart *p = scene_add("__anim");
+            if (!p) { if (animOwnScene) end_scene(); return -1; }
+            p->sprite = s; p->x = 0; p->y = 0; p->w = sceneW; p->h = sceneH; p->fit = 1; p->animated = 1;
+            animActive = 1; animToken = token; animSkip = strcmp(str(params, "Skip"), "False") != 0; animDone = 0;
+            return 0;
+        }
+        case C_U6HudPanel: /* the panel's views and bags (U6GameWindow.HudPanels.cs) */
+        {
+            const char *act = str(params, "Action");
+            if (!strcmp(act, "Show the inventory")) { if (panelView != VIEW_INVENTORY) toggle_view(); }
+            else if (!strcmp(act, "Show the portrait and stats")) { if (panelView != VIEW_PORTRAIT) toggle_view(); }
+            else if (!strcmp(act, "Switch inventory / stats")) toggle_view();
+            else if (!strcmp(act, "Close the open bag")) openBag = NULL;
+            else if (!strcmp(act, "Show a member"))
+            {
+                int id = hud_who(str(params, "Who"), whoCharacter, activator);
+                if (id < 0) return -1;
+                u6_show_character(id);
+            }
+            else if (!strcmp(act, "Open a carried bag"))
+            {
+                int id = hud_who(str(params, "Who"), whoCharacter, activator);
+                if (id < 0) id = member_shown_character();
+                Item *bag = find_carried_bag(id, str(params, "Bag"));
+                if (!bag) return -1;
+                u6_show_character(id);
+                if (panelView != VIEW_INVENTORY) toggle_view();
+                openBag = bag;
+            }
+            else { if (openBag) openBag = NULL; else toggle_view(); } /* the Character Sprite's own: close the bag, else switch */
+            return 1;
+        }
         case C_U6SceneWaitKey:
             if (!sceneOn) return -1;
             if (str(params, "Prompt")[0] && !strcmp(str(params, "Where"), "On the scene"))

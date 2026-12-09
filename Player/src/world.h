@@ -289,4 +289,7 @@ void world_draw_center(uint32_t *pixels, const Picture *pic, double mx, double m
 /* Ultima 6: can the avatar see this square now (line of sight; 1 when it's off)? */
 int world_square_seen(int x, int y);
 
+/* Ultima 6 / 5: a square whose tile stops arrows, bolts and spells (Tile Properties). */
+int world_blocks_missiles(int x, int y);
+
 #endif

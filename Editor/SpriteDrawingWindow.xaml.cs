@@ -103,6 +103,7 @@ public partial class SpriteDrawingWindow : Window
     /// </summary>
     public SpriteDrawingWindow(SpriteEntry? sprite, SpriteFrame frame, int? newWidth = null, int? newHeight = null)
     {
+        InitializeComponentOnce();
         InitializeComponent();
         _sprite = sprite;
         _frame = frame;
@@ -294,8 +295,15 @@ public partial class SpriteDrawingWindow : Window
         return true;
     }
 
+    /// <summary>Ultima 5 Commodore 64 mode (issues.odt 2026-12-08): the C64's 16 colours only - no custom colour.</summary>
+    private void InitializeComponentOnce()
+    {
+        Loaded += (_, _) => { if (ProjectSession.IsCommodore64 && FindName("CustomColorButton") is Button b) b.Visibility = Visibility.Collapsed; };
+    }
+
     private void CustomColor_Click(object sender, RoutedEventArgs e)
     {
+        if (ProjectSession.IsCommodore64) return; // (the C64's 16 colours only)
         var picker = new ColorPickerWindow(_currentColor) { Owner = this };
         if (picker.ShowDialog() == true)
         {
@@ -1548,6 +1556,11 @@ public partial class SpriteDrawingWindow : Window
     {
         var dialog = new ResizePropertiesWindow(_bitmap, _sprite?.Name ?? "Sprite") { Owner = this };
         if (dialog.ShowDialog() != true || !dialog.Result || dialog.ResultBitmap is null) return;
+        if (ProjectSession.IsCommodore64 && (dialog.ResultBitmap.PixelWidth > Commodore64Limits.MaxSpriteWidth || dialog.ResultBitmap.PixelHeight > Commodore64Limits.MaxSpriteHeight))
+        {
+            MessageBox.Show(this, $"Commodore 64: a picture is at most {Commodore64Limits.MaxSpriteWidth} x {Commodore64Limits.MaxSpriteHeight} pixels - a tile, a character or a thing (the VIC-II's sprites and the player's tiles).", "Canvas Size", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
 
         PushUndoState();
         var pixels = new byte[dialog.ResultBitmap.PixelHeight * dialog.ResultBitmap.PixelWidth * 4];

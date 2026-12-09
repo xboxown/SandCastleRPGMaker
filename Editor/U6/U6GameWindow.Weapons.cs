@@ -175,7 +175,7 @@ public partial class U6GameWindow
     /// <summary>Ammo of a family: in a slot first (a quiver), then the pack, then inside what's carried.</summary>
     private (InventoryItemInstance Item, List<InventoryItemInstance> Holder, WorldObject Def)? FindAmmo(CharacterDefinition character, string family)
     {
-        bool Fits(InventoryItemInstance i) => ObjectDef(i) is { Type: ObjectType.Ammo } d && string.Equals(d.Ammo.Family.Trim(), family.Trim(), StringComparison.OrdinalIgnoreCase);
+        bool Fits(InventoryItemInstance i) => ObjectDef(i) is { Type: ObjectType.Ammo } d && string.Equals(AmmoSettings.FamilyOf(d), family.Trim(), StringComparison.OrdinalIgnoreCase); // no Family: its own name
         foreach (var (_, item) in ItemsInSlots(character)) if (Fits(item)) return (item, character.Inventory, ObjectDef(item)!);
         foreach (var item in character.Inventory) if (Fits(item)) return (item, character.Inventory, ObjectDef(item)!);
         (InventoryItemInstance, List<InventoryItemInstance>, WorldObject)? Inside(List<InventoryItemInstance> contents)

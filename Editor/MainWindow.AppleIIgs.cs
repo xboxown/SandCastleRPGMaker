@@ -831,7 +831,7 @@ public partial class MainWindow
         // Ammo: $C800 + its family's number (arrows, bolts...).
         var families = new List<string>();
         int FamilyOf(string family) { int i = families.FindIndex(f => string.Equals(f, family, StringComparison.OrdinalIgnoreCase)); if (i < 0) { families.Add(family); i = families.Count - 1; } return Math.Min(i, 1023); }
-        int AmmoCode(WorldObject def) => 0xC800 | FamilyOf(def.Ammo.Family);
+        int AmmoCode(WorldObject def) => 0xC800 | FamilyOf(AmmoSettings.FamilyOf(def)); // no Family: its own name (as the Object Editor's lists)
         // Stacks (issues.odt 2026-12-08 - qty.s): rocks, arrows, lockpicks, anything stackable but money keep how many they are.
         var stackCounts = new Dictionary<int, int>();
         static bool Stacks(WorldObject d) => d.Type is ObjectType.Ammo or ObjectType.Lockpick || (d.IsStackable && d.Type != ObjectType.Money);
@@ -1201,7 +1201,7 @@ public partial class MainWindow
         {
             string? f = null;
             if (wd.Weapon.ProjectileObjectId >= 0 && _objectDatabase.Objects.FirstOrDefault(o => o.Id == wd.Weapon.ProjectileObjectId) is { } pd) f = ObjectLooks.SpriteFor(pd, new ObjectState(false, false, false, false, 1, SpriteDirection.South), _spriteDatabase)?.Frames.FirstOrDefault()?.FilePath ?? pd.IconPath;
-            else if (wd.Weapon.Ammo == WeaponAmmo.Ammo && _objectDatabase.Objects.FirstOrDefault(o => o.Type == ObjectType.Ammo && string.Equals(o.Ammo.Family, wd.Weapon.AmmoFamily, StringComparison.OrdinalIgnoreCase)) is { } ad) f = ObjectLooks.SpriteFor(ad, new ObjectState(false, false, false, false, 1, SpriteDirection.South), _spriteDatabase)?.Frames.FirstOrDefault()?.FilePath ?? ad.IconPath;
+            else if (wd.Weapon.Ammo == WeaponAmmo.Ammo && _objectDatabase.Objects.FirstOrDefault(o => o.Type == ObjectType.Ammo && string.Equals(AmmoSettings.FamilyOf(o), wd.Weapon.AmmoFamily.Trim(), StringComparison.OrdinalIgnoreCase)) is { } ad) f = ObjectLooks.SpriteFor(ad, new ObjectState(false, false, false, false, 1, SpriteDirection.South), _spriteDatabase)?.Frames.FirstOrDefault()?.FilePath ?? ad.IconPath;
             else if (wd.Weapon.Use != WeaponUse.Melee) f = ObjectLooks.SpriteFor(wd, new ObjectState(false, false, false, false, 1, SpriteDirection.South), _spriteDatabase)?.Frames.FirstOrDefault()?.FilePath ?? wd.IconPath;
             int sp = SpriteOf(f);
             return sp < 0 ? 0xFFFF : sp;
@@ -2547,6 +2547,7 @@ public partial class MainWindow
         if (carriedPiece is not null && cell > 0) pack.CarriedGrid = (carriedPiece.X, carriedPiece.Y, Math.Clamp(carriedPiece.Columns, 1, 16), Math.Clamp(carriedPiece.Rows, 1, 12), cell);
         if (design.First(HudPieceKind.MemberName) is { } namePiece) pack.NameRect = (namePiece.X & ~1, namePiece.Y, Math.Min(320 - (namePiece.X & ~1), (namePiece.Width + 3) / 4 * 4), namePiece.Height);
         for (int i = 0; i < AppleIIgsGamePack.WordIds.Length; i++) pack.Words[i] = U6Words.Of(_systemSettings.Ultima6, AppleIIgsGamePack.WordIds[i]);
+        pack.Words[134] = U6Words.Of(_systemSettings.Ultima6, "NoFreeHand"); // a light lit in a hand (look.s ToggleLight)
         if (PlayerCharacter() is { } fullWho) pack.Words[133] = fullWho.Verbose.Get(VerboseKind.CarryFull) is { Count: > 0 } fullLines ? fullLines[0] : ""; // Character Editor > Verbose: Can't carry any more
         pack.Words[^1] = PlayerCharacter()?.Name ?? "Avatar";
         int Colour(string text, int fallback)

@@ -80,6 +80,7 @@ int u6_player_may_strike(void);
 int u6_pointer(uint32_t *pixels, int x, int y, uint32_t ms);
 /* Solo mode: the member under the keys steered a square at a time (1: the walking keys were its - the avatar stands). */
 int u6_solo_step(int dx, int dy);
+int u6_solo_on(void); /* solo mode: a member moved by the keys */
 int u6_waits_for_command(int actor);   /* turn by turn: a Command member waits for the player's turn */
 
 /* ---- The Ultima 6 tab's event commands (events.c hands them over) ----

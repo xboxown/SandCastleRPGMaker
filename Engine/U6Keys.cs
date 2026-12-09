@@ -250,6 +250,7 @@ public static class U6Words
         ("NoWind", "No wind!", "Ultima 5: a ship with sails in a calm"),
         ("IntoTheWind", "Thou canst not sail into the wind!", "Ultima 5: a ship with sails turned into the wind"),
         ("Cliff", "A cliff!", "Ultima 6 / 5: walking over a cliff's edge (the ground's heights)"),
+        ("NoFreeHand", "No free hand to hold it.", "Ultima 6 / 5: a light used with both hands full - a light is held in a hand to be lit (Nuvie's torch)"),
         ("DungeonBlocked", "Blocked!", "Ultima 5's 3D dungeons: a wall in the way"),
         ("DungeonLocked", "Locked!", "Ultima 5's 3D dungeons: a locked door in the way"),
         ("DungeonTurnLeft", "Turn left", "Ultima 5's 3D dungeons: Left turns"),

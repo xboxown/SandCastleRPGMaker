@@ -1933,7 +1933,7 @@ public partial class MainWindow : Window
         if (_drawShape == DrawShape.Single)
         {
             SetTileUndoable(PaintLayer, x, y, VariantOf(PaintTileIndex, x, y)); // kept for Undo (MainWindow.Undo.cs)
-            PaintCellVisual(x, y, PaintTileIndex);
+            RefreshCellVisual(x, y); // (the ground, moving if animated, and the overlay over it)
             _isFreehandPainting = true; // per spec: click-and-drag paints continuously like a normal pencil tool, no modifier key needed
         }
         else
@@ -2000,7 +2000,7 @@ public partial class MainWindow : Window
         if (!IsInsideMap(x, y)) return;
 
         SetTileUndoable(PaintLayer, x, y, VariantOf(PaintTileIndex, x, y)); // kept for Undo (MainWindow.Undo.cs)
-        PaintCellVisual(x, y, PaintTileIndex);
+        RefreshCellVisual(x, y); // (the ground, moving if animated, and the overlay over it)
     }
 
     private void MapCanvas_MouseLeave(object sender, MouseEventArgs e)
@@ -2052,7 +2052,7 @@ public partial class MainWindow : Window
             {
                 if (!IsInsideMap(cx, cy)) continue;
                 SetTileUndoable(PaintLayer, cx, cy, VariantOf(PaintTileIndex, cx, cy)); // kept for Undo (MainWindow.Undo.cs)
-                PaintCellVisual(cx, cy, PaintTileIndex);
+                RefreshCellVisual(cx, cy);
             }
         }
         _shapeStartCell = null;
@@ -2126,8 +2126,7 @@ public partial class MainWindow : Window
         {
             SetTileUndoable(PaintLayer, x, y, -1); // kept for Undo (MainWindow.Undo.cs)
 
-            RemoveAnimatedCell(x, y);
-            MarkChunk(x, y); // its chunk drawn again without it (MainWindow.TileChunks.cs)
+            RefreshCellVisual(x, y); // its chunk drawn again without it (MainWindow.TileChunks.cs); the overlay gone: the ground as it is
         }
     }
 
