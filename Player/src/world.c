@@ -153,6 +153,7 @@ static int *floors[MAX_FLOORS + 1]; /* floors[1] = the ground; NULL = none paint
    missiles stopped, slow ground, ramp. */
 static int *overlay;
 static unsigned char *heights, *sightRule, *noMissiles, *slowGround, *rampTile;
+static int cliffPlayer; /* the step checked is the player's (a key-locked dungeon wall lets the party by) */
 static int cliffFromX = -1, cliffFromY = -1; /* a step's square it comes from (try_step's cliff check), -1: none */
 static char sheetNames[8][128]; static int sheetCount;
 static unsigned char *walkable; /* per ground cell */
@@ -213,7 +214,8 @@ static const char *str(cJSON *o, const char *k) { const char *s = cJSON_GetStrin
 static const Sprite *link_of(cJSON *o) { return o ? sprite_find(str(o, "SpriteGroup"), str(o, "SpriteName")) : NULL; }
 
 /* An Ultima 6 project (its manifest's Style): the U6 engine's own rules here (u6.c has its HUD). */
-static int is_u6(void) { return !strcmp(str(get(get(gameJson, "Project"), "Manifest"), "Style"), "Ultima6"); }
+static int is_u6(void) { const char *st = str(get(get(gameJson, "Project"), "Manifest"), "Style"); return !strcmp(st, "Ultima6") || !strcmp(st, "Ultima5"); } /* (Ultima 5: on this engine) */
+static int is_u5(void) { return !strcmp(str(get(get(gameJson, "Project"), "Manifest"), "Style"), "Ultima5"); }
 
 /* A square stops missiles (Tile Properties > Stops arrows, bolts and spells - T5). */
 int world_blocks_missiles(int x, int y)
@@ -257,6 +259,8 @@ static void cell_rules(cJSON *byKey, int i)
 
 /* A cliff between two squares next to each other (U6GameWindow.Dungeon3D.cs CliffStops): their heights differ - by more than one,
    or by one with no ramp on either. */
+static int edge_stops(int fx, int fy, int tx, int ty, int player);
+static void dungeon_forget(void);
 static int cliff_between(int fx, int fy, int tx, int ty)
 {
     if (!heights || (fx == tx && fy == ty)) return 0;
@@ -444,7 +448,7 @@ static void add_thing_body(Thing *t)
     }
     int door = t->def && t->def->type == T_DOOR && t->def->solid;
     if ((!t->solid && !door) || t->hangs || t->staysPut) return; /* hung on the wall, or staying where it's put (the same): in nobody's way */
-    if (t->def && t->def->type == T_CHAIR && is_u6()) return; /* Ultima 6: a chair is walked onto and sat on (Nuvie's sit_on_chair) */
+    if (t->def && t->def->type == T_CHAIR && is_u6() && !is_u5()) return; /* Ultima 6: a chair is walked onto and sat on (Nuvie's sit_on_chair) */
     t->body = bodyCount;
     if (door && !t->solid) { Body *b = &bodies[bodyCount++]; memset(b, 0, sizeof *b); b->z = -100000; return; } /* open: no box till it closes */
     thing_box(t, &bodies[bodyCount++]);
@@ -644,7 +648,7 @@ static int try_step(int l, int t, int w, int d, int lift, int height)
         return highest;
     }
     if (l < 0 || t < 0 || l + w > mapW * unitsX || t + d > mapH * unitsY) return -1;
-    if (heights && cliffFromX >= 0 && cliff_between(cliffFromX, cliffFromY, (l + w / 2) / unitsX, (t + d / 2) / unitsY)) { step_refused("a cliff", l, t, w, d, lift, height, NULL, 0); return -1; }
+    if (cliffFromX >= 0 && edge_stops(cliffFromX, cliffFromY, (l + w / 2) / unitsX, (t + d / 2) / unitsY, cliffPlayer)) { step_refused("a cliff", l, t, w, d, lift, height, NULL, 0); return -1; }
     static const Body *here[512], *solids[2048];
     int ns = 0;
     if (stepWindowOn && l >= stepWindowL && t >= stepWindowT && l + w <= stepWindowR && t + d <= stepWindowB)
@@ -1186,6 +1190,46 @@ static void vector_of(int facing, int *dx, int *dy)
 }
 void world_u8_facing_vector(int *dx, int *dy) { vector_of(player.facing, dx, dy); }
 
+/* ---- Ultima 5's whole-square steps (U6GameWindow.U6Combat.cs U5SquareFree) ---- */
+void world_player_snap_center(void)
+{
+    int cx = (int)floor(player.px / tileW), cy = (int)floor(player.py / tileH);
+    player.px = cx * tileW + tileW / 2.0; player.py = cy * tileH + tileH / 2.0;
+}
+int world_cliff_between(int fx, int fy, int tx, int ty) { return cliff_between(fx, fy, tx, ty); }
+/* The square (tx, ty) for the player standing in its middle: 1 free, 2 a character in the way, 0 blocked. */
+int world_player_square_free(int tx, int ty)
+{
+    double nx = tx * tileW + tileW / 2.0, ny = ty * tileH + tileH / 2.0;
+    int l, t; player_foot(nx, ny, &l, &t);
+    for (int i = 0; i < npcCount; i++)
+        if (!npcs[i].gone && !vitals_dead(npcs[i].characterId) && (int)floor(npcs[i].px / tileW) == tx && (int)floor(npcs[i].py / tileH) == ty && !items_in_party(npcs[i].characterId)) return 2;
+    int lift = player.levitateMs > 0 ? fly_room(l, t, player.sizeX, player.sizeY, player.lift, player.sizeZ) : try_step(l, t, player.sizeX, player.sizeY, player.lift, player.sizeZ);
+    return lift >= 0 ? 1 : 0;
+}
+void world_player_ask_aside(int dx, int dy)
+{
+    int tx = (int)floor(player.px / tileW) + dx, ty = (int)floor(player.py / tileH) + dy;
+    int l, t; player_foot(tx * tileW + tileW / 2.0, ty * tileH + tileH / 2.0, &l, &t);
+    ask_aside(0, l, t, dx, dy);
+}
+/* Ultima 5's time a turn (U5TurnTime): the map's minutes (Maps tab), more on slow ground (Tile Properties). */
+int world_u5_turn_minutes(void)
+{
+    cJSON *map = get(get(gameJson, "Project"), "Map");
+    cJSON *m = get(map, "U5MinutesPerTurn");
+    int minutes = cJSON_IsNumber(m) ? m->valueint : 1;
+    if (minutes < 0) minutes = 0; if (minutes > 60) minutes = 60;
+    int cx = (int)floor(player.px / tileW), cy = (int)floor(player.py / tileH);
+    if (cx >= 0 && cy >= 0 && cx < mapW && cy < mapH)
+    {
+        int i = cy * mapW + cx, rules = overlay && overlay[i] >= 0 ? overlay[i] : floors[1] ? floors[1][i] : -1;
+        int slow = num(tile_props(get(get(get(gameJson, "Project"), "TileProperties"), "ByTileKey"), rules), "SlowMinutes", 0);
+        if (slow > 0) minutes += slow > 60 ? 60 : slow;
+    }
+    return minutes;
+}
+
 /* Ultima 6: a chair on square (cx, cy) at this lift's floor - the way it faces (its facing is the sitter's), else -1. */
 static int chair_under(int cx, int cy, int lift)
 {
@@ -1709,7 +1753,7 @@ void world_update(int dx, int dy, double seconds)
             player_foot(player.px, player.py, &l0, &t0);
             player_foot(nx, ny, &l1, &t1);
             if (l1 == l0 && t1 == t0) { player.px = nx; player.py = ny; continue; }
-            cliffFromX = (int)floor(player.px / tileW); cliffFromY = (int)floor(player.py / tileH); /* a cliff's edge stops the step */
+            cliffFromX = (int)floor(player.px / tileW); cliffFromY = (int)floor(player.py / tileH); cliffPlayer = 1; /* a cliff's edge stops the step */
             int allows = ride_allows((int)floor(nx / tileW), (int)floor(ny / tileH)); /* riding (RideAllows): -1 walking's rules, 0 no, 1 yes */
             int lift = allows == 0 ? -1 : allows == 1 ? player.lift
                      : player.levitateMs > 0 ? fly_room(l1, t1, player.sizeX, player.sizeY, player.lift, player.sizeZ) /* floating: room at this height */
@@ -1730,7 +1774,8 @@ void world_update(int dx, int dy, double seconds)
    the screen's pixels are the world's everywhere (clicks need no changing); the HUD's frame covers the rest. */
 static int u6View, viewX, viewY, viewW = BASE_W, viewH = BASE_H;
 static int viewClip; /* while the world is drawn for Ultima 6: blits only inside the Game View (blit_box) */
-void world_set_view(int x, int y, int w, int h) { u6View = 1; viewX = x; viewY = y; viewW = w; viewH = h; }
+static void camera_update(void);
+void world_set_view(int x, int y, int w, int h) { u6View = 1; viewX = x; viewY = y; viewW = w; viewH = h; camera_update(); } /* (the camera on the avatar in the new view - Ultima 5 waits for its first turn, frozen) */
 /* The window open: the view the whole screen (Fill the screen may have widened it) - Ultima 6's Game View stays as its HUD has it. */
 void world_screen_opened(void) { if (!u6View) { viewW = SCREEN_W; viewH = SCREEN_H; } }
 
@@ -2241,9 +2286,400 @@ static void u6_dark_draw(uint32_t *pixels);
 static int sightOn;
 static const Actor *light_eye(void);
 /* The camera elsewhere (Move Camera, Camera Follows): a cutscene - full light, all seen (the user, 2026-11-25). */
+/* ======================= Ultima 5's 3D dungeons (U6GameWindow.Dungeon3D.cs, Editor/DungeonRenderer.cs) =======================
+   A map marked "3D dungeon" is played from the party's eyes: walls on the edges between squares (the project's wall slots), the floor
+   the map's own tiles, the characters and things standing in the squares. Up walks ahead, Down steps back, Left and Right turn. */
+static unsigned char *dEdges; static int dEdgesW, dEdgesH, dEdgesDirty = 1;
+static int dungeonFacing; /* 0 north, 1 east, 2 south, 3 west */
+typedef struct DSlotPic { int built, w, h; uint32_t *px; } DSlotPic;
+static DSlotPic dSlotPics[49];
+static uint32_t *dPx; static double *dDepth; static int dW, dH;
+
+static cJSON *cur_map_json(void) { return get(get(gameJson, "Project"), "Map"); }
+int world_in_dungeon(void) { return gameJson && is_u5() && cJSON_IsTrue(get(cur_map_json(), "IsDungeon3D")); }
+int world_dungeon_facing(void) { return dungeonFacing; }
+void world_dungeon_set_facing(int f) { dungeonFacing = ((f % 4) + 4) % 4; }
+
+static void dungeon_forget(void)
+{
+    dEdgesDirty = 1;
+    for (int i = 0; i < 49; i++) { free(dSlotPics[i].px); dSlotPics[i] = (DSlotPic){ 0 }; }
+}
+
+static void dungeon_edges(void)
+{
+    if (!dEdgesDirty && dEdges && dEdgesW == mapW + 2 && dEdgesH == mapH + 2) return;
+    free(dEdges); dEdgesW = mapW + 2; dEdgesH = mapH + 2;
+    dEdges = calloc((size_t)dEdgesW * dEdgesH * 2, 1);
+    dEdgesDirty = 0;
+    if (!dEdges) return;
+    cJSON *e;
+    cJSON_ArrayForEach(e, get(cur_map_json(), "DungeonWalls"))
+    {
+        int x = num(e, "X", -9), y = num(e, "Y", -9), slot = num(e, "Slot", 0);
+        if (x < -1 || y < -1 || x > mapW || y > mapH || slot <= 0) continue;
+        dEdges[((y + 1) * dEdgesW + x + 1) * 2 + (strcmp(str(e, "Side"), "W") == 0)] = (unsigned char)(slot > 48 ? 48 : slot);
+    }
+}
+/* The slot on the north (west 0) or west (west 1) edge of square x, y. */
+static int edge_slot(int x, int y, int west)
+{
+    dungeon_edges();
+    if (!dEdges || x < -1 || y < -1 || x > mapW || y > mapH) return 0;
+    return dEdges[((y + 1) * dEdgesW + x + 1) * 2 + west];
+}
+/* Dungeon Wall: a square's side (N, S, E, W) - its slot read (slot -1) or set (0: none). */
+int world_dungeon_wall(int x, int y, const char *side, int slot)
+{
+    if (side[0] == 'S') { y++; side = "N"; } else if (side[0] == 'E') { x++; side = "W"; }
+    cJSON *map = cur_map_json(), *walls = get(map, "DungeonWalls");
+    int found = -1, now = 0;
+    for (int i = 0; i < cJSON_GetArraySize(walls); i++)
+    {
+        cJSON *e = cJSON_GetArrayItem(walls, i);
+        if (num(e, "X", -9) == x && num(e, "Y", -9) == y && !strcmp(str(e, "Side"), side)) { found = i; now = num(e, "Slot", 0); break; }
+    }
+    if (slot < 0) return now;
+    if (!walls) { walls = cJSON_CreateArray(); cJSON_AddItemToObject(map, "DungeonWalls", walls); }
+    if (found >= 0) cJSON_DeleteItemFromArray(walls, found);
+    if (slot > 0)
+    {
+        cJSON *e = cJSON_CreateObject();
+        cJSON_AddNumberToObject(e, "X", x); cJSON_AddNumberToObject(e, "Y", y); cJSON_AddStringToObject(e, "Side", side); cJSON_AddNumberToObject(e, "Slot", slot);
+        cJSON_AddItemToArray(walls, e);
+    }
+    dEdgesDirty = 1; /* the view and the walking rules see it at once */
+    return slot;
+}
+
+static cJSON *slot_json(int slot)
+{
+    cJSON *s;
+    if (slot <= 0) return NULL;
+    cJSON_ArrayForEach(s, get(get(get(get(gameJson, "Project"), "Settings"), "Ultima6"), "DungeonWallSlots")) if (num(s, "Slot", -1) == slot) return s;
+    return NULL;
+}
+enum { DK_OPEN, DK_OPEN_SECRET, DK_BLOCKED, DK_FALSE_DOOR, DK_LOCKED, DK_LOCKED_SECRET, DK_LOCKED_KEY, DK_LOCKED_SPELL };
+static int slot_kind(cJSON *s)
+{
+    static const char *K[] = { "Open", "OpenSecret", "Blocked", "FalseDoor", "Locked", "LockedSecret", "LockedKey", "LockedSpell" };
+    cJSON *k = get(s, "Kind");
+    if (cJSON_IsString(k)) { for (int i = 0; i < 8; i++) if (!strcmp(k->valuestring, K[i])) return i; return DK_BLOCKED; }
+    return cJSON_IsNumber(k) ? k->valueint : DK_BLOCKED;
+}
+/* The party carries an object of this name (a key-locked wall's key). */
+static int party_has_named(const char *name)
+{
+    cJSON *o;
+    cJSON_ArrayForEach(o, get(get(gameJson, "Project"), "Objects"))
+    {
+        const char *n = str(o, "Name");
+        while (*n == ' ') n++;
+        size_t a = strlen(n), b = strlen(name);
+        while (a && n[a - 1] == ' ') a--;
+        while (b && name[b - 1] == ' ') b--;
+        if (a == b && a && !strncasecmp(n, name, a) && items_party_has(4, num(o, "Id", -1))) return 1;
+    }
+    return 0;
+}
+/* A wall or a cliff between two squares next to each other: 0 nothing stops, 1 a cliff, 2 a wall (blocked), 3 locked. The party passes a
+   key-locked wall while it carries the key (DungeonWallStops, CliffStops). */
+static int edge_stops(int fx, int fy, int tx, int ty, int player)
+{
+    if (fx == tx && fy == ty) return 0;
+    if (world_in_dungeon())
+    {
+        int ex = -9, ey = 0, west = 0;
+        if (fy == ty && abs(fx - tx) == 1) { ex = fx > tx ? fx : tx; ey = fy; west = 1; }
+        else if (fx == tx && abs(fy - ty) == 1) { ex = fx; ey = fy > ty ? fy : ty; }
+        cJSON *s = ex == -9 ? NULL : slot_json(edge_slot(ex, ey, west));
+        int k = s ? slot_kind(s) : DK_OPEN;
+        if (k != DK_OPEN && k != DK_OPEN_SECRET)
+        {
+            const char *key = str(s, "KeyItem");
+            while (*key == ' ') key++;
+            if (!(k == DK_LOCKED_KEY && player && key[0] && party_has_named(key)))
+                return k == DK_BLOCKED || k == DK_FALSE_DOOR || k == DK_LOCKED_SECRET ? 2 : 3;
+        }
+    }
+    return cliff_between(fx, fy, tx, ty);
+}
+int world_edge_stops(int fx, int fy, int tx, int ty, int player) { return edge_stops(fx, fy, tx, ty, player); }
+
+static uint32_t dcolour(const char *t, uint32_t fallback)
+{
+    if (!t || t[0] != '#') return fallback;
+    unsigned v = 0; size_t n = strlen(t + 1);
+    if ((n != 6 && n != 8) || sscanf(t + 1, "%x", &v) != 1) return fallback;
+    return 0xFF000000u | (v & 0xFFFFFF);
+}
+static const Picture *link_first(cJSON *link)
+{
+    if (!link || !str(link, "SpriteName")[0]) return NULL;
+    const Sprite *sp = sprite_find(str(link, "SpriteGroup"), str(link, "SpriteName"));
+    return sp && sp->frameCount ? frame_picture(&sp->frames[0]) : NULL;
+}
+/* A slot's picture: its wall, the door over it, the overlay over both - one picture, the size of the first; none: a flat wall of its
+   colour, its edges darker (Ultima 5's own look). */
+static const DSlotPic *slot_picture(int slot)
+{
+    if (slot <= 0 || slot > 48) return NULL;
+    DSlotPic *d = &dSlotPics[slot];
+    if (d->built) return d->px ? d : NULL;
+    d->built = 1;
+    cJSON *s = slot_json(slot);
+    if (!s) return NULL;
+    const Picture *layers[3] = { link_first(get(s, "Wall")), link_first(get(s, "Door")), link_first(get(s, "Overlay")) };
+    const Picture *first = NULL;
+    for (int i = 0; i < 3; i++) if (layers[i] && layers[i]->width > 0 && layers[i]->height > 0 && !first) first = layers[i];
+    if (first)
+    {
+        d->w = first->width; d->h = first->height;
+        d->px = calloc((size_t)d->w * d->h, 4);
+        if (!d->px) return NULL;
+        for (int i = 0; i < 3; i++)
+        {
+            const Picture *l = layers[i];
+            if (!l || l->width <= 0 || l->height <= 0) continue;
+            for (int y = 0; y < d->h; y++)
+                for (int x = 0; x < d->w; x++)
+                {
+                    uint32_t c = l->pixels[(y * l->height / d->h) * l->width + x * l->width / d->w];
+                    if ((c >> 24) >= 128) d->px[y * d->w + x] = c | 0xFF000000u;
+                }
+        }
+        return d;
+    }
+    if (slot_kind(s) == DK_OPEN) return NULL;
+    uint32_t c = dcolour(str(s, "Colour"), 0xFF808080u);
+    uint32_t dark = 0xFF000000u | ((((c >> 16) & 255) * 3 / 5) << 16) | ((((c >> 8) & 255) * 3 / 5) << 8) | ((c & 255) * 3 / 5);
+    d->w = d->h = 16;
+    d->px = malloc(16 * 16 * 4);
+    if (!d->px) return NULL;
+    for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) d->px[y * 16 + x] = x == 0 || y == 0 || x == 15 || y == 15 ? dark : c;
+    return d;
+}
+
+static inline uint32_t dshade(uint32_t c, double light)
+{
+    if (light >= 0.999) return c | 0xFF000000u;
+    if (light < 0) light = 0;
+    return 0xFF000000u | ((uint32_t)(((c >> 16) & 255) * light) << 16) | ((uint32_t)(((c >> 8) & 255) * light) << 8) | (uint32_t)((c & 255) * light);
+}
+
+typedef struct DStand { double x, y, d2, scale; const Picture *p; } DStand;
+static int dstand_far_first(const void *a, const void *b) { double d = ((const DStand *)b)->d2 - ((const DStand *)a)->d2; return d > 0 ? 1 : d < 0 ? -1 : 0; }
+
+/* DungeonRenderer.Render: the ceiling and the floor square by square, the walls by a ray a column to the first slot with a picture,
+   then whatever stands in the squares, furthest first, each hidden behind nearer walls. */
+static void dungeon_render(int w, int h, uint32_t ms)
+{
+    cJSON *look = get(cur_map_json(), "DungeonLook");
+    uint32_t ceilingColour = dcolour(str(look, "CeilingColour"), 0xFF101018u), floorColour = dcolour(str(look, "FloorColour"), 0xFF383028u);
+    double sight = num(look, "SightSquares", 8); if (sight < 1) sight = 1;
+    cJSON *fadeJ = get(look, "Fade"), *tilesJ = get(look, "FloorFromTiles");
+    int fade = !cJSON_IsBool(fadeJ) || cJSON_IsTrue(fadeJ), fromTiles = !cJSON_IsBool(tilesJ) || cJSON_IsTrue(tilesJ);
+    #define DLIGHT(dist) (!fade ? 1.0 : fmax(0.0, fmin(1.0, 1.0 - (dist) / (sight + 0.5))))
+    static const int FDX[4] = { 0, 1, 0, -1 }, FDY[4] = { -1, 0, 1, 0 };
+    double posX = player.px / tileW, posY = player.py / tileH;
+    double dirX = FDX[dungeonFacing], dirY = FDY[dungeonFacing];
+    double planeX = -dirY * 0.66 * w / h, planeY = dirX * 0.66 * w / h;
+    const Picture *ceiling = link_first(get(look, "Ceiling"));
+    int half = h / 2;
+    for (int y = 0; y < h; y++)
+    {
+        int isFloor = y >= half, p = isFloor ? y - half : half - y - 1;
+        double rowDist = 0.5 * h / (p + 0.5);
+        double stepX = rowDist * (2 * planeX) / w, stepY = rowDist * (2 * planeY) / w;
+        double fx = posX + rowDist * (dirX - planeX), fy = posY + rowDist * (dirY - planeY);
+        double light = DLIGHT(rowDist);
+        uint32_t *row = dPx + y * w;
+        for (int x = 0; x < w; x++, fx += stepX, fy += stepY)
+        {
+            int cx = (int)floor(fx), cy = (int)floor(fy);
+            const Picture *t = NULL;
+            if (!isFloor) t = ceiling;
+            else if (fromTiles && floors[1] && cx >= 0 && cy >= 0 && cx < mapW && cy < mapH && floors[1][cy * mapW + cx] >= 0) t = tile_picture(floors[1][cy * mapW + cx], 0);
+            uint32_t c;
+            if (!t || t->width <= 0 || t->height <= 0) c = isFloor ? floorColour : ceilingColour;
+            else
+            {
+                int ty = (int)((fy - cy) * t->height), tx = (int)((fx - cx) * t->width);
+                if (ty < 0) ty = 0; if (ty >= t->height) ty = t->height - 1; if (tx < 0) tx = 0; if (tx >= t->width) tx = t->width - 1;
+                c = t->pixels[ty * t->width + tx];
+            }
+            row[x] = dshade(c, light);
+        }
+    }
+    for (int x = 0; x < w; x++)
+    {
+        double camX = 2.0 * x / w - 1, rayX = dirX + planeX * camX, rayY = dirY + planeY * camX;
+        int mapX = (int)floor(posX), mapY = (int)floor(posY);
+        double deltaX = rayX == 0 ? 1e30 : fabs(1 / rayX), deltaY = rayY == 0 ? 1e30 : fabs(1 / rayY);
+        int stepX = rayX < 0 ? -1 : 1, stepY = rayY < 0 ? -1 : 1;
+        double sideX = rayX < 0 ? (posX - mapX) * deltaX : (mapX + 1.0 - posX) * deltaX;
+        double sideY = rayY < 0 ? (posY - mapY) * deltaY : (mapY + 1.0 - posY) * deltaY;
+        double dist = sight + 1, wallU = 0;
+        const DSlotPic *hit = NULL; int hitNs = 0;
+        for (int guard = 0; guard < 512; guard++)
+        {
+            int slot, ns; double d;
+            if (sideX < sideY) { slot = edge_slot(stepX > 0 ? mapX + 1 : mapX, mapY, 1); d = sideX; sideX += deltaX; mapX += stepX; ns = 0; }
+            else { slot = edge_slot(mapX, stepY > 0 ? mapY + 1 : mapY, 0); d = sideY; sideY += deltaY; mapY += stepY; ns = 1; }
+            if (d > sight + 1) break;
+            const DSlotPic *tex = slot > 0 ? slot_picture(slot) : NULL;
+            if (tex)
+            {
+                dist = d; hitNs = ns; hit = tex;
+                double along = ns ? posX + d * rayX : posY + d * rayY;
+                wallU = along - floor(along);
+                if ((!ns && rayX < 0) || (ns && rayY > 0)) wallU = 1 - wallU; /* the picture reads the right way round from either side */
+                break;
+            }
+            if (mapX < -1 || mapY < -1 || mapX > mapW || mapY > mapH) break;
+        }
+        dDepth[x] = dist;
+        if (!hit) continue;
+        int lineH = (int)(h / fmax(0.0001, dist)), top = half - lineH / 2, bottom = top + lineH;
+        double light = DLIGHT(dist) * (hitNs ? 0.8 : 1.0);
+        int tx = (int)(wallU * hit->w); if (tx < 0) tx = 0; if (tx >= hit->w) tx = hit->w - 1;
+        for (int y = top < 0 ? 0 : top; y < (bottom < h ? bottom : h); y++)
+        {
+            int ty = (int)((y - top) * (double)hit->h / lineH); if (ty < 0) ty = 0; if (ty >= hit->h) ty = hit->h - 1;
+            uint32_t c = hit->px[ty * hit->w + tx];
+            if ((c >> 24) < 128) continue; /* see-through: the floor behind stays */
+            dPx[y * w + x] = dshade(c, light);
+        }
+    }
+    /* what stands in the squares: the characters (not the party - it is the eye) and the things */
+    static DStand st[512]; int n = 0;
+    for (int i = 0; i < npcCount && n < 512; i++)
+    {
+        const Actor *a = &npcs[i];
+        if (a->gone || vitals_dead(a->characterId) || items_in_party(a->characterId)) continue;
+        const Picture *p = sprite_picture_at(a->idle[slot_of(DIR_S)], ms);
+        if (!p || p->height <= 0) continue;
+        double sx = a->px / tileW, sy = a->py / tileH;
+        st[n++] = (DStand){ sx, sy, (sx - posX) * (sx - posX) + (sy - posY) * (sy - posY), (double)p->height / tileH, p };
+    }
+    for (int i = 0; i < thingCount && n < 512; i++)
+    {
+        const Thing *t = &things[i];
+        if (t->gone || (t->def && (t->def->type == T_TILE || t->def->type == T_ROOF))) continue;
+        const Picture *p = sprite_picture_at(look_of(t), ms);
+        if (!p || p->height <= 0) continue;
+        double sx = t->x + 0.5, sy = t->y + 0.5;
+        st[n++] = (DStand){ sx, sy, (sx - posX) * (sx - posX) + (sy - posY) * (sy - posY), (double)p->height / tileH, p };
+    }
+    qsort(st, (size_t)n, sizeof st[0], dstand_far_first);
+    double inv = 1.0 / (planeX * dirY - dirX * planeY);
+    for (int k = 0; k < n; k++)
+    {
+        const Picture *tex = st[k].p;
+        double relX = st[k].x - posX, relY = st[k].y - posY;
+        double tX = inv * (dirY * relX - dirX * relY), dep = inv * (-planeY * relX + planeX * relY);
+        if (dep <= 0.2 || dep > sight) continue;
+        double scale = st[k].scale < 0.1 ? 0.1 : st[k].scale > 2 ? 2 : st[k].scale;
+        int screenX = (int)(w / 2.0 * (1 + tX / dep));
+        int spriteH = (int)(h / dep * scale), spriteW = (int)(spriteH * (double)tex->width / tex->height);
+        int floorY = half + (int)(h / dep / 2), top = floorY - spriteH, left = screenX - spriteW / 2;
+        double light = DLIGHT(dep);
+        for (int x = left < 0 ? 0 : left; x < (left + spriteW < w ? left + spriteW : w); x++)
+        {
+            if (dep >= dDepth[x]) continue;
+            int tx = (x - left) * tex->width / (spriteW > 0 ? spriteW : 1); if (tx < 0) tx = 0; if (tx >= tex->width) tx = tex->width - 1;
+            for (int y = top < 0 ? 0 : top; y < (floorY < h ? floorY : h); y++)
+            {
+                int ty = (y - top) * tex->height / (spriteH > 0 ? spriteH : 1); if (ty < 0) ty = 0; if (ty >= tex->height) ty = tex->height - 1;
+                uint32_t c = tex->pixels[ty * tex->width + tx];
+                if ((c >> 24) < 128) continue;
+                dPx[y * w + x] = dshade(c, light);
+            }
+        }
+    }
+    #undef DLIGHT
+}
+
+/* Each frame in a 3D dungeon: the view drawn over the Game View (its pixels each frame_scale x frame_scale on the screen). */
+static void dungeon_draw(uint32_t *pixels, uint32_t ms)
+{
+    int w = viewW < 16 ? 16 : viewW, h = viewH < 16 ? 16 : viewH;
+    if (w != dW || h != dH)
+    {
+        free(dPx); free(dDepth);
+        dPx = malloc((size_t)w * h * 4); dDepth = malloc((size_t)w * sizeof(double));
+        if (!dPx || !dDepth) { free(dPx); free(dDepth); dPx = NULL; dDepth = NULL; dW = dH = 0; return; }
+        dW = w; dH = h;
+    }
+    dungeon_render(w, h, ms);
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++)
+        {
+            uint32_t c = dPx[y * w + x];
+            for (int j = 0; j < frame_scale; j++)
+            {
+                int fy = (viewY + y) * frame_scale + j;
+                if (fy < 0 || fy >= FRAME_H) continue;
+                uint32_t *out = pixels + (size_t)fy * FRAME_W + (viewX + x) * frame_scale;
+                for (int i = 0; i < frame_scale; i++) if ((viewX + x) * frame_scale + i >= 0 && (viewX + x) * frame_scale + i < FRAME_W) out[i] = c;
+            }
+        }
+}
+
+/* Show Map View (U6GameWindow.MapView.cs): the map the party is on, each square its tile shrunk to k x k pixels (as big as fits the
+   Game View), the party marked with a red cross. */
+void world_draw_map_view(uint32_t *pixels, int mark)
+{
+    if (mapW <= 0 || mapH <= 0) return;
+    int vw = u6View ? viewW : SCREEN_W, vh = u6View ? viewH : SCREEN_H, vx = u6View ? viewX : 0, vy = u6View ? viewY : 0;
+    int k = (int)fmin((double)vw * frame_scale / mapW, (double)vh * frame_scale / mapH);
+    if (k < 1) k = 1; if (k > 16 * frame_scale) k = 16 * frame_scale;
+    int floorNo = floor_of(player.lift < 0 ? 0 : player.lift);
+    const unsigned short *dummy = NULL; (void)dummy;
+    int L = vx * frame_scale, T = vy * frame_scale, R = (vx + vw) * frame_scale, B = (vy + vh) * frame_scale;
+    for (int y = T; y < B && y < FRAME_H; y++) for (int x = L; x < R && x < FRAME_W; x++) pixels[(size_t)y * FRAME_W + x] = 0xFF000000u;
+    int ox = L + ((R - L) - mapW * k) / 2, oy = T + ((B - T) - mapH * k) / 2;
+    for (int cy = 0; cy < mapH; cy++)
+        for (int cx = 0; cx < mapW; cx++)
+        {
+            int tile = floorNo >= 1 && floorNo <= MAX_FLOORS && floors[floorNo] ? floors[floorNo][cy * mapW + cx] : -1;
+            if (tile < 0 && floors[1]) tile = floors[1][cy * mapW + cx];
+            const Picture *t = tile >= 0 ? tile_picture(tile, 0) : NULL;
+            for (int y = 0; y < k; y++)
+            {
+                int py = oy + cy * k + y;
+                if (py < T || py >= B || py >= FRAME_H) continue;
+                for (int x = 0; x < k; x++)
+                {
+                    int px = ox + cx * k + x;
+                    if (px < L || px >= R || px >= FRAME_W) continue;
+                    uint32_t c = !t || t->width <= 0 ? 0xFF000000u : t->pixels[(y * t->height / k < t->height ? y * t->height / k : t->height - 1) * t->width + (x * t->width / k < t->width ? x * t->width / k : t->width - 1)];
+                    pixels[(size_t)py * FRAME_W + px] = c | 0xFF000000u;
+                }
+            }
+        }
+    if (mark)
+    {
+        int cx = ox + (int)((floor(player.px / tileW) + 0.5) * k), cy = oy + (int)((floor(player.py / tileH) + 0.5) * k), r = k / 2 > 2 ? k / 2 : 3;
+        for (int d = -r; d <= r; d++)
+        {
+            if (cy + d >= T && cy + d < B && cx >= L && cx < R) pixels[(size_t)(cy + d) * FRAME_W + cx] = 0xFFFF0000u;
+            if (cx + d >= L && cx + d < R && cy >= T && cy < B) pixels[(size_t)cy * FRAME_W + cx + d] = 0xFFFF0000u;
+        }
+    }
+}
+
+/* Riding a vehicle with sails (Object Editor > Vehicle: Sails - SailsRefuse). */
+int world_riding_sails(void)
+{
+    Thing *t = rideUid ? thing_by_uid(rideUid) : NULL;
+    return t && t->def && cJSON_IsTrue(get(get(object_json_of(t->def->id), "Ride"), "Sails"));
+}
+
 void world_draw(uint32_t *pixels, uint32_t ms)
 {
     viewClip = u6View; world_draw_inner(pixels, ms); viewClip = 0;
+    if (u6View && world_in_dungeon()) { dungeon_draw(pixels, ms); return; } /* Ultima 5: a 3D dungeon, from the party's eyes */
     if (!u6View) return;
     if (cameraHeld || cameraFollow > 0) { sightOn = 0; return; }
     u6_dark_draw(pixels); sight_draw(pixels, ms);
@@ -2910,14 +3346,20 @@ static void draw_world_once(uint32_t *pixels, uint32_t ms)
         const Sprite *s = a->walkingNow && a->walking[slot_of(a->facing)] ? a->walking[slot_of(a->facing)] : a->idle[slot_of(a->facing)];
         if (rideUid && i < 0 && ride_sprite(a->walkingNow)) s = ride_sprite(a->walkingNow); /* riding: its look (RideSprite) */
         uint32_t at = ms; /* standing plays its Idle frames too, as Windows */
-        if (u6Rules && !a->walkingNow && a->shownPose < 0) /* Ultima 6: standing on a chair - sitting, the chair's way (Nuvie's sit_on_chair) */
+        if (u6Rules && is_u5()) /* Ultima 5: one look, Idle facing south (ultima5.txt C12) - else whatever south look it has */
+        {
+            const Sprite *south = a->idle[slot_of(DIR_S)] ? a->idle[slot_of(DIR_S)] : a->walking[slot_of(DIR_S)];
+            if (south) s = south;
+            at = ms;
+        }
+        else if (u6Rules && !a->walkingNow && a->shownPose < 0) /* Ultima 6: standing on a chair - sitting, the chair's way (Nuvie's sit_on_chair) */
         {
             int chairFacing = chair_under((int)floor(a->px / tileW), (int)floor(a->py / tileH), a->lift);
             if (chairFacing >= 0)
                 for (int k = 0; k < a->poseCount; k++)
                     if (!strcmp(a->poses[k].name, "Sit") && a->poses[k].dirs[slot_of(chairFacing)]) { s = a->poses[k].dirs[slot_of(chairFacing)]; break; }
         }
-        if (a->shownPose >= 0 && a->poses[a->shownPose].dirs[slot_of(a->facing)]) { s = a->poses[a->shownPose].dirs[slot_of(a->facing)]; at = ms - a->poseSince; }
+        if (a->shownPose >= 0 && a->poses[a->shownPose].dirs[slot_of(a->facing)] && !(u6Rules && is_u5())) { s = a->poses[a->shownPose].dirs[slot_of(a->facing)]; at = ms - a->poseSince; }
         const Picture *pic = sprite_picture_at(s, at);
         if (a->joinedSprite && a->joinedFrame < a->joinedSprite->frameCount) pic = frame_picture(&a->joinedSprite->frames[a->joinedFrame]);
         if (!pic) continue;
@@ -3285,7 +3727,7 @@ static int mover_step(const Actor *a, int fl, int ft, int l, int t, int lift)
     if (a->movement == 1) return sea_step(a, l, t, lift);
     if (a->movement == 2) return air_step(a, fl, ft, l, t, lift);
     if (a->movement == 4) return ghost_step(a, l, t, lift);
-    cliffFromX = (fl + a->sizeX / 2) / unitsX; cliffFromY = (ft + a->sizeY / 2) / unitsY; /* a cliff stops it (CliffStops) */
+    cliffFromX = (fl + a->sizeX / 2) / unitsX; cliffFromY = (ft + a->sizeY / 2) / unitsY; cliffPlayer = 0; /* a cliff stops it (CliffStops) */
     int r = try_step(l, t, a->sizeX, a->sizeY, lift, a->sizeZ);
     cliffFromX = -1;
     return r;
@@ -3470,7 +3912,7 @@ static int find_path_core(Actor *a, int gx, int gy, int goalFloor, int allowPart
             double toX = cell_cx(cur.x) + DX[d] * tileW, toY = cell_cy(cur.y) + DY[d] * tileH; /* the next cell's middle, over the seam if it's there */
             if (wraps) { nx = (nx + mapW) % mapW; ny = (ny + mapH) % mapH; }
             if (nx < 0 || ny < 0 || nx >= mapW || ny >= mapH) continue;
-            if (cliff_between(cur.x, cur.y, nx, ny)) continue; /* a cliff's edge (Schedules.cs EdgeStops) */
+            if (edge_stops(cur.x, cur.y, nx, ny, 0)) continue; /* a cliff's edge, a dungeon's wall (Schedules.cs EdgeStops) */
             if (!goalFloor && index[KEY(nx, ny, 0)] >= 0 && nodes[index[KEY(nx, ny, 0)]].cost <= cur.cost + 1) continue;
             double fx = cur.px, fy = cur.py; /* from its spot in this cell */
             int spotOx = 0, spotOy = 0;
@@ -6011,6 +6453,7 @@ const char *world_actor_name(int actor)
 /* A new game (or a save loaded, as a new game is built from the project): everything of the last one forgotten. */
 void world_reset(void)
 {
+    dungeon_forget();
     for (int f = 0; f <= MAX_FLOORS; f++) { free(floors[f]); floors[f] = NULL; }
     free(walkable); free(water); free(liquid); liquid = NULL; free(underTile); water = NULL; walkable = NULL; underTile = NULL;
     puddleCount = 0; bleedingCount = 0;

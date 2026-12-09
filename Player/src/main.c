@@ -333,6 +333,7 @@ static int travel(int worldId, int hasSpot, int x, int y, int floorOf)
     cJSON_AddItemToObject(states, key, leaving);
     snprintf(key, sizeof key, "%d", worldId);
     arriving = cJSON_DetachItemFromObject(states, key);
+    if (arriving && u6_u5_fresh_world()) { cJSON_Delete(arriving); arriving = NULL; } /* Ultima 5: a combat map built fresh */
     if (!arriving) cJSON_ArrayForEach(w, get_(project, "Worlds")) if (num_(w, "Id", -1) == worldId) { arriving = cJSON_Duplicate(w, 1); break; }
     if (!arriving) { cJSON_Delete(party); cJSON_Delete(root); return 0; }
     int width = num_(arriving, "Width", 1), height = num_(arriving, "Height", 1);
@@ -358,6 +359,7 @@ static int travel(int worldId, int hasSpot, int x, int y, int floorOf)
         n++;
     }
     cJSON_Delete(party);
+    u6_u5_arrived(arriving, n, runtime); /* Ultima 5's combat maps: the party on its starts; back - the foe beaten gone */
     cJSON *back = cJSON_DetachItemFromObject(arriving, "FiredPagesRuntime"); /* its own, as they were left */
     if (back && fired) while (cJSON_GetArraySize(back) > 0) cJSON_AddItemToArray(fired, cJSON_DetachItemFromArray(back, 0));
     cJSON_Delete(back);

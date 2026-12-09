@@ -32,6 +32,11 @@ Also keep CommandList.docx updated for new features ([[commandlist-progress]]).
 stack numbers + pulse (world_draw_quantity), MaxStackSize stacking, own look for U6 bundles, Character Sprite piece (P_CHARSPRITE,
 carried -2 cell, character_sprite_picked), carry limit (u6_carried_cells, Verbose CarryFull kind 29), U6 chairs (not solid, Sit pose
 by chair facing), key events (KeyEvents then-run, member shown activator), ammo Fly* looks, Move onto a carried bag, light into a
-free hand (NoFreeHand), U6 riding (T_VEHICLE 38: board/leave/RideAllows/looks/resume). NOT yet in C: Ultima 5 (b774-b798 - turn by
-turn, command keys, combat maps, 3D dungeons, clock by turn, etc.), On Equip/Unequip check. Test harness: iigsreal export/export-tiles/
+free hand (NoFreeHand), U6 riding (T_VEHICLE 38: board/leave/RideAllows/looks/resume). b828 Ultima 5 in C (u6.c u5 flag, world.c is_u5):
+turn by turn always + whole-square steps + clock by the turn (U5MinutesPerTurn + SlowMinutes), Command Keys, Ask For Direction,
+Run Event Here (trigger 26), Do Verb, Set Wind + sails, Fire Missile, Show Map View, combat maps (events_trip_to + main.c travel hooks
+u6_u5_fresh_world/u6_u5_arrived, runtime CombatReturn/FleeGrace), 3D dungeons (world.c dungeon_render, edge_stops, Dungeon Wall cmd),
+no mouse, no portraits/videos/anim scenes, one look (Idle south). Fixed b827 bug: cmds 244-253 never reached u6_command.
+Proven: user's Ultima5demo copy (u5c/, export pack cpack_u5, export-dungeon -> cpack_u5d). NOT yet: dungeon talk close-up,
+combat map run-time test (demo has no foe near start), On Equip/Unequip check. WSL builds: run buildall.sh as -u xboxown (root has no toolchains). Test harness: iigsreal export/export-tiles/
 export-ride + _sandcastle_test_temp/cshot.sh (WSL Linux player, --press, --shot).

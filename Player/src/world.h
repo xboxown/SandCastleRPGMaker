@@ -303,4 +303,20 @@ int world_u6_board(int uid);
 int world_u6_leave(void);
 int world_riding(void);
 
+/* Ultima 5's whole-square steps and time (U6GameWindow.U6Combat.cs). */
+void world_player_snap_center(void);
+int world_cliff_between(int fx, int fy, int tx, int ty);
+int world_player_square_free(int tx, int ty); /* 1 free, 2 a character in the way, 0 blocked */
+void world_player_ask_aside(int dx, int dy);
+int world_u5_turn_minutes(void);
+
+/* Ultima 5's 3D dungeons, wind and gem (world.c). */
+int world_in_dungeon(void);
+int world_dungeon_facing(void);
+void world_dungeon_set_facing(int f);
+int world_dungeon_wall(int x, int y, const char *side, int slot);   /* side N/S/E/W; slot -1: read it */
+int world_edge_stops(int fx, int fy, int tx, int ty, int player);   /* 0 none, 1 cliff, 2 wall, 3 locked */
+void world_draw_map_view(uint32_t *pixels, int mark);
+int world_riding_sails(void);
+
 #endif

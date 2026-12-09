@@ -55,6 +55,8 @@ typedef struct Owner
 } Owner;
 
 static Owner *owners; static int ownerCount;
+static int fire_pages(Owner *o, int just, int activator, int byStepping);
+static Owner *event_at(int x, int y, int floor);
 
 typedef struct VarDef { int id, type; const char *name; } VarDef;
 static VarDef *varDefs; static int varDefCount;
@@ -756,7 +758,14 @@ static int build_box(const Run *r, const Cmd *c, DialogBox *box, int withReplies
         if (speaker < 0) { game_log("A speaker isn't on this map - their line isn't shown."); return 0; }
     }
     if (onMap > 0 && !world_actor_in_sight(onMap)) return 0; /* not in sight: their line isn't shown */
-    box->face = speaker >= 0 ? world_actor_face(speaker) : NULL;
+    box->face = speaker >= 0 && !u6_is_u5() ? world_actor_face(speaker) : NULL; /* Ultima 5: no portraits in talk */
+    if (u6_is_u5() && strchr(box->text, '{')) /* Ultima 5: {variables} and {formulas} in its words ("You find {FoundName}.") */
+    {
+        static char words[8][1200]; static int next;
+        char *w = words[next++ & 7];
+        u6_scene_words_into(box->text, w, sizeof words[0]);
+        box->text = w;
+    }
     box->speakerPlus1 = speaker >= 0 ? world_actor_character(speaker) + 1 : 0; /* who speaks (Ultima 6: their name and portrait in the panel) */
     const char *frame = "", *bg = param(c, "Background");
     int dim = 0;
@@ -841,6 +850,7 @@ static void arrive_at(int x, int y, int floorOf)
     events_player_moved();
 }
 
+void events_trip_to(int world, int hasSpot, int x, int y, int floorOf) { worldTrip = (WorldTrip){ 2, world, hasSpot, x, y, floorOf, 0 }; }
 int events_world_trip(int *world, int *hasSpot, int *x, int *y, int *floorOf)
 {
     if (worldTrip.on != 2) return 0;
@@ -1810,6 +1820,15 @@ static int execute(Run *r, const Cmd *c)
 #endif
     switch (c->type)
     {
+        case C_U6RunEventHere:
+        {
+            /* Run Event Here (b786): the map event on the party's square (or X, Y) - its By Run Event Here pages, set off by the main character */
+            int x, y, f; world_player_cell(&x, &y, &f);
+            if (!strcmp(param(c, "Where"), "The square X, Y")) { x = (int)floor(formula_number(c, "X") + 0.5); y = (int)floor(formula_number(c, "Y") + 0.5); }
+            Owner *here = event_at(x, y, f);
+            lastResult = here ? fire_pages(here, 26, -1, 0) : 0; /* BookTriggerConditionBased.ByRunEventHere */
+            return 1;
+        }
         case C_ShowText:
         {
             DialogBox box;
@@ -2350,6 +2369,7 @@ static int execute(Run *r, const Cmd *c)
             return 1;
         }
         case C_PlayVideo:
+            if (u6_is_u5()) return 1; /* Ultima 5: no videos - passed over */
         {
             /* the commands after it wait till it ends, is skipped, or can't be played here */
             double volume = param(c, "Volume")[0] ? sc_strtod(param(c, "Volume"), NULL) / 100 : 1;
@@ -3192,7 +3212,7 @@ static int execute(Run *r, const Cmd *c)
                 }
                 if (token) answers[token - 1].used = 0;
             }
-            if (((c->type >= C_U6AskKey && c->type <= C_U6SceneEnd && c->type != C_LightSource) || (c->type >= C_U6ShowHidePiece && c->type <= C_U6DisablePanelKey)) && u6_on())
+            if (((c->type >= C_U6AskKey && c->type <= C_U6SceneEnd && c->type != C_LightSource) || (c->type >= C_U6ShowHidePiece && c->type <= C_U6DisablePanelKey) || (c->type >= C_U6PlayAnimScene && c->type <= C_U6HudPanel)) && u6_on())
             {
                 /* Ultima 6's own commands (u6.c): done (1), failed (-1), or waiting for its token's answer (0) - a key, a choice */
                 int who = actor_for(r, param(c, "Who")), token = new_answer(r, "");

@@ -72,3 +72,4 @@
 - [issues.odt #6](issues-odt-2026-12-08.md) — 2026-12-08 U6/IIgs list done b814-b818; answers appended to issues.odt; C player behind since b748
 - [issues.odt #7](issues-odt-2026-12-08b.md) — 2026-12-08 evening: IIgs cross/cursor garbage, container preview+limit, flicker, Move target, held keys, rocks stacking (U6 only)
 - [issues.odt #8](issues-odt-2026-12-08c.md) — 2026-12-08 night (issues.odt replaced): shore anim, kit bump, Move/use in bags, light needs hand, sling, C64 limits; C player WIP
+- [Emulator testing liked](emulator-testing-liked.md) — user enjoys Claude running KEGS/VICE/C player itself to test; keep doing it with screenshots

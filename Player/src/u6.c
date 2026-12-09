@@ -109,7 +109,8 @@ enum { VIEW_ALWAYS, VIEW_INVENTORY, VIEW_PORTRAIT }; /* HudPanelView */
 enum { TR_USE = 2 };                                  /* BookTriggerConditionBased.ByUseItem */
 static const char *VERBS[] = { "Attack", "Cast", "Talk", "Look", "Get", "Drop", "Move", "Use", "Rest", "Combat" }; /* HudVerb */
 
-static int on, hasHud;
+static int on, hasHud, u5; /* u5: an Ultima 5 project - Ultima 5's own rules on top (U6GameWindow IsUltima5) */
+int u6_is_u5(void) { return on && u5; }
 static cJSON *hud, *viewPiece, *textPiece;
 static int screenW = BASE_W, screenH = BASE_H, vx, vy, vw = BASE_W, vh = BASE_H; /* Ultima 6 is never widened (Fill the screen) */
 static int panelView = VIEW_INVENTORY;
@@ -210,7 +211,8 @@ static cJSON *piece_named(const char *name)
 void u6_load(void)
 {
     cJSON *p = project();
-    on = !strcmp(str(get(p, "Manifest"), "Style"), "Ultima6");
+    on = !strcmp(str(get(p, "Manifest"), "Style"), "Ultima6") || !strcmp(str(get(p, "Manifest"), "Style"), "Ultima5"); /* Ultima 5: on this engine */
+    u5 = !strcmp(str(get(p, "Manifest"), "Style"), "Ultima5");
     if (!on) return;
     hud = get(get(get(p, "Settings"), "Ultima6"), "Hud");
     hud_states_clear();
@@ -446,8 +448,10 @@ static int is_panel_content(int kind) { return kind == P_BODYSLOT || kind == P_C
 static const char *WIND[] = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
 
 /* U6GameWindow.HudWind: turns now and then through the day; "C" while calm. */
+static int windSet = -2, windUntilHour; /* Set Wind: 0-7 a way, -1 calm, -2 none (the wind's own) - until this game hour */
 static int wind_index(void)
 {
+    if (windSet > -2 && events_day() * 24 + events_hour() < windUntilHour) return windSet;
     int hourOfGame = events_day() * 24 + events_hour();
     uint32_t h = (uint32_t)(hourOfGame / 3) * 2654435761u;
     int roll = (int)(h >> 24) % 10;
@@ -824,6 +828,8 @@ static const char *WORDS[][2] = {
     { "BarelyBy", "{0} barely damaged by {1}." }, { "LightlyBy", "{0} lightly damaged by {1}." }, { "HeavilyBy", "{0} heavily damaged by {1}." },
     { "CriticalBy", "{0} critically damaged by {1}!" }, { "KnockedOutBy", "{0} is knocked out by {1}!" }, { "KilledBy", "{0} killed by {1}!" },
     { "PartyFull", "The party is full: {1} doesn't join." }, { "Cliff", "A cliff!" }, { "NoFreeHand", "No free hand to hold it." },
+    { "NoWind", "No wind!" }, { "IntoTheWind", "Thou canst not sail into the wind!" }, { "DungeonBlocked", "Blocked!" }, { "DungeonLocked", "Locked!" },
+    { "DungeonTurnLeft", "Turn left" }, { "DungeonTurnRight", "Turn right" },
     { "TurnOf", "{1}:" }, { "Pass", "Pass" },
     { "NotWhileCombat", "-Not while in Combat!" }, { "FoesNear", "-Not while foes are near!" }, { "OthersNear", "-Not while others are near!" },
     { "RestNotSolo", "-Not in solo mode!" }, { "HowManyHours", "How many hours? " }, { "WhoGuards", "Who will guard? " }, { "NoOne", "none" },
@@ -1695,6 +1701,69 @@ void u6_walk(int *dx, int *dy)
 
 static int letter_ask_took(const PlatformEvent *e);
 
+/* Ultima 5's (and Ultima 6's) command keys (System Settings > Command Keys; ultima5.txt C7): the key's Common Event runs as the main
+   character, its name said first (as Ultima 5's "Search..."); it is a turn. 1 when the key was one. */
+static void pass_turn_if_fighting(int attack);
+static int command_key_took(const PlatformEvent *e)
+{
+    cJSON *ck;
+    cJSON_ArrayForEach(ck, get(u6settings(), "U5CommandKeys"))
+    {
+        const char *key = str(ck, "Key");
+        while (*key == ' ') key++;
+        if (!key[0] || !key_name_is(e, key)) continue;
+        cJSON *common = NULL, *c;
+        cJSON_ArrayForEach(c, get(get(project(), "Settings"), "CommonEvents")) if (num(c, "Id", -2) == num(ck, "CommonEventId", -1)) { common = c; break; }
+        cJSON *first = cJSON_GetArrayItem(get(common, "Commands"), 0);
+        int asksWithWords = first && num(first, "Type", -1) == C_U6AskDirection && str(get(first, "Parameters"), "Prompt")[0];
+        const char *name = str(ck, "Name");
+        while (*name == ' ') name++;
+        if (name[0] && !asksWithWords) u6_say(name); /* (a direction asked with its own words says them) */
+        if (common) { pass_turn_if_fighting(0); events_run_commands(get(common, "Commands"), 0); }
+        return 1;
+    }
+    return 0;
+}
+
+/* Ask For Direction (b778 - U6GameWindow.U5.cs): the words said, then the event waits for a walking key (Escape: cancelled); the square
+   that way into its variables (X, Y, the way's name, the thing there). */
+static int mapView, mapViewMark; /* Show Map View on (u6_draw: world_draw_map_view) */
+static int dirAskToken; static cJSON *dirAskParams;
+static const struct { int dx, dy; const char *name; } DWAYS[4] = { { 0, -1, "North" }, { 1, 0, "East" }, { 0, 1, "South" }, { -1, 0, "West" } };
+static int dir_ask_took(const PlatformEvent *e)
+{
+    if (!dirAskToken) return 0;
+    if (e->type != EV_KEY_DOWN || e->keyRepeat) return 1;
+    int dx = 0, dy = 0; const char *way = NULL;
+    if (key_is(e, "Up")) { dy = -1; way = "North"; } else if (key_is(e, "Down")) { dy = 1; way = "South"; }
+    else if (key_is(e, "Left")) { dx = -1; way = "West"; } else if (key_is(e, "Right")) { dx = 1; way = "East"; }
+    int cancel = key_is(e, "Cancel") || !strcmp(e->keyName, "Escape");
+    if (!way && !cancel) return 1;
+    int token = dirAskToken; cJSON *c = dirAskParams;
+    dirAskToken = 0; dirAskParams = NULL;
+    if (!way) { events_doll_answered(token, 0); return 1; }
+    if (world_in_dungeon()) /* a 3D dungeon: the keys are the party's own (Up: ahead - DungeonRelative) */
+    {
+        int turn = dx > 0 ? 1 : dx < 0 ? 3 : dy > 0 ? 2 : 0, wi = (world_dungeon_facing() + turn) % 4;
+        dx = DWAYS[wi].dx; dy = DWAYS[wi].dy; way = DWAYS[wi].name;
+    }
+    u6_say(way);
+    int px, py, pf; world_player_cell(&px, &py, &pf);
+    const char *xv = str(c, "XVariable"), *yv = str(c, "YVariable"), *dv = str(c, "DirVariable"), *tv = str(c, "ThingVariable");
+    if (xv[0]) events_set_variable(xv, px + dx);
+    if (yv[0]) events_set_variable(yv, py + dy);
+    if (dv[0]) script_set(dv, value_text(way));
+    int ok = 1;
+    if (tv[0])
+    {
+        int found = world_thing_on_top(px + dx, py + dy, pf);
+        events_set_variable(tv, found >= 0 ? world_thing_handle(found) : -1);
+        if (found < 0 && !strcmp(str(c, "NeedThing"), "True")) ok = 0;
+    }
+    events_doll_answered(token, ok);
+    return 1;
+}
+
 /* A key's own event (System Settings > Ultima 6 > The keyboard: "then run" a Common Event - U6GameWindow.KeyEvents.cs): the key
    does its action, and once that action has wholly finished the Common Event runs, the member shown its Activator. */
 static int keyEventPending = -1, keyEventFrames;
@@ -1721,12 +1790,15 @@ int u6_key(const PlatformEvent *e)
     if (!on) return 0;
     if (hasHud) note_key_event(e);
     if (key_ask_took(e)) return 1; /* Ask For Key: the next key is the action's */
+    if (dir_ask_took(e)) return 1; /* Ask For Direction: a walking key, or Escape */
+    if (mapView) { if (e->type == EV_KEY_DOWN && !e->keyRepeat) mapView = 0; return 1; } /* Show Map View: any key puts it away */
     if (input_key(e)) return 1; /* Type Text, Pick Picture, Distribute Points */
     if (scene_key(e)) return 1; /* a scene waiting for a key or a choice */
     if (title_key(e)) return 1; /* the title menu */
     if (!hasHud) return 0;
     if (letter_ask_took(e)) return 1; /* a key asked for (a book's <more>, Quit's Y/N, Rest's hours) */
     if (casting) { if (e->type == EV_KEY_DOWN) cast_key(e); return 1; } /* the book is open */
+    if (e->type == EV_KEY_DOWN && !e->keyRepeat && verb < 0 && !talking && command_key_took(e)) return 1; /* a Command Key: its Common Event */
     int dx = 0, dy = 0, arrow = walk_of(e, &dx, &dy);
     if (e->type == EV_KEY_UP)
     {
@@ -1769,6 +1841,16 @@ int u6_key(const PlatformEvent *e)
     if (key_is(e, "Load")) { quick_save_or_load(0); return 1; }
     if (key_is(e, "Quit")) return 0; /* the engine's Quit prompt (Ctrl+Q) */
     if (!arrow && verb < 0 && key_is(e, "Accept2") && turn_pass()) return 1; /* Space in turn-by-turn combat: pass */
+    if (arrow && world_in_dungeon()) /* a 3D dungeon (DungeonKeyTook): Up ahead, Down back, Left / Right turn */
+    {
+        if (e->keyRepeat || (dx && dy) || turnRunMs > 0) return 1;
+        int f = world_dungeon_facing();
+        if (dx) { world_dungeon_set_facing((f + (dx > 0 ? 1 : 3)) % 4); u6_say(word(dx > 0 ? "DungeonTurnRight" : "DungeonTurnLeft")); return 1; }
+        int wi = dy < 0 ? f : (f + 2) % 4;
+        u6_say(DWAYS[wi].name);
+        if (!turn_step(DWAYS[wi].dx, DWAYS[wi].dy)) held_add(DWAYS[wi].dx, DWAYS[wi].dy);
+        return 1;
+    }
     if (arrow)
     {
         if (e->keyRepeat) return 1;
@@ -1788,6 +1870,7 @@ static int inside(cJSON *p, int x, int y) { int px = num(p, "X", 0), py = num(p,
 
 int u6_mouse_down(int x, int y)
 {
+    if (u5) return 1; /* Ultima 5: keyboard only - the mouse does nothing */
     if (!on) return 0;
     if (input_click()) return 1; /* a picture picked */
     if (scene_click(x, y)) return 1; /* a scene: its choice, or going on */
@@ -2028,7 +2111,7 @@ void u6_talk_show(int speaker, const char *text, const Sprite *face, const char 
     talkEndAt = 0;
     if (speaker >= 0 && speaker != player_char()) /* someone else speaks: their face and name in the panel */
     {
-        talking = 1; talkerFace = face;
+        talking = 1; talkerFace = u5 ? NULL : face; /* Ultima 5: no portraits in talk */
         snprintf(talkerName, sizeof talkerName, "%s", char_name(speaker));
     }
     talkTyped[0] = 0;
@@ -2238,7 +2321,7 @@ int u6_error(int number, const char *words)
 }
 
 /* Ultima 6's food (System Settings > Ultima 6 > Food): off - no hunger, no starving, no healing by the hour. */
-int u6_food(void) { return on && !cJSON_IsTrue(get(get(get(project(), "Settings"), "Ultima6"), "UseUltima7Food")); }
+int u6_food(void) { return on && !u5 && !cJSON_IsTrue(get(get(get(project(), "Settings"), "Ultima6"), "UseUltima7Food")); } /* Ultima 5: food is eaten, starving hurts */
 
 /* Join Party with the party full (System Settings > Ultima 6: the most in it, the main character with them): refused, told. 1 refused. */
 int u6_party_full(int characterId)
@@ -2369,7 +2452,10 @@ static int combat_mode_clicked(int x, int y)
 /* Turn by turn whenever a fight is on (U6GameWindow.U6Combat.cs - the user, 2026-11-26, as Nuvie): combat mode, or someone
    fighting or fleeing within 8 cells of the avatar (worked out once a frame, in u6_turn_frozen). */
 static int fightOnNow;
-static int turn_by_turn(void) { return hasHud && (combat_mode() || fightOnNow); }
+static int turn_by_turn(void) { return hasHud && (u5 || combat_mode() || fightOnNow); } /* Ultima 5: always (ultima5.txt item 4) */
+/* Ultima 5 out of a fight: a step's or a verb's round as long as a step at Windows' walking pace - time passes only as you act. */
+#define U5_ROUND_MS (1000.0 / 4.5)
+static int u5_peaceful(void) { return u5 && !combat_mode() && !fightOnNow; }
 static int fight_on(void)
 {
     int px, py, pf; world_player_cell(&px, &py, &pf);
@@ -2413,9 +2499,13 @@ static void ask_turn(void)
     snprintf(prompt, sizeof prompt, "%s", wordf("TurnOf", "", char_name(world_actor_character(controlled_actor()))));
 }
 
+static void u5_turn_time(void);
+static int u5_combat_won(void), u5_combat_begins(void), u5_combat_flee(void);
+static const char *sails_refuse(int dx, int dy);
 static void start_round(double ms, int attack)
 {
     if (!turn_by_turn()) return;
+    if (u5) u5_turn_time(); /* Ultima 5: each turn is its minutes of the game's clock */
     deal_turn_steps(); /* each its steps for this round (Nuvie) */
     turnRunMs = ms; turnIsAttack = attack;
     prompt[0] = 0;
@@ -2451,6 +2541,7 @@ static void end_round(void)
 {
     turnRunMs = 0; turnIsAttack = 0; heldCount = 0; turnStepFromX = -99999;
     next_commander(); /* the next Command member's turn (U6CombatModes) */
+    if (u5 && (u5_combat_won() || u5_combat_begins())) return; /* Ultima 5: the fight is over on its combat map / moves to one */
     ask_turn();
 }
 
@@ -2472,7 +2563,7 @@ int u6_turn_frozen(double ms)
     if (turnStepFromX != -99999)
     {
         int px, py, pf; world_player_cell(&px, &py, &pf);
-        if (px != turnStepFromX || py != turnStepFromY) { heldCount = 0; turnStepFromX = -99999; } /* one cell a step */
+        if (px != turnStepFromX || py != turnStepFromY) { heldCount = 0; turnStepFromX = -99999; if (u5) world_player_snap_center(); } /* one cell a step (Ultima 5: in the square's middle) */
     }
     turnRunMs -= ms;
     if (turnRunMs <= 0) end_round();
@@ -2482,13 +2573,175 @@ int u6_turn_frozen(double ms)
 /* The avatar may strike only on its Attack turn (Ultima 6's Command mode). */
 int u6_player_may_strike(void) { return !turn_by_turn() || turnIsAttack; }
 
+/* Ultima 5 walks a whole square a step (U5SquareFree): the square ahead asked first - the avatar in its middle; blocked: no step at all. */
+static int u5_square_free(int dx, int dy)
+{
+    int px, py, pf; world_player_cell(&px, &py, &pf);
+    world_player_snap_center();
+    int tx = px + dx, ty = py + dy;
+    if ((tx < 0 || ty < 0 || tx >= world_map_w() || ty >= world_map_h()) && u5_combat_flee()) return 0; /* off a combat map's edge: the party escapes */
+    if (tx < 0 || ty < 0 || tx >= world_map_w() || ty >= world_map_h() || (!dx && !dy)) return 1; /* off the edge: as before (a map that wraps) */
+    { const char *no = sails_refuse(dx, dy); if (no) { u6_say(no); return 0; } } /* a ship with sails: the wind */
+    { int why = world_edge_stops(px, py, tx, ty, 1); if (why) { u6_say(word(why == 3 ? "DungeonLocked" : why == 2 ? "DungeonBlocked" : "Cliff")); return 0; } }
+    if (world_riding()) return 1; /* a horse, a ship: their own rules */
+    int free = world_player_square_free(tx, ty);
+    if (free == 1) return 1;
+    if (free == 2) { world_player_ask_aside(dx, dy); return 0; } /* someone there: asked to step aside */
+    u6_say(word("DungeonBlocked"));
+    return 0;
+}
+/* A vehicle with sails (Object Editor > Vehicle: Sails) goes with the wind: never into it, not at all in a calm (SailsRefuse). */
+static const char *sails_refuse(int dx, int dy)
+{
+    if (!world_riding_sails()) return NULL;
+    int i = wind_index();
+    if (i < 0) return word("NoWind");
+    static const int FX[8] = { 0, 1, 1, 1, 0, -1, -1, -1 }, FY[8] = { -1, -1, 0, 1, 1, 1, 0, -1 };
+    double dot = (dx * FX[i] + dy * FY[i]) / fmax(0.001, sqrt((double)dx * dx + dy * dy) * sqrt((double)FX[i] * FX[i] + FY[i] * FY[i]));
+    return dot > 0.7 ? word("IntoTheWind") : NULL; /* a north wind blows from the north: sailing north is into it */
+}
+
+/* ---- Ultima 5's combat maps (U6GameWindow.U5Combat.cs): a foe next to the party on a map whose fights use a combat map - the fight
+   moves there, built fresh; none of its own left standing: everyone back, the foe gone; off its edge: back, the foe stays, 3 turns' start. ---- */
+static cJSON *world_json_of(int id)
+{
+    cJSON *w;
+    cJSON_ArrayForEach(w, get(project(), "Worlds")) if (num(w, "Id", -1) == id) return w;
+    return NULL;
+}
+static cJSON *combatReturn; static int fleeGrace, combatGoing, combatLeaving, combatFled;
+static int combat_map_here(void)
+{
+    cJSON *map = get(project(), "Map");
+    if (!u5 || cJSON_IsTrue(get(map, "IsCombatMap")) || combatReturn) return -1;
+    int px, py, pf; world_player_cell(&px, &py, &pf);
+    int id = -1; cJSON *z;
+    cJSON_ArrayForEach(z, get(map, "Zones"))
+        if (num(z, "CombatMapId", -1) > 0 && px >= num(z, "X", 0) && py >= num(z, "Y", 0) && px < num(z, "X", 0) + num(z, "Width", 0) && py < num(z, "Y", 0) + num(z, "Height", 0)) { id = num(z, "CombatMapId", -1); break; }
+    if (id <= 0) id = num(map, "CombatMapId", -1);
+    cJSON *w = id > 0 ? world_json_of(id) : NULL;
+    return w && cJSON_IsTrue(get(w, "IsCombatMap")) ? id : -1;
+}
+static int u5_combat_begins(void)
+{
+    int combat = combat_map_here();
+    if (combat < 0) return 0;
+    if (fleeGrace > 0) { fleeGrace--; return 0; }
+    int px, py, pf; world_player_cell(&px, &py, &pf);
+    int foe = -1;
+    for (int a = 1; a < world_actor_count(); a++)
+    {
+        int id = world_actor_character(a), x, y, f;
+        if (world_actor_gone(a) || !combat_busy(a) || vitals_dead(id) || items_in_party(id)) continue;
+        world_actor_cell(a, &x, &y, &f);
+        if (abs(x - px) <= 1 && abs(y - py) <= 1) { foe = a; break; }
+    }
+    if (foe < 0) return 0;
+    cJSON *map = get(project(), "Map");
+    int home = num(map, "Id", 0);
+    if (home <= 0) home = num(cJSON_GetArrayItem(get(project(), "Worlds"), 0), "Id", 1);
+    int fx, fy, ff; world_actor_cell(foe, &fx, &fy, &ff);
+    cJSON_Delete(combatReturn);
+    combatReturn = cJSON_CreateObject();
+    cJSON_AddNumberToObject(combatReturn, "WorldId", home); cJSON_AddNumberToObject(combatReturn, "X", px); cJSON_AddNumberToObject(combatReturn, "Y", py);
+    cJSON *foes = cJSON_AddArrayToObject(combatReturn, "Foes"), *fo = cJSON_CreateObject();
+    cJSON_AddNumberToObject(fo, "CharacterId", world_actor_character(foe)); cJSON_AddNumberToObject(fo, "X", fx); cJSON_AddNumberToObject(fo, "Y", fy); cJSON_AddNumberToObject(fo, "Floor", ff);
+    cJSON_AddItemToArray(foes, fo);
+    u6_say("Combat!");
+    cJSON *start = NULL, *s;
+    cJSON_ArrayForEach(s, get(world_json_of(combat), "CombatStarts")) if (!cJSON_IsTrue(get(s, "Foe"))) { start = s; break; }
+    combatGoing = 1;
+    events_trip_to(combat, start != NULL, start ? num(start, "X", 0) : 0, start ? num(start, "Y", 0) : 0, 1);
+    return 1;
+}
+static void leave_combat(int fled)
+{
+    if (!combatReturn) return;
+    combatLeaving = 1; combatFled = fled;
+    events_trip_to(num(combatReturn, "WorldId", 1), 1, num(combatReturn, "X", 0), num(combatReturn, "Y", 0), 1);
+}
+static int u5_combat_won(void)
+{
+    if (!combatReturn || !cJSON_IsTrue(get(get(project(), "Map"), "IsCombatMap"))) return 0;
+    for (int a = 1; a < world_actor_count(); a++)
+    {
+        int id = world_actor_character(a);
+        if (!world_actor_gone(a) && !vitals_dead(id) && !items_in_party(id)) return 0;
+    }
+    u6_say("Victory!");
+    leave_combat(0);
+    return 1;
+}
+static int u5_combat_flee(void)
+{
+    if (!combatReturn || !cJSON_IsTrue(get(get(project(), "Map"), "IsCombatMap"))) return 0;
+    u6_say("Escaped!");
+    leave_combat(1);
+    return 1;
+}
+/* main.c travel: 1 - the world arrived at is built fresh (a combat map: the encounter as the maker made it). */
+int u6_u5_fresh_world(void) { return on && u5 && combatGoing; }
+/* main.c travel, the party placed (their placements the last n of arriving's Characters): going - on the combat map's party starts;
+   back - won: the foe that started it gone; escaped: it stays. What's kept goes in the runtime (CombatReturn, FleeGrace). */
+void u6_u5_arrived(cJSON *arriving, int partyCount, cJSON *runtime)
+{
+    if (!on || !u5) return;
+    cJSON_DeleteItemFromObject(runtime, "CombatReturn"); cJSON_DeleteItemFromObject(runtime, "FleeGrace");
+    if (combatGoing)
+    {
+        cJSON *starts[64], *s; int n = 0;
+        cJSON_ArrayForEach(s, get(arriving, "CombatStarts")) if (!cJSON_IsTrue(get(s, "Foe")) && n < 64) starts[n++] = s;
+        cJSON *placed = get(arriving, "Characters");
+        int total = cJSON_GetArraySize(placed);
+        for (int p = 0; p < partyCount && n > 1; p++)
+        {
+            cJSON *pc = cJSON_GetArrayItem(placed, total - partyCount + p), *at = starts[(p + 1) % n];
+            cJSON_ReplaceItemInObject(pc, "X", cJSON_CreateNumber(num(at, "X", 0)));
+            cJSON_ReplaceItemInObject(pc, "Y", cJSON_CreateNumber(num(at, "Y", 0)));
+        }
+        if (combatReturn) cJSON_AddItemToObject(runtime, "CombatReturn", cJSON_Duplicate(combatReturn, 1));
+        combatGoing = 0;
+        return;
+    }
+    if (combatLeaving)
+    {
+        if (!combatFled)
+        {
+            cJSON *fo;
+            cJSON_ArrayForEach(fo, get(combatReturn, "Foes"))
+            {
+                cJSON *placed = get(arriving, "Characters");
+                int best = -1;
+                for (int i = 0; i < cJSON_GetArraySize(placed); i++)
+                {
+                    cJSON *pc = cJSON_GetArrayItem(placed, i);
+                    if (num(pc, "CharacterId", -1) != num(fo, "CharacterId", -2)) continue;
+                    if (best < 0 || (num(pc, "X", 0) == num(fo, "X", -1) && num(pc, "Y", 0) == num(fo, "Y", -1))) best = i;
+                }
+                if (best >= 0) cJSON_DeleteItemFromArray(placed, best);
+            }
+        }
+        if (combatFled) cJSON_AddNumberToObject(runtime, "FleeGrace", 3);
+        combatLeaving = 0;
+        cJSON_Delete(combatReturn); combatReturn = NULL;
+    }
+}
+
+/* Ultima 5's time (U5TurnTime): a turn is the map's minutes (Maps tab), more on slow ground. */
+static void u5_turn_time(void)
+{
+    int minutes = world_u5_turn_minutes();
+    if (minutes > 0) events_advance_minutes(minutes);
+}
+
 static int turn_step(int dx, int dy)
 {
     if (!turn_by_turn()) return 0;
     if (turnRunMs > 0) return 1; /* the round is still being played */
+    if (u5 && !u5_square_free(dx, dy)) return 1; /* Ultima 5: the whole square ahead, or no step at all */
     held_add(dx, dy);
     int pf; world_player_cell(&turnStepFromX, &turnStepFromY, &pf);
-    start_round(STEP_ROUND_MS, 0);
+    start_round(u5_peaceful() ? U5_ROUND_MS : STEP_ROUND_MS, 0);
     return 1;
 }
 
@@ -2509,6 +2762,7 @@ static int turn_pass(void)
    Drawn here: 1 (0 - no HUD: the engine's own pointer). */
 int u6_pointer(uint32_t *pixels, int x, int y, uint32_t ms)
 {
+    if (u5 && on) return 1; /* Ultima 5: no pointer */
     if (!hasHud) return 0;
     static const char *DIRS[8] = { "North", "NorthEast", "East", "SouthEast", "South", "SouthWest", "West", "NorthWest" };
     char key[24] = "U6.Arrow";
@@ -2556,6 +2810,9 @@ int u6_talk_click(int x, int y) { return on && hasHud && reply_clicked(x, y); }
 void u6_save(cJSON *runtime)
 {
     if (!on) return;
+    if (windSet > -2) { cJSON_AddStringToObject(runtime, "WindSet", windSet < 0 ? "C" : WIND[windSet]); cJSON_AddNumberToObject(runtime, "WindSetUntilHour", windUntilHour); }
+    if (combatReturn) cJSON_AddItemToObject(runtime, "CombatReturn", cJSON_Duplicate(combatReturn, 1));
+    if (fleeGrace) cJSON_AddNumberToObject(runtime, "FleeGrace", fleeGrace);
     if (frameOverride)
     {
         cJSON *f = cJSON_AddObjectToObject(runtime, "U6HudFrame");
@@ -2584,6 +2841,10 @@ void u6_save(cJSON *runtime)
 void u6_restore(cJSON *runtime)
 {
     if (!on) return;
+    windSet = -2; windUntilHour = 0;
+    { const char *ws = str(runtime, "WindSet"); if (ws[0]) { windSet = !strcmp(ws, "C") ? -1 : -2; for (int i = 0; i < 8; i++) if (!strcmp(WIND[i], ws)) windSet = i; windUntilHour = num(runtime, "WindSetUntilHour", 0); } }
+    cJSON_Delete(combatReturn); combatReturn = cJSON_IsObject(get(runtime, "CombatReturn")) ? cJSON_Duplicate(get(runtime, "CombatReturn"), 1) : NULL;
+    fleeGrace = num(runtime, "FleeGrace", 0);
     cJSON *f = get(runtime, "U6HudFrame");
     frameOverride = f && str(f, "SpriteName")[0] ? sprite_find(str(f, "SpriteGroup"), str(f, "SpriteName")) : NULL;
     if (talkStyle) { cJSON_Delete(talkStyle); talkStyle = NULL; }
@@ -3323,6 +3584,8 @@ static int scene_click(int x, int y)
     return 1;
 }
 
+void u6_scene_words_into(const char *text, char *out, size_t size) { scene_words(text, out, size); }
+
 static int choices_of(const char *text, char out[][128], int max)
 {
     char words[1200]; scene_words(text, words, sizeof words);
@@ -3942,12 +4205,72 @@ int u6_command(int type, cJSON *params, int whoCharacter, int activator, int tok
         case C_U6TitleAction:
             title_action(str(params, "Action"));
             return 1;
+        case C_U6AskDirection:
+            if (dirAskToken) { int old = dirAskToken; dirAskToken = 0; events_doll_answered(old, 0); }
+            { const char *words = str(params, "Prompt"); while (*words == ' ') words++; if (words[0]) u6_say(words); }
+            dirAskToken = token; dirAskParams = params; heldCount = 0;
+            return 0;
+        case C_U6SetWind: /* Set Wind (U6GameWindow.Wind.cs): this wind until so many game hours on; or its own again */
+        {
+            const char *pick = str(params, "Wind");
+            if (!strcmp(pick, "Its own again")) { windSet = -2; return 1; }
+            windSet = -1;
+            if (strcmp(pick, "Calm")) for (int i = 0; i < 8; i++) if (!strcmp(WIND[i], pick)) windSet = i;
+            int hours = (int)floor(formula("Hours") + 0.5);
+            windUntilHour = events_day() * 24 + events_hour() + (hours < 1 ? 1 : hours);
+            return 1;
+        }
+        case C_U6FireMissile: /* Fire Missile: a Projectile object from someone toward a square (a frigate's cannon, a trap's arrow) */
+        {
+            if (strcmp(str(params, "Category"), "Object") || !str(params, "ItemId")[0]) return -1;
+            int id = atoi(str(params, "ItemId")), actor = 0;
+            if (whoCharacter >= 0 && whoCharacter != player_char()) { actor = world_actor_by_character(whoCharacter); if (actor < 0) actor = 0; }
+            double fx, fy; world_actor_pixel(actor, &fx, &fy);
+            int tx = (int)floor(formula("X") + 0.5), ty = (int)floor(formula("Y") + 0.5);
+            int dx = (tx > (int)floor(fx / world_tile_w())) - (tx < (int)floor(fx / world_tile_w())), dy = (ty > (int)floor(fy / world_tile_h())) - (ty < (int)floor(fy / world_tile_h()));
+            if (!dx && !dy) return -1;
+            traps_launch(id, fx, fy, dx, dy, world_actor_lift(actor), actor == 0 ? player_char() : whoCharacter);
+            return 1;
+        }
+        case C_U6ShowMapView: /* Show Map View: the map drawn small from its tiles - a gem, a crystal ball; any key puts it away */
+            if (world_map_w() <= 0) return -1;
+            mapView = 1; mapViewMark = strcmp(str(params, "MarkParty"), "False") != 0;
+            return 1;
+        case C_U6DungeonWall: /* Dungeon Wall: puts a slot on an edge, or reads the slot there */
+        {
+            int x = (int)floor(formula("X") + 0.5), y = (int)floor(formula("Y") + 0.5);
+            const char *side = str(params, "Side"), *sd = !strcmp(side, "North of X, Y") ? "N" : !strcmp(side, "South of X, Y") ? "S" : !strcmp(side, "East of X, Y") ? "E" : !strcmp(side, "West of X, Y") ? "W" : NULL;
+            if (!sd) /* the edge between the party and X, Y */
+            {
+                int px, py, pf; world_player_cell(&px, &py, &pf);
+                if (py == y && abs(px - x) == 1) { x = px > x ? px : x; sd = "W"; }
+                else if (px == x && abs(py - y) == 1) { y = py > y ? py : y; sd = "N"; }
+                else return -1; /* not next to the party */
+            }
+            if (!strcmp(str(params, "Do"), "Read the slot there"))
+            {
+                int slot = world_dungeon_wall(x, y, sd, -1);
+                const char *v = str(params, "Variable"); while (*v == ' ') v++;
+                if (v[0]) events_set_variable(v, slot);
+                return slot > 0 ? 1 : -1;
+            }
+            int slot = (int)floor(formula("Slot") + 0.5);
+            world_dungeon_wall(x, y, sd, slot < 0 ? 0 : slot > 48 ? 48 : slot);
+            return 1;
+        }
+        case C_U6DoVerb: /* Do Verb: as its key (StartU6Verb) */
+        {
+            const char *v = str(params, "Verb");
+            for (int i = 0; i < 10; i++) if (!strcmp(VERBS[i], v)) { start_verb(i); return 1; }
+            return -1;
+        }
         case C_U6SayText: /* Say In Text Area: no waiting (U6GameWindow.U6Keys.cs) */
             scene_words(str(params, "Text"), text, sizeof text);
             u6_say(text);
             return 1;
         case C_U6PlayAnimScene:
         {
+            if (u5) return 1; /* Ultima 5: no Animation Scenes - passed over */
             const Sprite *s = sprite_find(str(params, "SpriteGroup"), str(params, "SpriteName"));
             if (!s) s = sprite_find("", str(params, "SpriteName"));
             if (!s || s->frameCount <= 0) return -1;
@@ -4270,6 +4593,7 @@ static uint32_t hud_signature(uint32_t ms)
 
 void u6_draw(uint32_t *pixels, uint32_t ms)
 {
+    if (on && mapView) world_draw_map_view(pixels, mapViewMark); /* Show Map View, over the Game View */
     if (!hasHud) return;
     screen = pixels;
     talk_tick(ms); /* a talk over: the panel back to the member */

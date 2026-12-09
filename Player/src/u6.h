@@ -8,11 +8,17 @@
 #define SANDCASTLE_U6_H
 
 #include <stdint.h>
+#include <stddef.h>
+#include "../third_party/cJSON.h"
 
 /* After the game is read: an Ultima 6 project's HUD set up (the world's view placed in it). */
 void u6_load(void);
 /* 1 for an Ultima 6 project. */
 int u6_on(void);
+int u6_is_u5(void);
+int u6_u5_fresh_world(void);                                     /* main.c travel: build the world arrived at fresh (a combat map) */
+void u6_u5_arrived(cJSON *arriving, int partyCount, cJSON *runtime); /* main.c travel: the party on a combat map's starts, a foe gone */ /* an Ultima 5 project (on the Ultima 6 engine) */
+void u6_scene_words_into(const char *text, char *out, size_t size); /* {variables} and {formulas} filled in (SceneWords) */
 int u6_carried_cells(void); /* the HUD's Carried Items cells (Columns x Rows; 16 without one) - how many things a member carries loose */
 void u6_show_character(int characterId);
 int u6_turn_may_step(int actor);

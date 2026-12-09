@@ -50,6 +50,7 @@ int events_object_event(int uid, int trigger, int activator);
 /* The game clock (Exult's: from System Settings > Clock). */
 int events_hour(void);
 void events_advance_minutes(int minutes);
+void events_trip_to(int world, int hasSpot, int x, int y, int floorOf); /* to another world now (Ultima 5's combat maps) */
 int events_minute(void);
 
 long events_total_minutes(void);
