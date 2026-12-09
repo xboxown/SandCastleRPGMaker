@@ -16,6 +16,7 @@
  *    it, on what it rests on, and on the map event of its cell.
  */
 #include "traps.h"
+#include "u6.h"
 #include "world.h"
 #include "items.h"
 #include "events.h"
@@ -196,7 +197,18 @@ void traps_draw(uint32_t *pixels, uint32_t ms)
         Flying *f = &flying[i];
         if (!f->used) continue;
         cJSON *def = object_def(f->objectId);
-        const Picture *pic = sprite_picture_at(sprite_find(str(def, "SpriteGroup"), str(def, "SpriteName")), ms);
+        const Sprite *look = sprite_find(str(def, "SpriteGroup"), str(def, "SpriteName"));
+        if (u6_on() && get(def, "Ammo")) /* Ultima 6 / 5: ammo's own look for the way it flies (Object Editor > Bundle - Projectiles.cs) */
+        {
+            const char *way = fabs(f->vx) >= fabs(f->vy) ? (f->vx >= 0 ? "FlyEast" : "FlyWest") : (f->vy >= 0 ? "FlySouth" : "FlyNorth");
+            cJSON *link = get(get(def, "Ammo"), way);
+            if (cJSON_IsTrue(get(link, "IsSet")) || str(link, "SpriteName")[0])
+            {
+                const Sprite *flying = sprite_find(str(link, "SpriteGroup"), str(link, "SpriteName"));
+                if (flying) look = flying;
+            }
+        }
+        const Picture *pic = sprite_picture_at(look, ms);
         if (!pic) continue;
         world_blit(pixels, pic, (int)(f->x - pic->width / 2.0 - cx) - f->lift * 4, (int)(f->y - pic->height / 2.0 - cy) - f->lift * 4, pic->width, pic->height);
     }

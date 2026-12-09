@@ -129,6 +129,7 @@ void use_thing(int uid)
     }
     cJSON *def = objectDef(objectId);
     if (!def) return;
+    if (world_u6_board(uid)) return; /* Ultima 6: a vehicle - aboard (U6GameWindow.Ride.cs) */
     if (vehicles_use_part(uid)) return; /* a vehicle's controls (its driver's seat: sat in as a chair, then it drives) */
     cJSON *dollId = cJSON_GetObjectItem(def, "DollDesignId");
     if (cJSON_IsNumber(dollId) && dollId->valueint >= 0)

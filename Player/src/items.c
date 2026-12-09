@@ -6,6 +6,7 @@
 #include "conditions.h"
 #include "dolls.h"
 #include "u6.h"
+#include "vitals.h"
 #include "../third_party/cJSON.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,6 +15,7 @@
 
 #define UNPLACED -100000.0
 #define MAX_QUANTITY 100 /* ObjectTypes.MaxQuantity: a stack holds up to 100 */
+static int most_in_stack(int itemId); /* Ultima 6 / 5: Object Editor > Bundle's Most in one stack (MostInStack) */
 
 /* EquipmentSlot, in the editor's order. */
 enum { S_HEAD, S_NECK, S_BODY, S_ARMS, S_GLOVES, S_BELT, S_BACK, S_LEGS, S_FEET, S_RIGHT, S_LEFT, S_RING1, S_RING2, S_BACKPACK, S_POUCH, SLOT_COUNT };
@@ -355,7 +357,7 @@ static int combine_into(Item **list, int count, const Item *it)
 {
     if (it->category != CAT_OBJECT || !can_combine(it->category, it->itemId)) return 0;
     for (int i = 0; i < count; i++)
-        if (list[i]->category == it->category && list[i]->itemId == it->itemId && list[i]->quantity + it->quantity <= MAX_QUANTITY)
+        if (list[i]->category == it->category && list[i]->itemId == it->itemId && list[i]->quantity + it->quantity <= most_in_stack(it->itemId))
         {
             list[i]->quantity += it->quantity;
             return 1;
@@ -500,7 +502,17 @@ int items_give_to(int characterId, Item *it)
     }
     /* Ultima 6 (U6GameWindow.Interaction DropOnCharacter): things are carried loose - the HUD panel's carried cells, bags
        among them - limited by weight only (above), never needing a backpack or a free hand as in Ultima 7. */
-    if (u6_on()) { add_to(&k->items, &k->count, &k->cap, it); received(k); return 1; }
+    if (u6_on())
+    {
+        /* ...and by the cells: every cell of the HUD's Carried Items full, nothing more is taken (issues.odt 2026-12-08) */
+        if (k->count >= u6_carried_cells())
+        {
+            if (!vitals_bark(characterId, 29)) snprintf(refusal, sizeof refusal, "Can't carry any more.");
+            else refusal[0] = 0;
+            return 0;
+        }
+        add_to(&k->items, &k->count, &k->cap, it); received(k); return 1;
+    }
     cJSON *d = def_of(it->category, it->itemId);
     /* Ammo goes to its own slot, joining a stack of the same ammo there. */
     if (it->category == CAT_OBJECT && num(d, "Type", 0) == OT_AMMO)
@@ -510,7 +522,7 @@ int items_give_to(int characterId, Item *it)
         if (key >= 0)
         {
             Item *held = in_slot(k, key);
-            if (held && held->category == it->category && held->itemId == it->itemId && held->quantity + it->quantity <= MAX_QUANTITY)
+            if (held && held->category == it->category && held->itemId == it->itemId && held->quantity + it->quantity <= most_in_stack(it->itemId))
             {
                 held->quantity += it->quantity;
                 items_free(it);
@@ -1207,6 +1219,13 @@ static int same_family(const char *a, const char *b)
     if (la != lb) return 0;
     for (size_t i = 0; i < la; i++) if (tolower((unsigned char)a[i]) != tolower((unsigned char)b[i])) return 0;
     return 1;
+}
+
+static int most_in_stack(int itemId)
+{
+    if (!u6_on()) return MAX_QUANTITY;
+    int most = num(def_of(CAT_OBJECT, itemId), "MaxStackSize", 0);
+    return most > 0 ? (most > 999 ? 999 : most) : MAX_QUANTITY;
 }
 
 static int is_ammo_of(const Item *it, const char *family)

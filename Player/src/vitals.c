@@ -163,15 +163,16 @@ static const char *const DEFAULT_LINES[][9] = {
     { "I am burning up!", "I... cannot... breathe..." },
     { "I am cooling down.", "That is better." },
     { "Thy party is full. I cannot join thee.", "There is no room for me with thee.", "Perhaps another time - thou hast enough companions." }, /* Party is full (Ultima 8) */
+    { "I cannot carry any more!", "My hands are full." }, /* CarryFull (Ultima 6: every Carried Items cell full) */
 };
-static const char *KIND_NAMES[] = { "Hungry", "VeryHungry", "Starving", "Hurt", "Fleeing", "CallForHelp", "TheftWarning", "HeardNoise", "WrongKey", "LockpickFailed", "Uneasy", "Munching", "WantsFood", "FoodStolen", "WaiterAsks", "WaiterServes", "CantSit", "OutdoorsOnly", "FeelingCold", "VeryCold", "Frostbite", "Frozen", "WarmingUp", "FeelingHot", "VeryHot", "Heatstroke", "Scorched", "CoolingDown", "PartyFull" };
+static const char *KIND_NAMES[] = { "Hungry", "VeryHungry", "Starving", "Hurt", "Fleeing", "CallForHelp", "TheftWarning", "HeardNoise", "WrongKey", "LockpickFailed", "Uneasy", "Munching", "WantsFood", "FoodStolen", "WaiterAsks", "WaiterServes", "CantSit", "OutdoorsOnly", "FeelingCold", "VeryCold", "Frostbite", "Frozen", "WarmingUp", "FeelingHot", "VeryHot", "Heatstroke", "Scorched", "CoolingDown", "PartyFull", "CarryFull" };
 
 /* Bark: one line of its own for the situation, over its head (only the human speak; never the dead or the knocked out). */
 int vitals_bark(int characterId, int kind)
 {
     cJSON *ch = character_json(characterId);
     Vital *v = vital_of(characterId);
-    if (!ch || cJSON_IsFalse(get(ch, "IsHuman")) || (v && (v->dead || v->unconscious)) || kind < 0 || kind > 28) return 0;
+    if (!ch || cJSON_IsFalse(get(ch, "IsHuman")) || (v && (v->dead || v->unconscious)) || kind < 0 || kind > 29) return 0;
     int actor = actor_of_character(characterId);
     if (actor < 0) return 0;
     cJSON *own = get(get(get(ch, "Verbose"), "Lines"), KIND_NAMES[kind]);

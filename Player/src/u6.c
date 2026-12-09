@@ -54,6 +54,9 @@ static void talk_tick(uint32_t ms);
 static int carried_items(int member, Item **out, int max);
 static void carried_grid(cJSON *piece, int member, int *columns, int *rows, int *cell, cJSON **empty);
 static void u6_reset_play(void);
+static Item *openBag; /* the bag open in the panel (Bags, below) */
+static int member_carries(int member, Item *it);
+static void toggle_view(void);
 static void (*askAnswer)(char letter); /* a key asked for (below) */
 static uint32_t *hudCache, hudSig; static int hudCacheable = -1; /* the HUD kept drawn (u6_draw, at the end) */
 static const Sprite *frameOverride; /* Change HUD Frame: the frame in play in place of the HUD Editor's (NULL: its own) */
@@ -101,7 +104,7 @@ static int draw_cast_panel(cJSON *panel);
 static void cast_on_cell(int cx, int cy, int actor, int uid, const char *name);
 
 enum { P_PICTURE, P_GAMEVIEW, P_TEXTAREA, P_PANEL, P_BODYSLOT, P_CARRIED, P_PORTRAIT, P_STATS, P_MEMBERNAME, P_COMMAND, P_CUSTOM,
-       P_COMPASS, P_SUNMOON, P_DATE, P_COMBATMODE, P_LABEL }; /* HudPieceKind, in its order (numbers in game.json) */
+       P_COMPASS, P_SUNMOON, P_DATE, P_COMBATMODE, P_LABEL, P_CHARSPRITE }; /* HudPieceKind, in its order (numbers in game.json) */
 enum { VIEW_ALWAYS, VIEW_INVENTORY, VIEW_PORTRAIT }; /* HudPanelView */
 enum { TR_USE = 2 };                                  /* BookTriggerConditionBased.ByUseItem */
 static const char *VERBS[] = { "Attack", "Cast", "Talk", "Look", "Get", "Drop", "Move", "Use", "Rest", "Combat" }; /* HudVerb */
@@ -124,6 +127,13 @@ static int words_in_box(void) { return talkStyle && !strcmp(style("Words"), "In 
 static int typing_replies(void) { return !talkStyle || strcmp(style("Answers"), "Picked from a list (arrows, 1-9, a click)"); }
 
 int u6_on(void) { return on; }
+int u6_carried_cells(void)
+{
+    cJSON *p;
+    cJSON_ArrayForEach(p, get(hud, "Pieces"))
+        if (num(p, "Kind", -1) == P_CARRIED) { int c = num(p, "Columns", 4) * num(p, "Rows", 4); return c > 0 ? c : 1; }
+    return 16;
+}
 int u6_hud(void) { return hasHud; }
 int u6_in_view(int x, int y) { return !hasHud || (x >= vx && y >= vy && x < vx + vw && y < vy + vh); }
 
@@ -341,6 +351,15 @@ static void draw_panel_piece(cJSON *piece, int kind, int member, cJSON *mj, uint
             const Item *worn = items_in_slot(member, num(piece, "Slot", 0));
             const Sprite *s = worn ? item_sprite(worn) : sprite_of(get(piece, "Sprite"));
             draw_sprite_fit(s, x, y, w, h, ms);
+            if (worn) world_draw_quantity(screen, items_quantity(worn), x, y, w, h, ms); /* a stack: its number (U6QuantityDigits) */
+            break;
+        }
+        case P_CHARSPRITE: /* the Character Sprite (issues.odt 2026-12-08, Savage Empire / Martian Dreams) */
+        {
+            const Sprite *s = openBag && member_carries(member, openBag) ? item_sprite(openBag) : NULL;
+            if (!s) s = sprite_of(get(piece, "Sprite"));
+            if (!s) s = world_character_idle_south(member);
+            draw_sprite_fit(s, x, y, w, h, ms);
             break;
         }
         case P_CARRIED:
@@ -351,7 +370,11 @@ static void draw_panel_piece(cJSON *piece, int kind, int member, cJSON *mj, uint
             if (empty) for (int i = 0; i < columns * rows; i++) blit_fill(sprite_picture_at(empty, 0), x + i % columns * cell, y + i / columns * cell, cell, cell, 0);
             Item *carried[96];
             int n = carried_items(member, carried, 96);
-            for (int i = 0; i < n && i < columns * rows; i++) draw_sprite_fit(item_sprite(carried[i]), x + i % columns * cell, y + i / columns * cell, cell, cell, ms);
+            for (int i = 0; i < n && i < columns * rows; i++)
+            {
+                draw_sprite_fit(item_sprite(carried[i]), x + i % columns * cell, y + i / columns * cell, cell, cell, ms);
+                world_draw_quantity(screen, items_quantity(carried[i]), x + i % columns * cell, y + i / columns * cell, cell, cell, ms); /* a stack: its number */
+            }
             break;
         }
     }
@@ -359,7 +382,7 @@ static void draw_panel_piece(cJSON *piece, int kind, int member, cJSON *mj, uint
 
 /* ---------------- Bags (U6GameWindow.U6Things) ---------------- */
 
-static Item *openBag; /* the bag open in the panel: one the shown member carries */
+/* openBag (declared above): the bag open in the panel - one the shown member carries */
 
 static int member_carries(int member, Item *it)
 {
@@ -368,12 +391,13 @@ static int member_carries(int member, Item *it)
 }
 
 /* The panel's carried cells: the open bag (itself first - Use it again to go back), else what's carried loose and the pack's contents. */
+static int has_char_sprite(void);
 static int carried_items(int member, Item **out, int max)
 {
     int n = 0;
     if (openBag && member_carries(member, openBag))
     {
-        out[n++] = openBag;
+        if (!has_char_sprite()) out[n++] = openBag; /* (a Character Sprite: the bag shows there instead) */
         Item **inside; int count = items_contents(openBag, &inside);
         for (int i = 0; i < count && n < max; i++) out[n++] = inside[i];
         return n;
@@ -414,8 +438,8 @@ static void carried_grid(cJSON *piece, int member, int *columns, int *rows, int 
     if (*cell < 4) *cell = 4;
 }
 
-static int view_of(int kind) { return kind == P_BODYSLOT || kind == P_CARRIED ? VIEW_INVENTORY : kind == P_PORTRAIT || kind == P_STATS ? VIEW_PORTRAIT : VIEW_ALWAYS; }
-static int is_panel_content(int kind) { return kind == P_BODYSLOT || kind == P_CARRIED || kind == P_PORTRAIT || kind == P_STATS || kind == P_MEMBERNAME || kind == P_COMBATMODE; }
+static int view_of(int kind) { return kind == P_BODYSLOT || kind == P_CARRIED || kind == P_CHARSPRITE ? VIEW_INVENTORY : kind == P_PORTRAIT || kind == P_STATS ? VIEW_PORTRAIT : VIEW_ALWAYS; }
+static int is_panel_content(int kind) { return kind == P_BODYSLOT || kind == P_CARRIED || kind == P_PORTRAIT || kind == P_STATS || kind == P_MEMBERNAME || kind == P_COMBATMODE || kind == P_CHARSPRITE; }
 
 /* ---------------- The text area and the date ---------------- */
 
@@ -799,7 +823,7 @@ static const char *WORDS[][2] = {
     { "Heavily", "{0} heavily wounded." }, { "Critical", "{0} critically wounded!" }, { "KnockedOut", "{0} is knocked out!" }, { "Killed", "{0} killed!" },
     { "BarelyBy", "{0} barely damaged by {1}." }, { "LightlyBy", "{0} lightly damaged by {1}." }, { "HeavilyBy", "{0} heavily damaged by {1}." },
     { "CriticalBy", "{0} critically damaged by {1}!" }, { "KnockedOutBy", "{0} is knocked out by {1}!" }, { "KilledBy", "{0} killed by {1}!" },
-    { "PartyFull", "The party is full: {1} doesn't join." },
+    { "PartyFull", "The party is full: {1} doesn't join." }, { "Cliff", "A cliff!" }, { "NoFreeHand", "No free hand to hold it." },
     { "TurnOf", "{1}:" }, { "Pass", "Pass" },
     { "NotWhileCombat", "-Not while in Combat!" }, { "FoesNear", "-Not while foes are near!" }, { "OthersNear", "-Not while others are near!" },
     { "RestNotSolo", "-Not in solo mode!" }, { "HowManyHours", "How many hours? " }, { "WhoGuards", "Who will guard? " }, { "NoOne", "none" },
@@ -1180,13 +1204,16 @@ static int party_list(int *ids, int max)
 
 static int member_shown(void) { return hudMember >= 0 && (hudMember == player_char() || items_in_party(hudMember)) ? hudMember : player_char(); }
 
-/* ---- The panel's cells: the body slots, then the carried cells ---- */
+/* ---- The panel's cells: the Character Sprite (carried -2), the body slots, then the carried cells ---- */
 typedef struct Cell { int x, y, w, h, slot, carried; } Cell;
+static int has_char_sprite(void) { cJSON *p; cJSON_ArrayForEach(p, get(hud, "Pieces")) if (num(p, "Kind", -1) == P_CHARSPRITE) return 1; return 0; }
 static int panel_cells(Cell *cells, int max)
 {
     int n = 0;
     if (panelView != VIEW_INVENTORY) return 0;
     cJSON *p;
+    cJSON_ArrayForEach(p, get(hud, "Pieces"))
+        if (num(p, "Kind", -1) == P_CHARSPRITE && n < max) cells[n++] = (Cell){ num(p, "X", 0), num(p, "Y", 0), num(p, "Width", 16), num(p, "Height", 16), -1, -2 };
     cJSON_ArrayForEach(p, get(hud, "Pieces"))
         if (num(p, "Kind", -1) == P_BODYSLOT && n < max) cells[n++] = (Cell){ num(p, "X", 0), num(p, "Y", 0), num(p, "Width", 16), num(p, "Height", 16), num(p, "Slot", 0), -1 };
     cJSON_ArrayForEach(p, get(hud, "Pieces"))
@@ -1201,6 +1228,7 @@ static int panel_cells(Cell *cells, int max)
 
 static Item *item_in_cell(int member, const Cell *c)
 {
+    if (c->carried == -2) return NULL; /* the Character Sprite */
     if (c->slot >= 0) return items_in_slot(member, c->slot);
     Item *carried[96];
     int n = carried_items(member, carried, 96);
@@ -1346,6 +1374,17 @@ static int put_down(Item *it, int owner, int cx, int cy)
     return 1;
 }
 
+/* Move into a bag (PutInBag): taken from where it is and put in - one thing to a cell. */
+static int put_in_open_bag(Item *it);
+static int put_in_bag(Item *bag, Item *it)
+{
+    if (!bag || it == bag) return 0;
+    Item *keep = openBag; openBag = bag;
+    int ok = put_in_open_bag(it);
+    openBag = keep;
+    return ok;
+}
+
 /* Move into the open bag (PutInOpenBag): taken from where it is and put in - one thing to a cell. */
 static int put_in_open_bag(Item *it)
 {
@@ -1417,6 +1456,7 @@ static void pick_map_cell(int cx, int cy, int givenActor, int givenUid)
             act_begin(); { int ok = gumps_u6_get(who, uid); act_end(name, ok, wordf("Gets", name, char_name(who))); }
             break;
         case 7: /* Use */
+            if (actor == 0 && world_riding()) { end_verb(); set_focus(FOCUS_MAP); world_u6_leave(); break; } /* off the vehicle (LeaveVehicle) */
             if (actor >= 0 || !uid) { finish(name, word("NotPossible"), NULL); break; }
             if (!next_to(controlled_actor(), cx, cy, 1)) { finish(name, word("OutOfRange"), NULL); break; }
             { char line[200]; snprintf(line, sizeof line, "%s%s", prompt, name); u6_say(line); }
@@ -1485,8 +1525,32 @@ static void pick_map_cell(int cx, int cy, int givenActor, int givenUid)
     (void)me;
 }
 
+/* The cursor picked the Character Sprite (U6GameWindow.HudPanels.cs CharacterSpritePicked): a thing being moved - the open bag closes
+   so it can go back among the member's things; else its On Activate Common Event (the member shown the Activator), or: the open bag
+   closes, else the stats show. */
+static void character_sprite_picked(void)
+{
+    cJSON *piece = NULL, *p;
+    cJSON_ArrayForEach(p, get(hud, "Pieces")) if (num(p, "Kind", -1) == P_CHARSPRITE) { piece = p; break; }
+    if (!piece) return;
+    int member = member_shown();
+    if (verb == 6 && pickedItem && openBag) { openBag = NULL; return; }
+    if (verb == 3) { const char *seen = openBag ? items_name(items_category(openBag), items_item_id(openBag)) : char_name(member); finish(char_name(member), wordf("YouSee", seen, ""), NULL); return; }
+    if (verb >= 0 && verb != 7) { finish("", word("NotPossible"), NULL); return; }
+    if (verb >= 0) end_verb();
+    int ce = num(piece, "CommonEventId", -1);
+    if (ce >= 0)
+    {
+        cJSON *c;
+        cJSON_ArrayForEach(c, get(get(project(), "Settings"), "CommonEvents"))
+            if (num(c, "Id", -2) == ce && cJSON_GetArraySize(get(c, "Commands")) > 0) { events_run_commands(get(c, "Commands"), world_actor_by_character(member)); return; }
+    }
+    if (openBag) openBag = NULL; else toggle_view();
+}
+
 static void pick_panel_cell(const Cell *cell)
 {
+    if (cell->carried == -2) { character_sprite_picked(); return; }
     if (verb < 0) return;
     int member = member_shown();
     Item *it = item_in_cell(member, cell);
@@ -1498,6 +1562,7 @@ static void pick_panel_cell(const Cell *cell)
         act_begin();
         if (member != pickedOwner) { int ok = gumps_u6_give(pickedItem, member); act_end(itemName, ok, wordf("Gives", itemName, char_name(member))); return; }
         if (cell->slot < 0 && openBag) { int ok = put_in_open_bag(pickedItem); act_end(itemName, ok, wordf("Gets", itemName, char_name(member))); return; } /* into the open bag */
+        if (cell->slot < 0 && it && items_category(it) == 5 && it != pickedItem) { int ok = put_in_bag(it, pickedItem); act_end(itemName, ok, wordf("Gets", itemName, char_name(member))); return; } /* onto a bag carried: into it (b824) */
         if (cell->slot >= 0) { int ok = gumps_u6_ready(pickedItem, member, cell->slot); act_end(itemName, ok, wordf("Readies", itemName, char_name(member))); return; }
         int ok = gumps_u6_give(pickedItem, member); act_end(itemName, ok, wordf("Unreadies", itemName, char_name(member)));
         return;
@@ -1630,9 +1695,31 @@ void u6_walk(int *dx, int *dy)
 
 static int letter_ask_took(const PlatformEvent *e);
 
+/* A key's own event (System Settings > Ultima 6 > The keyboard: "then run" a Common Event - U6GameWindow.KeyEvents.cs): the key
+   does its action, and once that action has wholly finished the Common Event runs, the member shown its Activator. */
+static int keyEventPending = -1, keyEventFrames;
+static void note_key_event(const PlatformEvent *e)
+{
+    if (e->type != EV_KEY_DOWN || e->keyRepeat || keyEventPending >= 0) return;
+    cJSON *ke = get(u6settings(), "KeyEvents"), *k;
+    cJSON_ArrayForEach(k, ke)
+        if (cJSON_IsNumber(k) && key_is(e, k->string)) { keyEventPending = k->valueint; keyEventFrames = 0; return; }
+}
+static void run_pending_key_event(void)
+{
+    if (keyEventPending < 0 || ++keyEventFrames < 2) return;
+    if (verb >= 0 || casting || talking || u6_scene_on()) return; /* the action still going on */
+    int id = keyEventPending;
+    keyEventPending = -1;
+    cJSON *c;
+    cJSON_ArrayForEach(c, get(get(project(), "Settings"), "CommonEvents"))
+        if (num(c, "Id", -2) == id && cJSON_GetArraySize(get(c, "Commands")) > 0) { events_run_commands(get(c, "Commands"), world_actor_by_character(member_shown())); return; }
+}
+
 int u6_key(const PlatformEvent *e)
 {
     if (!on) return 0;
+    if (hasHud) note_key_event(e);
     if (key_ask_took(e)) return 1; /* Ask For Key: the next key is the action's */
     if (input_key(e)) return 1; /* Type Text, Pick Picture, Distribute Points */
     if (scene_key(e)) return 1; /* a scene waiting for a key or a choice */
@@ -4186,6 +4273,7 @@ void u6_draw(uint32_t *pixels, uint32_t ms)
     if (!hasHud) return;
     screen = pixels;
     talk_tick(ms); /* a talk over: the panel back to the member */
+    run_pending_key_event(); /* a key's then-run event, its action over */
     draw_cursors(0, ms); /* a verb's target cell on the map (under the frame) */
     if (hudCacheable < 0) hudCacheable = !hud_over_view();
     if (hudCacheable)

@@ -18,6 +18,7 @@
 #include "gumps.h"
 #include "lighting.h"
 #include "world.h"
+#include "events.h"
 #include "vitals.h"
 #include "magic.h"
 #include "combat.h"
@@ -56,7 +57,8 @@ void game_log(const char *line);
 enum { T_JUNK, T_TILE, T_WALL, T_DOOR, T_LIGHT, T_AMMO, T_MONEY, T_CHAIR, T_BED, T_TRAP, T_KEY, T_LOCKPICK, T_WINDOW, T_PLANT, T_KEYCHAIN,
        T_SEXTANT, T_MAP, T_FOOD, T_POTION, T_GLASS, T_SPELLBOOK, T_USEABLE, T_LEVER, T_STAIRS, T_ROOF, T_CLOCK, T_TOOL, T_STATION,
        T_INSTRUMENT, T_EXPLOSIVE, T_BEDROLL, T_REAGENT, T_TABLE, T_LIQUID };
-enum { T_KITE = 37 }; /* ObjectType.Kite */
+enum { T_KITE = 37, T_VEHICLE = 38 }; /* ObjectType.Kite, ObjectType.Vehicle (Ultima 6: one object - U6GameWindow.Ride.cs) */
+static int rideUid; /* Ultima 6: the vehicle boarded (its thing), 0 none */
 enum { DIR_N, DIR_NE, DIR_E, DIR_SE, DIR_S, DIR_SW, DIR_W, DIR_NW };
 static const char *DIR_NAMES[8] = { "North", "NorthEast", "East", "SouthEast", "South", "SouthWest", "West", "NorthWest" };
 
@@ -372,6 +374,7 @@ static const Sprite *look_of(const Thing *t)
         case T_INSTRUMENT: return t->lit && d->musicOpen ? d->musicOpen : own; /* a music box, open */
         case T_AMMO: case T_MONEY: case T_LOCKPICK:
         {
+            if (is_u6()) return own; /* Ultima 6 / 5: its own look, the number under it (b814) */
             int q = t->quantity > 1 ? t->quantity : 1, level = q > 12 ? 7 : q > 6 ? 6 : q - 1;
             for (; level >= 0; level--) if (d->bundle[level]) return d->bundle[level];
             return own;
@@ -441,6 +444,7 @@ static void add_thing_body(Thing *t)
     }
     int door = t->def && t->def->type == T_DOOR && t->def->solid;
     if ((!t->solid && !door) || t->hangs || t->staysPut) return; /* hung on the wall, or staying where it's put (the same): in nobody's way */
+    if (t->def && t->def->type == T_CHAIR && is_u6()) return; /* Ultima 6: a chair is walked onto and sat on (Nuvie's sit_on_chair) */
     t->body = bodyCount;
     if (door && !t->solid) { Body *b = &bodies[bodyCount++]; memset(b, 0, sizeof *b); b->z = -100000; return; } /* open: no box till it closes */
     thing_box(t, &bodies[bodyCount++]);
@@ -670,9 +674,59 @@ static void player_foot(double px, double py, int *l, int *t)
     *t = (int)floor((feetY - player.sizeY * UNIT) / UNIT + 0.5);
 }
 
+
+/* Ultima 6 / 5 stacks (Editor/U6QuantityDigits.cs): a stack of more than one shows how many under it, in tiny digits - the maker's
+   (Sprite Editor > Fonts > "Quantity Digits": 10 frames, 0 to 9) or the built-in 3 x 5 ones, white and pulsing (white, light grey,
+   grey, light grey - a quarter second each: PulseShades), on a dark outline; bottom-centre of the box (x, y, w, h). */
+void world_draw_quantity(uint32_t *pixels, int quantity, int x, int y, int w, int h, uint32_t ms)
+{
+    static const unsigned char digits[10][5] = { {7,5,5,5,7}, {2,6,2,2,7}, {7,1,7,4,7}, {7,1,3,1,7}, {5,5,7,1,1},
+                                                  {7,4,7,1,7}, {7,4,7,5,7}, {7,1,1,2,2}, {7,5,7,5,7}, {7,5,7,1,7} };
+    static const uint32_t shades[4] = { 0xFFFFFFFFu, 0xFFCCCCCCu, 0xFF999999u, 0xFFCCCCCCu };
+    if (quantity <= 1) return;
+    if (quantity > 999) quantity = 999;
+    char text[8]; snprintf(text, sizeof text, "%d", quantity);
+    int n = (int)strlen(text), pw = n * 4 + 1, ph = 7;
+    uint32_t px[13 * 7], out[13 * 7];
+    memset(px, 0, sizeof px);
+    const Sprite *own = sprite_find("Fonts", "Quantity Digits");
+    if (own && own->frameCount < 10) own = NULL;
+    uint32_t white = shades[(ms / 250) % 4];
+    for (int k = 0; k < n; k++)
+    {
+        int d = text[k] - '0', ox = 1 + k * 4;
+        const Picture *f = own ? frame_picture(&own->frames[d]) : NULL;
+        for (int yy = 0; yy < 5; yy++)
+            for (int xx = 0; xx < 3; xx++)
+            {
+                uint32_t c;
+                if (f) { int fx = xx < f->width ? xx : f->width - 1, fy = yy < f->height ? yy : f->height - 1; c = f->pixels[fy * f->width + fx]; }
+                else c = (digits[d][yy] >> (2 - xx) & 1) ? white : 0;
+                if ((c >> 24) != 0) px[(yy + 1) * pw + ox + xx] = c | 0xFF000000u;
+            }
+    }
+    for (int yy = 0; yy < ph; yy++)
+        for (int xx = 0; xx < pw; xx++)
+        {
+            uint32_t c = px[yy * pw + xx];
+            if (!(c >> 24))
+                for (int dy = -1; dy <= 1 && !c; dy++)
+                    for (int dx = -1; dx <= 1 && !c; dx++)
+                    {
+                        int nx = xx + dx, ny = yy + dy;
+                        if (nx >= 0 && ny >= 0 && nx < pw && ny < ph && (px[ny * pw + nx] >> 24)) c = 0xFF000000u;
+                    }
+            out[yy * pw + xx] = c;
+        }
+    Picture p = { pw, ph, out };
+    p.fleeting = 1;
+    world_blit(pixels, &p, x + (w - pw) / 2, y + h - ph, pw, ph);
+}
+
 /* ---------------- Loading ---------------- */
 
 int world_build(cJSON *root);
+static void resume_ride(void);
 
 int world_load(const char *folder)
 {
@@ -925,6 +979,7 @@ int world_build(cJSON *root)
         if (d->type == T_WINDOW) t->open = d->winShutters && (cJSON_IsBool(openNow) ? cJSON_IsTrue(openNow) : cJSON_IsBool(so) ? cJSON_IsTrue(so) : d->winStartsOpen);
         if (d->type == T_LEVER) t->open = d->leverKind != 2 && (cJSON_IsBool(openNow) ? cJSON_IsTrue(openNow) : cJSON_IsBool(so) ? cJSON_IsTrue(so) : d->leverStartsOn);
         if (d->type == T_BEDROLL) t->open = cJSON_IsTrue(openNow);
+        if (d->type == T_VEHICLE) t->open = cJSON_IsTrue(openNow); /* boarded (a game saved while riding) */
         t->stage = num(o, "StartStage", 0);
         if (t->stage >= d->stageCount) t->stage = d->stageCount > 0 ? d->stageCount - 1 : 0;
         if (t->stage < 0) t->stage = 0;
@@ -1057,6 +1112,7 @@ int world_build(cJSON *root)
     world_hurled_reset(); /* nothing in the air */
     settle_all(); /* every authored thing comes to rest: stacks form in placement order */
     spawn_bed_covers();
+    resume_ride(); /* Ultima 6: saved while riding - riding again (ResumeRide) */
     cameraX = cameraY = 0; camera_update(); /* from the map's corner, as the Windows engine's camera starts */
     return 1;
 }
@@ -1129,6 +1185,126 @@ static void vector_of(int facing, int *dx, int *dy)
     *dx = X[facing & 7]; *dy = Y[facing & 7];
 }
 void world_u8_facing_vector(int *dx, int *dy) { vector_of(player.facing, dx, dy); }
+
+/* Ultima 6: a chair on square (cx, cy) at this lift's floor - the way it faces (its facing is the sitter's), else -1. */
+static int chair_under(int cx, int cy, int lift)
+{
+    int f = floor_of(lift < 0 ? 0 : lift);
+    for (int i = 0; i < thingCount; i++)
+    {
+        const Thing *t = &things[i];
+        if (t->gone || !t->def || t->def->type != T_CHAIR || t->x != cx || t->y != cy || floor_of(t->z) != f) continue;
+        return t->facing;
+    }
+    return -1;
+}
+
+/* ---- Ultima 6's vehicles (U6GameWindow.Ride.cs): a ship, a skiff, a balloon, a horse - one object. Use it beside it: (with its deed, if it
+   needs one) the party boards it - you stand where it stood, shown in its Boarded look for the way you face (its Moving look while you
+   go), the party out of sight with you. Land goes where one can walk, Ocean over water only, Flight anywhere on the map. Use on yourself:
+   off beside it (an Ocean one: onto land next to it); it stays there, facing the way it went. Its "open" state (kept in saves) is
+   "boarded"; a game loaded while riding is riding again. ---- */
+static cJSON *object_json_of(int objectId)
+{
+    cJSON *o;
+    cJSON_ArrayForEach(o, get(get(get(gameJson, "Project"), "Objects"), "Objects")) if (num(o, "Id", -2) == objectId) return o;
+    return NULL;
+}
+static Thing *thing_by_uid(int uid);
+static cJSON *ride_of(void)
+{
+    Thing *t = rideUid ? thing_by_uid(rideUid) : NULL;
+    return t && t->def ? get(object_json_of(t->def->id), "Ride") : NULL;
+}
+static int ride_index(int facing) { return facing == DIR_N || facing == DIR_NE || facing == DIR_NW ? 1 : facing == DIR_E ? 2 : facing == DIR_W ? 3 : 0; } /* RideSettings.Index */
+static const Sprite *link_sprite(cJSON *link) { const char *n = str(link, "SpriteName"); return n[0] ? sprite_find(str(link, "SpriteGroup"), n) : NULL; }
+static const Sprite *ride_sprite(int moving)
+{
+    cJSON *r = ride_of();
+    if (!r) return NULL;
+    int k = ride_index(player.facing);
+    const Sprite *s = moving ? link_sprite(cJSON_GetArrayItem(get(r, "Moving"), k)) : NULL;
+    if (!s) s = link_sprite(cJSON_GetArrayItem(get(r, "Mounted"), k));
+    if (!s) s = link_sprite(cJSON_GetArrayItem(get(r, "Idle"), k));
+    if (!s) { Thing *t = thing_by_uid(rideUid); s = t && t->def ? t->def->own : NULL; }
+    return s;
+}
+static int is_water_cell(int x, int y) { return x >= 0 && y >= 0 && x < mapW && y < mapH && water[y * mapW + x]; }
+static int ride_allows(int x, int y)
+{
+    cJSON *r = ride_of();
+    if (!r) return -1;
+    int kind = num(r, "Kind", 0); /* MovementKind: 0 Land, 1 Sea, 2 Air */
+    if (kind == 2) return x >= 0 && y >= 0 && x < mapW && y < mapH;
+    if (kind != 1) return -1;
+    if (!is_water_cell(x, y)) return 0;
+    for (int i = 0; i < npcCount; i++)
+        if (!npcs[i].gone && !items_in_party(npcs[i].characterId) && !vitals_dead(npcs[i].characterId) && (int)floor(npcs[i].px / tileW) == x && (int)floor(npcs[i].py / tileH) == y) return 0;
+    return 1;
+}
+int world_riding(void) { return rideUid != 0; }
+static void start_ride(Thing *t)
+{
+    rideUid = t->uid;
+    t->open = 1;
+    if (t->body >= 0) bodies[t->body].z = -100000; /* you are it: not in your way */
+}
+/* Use on a vehicle (beside it): aboard. 1 if it was one. */
+int world_u6_board(int uid)
+{
+    Thing *t = thing_by_uid(uid);
+    if (!t || !t->def || t->def->type != T_VEHICLE || !is_u6()) return 0;
+    if (rideUid) return 1;
+    if (events_object_event(uid, 2, -1)) return 1; /* its own By Use event */
+    cJSON *r = get(object_json_of(t->def->id), "Ride");
+    int deed = num(r, "DeedObjectId", -1);
+    if (deed >= 0 && !items_party_has(4, deed)) { u6_say(str(r, "NeedDeedText")[0] ? str(r, "NeedDeedText") : "Thou dost not have the deed."); return 1; }
+    sound_play(num(r, "BoardSoundResourceId", -1));
+    world_teleport(0, t->x, t->y);
+    player.facing = t->facing;
+    start_ride(t);
+    return 1;
+}
+/* Use on yourself while riding: off, beside it. 1 if riding. */
+int world_u6_leave(void)
+{
+    Thing *t = rideUid ? thing_by_uid(rideUid) : NULL;
+    if (!t) { rideUid = 0; return 0; }
+    cJSON *r = get(object_json_of(t->def ? t->def->id : -1), "Ride");
+    int px = (int)floor(player.px / tileW), py = (int)floor(player.py / tileH), ox = -1, oy = -1;
+    static const int D[8][2] = { {0,1}, {1,0}, {-1,0}, {0,-1}, {1,1}, {-1,1}, {1,-1}, {-1,-1} };
+    for (int k = 0; k < 8 && ox < 0; k++)
+    {
+        int x = px + D[k][0], y = py + D[k][1];
+        if (x < 0 || y < 0 || x >= mapW || y >= mapH || is_water_cell(x, y)) continue;
+        int l = x * unitsX + (unitsX - player.sizeX) / 2, tp = (y + 1) * unitsY - player.sizeY;
+        if (try_step(l, tp, player.sizeX, player.sizeY, player.lift, player.sizeZ) < 0) continue;
+        ox = x; oy = y;
+    }
+    if (ox < 0) { u6_say(num(r, "Kind", 0) == 1 ? "No land nearby." : u6_word("NotPossible")); return 1; }
+    /* it stays where you got off, facing the way it went */
+    t->open = 0;
+    world_thing_move(t->uid, px, py, floor_of(player.lift));
+    t->facing = player.facing == DIR_N || player.facing == DIR_E || player.facing == DIR_W ? player.facing : DIR_S;
+    rideUid = 0;
+    sound_play(num(r, "LeaveSoundResourceId", -1));
+    world_teleport(0, ox, oy);
+    for (int i = 0; i < npcCount; i++) if (!npcs[i].gone && items_in_party(npcs[i].characterId)) world_teleport(i + 1, ox, oy);
+    return 1;
+}
+/* After a map is built (a loaded game): a boarded vehicle - riding again, it brought to where you are. */
+static void resume_ride(void)
+{
+    rideUid = 0;
+    if (!is_u6()) return;
+    for (int i = 0; i < thingCount; i++)
+        if (!things[i].gone && things[i].def && things[i].def->type == T_VEHICLE && things[i].open)
+        {
+            things[i].x = (int)floor(player.px / tileW); things[i].y = (int)floor(player.py / tileH);
+            start_ride(&things[i]);
+            break;
+        }
+}
 
 /* A pose the Avatar has art for, facing the way it faces (WithArt); -1: none. */
 static int pose_index(const Actor *a, const char *name)
@@ -1534,7 +1710,9 @@ void world_update(int dx, int dy, double seconds)
             player_foot(nx, ny, &l1, &t1);
             if (l1 == l0 && t1 == t0) { player.px = nx; player.py = ny; continue; }
             cliffFromX = (int)floor(player.px / tileW); cliffFromY = (int)floor(player.py / tileH); /* a cliff's edge stops the step */
-            int lift = player.levitateMs > 0 ? fly_room(l1, t1, player.sizeX, player.sizeY, player.lift, player.sizeZ) /* floating: room at this height */
+            int allows = ride_allows((int)floor(nx / tileW), (int)floor(ny / tileH)); /* riding (RideAllows): -1 walking's rules, 0 no, 1 yes */
+            int lift = allows == 0 ? -1 : allows == 1 ? player.lift
+                     : player.levitateMs > 0 ? fly_room(l1, t1, player.sizeX, player.sizeY, player.lift, player.sizeZ) /* floating: room at this height */
                                              : try_step(l1, t1, player.sizeX, player.sizeY, player.lift, player.sizeZ);
             cliffFromX = -1;
             if (lift >= 0) { player.px = nx; player.py = ny; player.lift = lift; wrap_actor(&player, 1); }
@@ -2693,6 +2871,7 @@ static void draw_world_once(uint32_t *pixels, uint32_t ms)
                 if (underFade) { Drawn *under = add_drawn(floor_of(t->z) - 1, (t->x + t->y + 1) * 100.0 + t->z - 0.01, underFade, left - cx, top - cy, qw, qh, &count); if (under) { under->thing = t->uid; under->wall = 1; } }
             }
         }
+        if (t->def && t->def->type == T_VEHICLE && t->open) continue; /* boarded: you are it */
         int flat = t->def && (t->def->type == T_TRAP || (t->def->type == T_TILE && !t->def->solid));
         Drawn *d = add_drawn(floor_of(t->z) - 1, (t->x + t->y + 1) * 100.0 + t->z - (flat ? 1000 : 0), pic, left - cx, top - cy, qw, qh, &count);
         if (!d) continue;
@@ -2727,8 +2906,17 @@ static void draw_world_once(uint32_t *pixels, uint32_t ms)
         if (i < 0 && u8View && world_u8_player_hidden()) continue; /* Ultima 8: drowned - gone */
         int invisible = vitals_has(a->characterId, 32), shimmer = invisible && (i < 0 || items_in_party(a->characterId));
         if (invisible && !shimmer) continue; /* ShowInvisibility: unseen */
+        if (rideUid && i >= 0 && items_in_party(a->characterId)) continue; /* aboard with you: out of sight */
         const Sprite *s = a->walkingNow && a->walking[slot_of(a->facing)] ? a->walking[slot_of(a->facing)] : a->idle[slot_of(a->facing)];
+        if (rideUid && i < 0 && ride_sprite(a->walkingNow)) s = ride_sprite(a->walkingNow); /* riding: its look (RideSprite) */
         uint32_t at = ms; /* standing plays its Idle frames too, as Windows */
+        if (u6Rules && !a->walkingNow && a->shownPose < 0) /* Ultima 6: standing on a chair - sitting, the chair's way (Nuvie's sit_on_chair) */
+        {
+            int chairFacing = chair_under((int)floor(a->px / tileW), (int)floor(a->py / tileH), a->lift);
+            if (chairFacing >= 0)
+                for (int k = 0; k < a->poseCount; k++)
+                    if (!strcmp(a->poses[k].name, "Sit") && a->poses[k].dirs[slot_of(chairFacing)]) { s = a->poses[k].dirs[slot_of(chairFacing)]; break; }
+        }
         if (a->shownPose >= 0 && a->poses[a->shownPose].dirs[slot_of(a->facing)]) { s = a->poses[a->shownPose].dirs[slot_of(a->facing)]; at = ms - a->poseSince; }
         const Picture *pic = sprite_picture_at(s, at);
         if (a->joinedSprite && a->joinedFrame < a->joinedSprite->frameCount) pic = frame_picture(&a->joinedSprite->frames[a->joinedFrame]);
@@ -2822,6 +3010,7 @@ static void draw_world_once(uint32_t *pixels, uint32_t ms)
         blitClip = drawn[i].clip; blitClipL = drawn[i].cl; blitClipT = drawn[i].ct; blitClipR = drawn[i].cr; blitClipB = drawn[i].cb;
         blit_box(drawn[i].picture, drawn[i].x, drawn[i].y, drawn[i].w, drawn[i].h);
         blitClip = 0;
+        if (u6Rules && drawn[i].thing) { Thing *st = thing_by_uid(drawn[i].thing); if (st && st->quantity > 1) world_draw_quantity(pixels, st->quantity, drawn[i].x, drawn[i].y, drawn[i].w, drawn[i].h, ms); } /* its number (U6QuantityDigits) */
     }
     blitOpacity = 255; blitMirror = 0;
     blitShading = 0;
@@ -2835,6 +3024,14 @@ void world_draw_stats(int *thingsOnMap, int *drawnLast) { *thingsOnMap = thingCo
 /* ---------------- The characters, for events ---------------- */
 
 static Actor *actor_of(int i) { return i == 0 ? &player : i > 0 && i <= npcCount ? &npcs[i - 1] : NULL; }
+
+/* A character's Idle look facing south (the HUD's Character Sprite - U6GameWindow.U6Hud.cs HudCharacterSprite); NULL if not here. */
+const Sprite *world_character_idle_south(int characterId)
+{
+    int i = world_actor_by_character(characterId);
+    const Actor *a = actor_of(i);
+    return a ? a->idle[slot_of(DIR_S)] : NULL;
+}
 
 int world_actor_count(void) { return npcCount + 1; }
 
@@ -5717,7 +5914,7 @@ static cJSON *thing_json(const Thing *t, int instanceId, cJSON *(*extra)(int uid
         if (t->def && t->def->type == T_LIGHT) { set_bool(e, "IsLitRuntime", t->lit); set_bool(e, "StartsLit", t->lit); }
         set_bool(e, "IsSpentRuntime", t->spent);
         if (t->def && t->def->type == T_TRAP) set_bool(e, "TrapSprungRuntime", t->sprung);
-        if (t->def && (t->def->type == T_WINDOW || t->def->type == T_LEVER || t->def->type == T_BEDROLL)) set_bool(e, "IsOpenRuntime", t->open);
+        if (t->def && (t->def->type == T_WINDOW || t->def->type == T_LEVER || t->def->type == T_BEDROLL || t->def->type == T_VEHICLE)) set_bool(e, "IsOpenRuntime", t->open);
         if (t->def && t->def->type == T_PLANT) { set_num(e, "StartStage", t->stage); set_num(e, "FrameRuntime", t->stage); set_num(e, "GrowMinutesRuntime", t->grow); }
         if (t->def && t->def->type == T_LIQUID) { set_num(e, "LiquidIdRuntime", t->liquid); set_num(e, "StartsFullOfId", t->liquid); }
         if (t->def && t->def->type == T_KEYCHAIN) set_num(e, "FrameRuntime", t->fixedFrame > 0 ? t->fixedFrame - 1 : 0);

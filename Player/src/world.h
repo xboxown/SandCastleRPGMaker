@@ -292,4 +292,15 @@ int world_square_seen(int x, int y);
 /* Ultima 6 / 5: a square whose tile stops arrows, bolts and spells (Tile Properties). */
 int world_blocks_missiles(int x, int y);
 
+/* Ultima 6 / 5: the number under a stack (more than one) at the bottom-centre of a box. */
+void world_draw_quantity(uint32_t *pixels, int quantity, int x, int y, int w, int h, uint32_t ms);
+
+/* A character's Idle look facing south (NULL if they aren't on this map). */
+const Sprite *world_character_idle_south(int characterId);
+
+/* Ultima 6's vehicles (U6GameWindow.Ride.cs): Use on one beside you boards it (1 if it was one); Use on yourself while riding gets off. */
+int world_u6_board(int uid);
+int world_u6_leave(void);
+int world_riding(void);
+
 #endif

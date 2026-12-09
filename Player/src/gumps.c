@@ -1994,7 +1994,26 @@ int gumps_u6_ready(Item *it, int characterId, int slotKey)
 }
 
 /* Use on something carried: as a double click on it in an inventory. */
-void gumps_u6_use_item(Item *it) { use_carried(it); }
+void gumps_u6_use_item(Item *it)
+{
+    /* Ultima 6 (Nuvie's U6UseCode::torch; issues.odt 2026-12-08): a light is lit in a hand - one carried elsewhere (the pack, a bag)
+       is readied into a free hand first (right, then left); both full: "No free hand to hold it." */
+    cJSON *ld = NULL, *o;
+    if (items_category(it) == CAT_OBJECT) cJSON_ArrayForEach(o, get(get(project(), "Objects"), "Objects")) if (num(o, "Id", -2) == items_item_id(it)) { ld = o; break; }
+    if (ld && num(ld, "Type", 0) == 4)
+    {
+        int lit = 0, spent = 0, who = -1, slot = -1;
+        Item *holder = NULL;
+        items_light(it, &lit, &spent);
+        items_where(it, &who, &holder, &slot);
+        if (!lit && !spent && who >= 0 && slot != 9 && slot != 10) /* EquipmentSlot.RightHand 9, LeftHand 10 */
+        {
+            int hand = !items_in_slot(who, 9) ? 9 : !items_in_slot(who, 10) ? 10 : -1;
+            if (hand < 0 || !gumps_u6_ready(it, who, hand)) { u6_say(u6_word("NoFreeHand")); return; }
+        }
+    }
+    use_carried(it);
+}
 
 /* A thing on the map's name, as a click names it ("Body of Iolo"). */
 const char *gumps_thing_name(int uid, char *buf, size_t size) { return thing_name(uid, buf, size); }

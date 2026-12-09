@@ -27,3 +27,11 @@ Weapon drawn in the hand: not in the Windows engine either ([[deferred-merges-an
 Scratchpad note: tools/SDL2-2.32.10 got deleted once; re-extract tools/sdl2.zip if the Windows build can't find SDL.h.
 
 Also keep CommandList.docx updated for new features ([[commandlist-progress]]).
+
+**2026-12-08/09 C catch-up from b748 (the user: "update the c player ... then c64"):** b826 tile system + cmds 243-253; b827 U6 b814-b826:
+stack numbers + pulse (world_draw_quantity), MaxStackSize stacking, own look for U6 bundles, Character Sprite piece (P_CHARSPRITE,
+carried -2 cell, character_sprite_picked), carry limit (u6_carried_cells, Verbose CarryFull kind 29), U6 chairs (not solid, Sit pose
+by chair facing), key events (KeyEvents then-run, member shown activator), ammo Fly* looks, Move onto a carried bag, light into a
+free hand (NoFreeHand), U6 riding (T_VEHICLE 38: board/leave/RideAllows/looks/resume). NOT yet in C: Ultima 5 (b774-b798 - turn by
+turn, command keys, combat maps, 3D dungeons, clock by turn, etc.), On Equip/Unequip check. Test harness: iigsreal export/export-tiles/
+export-ride + _sandcastle_test_temp/cshot.sh (WSL Linux player, --press, --shot).
