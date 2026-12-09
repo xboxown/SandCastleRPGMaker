@@ -122,6 +122,8 @@ ShowOne:
         sta InvRX,x
         lda CellY
         sta InvRY,x
+        lda WornSlot            ; its body slot (ShowWorn), 0 in the grid
+        sta InvSlot,x
         inc InvCount
         ldy #12                 ; its icon
         lda [ItemPtr],y
@@ -553,16 +555,23 @@ InvKey:
         bne .pk
         jmp CsPick
 .pk:    stz GridHas              ; what is in the picked cell
+        stz GridSlot
         lda InvSel
         cmp InvCount
         bcs .none
         asl a
+        tax
+        lda InvSlot,x            ; a body slot (empty or not): its code (wear.s ReadyIn)
+        sta GridSlot
+        txa
         asl a
         tax
         lda InvList,x
         sta GridRec
         lda InvList+2,x
         sta GridRec+2
+        ora GridRec
+        beq .none                ; an empty slot: nothing there
         lda #1
         sta GridHas
 .none:  lda Verb

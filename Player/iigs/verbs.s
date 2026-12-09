@@ -1102,7 +1102,10 @@ GridVerb:
 
 ; Move's second pick in the grid: into the open bag (out of it if it is in it already), into a bag picked, else carried.
 GridTarget:
-        lda OpenBag
+        lda GridSlot            ; a body slot: readied there (wear.s)
+        beq .ns
+        brl ReadyIn
+.ns:    lda OpenBag
         cmp #$FFFF
         beq .closed
         lda MoveIdx

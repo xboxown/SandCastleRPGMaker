@@ -49,3 +49,8 @@ Ultima 5, Ultima 5 Apple IIgs mode. See [[plan-from-nov-10]], [[platform-ports]]
 The user owns a REAL Apple IIgs (2026-11-18) but no accelerator yet (will buy one later): testing is in KEGS for now. On the real IIgs the game can only show the accelerator alert until then.
 
 b752 lesson (asm816 .code2): a `.dw` jump table in the first code segment holds only 16-bit addresses in its own bank - an entry naming a routine in `.code2` jumps into the wrong code (OpJump had OpHaggle/OpPayV/OpMusic/OpVolume/OpResume/OpWeather/OpVeh, ExJump had ExVBusy - broken since those files moved to .code2). Fix: a one-line wrapper in the table's segment (`OpMusicF: jmp OpMusic` - asm816 turns a cross-segment jmp into jsl stub + rts). After moving a file to .code2, scan every .dw table (a script over main.lst R/S labels does it). Also: WordTab is 160 words since b752 (was 128: the Avatar's name is the last word).
+
+b832 (2026-12-09): body slots are grid cursor stops (wear.s ShowWorn lists empty ones: InvList 0/0 marker + InvSlot; bag open too);
+Move second pick on a slot -> wear.s ReadyIn (own slot or a hand 10/11); missile.s TakeAmmo also searches inside party bags
+(InPartyBag). Tested in headless KEGS with sling1-15 scripts (tools/kegs_headless) + iigsreal mode gs-slime (test target);
+the bag-ammo shot not seen (slime rushes in). Cursor order: bag/pack items, then slots in HUD order (head, neck, body, RH...).

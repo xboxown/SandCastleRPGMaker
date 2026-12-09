@@ -1,0 +1,27 @@
+wait 1800
+dbl 285 140
+wait 600
+move 36 50
+dbl 38 50
+wait 900
+click 163 145
+wait 1500
+key 3b
+wait 60
+key 3b
+wait 60
+key 3d
+wait 60
+key 3b
+wait 60
+key 3b
+wait 60
+shot /mnt/h/_sandcastle_test_temp/gsp/k/u0.raw
+key 05
+wait 120
+key 3b
+wait 30
+key 24
+wait 120
+shot /mnt/h/_sandcastle_test_temp/gsp/k/u1.raw
+quit

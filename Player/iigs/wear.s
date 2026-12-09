@@ -75,10 +75,7 @@ WornIn:
 
 ; After the pack's things in the grid: each slot's worn thing, drawn in its place, listed for the cursor.
 ShowWorn:
-        lda OpenBag
-        cmp #$FFFF
-        bne .out
-        lda #1
+        lda #1                  ; (a bag open too: the body slots stay listed - Windows' panel cells, Move from a bag readies)
         sta WornMode
         stz WK
 .l:     lda WK
@@ -100,15 +97,34 @@ ShowWorn:
         sta RW
         sta RH
         lda SlotTab,x
-        pha
+        sta WornSlot
         jsr RestoreRect
-        pla
+        lda WornSlot
         jsr WornIn
-        bcc .n
+        bcc .empty
         jsr ShowOne
 .n:     inc WK
         bra .l
+.empty: lda InvCount            ; an empty slot: in the list all the same - the cursor stops there (Windows' panel cells: every
+        cmp #64                 ; body slot), Move readies into it
+        bcs .n
+        asl a
+        tax
+        lda CellX
+        sta InvRX,x
+        lda CellY
+        sta InvRY,x
+        lda WornSlot
+        sta InvSlot,x
+        txa
+        asl a
+        tax
+        stz InvList,x
+        stz InvList+2,x
+        inc InvCount
+        bra .n
 .d:     stz WornMode
+        stz WornSlot
 .out:   rts
 
 ; The portrait view: the worn things listed too (not drawn).
@@ -158,7 +174,7 @@ WearUse:
         lda #T_UNEQUIPPED       ; its On Unequip (ownev.s)
         sta EquipTrig
         lda #W_UNREADIES
-        bra .said
+        bra WearSaid
 .ready: ldy #10                 ; into its slot: what is there goes back to the pack
         lda [Src],y
         xba
@@ -198,7 +214,8 @@ WearUse:
         lda #T_EQUIPPED         ; its On Equip (ownev.s)
         sta EquipTrig
         lda #W_READIES
-.said:  pha
+WearSaid:
+        pha
         lda Src                 ; {0} the thing
         sta ItemPtr
         lda Src+2
@@ -221,6 +238,88 @@ WearUse:
         lda EquipName
         ldx EquipTrig
         jmp ObjEvent
+
+; Move's second pick on a body slot (GridSlot: EquipmentSlot + 1): the thing moved (MoveIdx) readied there if it goes there - a
+; weapon's or armour's own slot, or a hand (Windows TryEquipInSlot: "only in a hand, or its own slot"); what was there goes back
+; to the pack. "{1} readies {0}." and its On Equip, as Use.
+ReadyIn:
+        stz Mode
+        lda MoveIdx
+        jsr ObjAt
+        ldy #10
+        lda [ItemPtr],y
+        cmp #$FFFF
+        beq .hand
+        and #$C000              ; a weapon or armour: its own slot
+        beq .hand
+        lda [ItemPtr],y
+        xba
+        lsr a
+        lsr a
+        and #$000F
+        cmp GridSlot
+        beq .fits
+.hand:  lda GridSlot
+        cmp #10                 ; the right hand (EquipmentSlot.RightHand + 1)
+        beq .fits
+        cmp #11                 ; the left hand
+        beq .fits
+        lda #$FFFF
+        sta MoveIdx
+        jsr RefreshInventory
+        lda #9                  ; Not possible.
+        jsr Format
+        jmp PromptLine
+.fits:  lda GridSlot            ; what is there: back to the pack
+        jsr WornIn
+        bcc .free
+        lda MoveIdx             ; (it is the thing itself: nothing to do but say so)
+        pha
+        jsr IndexOf
+        sta WK
+        pla
+        cmp WK
+        beq .free
+        ldy #6
+        lda [ItemPtr],y
+        and #$0FFF
+        sta [ItemPtr],y
+        lda #H_UNEQUIP          ; (hist.s)
+        jsr HistWorn
+.free:  jsr LeaveMap            ; (off the map, if it was picked there - verbs.s)
+        lda MoveIdx
+        jsr ObjAt
+        ldy #6                  ; carried by the shown member, out of any bag, worn in the slot
+        lda [ItemPtr],y
+        and #$0EFF
+        ora #64
+        sta [ItemPtr],y
+        lda GridSlot
+        xba
+        asl a
+        asl a
+        asl a
+        asl a
+        and #$F000
+        ora [ItemPtr],y
+        sta [ItemPtr],y
+        ldy #14
+        lda CurOwner
+        sta [ItemPtr],y
+        lda ItemPtr
+        sta Src
+        sta GridRec
+        lda ItemPtr+2
+        sta Src+2
+        sta GridRec+2
+        lda #H_EQUIP            ; Equip (hist.s)
+        jsr HistWorn
+        lda #$FFFF
+        sta MoveIdx
+        lda #T_EQUIPPED         ; its On Equip (ownev.s)
+        sta EquipTrig
+        lda #W_READIES
+        jmp WearSaid
 
 EquipName: .dw 0
 EquipTrig: .dw 0
@@ -321,5 +420,8 @@ GearOwner: .dw $FFFF
 GReach:   .dw 1
 GArmour:  .dw 0
 ReachTab: .dw 1,2,4,8
+InvSlot:  .ds 128                ; each grid entry's body slot (0: none)
+WornSlot: .dw 0
+GridSlot: .dw 0
 InvRX:    .ds 128
 InvRY:    .ds 128

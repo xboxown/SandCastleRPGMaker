@@ -199,7 +199,7 @@ TakeAmmo:
         bne .n
         jsr PartyOwns
         bcc .n
-        jsr QtyTakeOne          ; a stack: one of it (qty.s)
+.take:  jsr QtyTakeOne          ; a stack: one of it (qty.s)
         bcs .kept
         ldy #6
         lda [ItemPtr],y
@@ -212,7 +212,69 @@ TakeAmmo:
         jsr NextItem
         dec T5
         bne .l
+        lda ObjPtr              ; none worn or carried: inside a bag the party carries (bags in bags too)
+        sta ItemPtr
+        lda ObjPtr+2
+        sta ItemPtr+2
+        lda ObjCount
+        sta T5
+        beq .none
+.l2:    ldy #10
+        lda [ItemPtr],y
+        cmp T4
+        bne .n2
+        ldy #6
+        lda [ItemPtr],y
+        and #32+256
+        cmp #256
+        bne .n2
+        jsr InPartyBag
+        bcs .take
+.n2:    lda #16
+        jsr NextItem
+        dec T5
+        bne .l2
 .none:  sec
+        rts
+
+; ItemPtr is inside a bag (256: its bag's place in the list in +14): carry set if the outermost bag is carried by the party.
+; ItemPtr kept.
+InPartyBag:
+        lda ItemPtr
+        pha
+        lda ItemPtr+2
+        pha
+        ldx #8                  ; (8 bags deep at most)
+.up:    ldy #14
+        lda [ItemPtr],y
+        cmp ObjCount
+        bcs .no
+        phx
+        jsr ObjAt
+        plx
+        ldy #6
+        lda [ItemPtr],y
+        and #32+64+256
+        cmp #256
+        bne .top
+        dex
+        bne .up
+        bra .no
+.top:   cmp #64
+        bne .no
+        jsr PartyOwns
+        bcc .no
+        pla
+        sta ItemPtr+2
+        pla
+        sta ItemPtr
+        sec
+        rts
+.no:    pla
+        sta ItemPtr+2
+        pla
+        sta ItemPtr
+        clc
         rts
 
 ; The thrown weapon (MWeapon) lands on the target's square: on this map, no one's.

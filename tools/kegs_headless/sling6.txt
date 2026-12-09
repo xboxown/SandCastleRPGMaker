@@ -1,0 +1,60 @@
+wait 1800
+dbl 285 140
+wait 600
+move 36 50
+dbl 38 50
+wait 900
+click 163 145
+wait 1500
+key 3b
+wait 60
+key 3b
+wait 60
+key 3d
+wait 60
+key 3b
+wait 60
+key 3b
+wait 60
+shot /mnt/h/_sandcastle_test_temp/gsp/k/u0.raw
+key 05
+wait 120
+key 3b
+wait 30
+key 24
+wait 120
+shot /mnt/h/_sandcastle_test_temp/gsp/k/u1.raw
+key 20
+wait 120
+key 30
+wait 120
+key 24
+wait 120
+shot /mnt/h/_sandcastle_test_temp/gsp/k/v0.raw
+key 2e
+wait 120
+key 30
+wait 120
+key 24
+wait 120
+shot /mnt/h/_sandcastle_test_temp/gsp/k/v1.raw
+key 3c
+wait 40
+key 3c
+wait 40
+key 3c
+wait 40
+key 3c
+wait 40
+key 3c
+wait 40
+key 3c
+wait 40
+key 3c
+wait 40
+key 3c
+wait 40
+key 24
+wait 150
+shot /mnt/h/_sandcastle_test_temp/gsp/k/x0.raw
+quit
