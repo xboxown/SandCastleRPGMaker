@@ -68,5 +68,5 @@
 - [Restore Template](restore-template.md) — b797 rules: only missing pieces added, Reset one on request; user wants a bigger template talk later
 - [VICE location](vice-location.md) — H:\GTK3VICE-3.10-win64\bin: x64sc, c1541 (D81), petcat; 1581 ROM in DRIVES
 - [C64 player](c64-player.md) — U5 C64 status b805: 1581 marriage resident, maps from disk, talk/events; layout, lessons, VICE test harness
-- [1581 as second computer](c64-drive-coprocessor.md) — user 2026-12-08: schedules, lighting, AI etc. run in the 1581 (~50% of the game); after issues.odt + C64 list
+- [1581 as second computer](c64-drive-coprocessor.md) — user 2026-12-08: schedules, lighting, AI etc. run in the 1581 (~50% of the game); b823 schedules + light run in the drive (cop.s)
 - [issues.odt #6](issues-odt-2026-12-08.md) — 2026-12-08 U6/IIgs list done b814-b818; answers appended to issues.odt; C player behind since b748

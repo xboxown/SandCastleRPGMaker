@@ -17,3 +17,13 @@ random numbers, event data reads, timers) into the resident drive code.
 Write schedule/lighting routines once so they also run on the C64 side for the Mega65 (its floppy has no CPU). Limits: ~3-4 KB
 free drive RAM, drive must answer load requests between work steps, its state must come back for Save Game, needs a real
 1581 / true drive emulation (already required by [[c64-player]]).
+
+**b823 done (Player/c64/cop.s, in marry.s's drive code):** drive commands = a request starting $FF: 1 LOAD (the map's 512-byte drive chunk
+read by the drive into $0A00-$0BFF - the 1581's BAM buffers, safe since the DOS never writes again), 2 TURN (hour, n, positions ->
+a way per person: schedules as the IIgs schedule.s), 3 LIGHT (minute of day, view middle, Avatar -> level, then 121 squares 0-4
+with Nuvie globes = 4 d^2 thresholds a level, exact; packer LightSteps = exact minutes from U6Lighting.AmbientLevel). Drive RAM
+(service manual): buffers $0300-$09FF, BAM $0A00-$0BFF, track cache $0C00-$1FFF. Drive code $0500-$09F6 (full!), vars/work in
+$0300-$03FF. C64: clock (hour/minute/mday, map minutes a turn), Ztats TIME, darkening = AND dither masks while drawing tiles,
+people hidden in black squares. main.s code ends $37D1 (46 bytes left below $3800). boot.prg now reaches $129C - fine:
+jmp via golo (low copy of cfgload).
+Not yet: party light sources (torches), caves always dark, monster AI in the drive, Mega65 (C64-side copy of cop.s).

@@ -146,6 +146,96 @@ public static class Commodore64Pack
         /// 1 a weapon, 2 armour) and its power (a weapon's damage, armour's points).</summary>
         public List<(int X, int Y, string Name, int Kind, int Power)> Things = new();
         public Func<int, int, (string Key, uint[]? Picture, bool Blocked)>? Ground;
+        /// <summary>Each person's schedule (in People's order; empty: none): its entries - the 3-hour period (0-7), the activity
+        /// (Engine/AppleIIgs.cs ActivityCode: 0 stand, 1 wander, 2 sleep, 3 / 4 pace, 5 loiter...), the spot.</summary>
+        public List<List<(int Period, int Act, int X, int Y)>> Schedules = new();
+        /// <summary>The lit lights (light sources lit from the start): their square, their globe's level (Engine/U6Lighting.cs).</summary>
+        public List<(int X, int Y, int Level)> Lights = new();
+        /// <summary>Ultima 5's minutes a turn on this map (Maps tab).</summary>
+        public int MinutesPerTurn = 1;
+    }
+
+    /// <summary>
+    /// A map's drive chunk: what the 1581 keeps in its own RAM ($0A00-$0BFF) for this map and works with as the game's second
+    /// computer (Player/c64/cop.s) - the schedules, the lit lights, the light's steps through the day, the globes' tables. 512 bytes:
+    ///   0 people, 1 [32] first entry, 33 [32] entries, 65 lights, 66 [16] x, 82 [16] y, 98 [16] level, 114 steps, 115 [16] minute low,
+    ///   131 [16] minute high, 147 [16] level, 163 [6] squares 0-25, 169 [40] the globes' thresholds, 210 [100] entries (period * 16 +
+    ///   activity: 0 stays, 1 wanders, 3 / 4 paces), 310 [100] x, 410 [100] y.
+    /// </summary>
+    public static byte[] DriveChunk(List<List<(int Period, int Act, int X, int Y)>> schedules, List<(int X, int Y, int Level)> lights,
+        List<(int Minute, int Level)> lightSteps, int width, int height)
+    {
+        var c = new byte[512];
+        int n = Math.Min(32, schedules.Count), e = 0;
+        c[0] = (byte)n;
+        for (int i = 0; i < n; i++)
+        {
+            c[1 + i] = (byte)e;
+            int count = 0;
+            foreach (var (period, act, x, y) in schedules[i].OrderBy(s => s.Period))
+            {
+                if (e >= 100) break;
+                // sleep stays like stand; loiter and the work wander round the spot like wander (schedule.s); sit stands
+                int a = (act & 0x7F) switch { 1 or 5 or 6 or 7 => 1, 3 => 3, 4 => 4, _ => 0 };
+                c[210 + e] = (byte)((period & 7) << 4 | a);
+                c[310 + e] = (byte)Math.Clamp(x, 0, width - 1);
+                c[410 + e] = (byte)Math.Clamp(y, 0, height - 1);
+                e++; count++;
+            }
+            c[33 + i] = (byte)count;
+        }
+        var ls = lights.Where(l => l.X < width && l.Y < height && l.Level > 0).Take(16).ToList();
+        c[65] = (byte)ls.Count;
+        for (int i = 0; i < ls.Count; i++) { c[66 + i] = (byte)ls[i].X; c[82 + i] = (byte)ls[i].Y; c[98 + i] = (byte)Math.Min(10, ls[i].Level); }
+        var st = lightSteps.Take(16).ToList();
+        c[114] = (byte)st.Count;
+        for (int i = 0; i < st.Count; i++) { c[115 + i] = (byte)st[i].Minute; c[131 + i] = (byte)(st[i].Minute >> 8); c[147 + i] = (byte)st[i].Level; }
+        byte[] sq = { 0, 1, 4, 9, 16, 25 };
+        Array.Copy(sq, 0, c, 163, 6);
+        var thr = GlobeThresholds();
+        Array.Copy(thr, 0, c, 169, 40);
+        return c;
+    }
+
+    /// <summary>Nuvie's globes (U6Lighting.Globes) as 4 thresholds a level: every globe is radial - a square's light is how many
+    /// of its level's thresholds dx * dx + dy * dy is under (0: never). Checked against the tables themselves.</summary>
+    public static byte[] GlobeThresholds()
+    {
+        var o = new byte[40];
+        for (int l = 1; l <= 10; l++)
+        {
+            var g = U6Lighting.Globes[l - 1];
+            int side = (int)Math.Round(Math.Sqrt(g.Length)), r = side / 2;
+            for (int v = 1; v <= 4; v++)
+            {
+                int most = -1;
+                for (int y = 0; y < side; y++)
+                    for (int x = 0; x < side; x++)
+                        if (g[y * side + x] >= v) most = Math.Max(most, (x - r) * (x - r) + (y - r) * (y - r));
+                o[(l - 1) * 4 + v - 1] = (byte)(most + 1);
+            }
+            for (int y = 0; y < side; y++)
+                for (int x = 0; x < side; x++)
+                {
+                    int d2 = (x - r) * (x - r) + (y - r) * (y - r), have = 0;
+                    for (int v = 0; v < 4; v++) if (d2 < o[(l - 1) * 4 + v]) have++;
+                    if (have != g[y * side + x]) throw new InvalidOperationException($"Globe {l} isn't radial - the 1581's light can't make it.");
+                }
+        }
+        return o;
+    }
+
+    /// <summary>The light's steps through the day (the Avatar's globe level, 0 day) - each minute it changes, from U6Lighting.AmbientLevel.</summary>
+    public static List<(int Minute, int Level)> LightSteps(DayNightSettings d)
+    {
+        var steps = new List<(int, int)>();
+        int last = -1;
+        for (int m = 0; m < 1440; m++)
+        {
+            int l = U6Lighting.AmbientLevel(m / 60, m % 60, d, false);
+            if (l != last) { steps.Add((m, l)); last = l; }
+        }
+        return steps;
     }
 
     /// <summary>The Avatar's numbers for Ztats: hit points, most hit points, strength, dexterity, intelligence, level, experience, mana.</summary>
@@ -167,15 +257,17 @@ public static class Commodore64Pack
     ///   42 the names (16 screen codes each), 44 how many, 45 the Avatar's numbers (8 words: hits, most, STR, DEX, INT, level, exp, mana),
     ///   47 what each name is (2 bytes a name: 0 a thing, 1 a weapon, 2 armour; its power), 49 how many things the Avatar starts with,
     ///   50 them (2 bytes each: the name, 1 readied), 52 extra.s's chunk (track, sector, key: the player's second part, loaded at
-    ///   $0800 at the start; track 0 none) - 56 bytes in all.
+    ///   $0800 at the start; track 0 none), 56 the hour the game starts - 58 bytes in all.
     ///   a map's chunk: width, height, people, their table (word), squares (word), events, their table (word), things (word 10, count 12:
-    ///   x, y, the tile without it, its name), its combat map 13 (255 none), on a combat map the Avatar's start 14, 15 - 16 bytes; then the
+    ///   x, y, the tile without it, its name), its combat map 13 (255 none), on a combat map the Avatar's start 14, 15, its drive chunk
+    ///   16-19 (track, sector, key - DriveChunk, read by the 1581 itself), 20 the minutes a turn - 24 bytes; then the
     ///   squares (a tile a square), the people (x, y, look, flags 1 wanders 2 hostile, talk address, hit points, strength, weapon,
     ///   armour, name - 11 bytes),
     ///   the events (x, y, code address), the code.
     /// </summary>
     public static byte[] PackGame(List<Map> maps, int startMap, uint[]? avatar, string avatarName, D81Disk disk, ushort key, int[]? stats = null,
-        List<(string Name, int Kind, int Power, bool Ready)>? startItems = null, byte[]? extra = null, List<(string Name, int Kind, int Power)>? itemNames = null)
+        List<(string Name, int Kind, int Power, bool Ready)>? startItems = null, byte[]? extra = null, List<(string Name, int Kind, int Power)>? itemNames = null,
+        int startHour = 6, List<(int Minute, int Level)>? lightSteps = null)
     {
         var names = new List<string>();
         var kindOf = new Dictionary<int, (int Kind, int Power)>();
@@ -251,15 +343,21 @@ public static class Commodore64Pack
                 things.AddRange(new[] { (byte)t.X, (byte)t.Y, (byte)gi, (byte)NameIndex(t.Name, t.Kind, t.Power) });
                 nthings++;
             }
-            var people = m.People.Select((p, i) => (p, f: i < m.Fighters.Count ? m.Fighters[i] : (false, 10, 10, 1, 0), n: i < m.PeopleNames.Count ? m.PeopleNames[i] : "someone")).Where(t => lookOf.ContainsKey(t.p.Picture) && t.p.X < w && t.p.Y < h).Take(Commodore64Limits.MaxCharactersPerMap).ToList();
+            var people = m.People.Select((p, i) => (p, f: i < m.Fighters.Count ? m.Fighters[i] : (false, 10, 10, 1, 0), n: i < m.PeopleNames.Count ? m.PeopleNames[i] : "someone", i)).Where(t => lookOf.ContainsKey(t.p.Picture) && t.p.X < w && t.p.Y < h).Take(Commodore64Limits.MaxCharactersPerMap).ToList();
             var events = m.Events.Where(e => e.X < w && e.Y < h && e.Code.Length > 0).Take(255).ToList();
-            var chunk = new List<byte>(new byte[16]);
+            // The 1581's chunk for this map: the schedules (in the people's order), the lights, the day's light.
+            var sched = people.Select(t => t.i < m.Schedules.Count ? m.Schedules[t.i] : new List<(int, int, int, int)>()).ToList();
+            ushort dk = MapKey(key, 100 + mi);
+            var dat = disk.AddHidden(DriveChunk(sched, m.Lights, lightSteps ?? new() { (0, 0) }, w, h), dk);
+            var chunk = new List<byte>(new byte[24]);
+            chunk[16] = (byte)dat.Track; chunk[17] = (byte)dat.Sector; chunk[18] = (byte)dk; chunk[19] = (byte)(dk >> 8);
+            chunk[20] = (byte)Math.Clamp(m.MinutesPerTurn, 0, 60);
             int squaresAt = MapArea + chunk.Count; chunk.AddRange(squares);
             int peopleAt = MapArea + chunk.Count;
             int eventsAt = peopleAt + people.Count * 11;
             int codeAt = eventsAt + events.Count * 4;
             var code = new List<byte>();
-            foreach (var (p, f, pn) in people)
+            foreach (var (p, f, pn, _) in people)
             {
                 int at = p.Talk is { Length: > 0 } ? codeAt + code.Count : 0;
                 if (p.Talk is { Length: > 0 }) code.AddRange(p.Talk);
@@ -286,7 +384,7 @@ public static class Commodore64Pack
             directory.AddRange(new[] { (byte)at2.Track, (byte)at2.Sector, (byte)mk, (byte)(mk >> 8), (byte)w, (byte)h, (byte)Math.Clamp(m.StartX, 0, w - 1), (byte)Math.Clamp(m.StartY, 0, h - 1) });
         }
         var me = SpriteShared(avatar ?? new uint[256], multi1, multi2);
-        var o = new List<byte>(new byte[56]);
+        var o = new List<byte>(new byte[58]);
         int tilesAt = Base + o.Count; foreach (var t in tiles) o.AddRange(t);
         int flagsAt = Base + o.Count; o.AddRange(flags); o.AddRange(new byte[256 - flags.Count]); // 256: any tile number reads a flag
         int spriteAt = Base + o.Count; o.AddRange(me.Data);
@@ -309,6 +407,7 @@ public static class Commodore64Pack
         Word(37, looksAt); head[39] = (byte)looks.Count; Word(40, coloursAt);
         Word(42, namesAt); head[44] = (byte)names.Count; Word(45, statsAt);
         Word(47, kindsAt); head[49] = (byte)(start.Count / 2); Word(50, startAt);
+        head[56] = (byte)Math.Clamp(startHour, 0, 23);
         if (extra is { Length: > 0 })
         {
             if (extra.Length > 0x800) throw new InvalidOperationException("extra.bin is more than 2 KB - rebuild Player/c64.");

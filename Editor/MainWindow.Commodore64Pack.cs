@@ -118,6 +118,9 @@ public partial class MainWindow
                 if (who.TalkCommands.Count > 0) { AppleIIgsTalk.Compile(who.TalkCommands, Variable, out var code, world: WorldIndex, env: env); talk = code; }
                 m.People.Add((placed.X, placed.Y, pic, talk));
                 m.PeopleNames.Add(who.Name);
+                // Its schedule (Exult's 3-hour periods), as the Apple IIgs packs it: its spot, or where it was placed.
+                m.Schedules.Add(who.Schedules.Where(e => e.Period is >= 0 and <= 7)
+                    .Select(e => (e.Period, AppleIIgsGamePack.ActivityCode(e.Type), e.X >= 0 && e.X < world.Width ? e.X : placed.X, e.Y >= 0 && e.Y < world.Height ? e.Y : placed.Y)).ToList());
                 // Fighting: hostile (their faction attacks the Avatar's; everyone on a combat map), hit points, strength.
                 int Num(BuiltInStatKind kind, int fallback) => _statDatabase.Stats.FirstOrDefault(st => st.Kind == kind) is { } sd && who.StatValues.TryGetValue(sd.Id, out var v) && int.TryParse(v, out int n) && n > 0 ? n : fallback;
                 bool hostile = world.IsCombatMap || (player is not null && _factionDatabase.BehaviorToward(who.FactionId, player.FactionId) == FactionBehavior.Attack);
@@ -159,6 +162,11 @@ public partial class MainWindow
                 m.Events.Add((ev.X, ev.Y, code));
             }
             // Ultima 5's combat: the combat map this map's fights use; on a combat map, the Avatar's start (its first party start).
+            // The lit lights (Windows: their globes at night - U6GameWindow.Lighting.cs); the minutes a turn (Ultima 5).
+            foreach (var o in world.Objects.Where(o => o.ContainerInstanceId < 0))
+                if (_objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId) is { Type: ObjectType.LightSource } ld && (o.StartsLit ?? ld.Light.StartsLit))
+                    m.Lights.Add((o.X, o.Y, U6Lighting.ObjectLevel(ld.Light.Brightness)));
+            m.MinutesPerTurn = world.U5MinutesPerTurn;
             m.CombatMap = world.CombatMapId >= 0 ? worlds.FindIndex(w => w.Id == world.CombatMapId) : -1;
             if (world.CombatStarts.FirstOrDefault(cs => !cs.Foe) is { } start) { m.CombatStartX = start.X; m.CombatStartY = start.Y; }
             maps.Add(m);
@@ -180,7 +188,8 @@ public partial class MainWindow
                     startItems.Add((def.Name, k, p, worn.Contains(it.InstanceId)));
                 }
         }
-        var data = Commodore64Pack.PackGame(maps, 0, AvatarPictures().FirstOrDefault(), player?.Name ?? "Avatar", disk, key, stats, startItems, extra, itemNames);
+        var data = Commodore64Pack.PackGame(maps, 0, AvatarPictures().FirstOrDefault(), player?.Name ?? "Avatar", disk, key, stats, startItems, extra, itemNames,
+            _systemSettings.Clock.StartHour, Commodore64Pack.LightSteps(_systemSettings.DayNight));
         return Commodore64Pack.GamePrg(playerPrg, data);
     }
 

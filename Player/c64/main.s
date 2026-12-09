@@ -6,6 +6,8 @@
 
 DATA    = $3800
 EXTRA   = $0800                 ; extra.s: the event commands past main.s's own (loaded at the start)
+shade   = $0f80                 ; the light of the 11 x 11 squares in view (0-4), from the 1581 (cop.s LIGHT) - after extra.s
+pway    = $c7a0                 ; each person's way by its schedule, from the 1581 (cop.s TURN)
 SCREEN  = $c000
 BITMAP  = $e000
 COLOUR  = $d800
@@ -79,7 +81,22 @@ start:  sei
         lda #>EXTRA
         sta dst+1
         jsr getchunk
-.nox:   lda DATA+4              ; the starting map, from the disk (the 1581 serves it)
+.nox:   lda DATA+56             ; the clock: the hour the game starts (the minute of the day kept too)
+        sta hour
+        tax
+        beq .h0
+.hm:    lda mday
+        clc
+        adc #60
+        sta mday
+        bcc .hn
+        inc mday+1
+.hn:    dex
+        bne .hm
+.h0:    lda #$ff                ; no darkening yet
+        sta dmask
+        sta dmask+1
+        lda DATA+4              ; the starting map, from the disk (the 1581 serves it)
         jsr loadmap
         lda DATA+5
         sta px
@@ -227,7 +244,9 @@ tileat: lda rowlo,x
 ; ---- the view ----
 drawview:
         jsr setcam
+        jsr lightview
         lda #0
+        sta sidx
         sta vy
 .row:   lda #0
         sta vx
@@ -267,16 +286,39 @@ drawview:
         lda vy
         asl
         sta cy
+        lda #$ff                ; its darkness: Ultima 6's shading as a 2 x 2 dither (U6Lighting.DarkPixel)
+        sta dmask
+        sta dmask+1
+        lda dark
+        beq .lit
+        ldx sidx
+        lda shade,x
+        tax
+        lda maskeven,x
+        sta dmask
+        lda maskodd,x
+        sta dmask+1
+.lit:   inc sidx
         jsr drawtile
         inc vx
         lda vx
         cmp #VIEW
-        bne .col
+        beq .fb0305
+        jmp .col
+.fb0305:
         inc vy
         lda vy
         cmp #VIEW
-        bne .row
+        beq .fb1311
+        jmp .row
+.fb1311:
+        lda #$ff
+        sta dmask
+        sta dmask+1
         rts
+; the dither's rows (even, odd) for a square's light 0-4: a multicolour byte's 4 pixels, kept or black
+maskeven: .byte $00, $00, $33, $33, $ff
+maskodd:  .byte $00, $cc, $cc, $ff, $ff
 
 ; a tile (tp) at cell column cx, row cy: its 4 cells
 drawtile:
@@ -322,6 +364,12 @@ drawtile:
         ldx #0
 .byte:  ldy tmp
         lda (tp),y
+        pha
+        txa
+        and #1
+        tay
+        pla
+        and dmask,y
         ldy #0
         sta (dst),y
         inc dst
@@ -862,6 +910,7 @@ random: lda rnd
 
 ; each one who wanders: half the turns a square in a random way - not into a wall, off the map, or anyone
 movepeople:
+        jsr schedturn
         lda npeople
         sta who
 .next:  dec who
@@ -878,7 +927,16 @@ movepeople:
         bcs .next
         jmp .try
 .wander:
-        lda peflag,x
+        lda peflag,x            ; the party's own: not by a schedule
+        and #4
+        bne .next
+        lda pway,x              ; its schedule's way (the 1581's)
+        cmp #4
+        beq .next
+        bcs .own
+        tay
+        jmp .try
+.own:   lda peflag,x
         and #1
         beq .next
         jsr random
@@ -911,7 +969,9 @@ movepeople:
         lda nx
         ldy ny
         jsr someone
-        bcs .next
+        bcc .fb2971
+        jmp .next
+.fb2971:
         ldx who
         lda nx
         sta pex,x
@@ -937,7 +997,9 @@ drawpeople:
         clc
         adc #HALF
         cmp #VIEW
-        bcs .skip
+        bcc .fb3999
+        jmp .skip
+.fb3999:
         sta tx
         lda pey,x
         sec
@@ -947,7 +1009,21 @@ drawpeople:
         cmp #VIEW
         bcs .skip
         sta ty
-        ldy slot
+        lda dark                ; in a black square: not seen
+        beq .seen
+        lda ty
+        asl
+        asl
+        asl
+        clc
+        adc ty
+        adc ty
+        adc ty
+        adc tx
+        tay
+        lda shade,y
+        beq .skip
+.seen:  ldy slot
         lda pelook,x
         clc
         adc #(LOOKS-SCREEN)/64
@@ -1623,12 +1699,148 @@ loadmap:
         sta evtab
         lda MAPAREA+9
         sta evtab+1
+        lda MAPAREA+20
+        sta mpt
+        lda MAPAREA+16          ; the 1581 reads this map's schedules and lights into its own RAM (cop.s LOAD)
+        sta hasdrv
+        beq .nd
+        sta cbuf+2
+        lda MAPAREA+17
+        sta cbuf+3
+        lda MAPAREA+18
+        sta cbuf+4
+        lda MAPAREA+19
+        sta cbuf+5
+        lda #1
+        ldx #6
+        jsr drvcmd
+        jsr getbyte             ; done
+        cli
+.nd:    rts
+
+; a command to the 1581 (cop.s): $FF, A, then cbuf+2 on - X bytes in all; interrupts off till its answer is read (then cli)
+drvcmd: sta cbuf+1
+        lda #$ff
+        sta cbuf
+        stx tsave
+        jsr busup
+        ldy #0
+.c:     lda cbuf,y
+        jsr csend
+        iny
+        cpy tsave
+        bne .c
         rts
+
+; a turn's minutes (the map's): the clock goes on
+clocktick:
+        lda mpt
+        beq .d
+        sta tsave
+.m:     inc mday
+        bne .m1
+        inc mday+1
+.m1:    inc minute
+        lda minute
+        cmp #60
+        bcc .n
+        lda #0
+        sta minute
+        inc hour
+        lda hour
+        cmp #24
+        bcc .n
+        lda #0
+        sta hour
+        sta mday
+        sta mday+1
+.n:     dec tsave
+        bne .m
+.d:     rts
+
+; each person's way by its schedule, from the 1581 (cop.s TURN): pway - 0-3 a step, 4 stays, 5 its own rule (no schedule,
+; in a fight, no drive chunk)
+schedturn:
+        ldx #MAXPEOPLE-1
+        lda #5
+.c:     sta pway,x
+        dex
+        bpl .c
+        lda hasdrv
+        beq .d
+        lda incombat
+        bne .d
+        lda hour
+        sta cbuf+2
+        lda npeople
+        sta cbuf+3
+        lda #2
+        ldx #4
+        jsr drvcmd
+        ldy #0
+.p:     cpy npeople
+        beq .r
+        lda pex,y
+        jsr csend
+        lda pey,y
+        jsr csend
+        iny
+        bne .p
+.r:     ldy #0
+.g:     cpy npeople
+        beq .e
+        jsr getbyte
+        sta pway,y
+        iny
+        bne .g
+.e:     cli
+.d:     rts
+
+; the light of the squares in view, from the 1581 (cop.s LIGHT): dark (the level, 0 day) and shade
+lightview:
+        lda #0
+        sta dark
+        lda hasdrv
+        beq .d
+        lda mday
+        sta cbuf+2
+        lda mday+1
+        sta cbuf+3
+        lda camx
+        sta cbuf+4
+        lda camy
+        sta cbuf+5
+        lda px
+        sta cbuf+6
+        lda py
+        sta cbuf+7
+        lda #3
+        ldx #8
+        jsr drvcmd
+        jsr getbyte
+        sta dark
+        beq .c
+        ldy #0
+.s:     jsr getbyte
+        sta shade,y
+        iny
+        cpy #121
+        bne .s
+.c:     cli
+.d:     rts
 
 ; a hidden chunk of the disk: its request (src: track, sector, key) to the 1581; the chunk (counted sectors, a 0 at the end)
 ; received at dst
 getchunk:
-        sei
+        jsr busup
+        ldy #0
+.req:   lda (src),y
+        jsr csend
+        iny
+        cpy #4
+        bne .req
+        jmp gcrecv
+busup:  sei
         lda $dd00
         and #$07
         sta busfree
@@ -1637,13 +1849,8 @@ getchunk:
         lda busfree
         ora #$10
         sta busclk
-        ldy #0
-.req:   lda (src),y
-        jsr csend
-        iny
-        cpy #4
-        bne .req
-.sec:   jsr getbyte
+        rts
+gcrecv: jsr getbyte
         beq .got
         sta count
         ldy #0
@@ -1656,9 +1863,9 @@ getchunk:
         clc
         adc dst
         sta dst
-        bcc .sec
+        bcc gcrecv
         inc dst+1
-        bne .sec
+        bne gcrecv
 .got:   cli
         rts
 
@@ -1990,6 +2197,31 @@ sayname:
 ztats:  lda #<DATA+18
         ldy #>(DATA+18)
         jsr say16
+        lda hour                ; the time: hour:minute
+        sta num
+        lda #0
+        sta num+1
+        ldx #<mtime
+        ldy #>mtime
+        jsr statlabel
+        jsr putnum
+        ldx llen
+        lda #':'
+        sta lbuf,x
+        inx
+        lda minute
+        cmp #10
+        bcs .t2
+        lda #'0'
+        sta lbuf,x
+        inx
+.t2:    stx llen
+        lda minute
+        sta num
+        lda #0
+        sta num+1
+        jsr putnum
+        jsr statsay
         lda #0                  ; HP hits/most
         ldx #<mhp
         ldy #>mhp
@@ -2201,7 +2433,8 @@ nlead:    .byte 0
 ; attacks; the monsters chase and strike; all dead: "Victory!" (the one that started it gone for good); off the edge: "Escaped!" ----
 
 ; a turn has passed: the people take theirs; in a fight the monsters strike; out of one, a hostile one next to you starts it
-aturn:  jsr movepeople
+aturn:  jsr clocktick
+        jsr movepeople
         lda incombat
         beq .d0
         jsr partyfight
@@ -3536,6 +3769,18 @@ oldy:     .byte 0
 tgx:      .byte 0
 tgy:      .byte 0
 tmp2:     .byte 0
+
+mtime:    .scr "time "
+          .byte 0
+hour:     .byte 6
+minute:   .byte 0
+mday:     .word 0
+mpt:      .byte 1
+hasdrv:   .byte 0
+dark:     .byte 0
+sidx:     .byte 0
+dmask:    .byte $ff, $ff
+cbuf:     .fill 8
 
 ; ---- data ----
 px:     .byte 0

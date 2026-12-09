@@ -105,10 +105,12 @@ marry:  ; the drive code's settings: where the game's chain starts, the key
         sta busfree
         ora #$20
         sta busdata
-        lda cfgload
+        lda cfgload             ; (kept here: the configuration block may lie where the game goes)
         sta ptr
+        sta golo
         lda cfgload+1
         sta ptr+1
+        sta golo+1
 .sector:
         jsr getbyte             ; the sector's count (0: the end)
         beq .done
@@ -129,7 +131,7 @@ marry:  ; the drive code's settings: where the game's chain starts, the key
 .done:  lda #$1b
         sta $d011
         cli
-        jmp (cfgload)
+        jmp (golo)
 
 ; one byte from the 1581 (the protocol above) - A, flags set by it
 getbyte:
@@ -171,6 +173,7 @@ busdata: .byte 0
 value:   .byte 0
 count:   .byte 0
 mwaddr:  .word 0
+golo:    .word 0
 
 ; ---- the code that runs in the 1581 (assembled for $0500, sent there by M-W) ----
 drvcode:
@@ -179,6 +182,8 @@ DJOB    = $03                   ; buffer 1's job (the job queue: $02 + buffer)
 DHDR    = $0d                   ; buffer 1's track, sector (the header table: $0b + 2 x buffer)
 DBUF    = $0400                 ; buffer 1
 DPORT   = $4001                 ; the 1581's serial port: bit 0 DATA in, 1 DATA out, 2 CLK in, 3 CLK out (in: 1 = low)
+dinit:  lda #0                  ; (cop.s's variables are in buffer 0: the mode set here)
+        sta dmode
 dstart: lda dtrack
         beq .end
         sta DHDR
@@ -201,21 +206,28 @@ dstart: lda dtrack
         sta dsector
         dex                     ; X = how many (from byte 2)
         txa
+        ldy dmode               ; (a chunk kept here - cop.s LOAD: no counts)
+        bne .nc
         jsr dsend               ; the count
-        ldy #2
+.nc:    ldy #2
 .one:   jsr dlfsr               ; unscramble
         eor DBUF,y
-        jsr dsend
+        jsr dout
         iny
         dex
         bne .one
         jmp dstart
 .end:   lda #0
-        jsr dsend               ; the end
-        ; ---- then the drive serves the game for good: a request (track, sector, key) - that chain sent ----
-.serve: cli                     ; (the 1581's own interrupt runs while it waits: its motor, its timers)
+        sta dmode
+        jsr dsend               ; the end (a chunk kept here: done)
+        ; ---- then the drive serves the game for good: a request (track, sector, key) - that chain sent; or $FF and a
+        ; command (cop.s: the drive as the game's second computer) ----
+dserve: cli                     ; (the 1581's own interrupt runs while it waits: its motor, its timers)
         jsr drecv
-        sta dtrack
+        cmp #$ff
+        bne .chain
+        jmp dcmd
+.chain: sta dtrack
         jsr drecv
         sta dsector
         jsr drecv
@@ -307,6 +319,8 @@ drecv:
         tax
         lda dbyte
         rts
+
+        .include "cop.s"
 
 dtrack:  .byte 0
 dsector: .byte 0
