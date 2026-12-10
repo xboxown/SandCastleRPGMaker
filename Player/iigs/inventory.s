@@ -35,29 +35,28 @@ RefreshInventory:
         lda GridY
         sta CellY
         jsr DrawCharSpr         ; the Character Sprite (charspr.s)
-        lda CsW                 ; with it the bag shows there, not in the first cell
-        bne .list
-        lda OpenBag             ; a bag open: it first
+        jsr LayoutCells         ; each cell's thing: in the cell it was put in, the others in the first free ones
+        lda #1                  ; (each drawn in its own cell: ShowOne doesn't move on)
+        sta WornMode
+        stz WornSlot            ; (grid cells: no body slot)
+        stz CellI
+.c:     lda CellI
+        cmp InvMax
+        bcs .cd
+        jsr CellPlace
+        lda CellI
+        asl a
+        tax
+        lda CellObj,x
         cmp #$FFFF
-        beq .list
+        beq .e
         jsr ObjAt
         jsr ShowOne
-.list:  lda ObjPtr
-        sta ItemPtr
-        lda ObjPtr+2
-        sta ItemPtr+2
-        lda ObjCount
-        sta Item
-.l:     lda Item
-        bne .one
-        brl .done
-.one:   jsr Listed
-        bcc .n
-        jsr ShowOne
-.n:     lda #16
-        jsr NextItem
-        dec Item
-        brl .l
+        bra .nx
+.e:     jsr AddEmpty            ; an empty cell: in the list too - the cursor stops there (Move puts a thing there)
+.nx:    inc CellI
+        bra .c
+.cd:    stz WornMode
 .done:  jsr ShowWorn            ; what is worn, in its slot (wear.s)
         jsr OffEnd
         lda Mode
@@ -104,7 +103,7 @@ ShowOne:
         cmp InvMax
         bcs .out0
 .room:  lda InvCount
-        cmp #64
+        cmp #96
         bcc .in
 .out0:  rts
 .in:
@@ -199,7 +198,7 @@ CountCarried:
 .done:  jmp CountWorn          ; (wear.s)
 CountOne:
         lda InvCount
-        cmp #64
+        cmp #96
         bcs .out
         asl a
         asl a
@@ -210,6 +209,141 @@ CountOne:
         sta InvList+2,x
         inc InvCount
 .out:   rts
+
+; A grid cell's entry with nothing in it (CellX, CellY; WornSlot its body slot, 0 a carried cell): the cursor stops there.
+AddEmpty:
+        lda InvCount
+        cmp #96
+        bcs .x
+        asl a
+        tax
+        lda CellX
+        sta InvRX,x
+        lda CellY
+        sta InvRY,x
+        lda WornSlot
+        sta InvSlot,x
+        txa
+        asl a
+        tax
+        stz InvList,x
+        stz InvList+2,x
+        inc InvCount
+.x:     rts
+
+; CellX, CellY = grid cell CellI's corner (GridCols across, GridCell each).
+CellPlace:
+        lda CellI
+        ldx #0
+.d:     cmp GridCols
+        bcc .r
+        sec
+        sbc GridCols
+        inx
+        bra .d
+.r:     phx
+        jsr TimesCell
+        clc
+        adc GridX
+        sta CellX
+        pla
+        jsr TimesCell
+        clc
+        adc GridY
+        sta CellY
+        rts
+
+; CellObj: each grid cell's thing (its place in the objects list; $FFFF none) - the user, 2026-12-09: things go where they are put.
+; A carried thing's cell is kept in its x ($C000 + the cell: a carried thing has no map place); the others go in the first free cells
+; (and keep them). An open bag shown in the grid (no Character Sprite) is in the first cell.
+LayoutCells:
+        ldx #0
+        lda #$FFFF
+.f:     sta CellObj,x
+        inx
+        inx
+        cpx #128
+        bcc .f
+        lda InvMax
+        asl a
+        sta CellMax2
+        stz CellStart
+        lda CsW
+        bne .p1
+        lda OpenBag
+        cmp #$FFFF
+        beq .p1
+        sta CellObj
+        lda #1
+        sta CellStart
+.p1:    stz CellK               ; the ones with a cell of their own
+.l1:    lda CellK
+        cmp ObjCount
+        bcs .p2
+        jsr ObjAt
+        jsr Listed
+        bcc .n1
+        lda [ItemPtr]
+        and #$C000
+        cmp #$C000
+        bne .n1
+        lda [ItemPtr]
+        and #$3FFF
+        cmp CellStart
+        bcc .n1
+        cmp InvMax
+        bcs .n1
+        asl a
+        tax
+        lda CellObj,x
+        cmp #$FFFF
+        bne .n1
+        lda CellK
+        sta CellObj,x
+.n1:    inc CellK
+        bra .l1
+.p2:    stz CellK               ; the others: the first free cell - theirs from now on
+.l2:    lda CellK
+        cmp ObjCount
+        bcs .d
+        jsr ObjAt
+        jsr Listed
+        bcc .n2
+        ldx #0                  ; placed already?
+.in:    cpx CellMax2
+        bcs .free
+        lda CellObj,x
+        cmp CellK
+        beq .n2
+        inx
+        inx
+        bra .in
+.free:  lda CellStart
+        asl a
+        tax
+.fr:    cpx CellMax2
+        bcs .n2                 ; (full: not shown)
+        lda CellObj,x
+        cmp #$FFFF
+        beq .put
+        inx
+        inx
+        bra .fr
+.put:   lda CellK
+        sta CellObj,x
+        txa
+        lsr a
+        ora #$C000
+        sta [ItemPtr]
+.n2:    inc CellK
+        bra .l2
+.d:     rts
+
+CellObj:  .ds 128
+CellI:    .dw 0
+CellK:    .dw 0
+CellStart: .dw 0
+CellMax2: .dw 0
 
 ; A = A * GridCell
 TimesCell:
@@ -602,6 +736,26 @@ InvKey:
         clc
         adc SpaceW
         sta PenX
+        lda #$FFFF              ; a stack: how many first (Nuvie: Enter alone - all, 0 - none)
+        sta DropCnt
+        lda DropRec
+        sta ItemPtr
+        lda DropRec+2
+        sta ItemPtr+2
+        jsr IndexOf
+        jsr QtyOf
+        cmp #2
+        bcc DropWhere
+        stz DcLen
+        stz DcIn
+        jsr NewLine
+        lda #W_HOWMANY
+        jsr PrintSaid
+        lda #18
+        sta Mode
+        rts
+; Drop's "Where?": the map's cursor
+DropWhere:
         lda #16                 ; Where?
         jsr PrintSaid
         lda #VERB_DROP
@@ -614,6 +768,144 @@ InvKey:
         sta Mode
         jsr RefreshInventory
         jmp DrawView
+
+W_HOWMANY = 135
+
+; Drop's "How many? " typed: digits, Delete; Return - that many (nothing typed: all of it), 0 or Escape - nothing dropped.
+DropCntKey:
+        cmp #$1B
+        beq .none
+        cmp #$0D
+        beq .ok
+        cmp #$7F
+        beq .del
+        cmp #8
+        beq .del
+        cmp #'0'
+        bcc .o
+        cmp #'9'+1
+        bcs .o
+        ldx DcLen
+        cpx #5
+        bcs .o
+        sta DcCh
+        sec
+        sbc #'0'
+        sta T4
+        lda DcIn                ; x 10 + the figure
+        asl a
+        sta T5
+        asl a
+        asl a
+        clc
+        adc T5
+        clc
+        adc T4
+        sta DcIn
+        inc DcLen
+        lda #DcCh
+        jsr PrintMine
+.o:     rts
+.del:   lda DcLen
+        beq .o
+        dec DcLen
+        lda DcIn                ; / 10
+        sta ExA
+        lda #10
+        sta ExB
+        lda ExA
+        jsr SDiv
+        lda ExQ
+        sta DcIn
+        rts
+.none:  stz Mode
+        lda #$FFFF
+        sta DropCnt
+        jsr NewLine
+        jsr RefreshInventory
+        jmp PromptLine
+.ok:    lda DcLen
+        beq .all
+        lda DcIn
+        beq .none
+        sta DropCnt
+        bra .w
+.all:   lda #$FFFF
+        sta DropCnt
+.w:     jsr NewLine
+        jmp DropWhere
+
+; Drop with a part of a stack (DropCnt less than it): a spare object (gone, no name) takes that many - DropRec on it - the rest stays.
+DropSplit:
+        lda DropCnt
+        cmp #$FFFF
+        bne .s
+        brl .x
+.s:     lda DropRec
+        sta ItemPtr
+        lda DropRec+2
+        sta ItemPtr+2
+        jsr IndexOf
+        sta DpFrom
+        jsr QtyOf
+        sta DpAll
+        lda DropCnt
+        cmp DpAll
+        bcs .x                  ; all of it
+        lda ObjPtr
+        sta ItemPtr
+        lda ObjPtr+2
+        sta ItemPtr+2
+        stz DpI
+.l:     lda DpI
+        cmp ObjCount
+        bcs .x                  ; no spare: all of it goes
+        ldy #6
+        lda [ItemPtr],y
+        and #32
+        beq .n
+        ldy #8
+        lda [ItemPtr],y
+        cmp #$FFFF
+        beq .got
+.n:     lda #16
+        jsr NextItem
+        inc DpI
+        bra .l
+.got:   lda DropRec             ; the stack's record onto it
+        sta Src
+        lda DropRec+2
+        sta Src+2
+        ldy #14
+.c:     lda [Src],y
+        sta [ItemPtr],y
+        dey
+        dey
+        bpl .c
+        lda DpI                 ; that many on it, the rest on the stack
+        ldx DropCnt
+        jsr QtySet
+        lda DpAll
+        sec
+        sbc DropCnt
+        tax
+        lda DpFrom
+        jsr QtySet
+        lda ItemPtr
+        sta DropRec
+        lda ItemPtr+2
+        sta DropRec+2
+.x:     lda #$FFFF
+        sta DropCnt
+        rts
+
+DropCnt: .dw $FFFF
+DcLen:   .dw 0
+DcIn:    .dw 0
+DcCh:    .dw 0
+DpFrom:  .dw 0
+DpAll:   .dw 0
+DpI:     .dw 0
 
 ; The place picked for Drop: within 5, walkable ground, nothing solid and no one there.
 DropHere:
@@ -647,6 +939,7 @@ DropHere:
         ldy CurY
         jsr OccAt
         bne .nn
+        jsr DropSplit           ; a part of a stack: a spare takes it, the rest stays carried
         lda DropRec             ; the open bag shut if it goes
         sta ItemPtr
         lda DropRec+2

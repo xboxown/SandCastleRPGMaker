@@ -105,24 +105,8 @@ ShowWorn:
         jsr ShowOne
 .n:     inc WK
         bra .l
-.empty: lda InvCount            ; an empty slot: in the list all the same - the cursor stops there (Windows' panel cells: every
-        cmp #64                 ; body slot), Move readies into it
-        bcs .n
-        asl a
-        tax
-        lda CellX
-        sta InvRX,x
-        lda CellY
-        sta InvRY,x
-        lda WornSlot
-        sta InvSlot,x
-        txa
-        asl a
-        tax
-        stz InvList,x
-        stz InvList+2,x
-        inc InvCount
-        bra .n
+.empty: jsr AddEmpty            ; an empty slot: in the list all the same - the cursor stops there (Windows' panel cells: every
+        bra .n                  ; body slot), Move readies into it (inventory.s)
 .d:     stz WornMode
         stz WornSlot
 .out:   rts
@@ -246,17 +230,33 @@ ReadyIn:
         stz Mode
         lda MoveIdx
         jsr ObjAt
+        ldy #8                  ; its rule (two-handed; ammo's and a bag's own slot - Object / Container Editor)
+        lda [ItemPtr],y
+        jsr SlotRuleOf
+        sta RdRule
+        lda MoveIdx
+        jsr ObjAt
         ldy #10
         lda [ItemPtr],y
         cmp #$FFFF
-        beq .hand
-        and #$C000              ; a weapon or armour: its own slot
-        beq .hand
-        lda [ItemPtr],y
+        beq .rule
+        sta RdOther
+        and #$FC00              ; ammo ($C800 + its family): its slot from the rule
+        cmp #$C800
+        beq .rule
+        lda RdOther
+        and #$C000              ; a weapon, armour, a spellbook: its own slot
+        beq .rule
+        lda RdOther
         xba
         lsr a
         lsr a
         and #$000F
+        cmp GridSlot
+        beq .fits
+.rule:  lda RdRule
+        and #$000F
+        beq .hand
         cmp GridSlot
         beq .fits
 .hand:  lda GridSlot
@@ -264,13 +264,54 @@ ReadyIn:
         beq .fits
         cmp #11                 ; the left hand
         beq .fits
-        lda #$FFFF
+.no:    lda #$FFFF
         sta MoveIdx
         jsr RefreshInventory
         lda #9                  ; Not possible.
         jsr Format
         jmp PromptLine
-.fits:  lda GridSlot            ; what is there: back to the pack
+.fits:  lda RdRule              ; two hands (Windows TryEquipInSlot): a two-handed thing only in the right hand, the left free
+        bpl .one
+        lda GridSlot
+        cmp #11
+        beq .no
+        cmp #10
+        bne .one
+        lda #11
+        jsr WornIn
+        bcs .no
+.one:   lda GridSlot            ; and nothing into the left hand while the right holds a two-handed one
+        cmp #11
+        bne .wt
+        lda #10
+        jsr WornIn
+        bcc .wt
+        ldy #8
+        lda [ItemPtr],y
+        jsr SlotRuleOf
+        bmi .no
+.wt:    lda MoveIdx             ; weight (drag.cc Check_weight): from the map or another member - can the member carry it?
+        jsr ObjAt
+        ldy #6
+        lda [ItemPtr],y
+        and #256
+        bne .ok                 ; (in a bag carried here)
+        lda [ItemPtr],y
+        and #64
+        beq .chk                ; on the map
+        ldy #14
+        lda [ItemPtr],y
+        cmp CurOwner
+        beq .ok
+.chk:   lda MoveIdx
+        ldx CurOwner
+        jsr WeightCheck
+        bcs .ok
+        lda #$FFFF              ; (too heavy: said)
+        sta MoveIdx
+        jsr RefreshInventory
+        jmp PromptLine
+.ok:    lda GridSlot            ; what is there: back to the pack
         jsr WornIn
         bcc .free
         lda MoveIdx             ; (it is the thing itself: nothing to do but say so)
@@ -420,8 +461,10 @@ GearOwner: .dw $FFFF
 GReach:   .dw 1
 GArmour:  .dw 0
 ReachTab: .dw 1,2,4,8
-InvSlot:  .ds 128                ; each grid entry's body slot (0: none)
+RdRule:   .dw 0
+RdOther:  .dw 0
+InvSlot:  .ds 192                ; each grid entry's body slot (0: none)
 WornSlot: .dw 0
 GridSlot: .dw 0
-InvRX:    .ds 128
-InvRY:    .ds 128
+InvRX:    .ds 192
+InvRY:    .ds 192

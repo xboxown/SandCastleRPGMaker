@@ -422,7 +422,8 @@ public partial class U6GameWindow
                 if (!NextTo(_player, cx, cy, 5)) { FinishHudVerb(W("WhatPlace"), W("OutOfRange")); break; } // MapWindow::can_drop_or_move_obj: within 5
                 {
                     string itemName = HudItemName(picked.Item);
-                    HudAct(itemName, () => DropCarriedAt(picked.Owner, picked.Item, (cx, cy)), W("Drops", itemName, picked.Owner.Name));
+                    int count = _hudVerb == HudVerb.Drop ? Math.Clamp(_hudDropCount, 1, Math.Max(1, picked.Item.Quantity)) : Math.Max(1, picked.Item.Quantity); // (Move: the whole stack, as Nuvie)
+                    HudAct(itemName, () => DropCarriedAt(picked.Owner, picked.Item, (cx, cy), count), W("Drops", itemName, picked.Owner.Name));
                 }
                 break;
             case HudVerb.Move when _hudPickedThing is null:
@@ -462,11 +463,14 @@ public partial class U6GameWindow
                 HudAct(itemName, () => DropOnCharacter(origin, member), W("Gives", itemName, member.Name));
                 return;
             }
-            if (cell.Slot is null && _hudOpenBag is not null) { HudAct(itemName, () => PutInOpenBag(member, picked.Item), W("Gets", itemName, member.Name)); return; } // into the open bag
-            if (cell.Slot is null && item is { Category: ReferencedItemCategory.Container } bagThere && !ReferenceEquals(bagThere, picked.Item))
+            if (cell.Slot is { } slot) { HudAct(itemName, () => TryEquipInSlot(origin, member, slot), W("Readies", itemName, member.Name)); return; }
+            // the open bag itself (shown in its own first cell): out of it - the loose things shown, the Move still waiting for its place
+            if (_hudOpenBag is { } open && ReferenceEquals(item, open)) { _hudOpenBag = null; RefreshHudPanel(); DrawHudCursors(); return; }
+            if (item is { Category: ReferencedItemCategory.Container } bagThere && !ReferenceEquals(bagThere, picked.Item))
             { HudAct(itemName, () => PutInBag(member, picked.Item, bagThere), W("Gets", itemName, member.Name)); return; } // onto a bag carried: into it
-            if (cell.Slot is { } slot) HudAct(itemName, () => TryEquipInSlot(origin, member, slot), W("Readies", itemName, member.Name));
-            else HudAct(itemName, () => DropOnCharacter(origin, member), W("Unreadies", itemName, member.Name));
+            int at = cell.CarriedIndex;
+            bool fromBody = IsEquippedAnywhere(member, picked.Item);
+            HudAct(itemName, () => PlaceInCell(origin, member, picked.Item, at, ReferenceEquals(item, picked.Item) ? null : item), fromBody ? W("Unreadies", itemName, member.Name) : ""); // a free cell or another thing's: put there
             return;
         }
         switch (verb)
@@ -486,10 +490,25 @@ public partial class U6GameWindow
             case HudVerb.Drop:
                 if (item is null) { FinishHudVerb(name, W("NotPossible")); break; }
                 _hudPickedItem = (member, item);
-                _hudPrompt = W("Drop") + "-" + name + " " + W("WhatPlace");
-                RefreshHudText();
-                _mapCursor = (_playerX, _playerY);
-                SetHudFocus(HudFocus.Map);
+                _hudDropCount = Math.Max(1, item.Quantity);
+                void AskPlace()
+                {
+                    _hudPrompt = W("Drop") + "-" + name + " " + W("WhatPlace");
+                    RefreshHudText();
+                    _mapCursor = (_playerX, _playerY);
+                    SetHudFocus(HudFocus.Map);
+                }
+                if (item.Quantity > 1 && IsStackableThing(item)) // a stack: how many (Nuvie drop_select)
+                {
+                    AskNumber(W("Drop") + "-" + name + " " + W("HowMany"), item.Quantity, n =>
+                    {
+                        if (n <= 0) { FinishHudVerb(""); return; } // 0: cancelled (Nuvie drop_count)
+                        _hudDropCount = n;
+                        AskPlace();
+                    });
+                    break;
+                }
+                AskPlace();
                 break;
             case HudVerb.Move:
                 if (item is null) { FinishHudVerb(name, W("NotPossible")); break; }
@@ -522,8 +541,21 @@ public partial class U6GameWindow
         return Find(owner.Inventory, null) ? OriginOfCarried(owner, item, holder) : null;
     }
 
-    private bool DropCarriedAt(CharacterDefinition owner, InventoryItemInstance item, (int X, int Y) cell)
+    private int _hudDropCount = 1;
+
+    /// <summary>Whether a thing stacks (its object is stackable, or it's ammo or money).</summary>
+    private bool IsStackableThing(InventoryItemInstance item) => item.Category == ReferencedItemCategory.Object && ObjectDef(item.ItemId) is { } d && (d.IsStackable || d.Type is ObjectType.Ammo or ObjectType.Money);
+
+    private bool DropCarriedAt(CharacterDefinition owner, InventoryItemInstance item, (int X, int Y) cell, int count = -1)
     {
+        if (count <= 0 || count > Math.Max(1, item.Quantity)) count = Math.Max(1, item.Quantity);
+        if (count < item.Quantity) // a part of this stack: split off it (Nuvie get_obj_from_stack), the rest stays where it is
+        {
+            item.Quantity -= count;
+            PutDownAt(new InventoryItemInstance { InstanceId = 0, Category = item.Category, ItemId = item.ItemId, Quantity = count }, owner, cell);
+            RefreshAfterMove();
+            return true;
+        }
         if (TakeFromCarrier(owner, item.Category, item.ItemId, Math.Max(1, item.Quantity)) is not { } taken) return false;
         foreach (var dropped in taken) PutDownAt(dropped, owner, cell);
         RefreshAfterMove();
@@ -656,7 +688,8 @@ public partial class U6GameWindow
         if (cell.CarriedIndex == -2) return null; // the Character Sprite (the open bag shows there but isn't picked up from it)
         if (cell.Slot is { } slot)
             return member.EquippedSlots.TryGetValue(slot, out int id) ? member.Inventory.FirstOrDefault(i => i.InstanceId == id) : null;
-        return HudCarriedItems(member).ElementAtOrDefault(cell.CarriedIndex);
+        var layout = HudCellLayout(member, HudCellCount());
+        return cell.CarriedIndex >= 0 && cell.CarriedIndex < layout.Length ? layout[cell.CarriedIndex] : null;
     }
 
     // ---------- Members, the views, solo ----------

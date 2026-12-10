@@ -67,6 +67,9 @@ public class InventoryItemInstance : IHasContainerContents, IHasDollState
     public int Quantity { get; set; } = 1;
 
     /// <summary>Real, free-form position within a container's own Frame boundary - per spec, items appear on top of each other inside a container, at wherever they were actually dropped, not in a fixed slot grid. Meaningless for a character's own Inventory/EquippedSlots (never read there); only used when this instance lives inside a container's Contents.</summary>
+    /// <summary>Ultima 6 / 5's HUD: the carried cell it was put in (Move onto a free cell: in a bag, or among the loose things);
+    /// -1 - the first free one, in order.</summary>
+    public int HudCellRuntime { get; set; } = -1;
     public double ContainerX { get; set; } = 0;
     public double ContainerY { get; set; } = 0;
 

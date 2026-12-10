@@ -203,6 +203,7 @@ public static class U6Words
         ("OthersNear", "-Not while others are near!", "Rest refused: someone not in the party within 5"),
         ("RestNotSolo", "-Not in solo mode!", "Rest refused: solo mode"),
         ("HowManyHours", "How many hours? ", "Rest: the question (0-9)"),
+        ("HowMany", "How many? ", "Drop: a stack - how many (Enter: all of it, 0: none)"),
         ("WhoGuards", "Who will guard? ", "Rest: the question (a member's number, 0 none)"),
         ("NoOne", "none", "Rest: no one guards"),
         ("Mealtime", "Mealtime!", "Rest: the party eats"),

@@ -41,6 +41,64 @@ public partial class U6GameWindow
             foreach (var inside in backpack.Contents) yield return inside;
     }
 
+    /// <summary>The carried cells as they are shown (count of them): each thing in the cell it was put in (Move onto a free cell -
+    /// HudCellRuntime), the others in the first free cells, in order; an open bag shown in its own first cell keeps it.</summary>
+    private InventoryItemInstance?[] HudCellLayout(CharacterDefinition member, int count)
+    {
+        var cells = new InventoryItemInstance?[Math.Max(0, count)];
+        var items = HudCarriedItems(member).ToList();
+        int start = 0;
+        if (count > 0 && _hudOpenBag is { } bag && items.Count > 0 && ReferenceEquals(items[0], bag)) { cells[0] = bag; items.RemoveAt(0); start = 1; }
+        var rest = new List<InventoryItemInstance>();
+        foreach (var it in items)
+            if (it.HudCellRuntime >= start && it.HudCellRuntime < count && cells[it.HudCellRuntime] is null) cells[it.HudCellRuntime] = it;
+            else rest.Add(it);
+        int k = start;
+        foreach (var it in rest)
+        {
+            while (k < count && cells[k] is not null) k++;
+            if (k >= count) break;
+            cells[k] = it;
+        }
+        return cells;
+    }
+
+    /// <summary>How many carried cells the panel shows now (an open bag: its own grid).</summary>
+    private int HudCellCount() => Hud.First(HudPieceKind.CarriedItems) is { } piece && CarriedGrid(piece) is var (c, r, _, _) ? c * r : 0;
+
+    /// <summary>
+    /// Move onto a carried cell (the user, 2026-12-09: things go where they are put): an open bag's cell - into the bag (from
+    /// anywhere), at that cell; a loose cell (no bag open) - out of its bag or off the body into the loose things (Actor::add -
+    /// a stack of the same kind joins it), at that cell; onto another thing there - the two change places.
+    /// </summary>
+    private bool PlaceInCell(DragOrigin origin, CharacterDefinition member, InventoryItemInstance item, int index, InventoryItemInstance? occupant)
+    {
+        var bag = _hudOpenBag;
+        var shown = HudCellLayout(member, HudCellCount()); // everything shown keeps the cell it is in (nothing else moves)
+        for (int i = 0; i < shown.Length; i++) if (shown[i] is { } s && !(bag is not null && ReferenceEquals(s, bag) && i == 0)) s.HudCellRuntime = i;
+        int oldCell = item.HudCellRuntime;
+        var placed = item;
+        bool here = bag is not null ? bag.Contents.Contains(item) : member.Inventory.Contains(item) && !IsEquippedAnywhere(member, item);
+        if (!here)
+        {
+            oldCell = -1;
+            if (bag is not null) { if (!PutInBag(member, item, bag)) return false; }
+            else
+            {
+                var before = member.Inventory.ToHashSet();
+                var (category, itemId) = (item.Category, item.ItemId);
+                if (!DropOnCharacter(origin, member)) return false;
+                // the loose thing it became (a new one of its kind; none - it joined a stack of its kind: no cell of its own)
+                placed = member.Inventory.FirstOrDefault(i => !before.Contains(i) && i.Category == category && i.ItemId == itemId && !IsEquippedAnywhere(member, i))!;
+                if (placed is null) { RefreshAfterMove(); return true; }
+            }
+        }
+        if (occupant is not null && !ReferenceEquals(occupant, placed)) occupant.HudCellRuntime = oldCell; // the one there takes its old place
+        placed.HudCellRuntime = index;
+        RefreshAfterMove();
+        return true;
+    }
+
     /// <summary>How many things the member carries loose (not worn): each takes a cell of the HUD's Carried Items.</summary>
     private static int LooseCount(CharacterDefinition member)
     {

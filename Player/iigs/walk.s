@@ -40,6 +40,7 @@ ParseWalk:
         jsr ParseQty            ; version 75: stacks (qty.s)
         jsr ParseSit            ; version 76: chairs (sit.s)
         jsr ParseStk            ; version 77: what stacks, how many in one stack (qty.s)
+        jsr ParseSlotRules      ; version 78: two-handed things, ammo's and bags' own slots (qty.s)
         stz WmN
         rts
 CrossSpr: .dw $FFFF

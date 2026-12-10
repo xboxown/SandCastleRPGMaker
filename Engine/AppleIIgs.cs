@@ -434,7 +434,7 @@ public static class SuperHiRes
 /// </summary>
 public sealed class AppleIIgsGamePack
 {
-    public const ushort Version = 77;
+    public const ushort Version = 78;
     public ushort[] Palette { get; set; } = new ushort[16];
     /// <summary>The 24-bit pictures reduced into it (the editor's Colour Preview and the check; not written).</summary>
     public AppleIIgsPreviewData? Preview { get; set; }
@@ -508,6 +508,9 @@ public sealed class AppleIIgsGamePack
     public List<(int Name, int Sprite)> SitLooks { get; } = new();
     /// <summary>Version 77 (qty.s): the things that stack - their name and the most in one stack (Get joins a carried stack).</summary>
     public List<(int Name, int Most)> StackMost { get; } = new();
+    /// <summary>Version 78 (qty.s SlotRuleOf, wear.s ReadyIn - Windows FitsInSlot / TryEquipInSlot): each name's rule - bit 15 two-handed,
+    /// bits 0-3 its own body slot (EquipmentSlot + 1: ammo's and a container's location slot; 0 none - the hands only).</summary>
+    public List<(int Name, int Rule)> SlotRules { get; } = new();
     /// <summary>you say, bye, no help, funny no response, talk, nothing, talking to yourself.</summary>
     public List<string> Words { get; } = new() { "you say: ", "bye", "\"I cannot help thee with that.\"", "Funny, no response.", "Talk", "nothing", "Talking to yourself?",
         "You see {0}.", "{1} gets {0}.", "Not possible.", "Out of range!", "Look", "Get", "Use", "Locked.", "Drop", "Where?", "{1} drops {0}.",
@@ -527,6 +530,7 @@ public sealed class AppleIIgsGamePack
         "No effect.", "No damage.", "{0} breaks apart.",
         "I should put it down first.", "We cannot rest with foes about!", "{0}", "Saving isn't allowed here.", "Log error generated.", "Points left:",
         "You pour {0} into {1}.", "Hold still...", "That's a good girl!", "{1}: Don't we have a quest?", "You milk {0}...", "{2} {0}", "{0} explodes!", "You light the fuse of {0}!", "You douse the fuse of {0}.", "{0}", "No land nearby.", "I cannot carry any more!", // 133: the HUD's cells full (charspr.s - the Avatar's Verbose line Can't carry any more)
+        "No free hand to hold it.", "How many? ", // 134: look.s ToggleLight; 135: Drop's stack question (inventory.s)
         "Avatar" }; // the last: the Avatar's name
     public static readonly string[] WordIds = { "YouSay", "Bye", "NoHelp", "FunnyNoResponse", "Talk", "Nothing", "TalkSelf", "YouSee", "Gets", "NotPossible", "OutOfRange", "Look", "Get", "Use", "Locked", "Drop", "WhatPlace", "Drops",
         "Move", "Searching", "SearchNothing", "QuitAsk", "Saved", "Loaded", "NoSave",
@@ -1178,6 +1182,8 @@ public sealed class AppleIIgsGamePack
         foreach (var (sn, ss) in SitLooks.Take(32)) { w.Write((ushort)sn); w.Write((ushort)ss); }
         w.Write((ushort)Math.Min(StackMost.Count, 64)); // version 77: what stacks (qty.s)
         foreach (var (kn, km) in StackMost.Take(64)) { w.Write((ushort)kn); w.Write((ushort)Math.Clamp(km, 1, 999)); }
+        w.Write((ushort)Math.Min(SlotRules.Count, 64)); // version 78: two-handed things, ammo's and bags' own slots (qty.s)
+        foreach (var (rn, rr) in SlotRules.Take(64)) { w.Write((ushort)rn); w.Write((ushort)rr); }
         return ms.ToArray();
     }
 

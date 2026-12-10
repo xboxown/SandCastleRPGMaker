@@ -1105,40 +1105,97 @@ GridTarget:
         lda GridSlot            ; a body slot: readied there (wear.s)
         beq .ns
         brl ReadyIn
-.ns:    lda OpenBag
-        cmp #$FFFF
-        beq .closed
-        lda MoveIdx
-        jsr ObjAt
-        ldy #6
-        lda [ItemPtr],y
-        and #256
-        beq .bag
-        ldy #14
-        lda [ItemPtr],y
-        cmp OpenBag
-        beq .pack               ; in the open bag: out of it
-.bag:   lda OpenBag
-        brl IntoContainer
-.closed:
-        lda GridHas
-        beq .pack
+.ns:    lda GridHas
+        beq .cell               ; an empty cell: put there
         lda GridRec
         sta ItemPtr
         lda GridRec+2
         sta ItemPtr+2
-        ldy #6
+        jsr IndexOf
+        sta T5
+        cmp OpenBag             ; the open bag itself (in its own first cell): out of it - the member's things shown, the Move waiting
+        bne .nb
+        lda #$FFFF
+        sta OpenBag
+        stz InvSel
+        jmp RefreshInventory
+.nb:    lda T5
+        cmp MoveIdx
+        beq .cell
+        ldy #6                  ; a bag: into it
         lda [ItemPtr],y
         and #128
-        beq .pack
+        beq .cell
+        lda T5
+        brl IntoContainer
+.cell:  brl PlaceCell
+
+; Move onto a grid cell (InvSel; the user, 2026-12-09 - as Windows PlaceInCell): the open bag's grid - into the bag (from anywhere),
+; at that cell; the member's own grid - out of its bag, off the body or off the map into the loose things, at that cell; onto
+; another thing there - the two change places.
+PlaceCell:
+        lda InvSel
+        sta PcCell
+        lda #$FFFF
+        sta PcOcc
+        lda GridHas
+        beq .who
+        lda GridRec
+        sta ItemPtr
+        lda GridRec+2
+        sta ItemPtr+2
         jsr IndexOf
         cmp MoveIdx
-        beq .pack
-        brl IntoContainer
-.pack:  brl ToPack
+        beq .who
+        sta PcOcc
+.who:   lda MoveIdx
+        jsr ObjAt
+        lda [ItemPtr]
+        sta PcOld
+        stz PcHere
+        jsr Listed              ; in this grid already
+        bcc .in
+        inc PcHere
+        bra .set
+.in:    lda OpenBag
+        cmp #$FFFF
+        beq .loose
+        jsr IntoCore            ; into the open bag (carry set: refused - said)
+        bcc .set
+        brl MoveDone
+.loose: lda CurOwner             ; carried loose by the shown member (carry set: refused - said)
+        sta MvPkOwn
+        jsr ToPackCore
+        bcc .set
+        brl MoveDone
+.set:   lda PcOcc               ; the one there: its old place (none - the first free one)
+        cmp #$FFFF
+        beq .me
+        jsr ObjAt
+        lda PcHere
+        beq .nos
+        lda PcOld
+        bra .so
+.nos:   lda #0
+.so:    sta [ItemPtr]
+.me:    lda MoveIdx
+        jsr ObjAt
+        lda PcCell
+        ora #$C000
+        sta [ItemPtr]
+        brl MoveDone
+PcCell: .dw 0
+PcOcc:  .dw 0
+PcOld:  .dw 0
+PcHere: .dw 0
 
 ; The thing being moved goes into container A (not locked, not into itself or what it holds).
 IntoContainer:
+        jsr IntoCore
+        brl MoveDone
+
+; its work: carry set - refused (said), clear - in
+IntoCore:
         sta Into
         jsr ObjAt
         ldy #6
@@ -1147,7 +1204,8 @@ IntoContainer:
         beq .ok
         lda #14                 ; Locked.
         jsr Format
-        brl MoveDone
+        sec
+        rts
 .ok:    lda MoveIdx
         jsr ObjAt
         ldy #6
@@ -1182,56 +1240,81 @@ IntoContainer:
         lda MoveIdx
         jsr WeightCheck
         bcs .wok
-        brl MoveDone
+        sec
+        rts
 .wok:   jsr LeaveMap
         lda MoveIdx
         jsr ObjAt
         ldy #6
         lda [ItemPtr],y
-        and #$FFBF
+        and #$0FBF              ; (not carried loose, not worn: in the bag)
         ora #256
         sta [ItemPtr],y
         ldy #14
         lda Into
         sta [ItemPtr],y
         jsr CloseIfOpen
-        brl MoveDone
+        clc
+        rts
 .np:    lda #9
         jsr Format
-        brl MoveDone
+        sec
+        rts
 
 ; Onto the Avatar: carried ("{1} gets {0}.").
 ToPack:
+        lda #$FFFF
+        sta MvPkOwn
+        jsr ToPackCore
+        brl MoveDone
+
+; its work: carry set - refused (said), clear - carried (worn things too: out of their slot, loose)
+ToPackCore:
         lda MoveIdx
         jsr ObjAt
         ldy #6
         lda [ItemPtr],y
         and #64+256
+        sta MvPkWas
+        lda [ItemPtr],y
+        and #$F000+64+256
         cmp #64
-        beq .np                 ; carried already
-        lda MoveIdx             ; too heavy for the Avatar? (moves.s)
-        ldx #$FFFF
+        bne .w
+        ldy #14
+        lda [ItemPtr],y
+        cmp MvPkOwn
+        beq .np                 ; carried already (loose) by them
+.w:     lda MoveIdx             ; too heavy for them? (moves.s)
+        ldx MvPkOwn
         jsr WeightCheck
         bcs .wok
-        brl MoveDone
+        sec
+        rts
 .wok:   jsr LeaveMap
         lda MoveIdx
         jsr ObjAt
         ldy #6
         lda [ItemPtr],y
-        and #$0EFF              ; carried (not worn, not in a bag), the Avatar's
+        and #$0EFF              ; carried (not worn, not in a bag), theirs
         ora #64
         sta [ItemPtr],y
         ldy #14
-        lda #$FFFF
+        lda MvPkOwn
         sta [ItemPtr],y
+        lda MvPkWas             ; from the map: "{1} gets {0}." (out of a bag or off the body: nothing - Windows PlaceInCell)
+        bne .q
         jsr MoveName
         lda #8
         jsr Format
-        brl MoveDone
+.q:     clc
+        rts
 .np:    lda #9
         jsr Format
-        brl MoveDone
+        sec
+        rts
+
+MvPkOwn: .dw $FFFF
+MvPkWas: .dw 0
 
 ; The thing being moved off its cell on the map (if it is on the map and solid).
 LeaveMap:

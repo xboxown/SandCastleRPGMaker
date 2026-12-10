@@ -437,7 +437,12 @@ MainLoop:
         lda Key                 ; Input Text / Number (texts.s)
         jsr InputKey
         brl MainLoop
-.not17: cmp #2
+.not17: cmp #18
+        bne .not18
+        lda Key                 ; Drop's "How many? " (inventory.s)
+        jsr DropCntKey
+        brl MainLoop
+.not18: cmp #2
         beq .typing
         brl MainLoop            ; the talk is running
 .typing: lda Key
@@ -748,7 +753,7 @@ ParseData:
         bne .bad
         ldy #4
         lda [DataPtr],y
-        cmp #77
+        cmp #78
         beq .known
 .bad:   sec
         rts
@@ -2839,7 +2844,7 @@ InvMax:   .dw 0
 InvCount: .dw 0
 InvCol:   .dw 0
 InvSel:   .dw 0
-InvList:  .ds 256
+InvList:  .ds 384
 DropRec:  .dd 0
 PanX:     .dw 0                 ; the panel (as GAME.DAT has it)
 PanY:     .dw 0

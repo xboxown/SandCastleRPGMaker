@@ -206,6 +206,44 @@ public partial class U6GameWindow
         return true;
     }
 
+    // ---------- A number asked in the text area (Drop's "How many? " - Nuvie's scroll input) ----------
+
+    private (string Question, int Max, Action<int> Answer, string Typed)? _numberAsk;
+
+    private void AskNumber(string question, int max, Action<int> answer)
+    {
+        _numberAsk = (question, max, answer, "");
+        _hudPrompt = question;
+        RefreshHudText();
+    }
+
+    /// <summary>Digits typed, Backspace takes one back; Enter: that many (nothing typed: all - Nuvie), at most all; Escape or 0: none.</summary>
+    private bool NumberAskTook(KeyEventArgs e)
+    {
+        if (_numberAsk is not { } ask) return false;
+        e.Handled = true;
+        if (e.IsRepeat) return true;
+        var key = U8KeyCapture.RealKey(e);
+        int digit = key is >= Key.D0 and <= Key.D9 ? key - Key.D0 : key is >= Key.NumPad0 and <= Key.NumPad9 ? key - Key.NumPad0 : -1;
+        string typed = ask.Typed;
+        if (digit >= 0) { if (typed.Length < 5) typed += (char)('0' + digit); }
+        else if (key == Key.Back) { if (typed.Length > 0) typed = typed[..^1]; }
+        else if (key is Key.Enter or Key.Return or Key.Escape)
+        {
+            int n = key == Key.Escape ? 0 : typed.Length == 0 ? ask.Max : Math.Clamp(int.Parse(typed), 0, ask.Max);
+            _numberAsk = null;
+            _hudPrompt = string.Empty;
+            U6Say(ask.Question + (key == Key.Escape ? "0" : typed.Length == 0 ? ask.Max.ToString() : typed));
+            ask.Answer(n);
+            return true;
+        }
+        else return true;
+        _numberAsk = ask with { Typed = typed };
+        _hudPrompt = ask.Question + typed;
+        RefreshHudText();
+        return true;
+    }
+
     // ---------- Rest ----------
 
     private long _restHealsAfter;

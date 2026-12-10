@@ -262,14 +262,13 @@ public partial class U6GameWindow
         var empty = SpriteOfLink(emptyLook);
         for (int i = 0; i < columns * rows; i++)
             if (empty is not null) holder.Children.Add(HudImage(empty, i % columns * cell, i / columns * cell, cell, cell, null));
-        int n = 0;
-        foreach (var item in HudCarriedItems(member))
+        var layout = HudCellLayout(member, columns * rows); // each thing in its own cell (U6GameWindow.U6Things.cs)
+        for (int n = 0; n < layout.Length; n++)
         {
-            if (n >= columns * rows) break;
+            if (layout[n] is not { } item) continue;
             if (DollLook.ItemSprite(item.Category, item.ItemId, _objects, _books, _containers, _sprites) is { } sprite)
                 holder.Children.Add(HudImage(sprite, n % columns * cell, n / columns * cell, cell, cell, _hudPanelAnimators, fit: true)); // animated as on the map (issues.odt 2026-12-08)
             AddQuantity(holder, item.Quantity, n % columns * cell, n / columns * cell, cell, cell);
-            n++;
         }
         return holder;
     }

@@ -2544,12 +2544,22 @@ public partial class MainWindow
             if (pack.StackMost.Any(k => k.Name == sn)) continue;
             pack.StackMost.Add((sn, sd.MaxStackSize > 0 ? Math.Min(sd.MaxStackSize, U6QuantityDigits.MostInAStack) : ObjectTypes.MaxQuantity));
         }
+        // The slot rules (Windows FitsInSlot / TryEquipInSlot): two-handed things; ammo's and containers' own body slots.
+        void SlotRule(string name, bool twoHanded, EquipmentSlot? own)
+        {
+            int rule = (twoHanded ? 0x8000 : 0) | (own is { } os ? ((int)os + 1) & 15 : 0);
+            int rn = pack.NameOf(name);
+            if (rule != 0 && pack.SlotRules.All(r => r.Name != rn)) pack.SlotRules.Add((rn, rule));
+        }
+        foreach (var rd in _objectDatabase.Objects) SlotRule(rd.Name, rd.IsTwoHanded, rd.Type == ObjectType.Ammo ? rd.Ammo.PreferredEquipSlot : null);
+        foreach (var rc in _containerDatabase.Containers.Where(c => !c.IsBodyContainer)) SlotRule(rc.Name, false, rc.PreferredEquipSlot);
         pack.Characters.AddRange(characters);
         pack.PortraitRect = portraitRect;
         if (carriedPiece is not null && cell > 0) pack.CarriedGrid = (carriedPiece.X, carriedPiece.Y, Math.Clamp(carriedPiece.Columns, 1, 16), Math.Clamp(carriedPiece.Rows, 1, 12), cell);
         if (design.First(HudPieceKind.MemberName) is { } namePiece) pack.NameRect = (namePiece.X & ~1, namePiece.Y, Math.Min(320 - (namePiece.X & ~1), (namePiece.Width + 3) / 4 * 4), namePiece.Height);
         for (int i = 0; i < AppleIIgsGamePack.WordIds.Length; i++) pack.Words[i] = U6Words.Of(_systemSettings.Ultima6, AppleIIgsGamePack.WordIds[i]);
         pack.Words[134] = U6Words.Of(_systemSettings.Ultima6, "NoFreeHand"); // a light lit in a hand (look.s ToggleLight)
+        pack.Words[135] = U6Words.Of(_systemSettings.Ultima6, "HowMany"); // Drop's stack question (inventory.s DropCntKey)
         if (PlayerCharacter() is { } fullWho) pack.Words[133] = fullWho.Verbose.Get(VerboseKind.CarryFull) is { Count: > 0 } fullLines ? fullLines[0] : ""; // Character Editor > Verbose: Can't carry any more
         pack.Words[^1] = PlayerCharacter()?.Name ?? "Avatar";
         int Colour(string text, int fallback)

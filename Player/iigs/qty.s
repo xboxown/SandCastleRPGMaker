@@ -236,6 +236,9 @@ QtyJoinApply:
         lda [ItemPtr],y
         ora #32
         sta [ItemPtr],y
+        ldy #8                  ; (a spare again: Drop's part of a stack, Give, Create Object use it)
+        lda #$FFFF
+        sta [ItemPtr],y
         lda QtyH
         ora QtyH+2
         beq .o
@@ -249,6 +252,60 @@ QtyJoinApply:
         sta [SvPtr],y
         jsr QtyOff
 .o:     rts
+
+; Object A's count = X.
+QtySet: asl a
+        tay
+        lda QtyH
+        ora QtyH+2
+        beq .x
+        jsr QtyOn
+        txa
+        sta [SvPtr],y
+        jsr QtyOff
+.x:     rts
+
+; GAME.DAT version 78: the slot rules (u16 count, each a name and its rule: bit 15 two-handed, bits 0-3 its own slot - ammo, bags).
+ParseSlotRules:
+        lda [Ptr],y
+        cmp #65
+        bcc .n
+        lda #64
+.n:     asl a
+        asl a
+        sta SrT
+        iny
+        iny
+        ldx #0
+.c:     cpx SrT
+        bcs .d
+        lda [Ptr],y
+        sta SrTab,x
+        iny
+        iny
+        inx
+        inx
+        bra .c
+.d:     rts
+
+; A = a name -> A = its slot rule (0 none; flags set by it: minus - two-handed).
+SlotRuleOf:
+        ldx #0
+.f:     cpx SrT
+        bcs .no
+        cmp SrTab,x
+        beq .y
+        inx
+        inx
+        inx
+        inx
+        bra .f
+.y:     lda SrTab+2,x
+        rts
+.no:    lda #0
+        rts
+SrT:    .dw 0
+SrTab:  .ds 256
 
 ; A = object -> A = how many (1 with no memory).
 QtyOf:  asl a

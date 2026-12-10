@@ -1615,6 +1615,7 @@ public partial class U6GameWindow : Window
         if (DirAskTook(e)) return; // Ask For Direction waiting (U6GameWindow.U5.cs)
         if (KeyAskTook(e)) return; // Ask For Key waiting: the key is its (U6GameWindow.U6Keys.cs)
         if (LetterAskTook(e)) return; // Rest's hours or guard, a dream's choice (U6GameWindow.U6Levels.cs)
+        if (NumberAskTook(e)) return; // Drop's "How many? " (U6GameWindow.U6Levels.cs)
         if (SceneKey(e)) return; // a scene waiting for a key or a choice (U6GameWindow.U6Scene.cs)
         if (U6TitleKey(e)) return; // the title menu (U6GameWindow.U6Title.cs)
         if (e.Key == Key.Q && Keyboard.Modifiers == ModifierKeys.Control) { AskToQuit(); e.Handled = true; return; } // Ctrl+Q: the Quit prompt, any time
