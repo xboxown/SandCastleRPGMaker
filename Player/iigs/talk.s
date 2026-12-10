@@ -38,6 +38,7 @@ NewLine:
         beq .nl
         rts
 .nl:    jsr CaretHide           ; (sprite.s)
+        inc SayPg               ; (a Show Text's lines counted - SayText)
         lda TextX
         clc
         adc #2
@@ -279,11 +280,28 @@ PromptLine:
 SayText:
         lda LogOn               ; a line being logged (ext.s XtLog): into LogBuf
         beq .show
-        jmp LogText
+        jsr LogText
+        clc
+        rts
 .show:  sty TxtAt
         lda #$FFFF              ; no colour of its own yet ([COLOR=...]: \x03 n ... \x04)
         sta SayCol
-.word:  ldx #0
+; (SayGoKey goes on from here: TxtAt the next word)
+SayResume:
+.word:  lda SayPg               ; the text area full of this Show Text's lines: wait for a key, as Windows (U6GameWindow.U6Talk
+        cmp SayFit              ; ShowU6Message: a screenful, then the cursor waits) - not in a book (its own <more>)
+        bcc .wgo
+        lda SayNoPg
+        bne .wgo
+        lda Mode
+        sta SayMode
+        lda #19
+        sta Mode
+        sec
+        rts
+.wgo:   lda TxtAt               ; (the word's start: written again after a wait)
+        sta TxtWord
+        ldx #0
         stz WordKey
         lda #$FFFF
         sta WordCol
@@ -346,7 +364,43 @@ SayText:
         .a16
         cpx #0
         beq .sep
-        lda TxtColor
+        lda SayNoPg             ; the word goes on a new line and that one is past the screenful: the new line, then the wait
+        bne .nw
+        lda SayPg
+        inc a
+        cmp SayFit
+        bcc .nw
+        pha
+        lda MyBank
+        pha
+        pea WBuf
+        tool $AA04              ; CStringWidth
+        pla
+        clc
+        adc PenX
+        sta T4
+        lda TextX
+        clc
+        adc TextW
+        sec
+        sbc #2
+        cmp T4
+        bcs .nw                 ; it fits
+        lda TextX
+        clc
+        adc #2
+        cmp PenX
+        beq .nw                 ; (the line is empty: no new line)
+        jsr NewLine
+        lda TxtWord
+        sta TxtAt
+        lda Mode
+        sta SayMode
+        lda #19
+        sta Mode
+        sec
+        rts
+.nw:    lda TxtColor
         ldy WordCol             ; its own colour
         cpy #$FFFF
         beq .kc
@@ -377,8 +431,58 @@ SayText:
         adc SpaceW
         sta PenX
         brl .word
-.done:  rts
+.done:  clc
+        rts
 
+; The rest of a Say op once its words are written: a new line, the code goes on after it.
+SayFinish:
+        jsr NewLine
+        lda TPC
+        clc
+        adc SayLen
+        clc
+        adc #4
+        sta TPC
+        jmp RunTalk
+
+; A key while a Show Text waits (mode 19): the next screenful.
+SayGoKey:
+        lda SayMode
+        sta Mode
+        stz SayPg
+        ldy TxtAt
+        jsr SayResume
+        bcc .fin
+        rts
+.fin:   jmp SayFinish
+
+; SayFit = the text area's lines less one (at least 1): the lines' baselines at TextY + 9, 10 apart, the last at most
+; TextY + TextH - 2 (NewLine) - so (TextH - 11) / 10 + 1 lines.
+SayFitNow:
+        phy
+        lda TextH
+        sec
+        sbc #11
+        bmi .one
+        ldx #0
+.d:     cmp #LINE_H
+        bcc .q
+        sec
+        sbc #LINE_H
+        inx
+        bra .d
+.q:     cpx #1
+        bcs .ok
+.one:   ldx #1
+.ok:    stx SayFit
+        ply
+        rts
+
+SayPg:    .dw 0                 ; lines this Show Text has started (NewLine)
+SayFit:   .dw 99
+SayMode:  .dw 0
+TxtWord:  .dw 0
+SayNoPg:  .dw 0                 ; a book being read: its own <more> pages, no waits
 SayCol:   .dw $FFFF
 WordCol:  .dw $FFFF
 
@@ -578,6 +682,7 @@ EndTalk:
         beq .et
         rts
 .et:    stz CinOn               ; Cinema Mode ends with the code that began it (cmds.s)
+        stz SayNoPg             ; (a book's read: Show Text waits again)
         stz PayPurse            ; a shop's currency: gold again (money.s)
         lda EvRunning           ; an event's code: its own end (events.s)
         beq .talk
@@ -674,15 +779,12 @@ RunTalk:
         sta SayP
         lda TalkPtr+2
         sta SayP+2
+        jsr SayFitNow           ; how many lines before a key is waited for (Show Text: the user, issues.odt 2026-12-09)
+        stz SayPg
         jsr SayText
-        jsr NewLine
-        lda TPC
-        clc
-        adc SayLen
-        clc
-        adc #4
-        sta TPC
-        brl RunTalk
+        bcc .said
+        rts                     ; a screenful written: a key goes on (SayGoKey)
+.said:  jmp SayFinish
 .ask:   sty AskPC
         jsr BoxCheck
         jsr ListReplies         ; Conversation Style: the replies listed (talkstyle.s)

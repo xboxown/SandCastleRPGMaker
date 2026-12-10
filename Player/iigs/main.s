@@ -442,7 +442,12 @@ MainLoop:
         lda Key                 ; Drop's "How many? " (inventory.s)
         jsr DropCntKey
         brl MainLoop
-.not18: cmp #2
+.not18: cmp #19
+        bne .not19
+        lda Key                 ; a Show Text's next screenful (talk.s)
+        jsr SayGoKey
+        brl MainLoop
+.not19: cmp #2
         beq .typing
         brl MainLoop            ; the talk is running
 .typing: lda Key

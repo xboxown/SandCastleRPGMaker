@@ -62,6 +62,7 @@ public partial class ShowTextCommandWindow : Window
         languages.AddRange(ProjectSession.SettingsProvider?.Invoke()?.Languages ?? new List<LanguageDefinition>());
         LanguageCombo.ItemsSource = languages;
         LanguageCombo.SelectedItem = languages.FirstOrDefault(l => l.Id.ToString() == (existing?.Get("LanguageId") ?? "")) ?? languages[0];
+        if (ProjectSession.IsUltima6) { BoxLookRow.Visibility = Visibility.Collapsed; DimCheck.Visibility = Visibility.Collapsed; } // Ultima 6 / 5: the words go in the HUD's text area - no box, so no frame, place or dimming (issues.odt 2026-12-09)
         if (ProjectSession.IsUltima6 && LanguageCombo.Parent is FrameworkElement languageRow) { languageRow.Visibility = Visibility.Collapsed; LanguageCombo.SelectedItem = languages[0]; } // Ultima 6: no languages built in
 
         _replies = existing is null ? new List<DialogChoice>() : DialogChoices.Read(existing);

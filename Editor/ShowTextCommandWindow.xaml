@@ -42,7 +42,7 @@
                             </ComboBox>
                         </StackPanel>
                     </Grid>
-                    <Grid Margin="0,8,0,0">
+                    <Grid x:Name="BoxLookRow" Margin="0,8,0,0">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*"/>
                             <ColumnDefinition Width="Auto"/>
