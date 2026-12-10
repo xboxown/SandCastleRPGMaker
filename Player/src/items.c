@@ -39,6 +39,7 @@ struct Item
     char **learned; int learnedCount; /* a spellbook: the spells this copy has learned (LearnedSpellsRuntime) */
     int liquid, liquidSet;            /* a liquid container: what it holds (a liquid Food's id, -1 empty); liquidSet: its own, not as it starts */
     int facing;                       /* the way it faces when put down (FacingRuntime; 4 = south) */
+    int hudCell;                      /* Ultima 6 / 5's HUD: the carried cell it was put in (HudCellRuntime; -1 the first free one) */
     int cursed;                       /* a magic item's curse: -1 as its kind says, else 0 / 1 (CursedRuntime) */
     int enchKind[8], enchStat[8], enchAmount[8], enchCount; /* Enchant Item's bonuses on this copy (EnchantsRuntime) */
     Item **contents; int count, cap;
@@ -107,7 +108,7 @@ static void remove_from(Item **list, int *count, const Item *item)
 static Item *new_item(int category, int itemId, int quantity)
 {
     Item *it = (Item *)calloc(1, sizeof(Item));
-    it->category = category; it->itemId = itemId; it->quantity = quantity > 0 ? quantity : 1; it->locked = -1; it->burnLeft = -1; it->charges = -1; it->cx = it->cy = UNPLACED; it->facing = 4; it->cursed = -1;
+    it->category = category; it->itemId = itemId; it->quantity = quantity > 0 ? quantity : 1; it->locked = -1; it->burnLeft = -1; it->charges = -1; it->cx = it->cy = UNPLACED; it->facing = 4; it->cursed = -1; it->hudCell = -1;
     return it;
 }
 
@@ -167,6 +168,7 @@ static Item *read_item(cJSON *j)
     it->burnLeft = cJSON_IsNumber(get(j, "BurnLeftRuntime")) ? get(j, "BurnLeftRuntime")->valuedouble : -1;
     it->charges = num(j, "ChargesRuntime", -1);
     it->facing = num(j, "FacingRuntime", 4);
+    it->hudCell = num(j, "HudCellRuntime", -1);
     read_magic(it, j);
     if (cJSON_IsNumber(get(j, "LiquidIdRuntime"))) { it->liquid = num(j, "LiquidIdRuntime", -1); it->liquidSet = 1; }
     cJSON *spell;
@@ -1438,6 +1440,8 @@ Item *items_copy_stack(const Item *it, int quantity)
 }
 
 void items_set_quantity(Item *it, int quantity) { if (it) it->quantity = quantity > 0 ? quantity : 1; }
+int items_hud_cell(const Item *it) { return it ? it->hudCell : -1; }
+void items_set_hud_cell(Item *it, int cell) { if (it) it->hudCell = cell; }
 
 void items_put_back_copy(const ItemPlace *place, Item *copy)
 {
@@ -1667,6 +1671,7 @@ cJSON *items_item_json(const Item *it)
     if (it->keyCount || it->keysSet) { cJSON *keys = cJSON_CreateArray(); for (int i = 0; i < it->keyCount; i++) cJSON_AddItemToArray(keys, cJSON_CreateNumber(it->keys[i])); cJSON_AddItemToObject(j, "KeyIdsRuntime", keys); }
     cJSON_AddNumberToObject(j, "ChargesRuntime", it->charges);
     cJSON_AddNumberToObject(j, "FacingRuntime", it->facing);
+    if (it->hudCell >= 0) cJSON_AddNumberToObject(j, "HudCellRuntime", it->hudCell);
     if (it->liquidSet) cJSON_AddNumberToObject(j, "LiquidIdRuntime", it->liquid);
     if (it->learnedCount) { cJSON *spells = cJSON_CreateArray(); for (int i = 0; i < it->learnedCount; i++) cJSON_AddItemToArray(spells, cJSON_CreateString(it->learned[i])); cJSON_AddItemToObject(j, "LearnedSpellsRuntime", spells); }
     if (it->doll) cJSON_AddItemToObject(j, "DollRuntime", dolls_state_json(it->doll));

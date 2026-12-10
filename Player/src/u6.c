@@ -52,6 +52,7 @@ static int talking; static const Sprite *talkerFace; static char talkerName[64];
 static int u6_talk_more_waiting(void);
 static void talk_tick(uint32_t ms);
 static int carried_items(int member, Item **out, int max);
+static void hud_cell_layout(int member, Item **cells, int count);
 static void carried_grid(cJSON *piece, int member, int *columns, int *rows, int *cell, cJSON **empty);
 static void u6_reset_play(void);
 static Item *openBag; /* the bag open in the panel (Bags, below) */
@@ -371,9 +372,11 @@ static void draw_panel_piece(cJSON *piece, int kind, int member, cJSON *mj, uint
             const Sprite *empty = sprite_of(emptyLink);
             if (empty) for (int i = 0; i < columns * rows; i++) blit_fill(sprite_picture_at(empty, 0), x + i % columns * cell, y + i / columns * cell, cell, cell, 0);
             Item *carried[96];
-            int n = carried_items(member, carried, 96);
-            for (int i = 0; i < n && i < columns * rows; i++)
+            int n = columns * rows < 96 ? columns * rows : 96;
+            hud_cell_layout(member, carried, n);
+            for (int i = 0; i < n; i++)
             {
+                if (!carried[i]) continue;
                 draw_sprite_fit(item_sprite(carried[i]), x + i % columns * cell, y + i / columns * cell, cell, cell, ms);
                 world_draw_quantity(screen, items_quantity(carried[i]), x + i % columns * cell, y + i / columns * cell, cell, cell, ms); /* a stack: its number */
             }
@@ -413,6 +416,31 @@ static int carried_items(int member, Item **out, int max)
         for (int i = 0; i < count && n < max; i++) out[n++] = inside[i];
     }
     return n;
+}
+
+/* The carried cells as shown (HudCellLayout): each thing in the cell it was put in (Move onto a free cell), the others in the first
+   free cells, in order; an open bag shown in its own first cell keeps it. cells: count of them, NULL empty. */
+static void hud_cell_layout(int member, Item **cells, int count)
+{
+    Item *items[96]; int n = carried_items(member, items, 96), start = 0;
+    for (int i = 0; i < count; i++) cells[i] = NULL;
+    if (count <= 0) return;
+    int used[96] = { 0 };
+    if (openBag && n > 0 && items[0] == openBag) { cells[0] = openBag; used[0] = 1; start = 1; }
+    for (int i = 0; i < n; i++)
+    {
+        if (used[i]) continue;
+        int c = items_hud_cell(items[i]);
+        if (c >= start && c < count && !cells[c]) { cells[c] = items[i]; used[i] = 1; }
+    }
+    int k = start;
+    for (int i = 0; i < n; i++)
+    {
+        if (used[i]) continue;
+        while (k < count && cells[k]) k++;
+        if (k >= count) break;
+        cells[k] = items[i];
+    }
 }
 
 static cJSON *container_json(int id)
@@ -832,7 +860,7 @@ static const char *WORDS[][2] = {
     { "DungeonTurnLeft", "Turn left" }, { "DungeonTurnRight", "Turn right" },
     { "TurnOf", "{1}:" }, { "Pass", "Pass" },
     { "NotWhileCombat", "-Not while in Combat!" }, { "FoesNear", "-Not while foes are near!" }, { "OthersNear", "-Not while others are near!" },
-    { "RestNotSolo", "-Not in solo mode!" }, { "HowManyHours", "How many hours? " }, { "WhoGuards", "Who will guard? " }, { "NoOne", "none" },
+    { "RestNotSolo", "-Not in solo mode!" }, { "HowManyHours", "How many hours? " }, { "HowMany", "How many? " }, { "WhoGuards", "Who will guard? " }, { "NoOne", "none" },
     { "Mealtime", "Mealtime!" }, { "HasFood", "{1} has food." }, { "NoFood", "{1} has no food." },
     { "StandsGuard", "{1} stands guard while the party rests." }, { "Healed", "{1} has healed." },
     { "NoSpellbook", "No spellbook is readied." }, { "NoSpells", "No spells in the spellbook." }, { "NotInBook", "That spell is not in thy spellbook!" },
@@ -1188,6 +1216,7 @@ static int walk_of(const PlatformEvent *e, int *dx, int *dy)
 enum { FOCUS_MAP, FOCUS_PANEL };
 static int verb = -1, focus = FOCUS_MAP, mapCurX, mapCurY, panelCursor, hudMember = -1;
 static Item *pickedItem; static int pickedOwner = -1, pickedThing; /* Drop / Move: what was picked first */
+static int dropCount = -1; /* Drop: how many of the stack (-1 all of it) */
 typedef struct HeldKey { int dx, dy, order; } HeldKey;
 static HeldKey held[8]; static int heldCount, heldOrder;
 
@@ -1237,8 +1266,8 @@ static Item *item_in_cell(int member, const Cell *c)
     if (c->carried == -2) return NULL; /* the Character Sprite */
     if (c->slot >= 0) return items_in_slot(member, c->slot);
     Item *carried[96];
-    int n = carried_items(member, carried, 96);
-    return c->carried < n ? carried[c->carried] : NULL;
+    hud_cell_layout(member, carried, 96);
+    return c->carried < 96 ? carried[c->carried] : NULL;
 }
 
 static int first_filled_cell(void)
@@ -1380,6 +1409,23 @@ static int put_down(Item *it, int owner, int cx, int cy)
     return 1;
 }
 
+/* Drop's part of a stack (DropCarriedAt): that many put down, the rest stays where it is. */
+static int put_down_count(Item *it, int cx, int cy, int count)
+{
+    if (count >= items_quantity(it)) return put_down(it, -1, cx, cy);
+    int px, py, pf; world_player_cell(&px, &py, &pf);
+    if (cx < 0 || cy < 0 || cx >= world_map_w() || cy >= world_map_h()) { cx = px; cy = py; }
+    int category = items_category(it), itemId = items_item_id(it);
+    int uid = world_thing_put(category, itemId, count, cx, cy, pf);
+    if (uid < 0) return 0;
+    Item *part = items_copy_stack(it, count);
+    items_set_hud_cell(part, -1);
+    items_park(uid, part);
+    items_set_quantity(it, items_quantity(it) - count);
+    traps_dropped(uid, category, itemId); /* By Item Dropped On It */
+    return 1;
+}
+
 /* Move into a bag (PutInBag): taken from where it is and put in - one thing to a cell. */
 static int put_in_open_bag(Item *it);
 static int put_in_bag(Item *bag, Item *it)
@@ -1499,7 +1545,8 @@ static void pick_map_cell(int cx, int cy, int givenActor, int givenUid)
             {
                 if (!next_to(controlled_actor(), cx, cy, 5)) { finish(word("WhatPlace"), word("OutOfRange"), NULL); break; } /* MapWindow::can_drop_or_move_obj: within 5 */
                 char itemName[128]; snprintf(itemName, sizeof itemName, "%s", items_name(items_category(pickedItem), items_item_id(pickedItem)));
-                act_begin(); { int ok = put_down(pickedItem, pickedOwner, cx, cy); act_end(itemName, ok, wordf("Drops", itemName, char_name(pickedOwner))); }
+                act_begin(); { int ok = verb == 5 && dropCount > 0 ? put_down_count(pickedItem, cx, cy, dropCount) : put_down(pickedItem, pickedOwner, cx, cy); act_end(itemName, ok, wordf("Drops", itemName, char_name(pickedOwner))); }
+                dropCount = -1;
                 break;
             }
             if (verb == 5) { set_focus(FOCUS_PANEL); break; }
@@ -1554,6 +1601,97 @@ static void character_sprite_picked(void)
     if (openBag) openBag = NULL; else toggle_view();
 }
 
+/* How many carried cells the panel shows now (an open bag: its own grid). */
+static int hud_cell_count(void)
+{
+    cJSON *p; cJSON_ArrayForEach(p, get(hud, "Pieces")) if (num(p, "Kind", -1) == P_CARRIED)
+    {
+        int columns, rows, cell; cJSON *emptyLink;
+        carried_grid(p, member_shown(), &columns, &rows, &cell, &emptyLink);
+        return columns * rows < 96 ? columns * rows : 96;
+    }
+    return 0;
+}
+
+/* Move onto a carried cell (PlaceInCell - the user, 2026-12-09: things go where they are put): an open bag's cell - into the bag
+   (from anywhere), at that cell; a loose cell - out of its bag or off the body into the loose things (a stack of its kind joins it),
+   at that cell; onto another thing there - the two change places. */
+static int place_in_cell(int member, Item *it, int index, Item *occupant)
+{
+    Item *shown[96]; int count = hud_cell_count();
+    hud_cell_layout(member, shown, count); /* everything shown keeps the cell it is in (nothing else moves) */
+    for (int i = 0; i < count; i++) if (shown[i] && !(openBag && shown[i] == openBag && i == 0)) items_set_hud_cell(shown[i], i);
+    int oldCell = items_hud_cell(it), here = 0;
+    for (int i = 0; i < count; i++) if (shown[i] == it) here = 1;
+    Item *placed = it;
+    if (!here)
+    {
+        oldCell = -1;
+        if (openBag) { if (!put_in_open_bag(it)) return 0; }
+        else
+        {
+            Item *before[96]; int nb = items_loose(member, before, 96);
+            int category = items_category(it), itemId = items_item_id(it);
+            if (!gumps_u6_give(it, member)) return 0;
+            /* the loose thing it became (none new: it joined a stack of its kind - no cell of its own) */
+            Item *after[96]; int na = items_loose(member, after, 96);
+            placed = NULL;
+            for (int i = 0; i < na && !placed; i++)
+            {
+                int old = 0;
+                for (int j = 0; j < nb; j++) if (before[j] == after[i]) old = 1;
+                if (!old && items_category(after[i]) == category && items_item_id(after[i]) == itemId) placed = after[i];
+            }
+            if (!placed) return 1;
+        }
+    }
+    if (occupant && occupant != placed) items_set_hud_cell(occupant, oldCell); /* the one there takes its old place */
+    items_set_hud_cell(placed, index);
+    return 1;
+}
+
+/* Drop's "How many? " (U6GameWindow AskNumber - Nuvie's drop count): digits; Enter - that many (nothing typed: all), Escape - none. */
+static void (*numAnswer)(int n); static char numTyped[8];
+static void ask_number(const char *question, void (*answer)(int))
+{
+    snprintf(prompt, sizeof prompt, "%s", question);
+    numTyped[0] = 0; numAnswer = answer;
+}
+static int number_ask_took(const PlatformEvent *e)
+{
+    if (!numAnswer || e->type != EV_KEY_DOWN) return numAnswer != NULL;
+    const char *k = e->keyName;
+    char c = 0;
+    if (k[0] == 'D' && k[1] >= '0' && k[1] <= '9' && !k[2]) c = k[1];
+    else if (!strncmp(k, "NumPad", 6) && k[6] >= '0' && k[6] <= '9') c = k[6];
+    size_t len = strlen(numTyped), pl = strlen(prompt);
+    if (c && len < 5) { numTyped[len] = c; numTyped[len + 1] = 0; if (pl + 1 < sizeof prompt) { prompt[pl] = c; prompt[pl + 1] = 0; } return 1; }
+    if (!strcmp(k, "Back") && len > 0) { numTyped[len - 1] = 0; if (pl > 0) prompt[pl - 1] = 0; return 1; }
+    int n;
+    if (!strcmp(k, "Enter")) n = len ? atoi(numTyped) : -1;
+    else if (!strcmp(k, "Escape")) n = 0;
+    else return 1;
+    void (*answer)(int) = numAnswer;
+    numAnswer = NULL;
+    u6_say(prompt);
+    prompt[0] = 0;
+    answer(n);
+    return 1;
+}
+static void drop_where(void)
+{
+    snprintf(prompt, sizeof prompt, "%s-%s %s", word("Drop"), items_name(items_category(pickedItem), items_item_id(pickedItem)), word("WhatPlace"));
+    { int x, y, f; world_player_cell(&x, &y, &f); mapCurX = x; mapCurY = y; }
+    set_focus(FOCUS_MAP);
+}
+static void drop_count_answer(int n)
+{
+    if (!pickedItem || n == 0) { end_verb(); pickedItem = NULL; pickedOwner = -1; set_focus(FOCUS_MAP); return; }
+    dropCount = n < 0 || n >= items_quantity(pickedItem) ? -1 : n;
+    verb = 5;
+    drop_where();
+}
+
 static void pick_panel_cell(const Cell *cell)
 {
     if (cell->carried == -2) { character_sprite_picked(); return; }
@@ -1567,10 +1705,15 @@ static void pick_panel_cell(const Cell *cell)
         char itemName[128]; snprintf(itemName, sizeof itemName, "%s", items_name(items_category(pickedItem), items_item_id(pickedItem)));
         act_begin();
         if (member != pickedOwner) { int ok = gumps_u6_give(pickedItem, member); act_end(itemName, ok, wordf("Gives", itemName, char_name(member))); return; }
-        if (cell->slot < 0 && openBag) { int ok = put_in_open_bag(pickedItem); act_end(itemName, ok, wordf("Gets", itemName, char_name(member))); return; } /* into the open bag */
-        if (cell->slot < 0 && it && items_category(it) == 5 && it != pickedItem) { int ok = put_in_bag(it, pickedItem); act_end(itemName, ok, wordf("Gets", itemName, char_name(member))); return; } /* onto a bag carried: into it (b824) */
         if (cell->slot >= 0) { int ok = gumps_u6_ready(pickedItem, member, cell->slot); act_end(itemName, ok, wordf("Readies", itemName, char_name(member))); return; }
-        int ok = gumps_u6_give(pickedItem, member); act_end(itemName, ok, wordf("Unreadies", itemName, char_name(member)));
+        if (it && it == openBag) { heardOn = 0; openBag = NULL; return; } /* the open bag itself: out of it - the loose things shown, the Move waiting */
+        if (it && items_category(it) == 5 && it != pickedItem) { int ok = put_in_bag(it, pickedItem); act_end(itemName, ok, ""); return; } /* onto a bag: into it */
+        {
+            int worn = 0;
+            for (int s = 0; s < 15; s++) if (items_in_slot(member, s) == pickedItem) worn = 1;
+            int ok = place_in_cell(member, pickedItem, cell->carried, it);
+            act_end(itemName, ok, worn ? wordf("Unreadies", itemName, char_name(member)) : "");
+        }
         return;
     }
     switch (verb)
@@ -1591,10 +1734,14 @@ static void pick_panel_cell(const Cell *cell)
             break;
         case 5:
             if (!it) { finish(name, word("NotPossible"), NULL); break; }
-            pickedItem = it; pickedOwner = member;
-            snprintf(prompt, sizeof prompt, "%s-%s %s", word("Drop"), name, word("WhatPlace"));
-            { int x, y, f; world_player_cell(&x, &y, &f); mapCurX = x; mapCurY = y; }
-            set_focus(FOCUS_MAP);
+            pickedItem = it; pickedOwner = member; dropCount = -1;
+            if (items_quantity(it) > 1) /* a stack: how many first (Nuvie) */
+            {
+                char q[200]; snprintf(q, sizeof q, "%s-%s %s", word("Drop"), name, word("HowMany"));
+                ask_number(q, drop_count_answer);
+                break;
+            }
+            drop_where();
             break;
         case 6:
             if (!it) { finish(name, word("NotPossible"), NULL); break; }
@@ -1797,6 +1944,7 @@ int u6_key(const PlatformEvent *e)
     if (title_key(e)) return 1; /* the title menu */
     if (!hasHud) return 0;
     if (letter_ask_took(e)) return 1; /* a key asked for (a book's <more>, Quit's Y/N, Rest's hours) */
+    if (number_ask_took(e)) return 1; /* Drop's How many? */
     if (casting) { if (e->type == EV_KEY_DOWN) cast_key(e); return 1; } /* the book is open */
     if (e->type == EV_KEY_DOWN && !e->keyRepeat && verb < 0 && !talking && command_key_took(e)) return 1; /* a Command Key: its Common Event */
     int dx = 0, dy = 0, arrow = walk_of(e, &dx, &dy);
@@ -4578,8 +4726,8 @@ static uint32_t hud_signature(uint32_t ms)
     cJSON *mj = character_json(member);
     h = fnv_str(h, str(mj, "Name")); h = fnv_str(h, str(mj, "FaceSpriteName")); h = fnv_str(h, str(mj, "U6CombatMode"));
     cJSON *v; cJSON_ArrayForEach(v, get(mj, "StatValues")) h = fnv_str(h, cJSON_IsString(v) ? v->valuestring : "");
-    Item *carried[96]; int n = carried_items(member, carried, 96);
-    for (int i = 0; i < n; i++) { h = fnv(h, &carried[i], sizeof carried[i]); h = fnv_int(h, items_quantity(carried[i])); }
+    Item *carried[96]; hud_cell_layout(member, carried, 96);
+    for (int i = 0; i < 96; i++) { h = fnv(h, &carried[i], sizeof carried[i]); if (carried[i]) h = fnv_int(h, items_quantity(carried[i])); }
     for (int slot = 0; slot < 15; slot++) { Item *it = items_in_slot(member, slot); h = fnv(h, &it, sizeof it); }
     /* animated pieces: their frame now */
     const Sprite *frameSprite = frameOverride ? frameOverride : sprite_of(get(hud, "Frame"));
