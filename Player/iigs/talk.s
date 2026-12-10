@@ -288,7 +288,9 @@ SayText:
         sta SayCol
 ; (SayGoKey goes on from here: TxtAt the next word)
 SayResume:
-.word:  lda SayPg               ; the text area full of this Show Text's lines: wait for a key, as Windows (U6GameWindow.U6Talk
+.word:  lda SayOn               ; (a Show Text's words only)
+        beq .wgo
+        lda SayPg               ; the text area full of this Show Text's lines: wait for a key, as Windows (U6GameWindow.U6Talk
         cmp SayFit              ; ShowU6Message: a screenful, then the cursor waits) - not in a book (its own <more>)
         bcc .wgo
         lda SayNoPg
@@ -364,6 +366,8 @@ SayResume:
         .a16
         cpx #0
         beq .sep
+        lda SayOn               ; (a Show Text's words only)
+        beq .nw
         lda SayNoPg             ; the word goes on a new line and that one is past the screenful: the new line, then the wait
         bne .nw
         lda SayPg
@@ -436,6 +440,7 @@ SayResume:
 
 ; The rest of a Say op once its words are written: a new line, the code goes on after it.
 SayFinish:
+        stz SayOn
         jsr NewLine
         lda TPC
         clc
@@ -482,7 +487,8 @@ SayPg:    .dw 0                 ; lines this Show Text has started (NewLine)
 SayFit:   .dw 99
 SayMode:  .dw 0
 TxtWord:  .dw 0
-SayNoPg:  .dw 0                 ; a book being read: its own <more> pages, no waits
+SayNoPg:  .dw 0
+SayOn:    .dw 0                 ; a Show Text's words being written (the Say op): only they wait for a key                 ; a book being read: its own <more> pages, no waits
 SayCol:   .dw $FFFF
 WordCol:  .dw $FFFF
 
@@ -683,6 +689,7 @@ EndTalk:
         rts
 .et:    stz CinOn               ; Cinema Mode ends with the code that began it (cmds.s)
         stz SayNoPg             ; (a book's read: Show Text waits again)
+        stz SayOn
         stz PayPurse            ; a shop's currency: gold again (money.s)
         lda EvRunning           ; an event's code: its own end (events.s)
         beq .talk
@@ -781,6 +788,8 @@ RunTalk:
         sta SayP+2
         jsr SayFitNow           ; how many lines before a key is waited for (Show Text: the user, issues.odt 2026-12-09)
         stz SayPg
+        lda #1                  ; (only a Show Text waits - not combat's or any other words: the user, 2026-12-09)
+        sta SayOn
         jsr SayText
         bcc .said
         rts                     ; a screenful written: a key goes on (SayGoKey)

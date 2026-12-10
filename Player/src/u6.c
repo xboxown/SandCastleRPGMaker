@@ -1621,6 +1621,21 @@ static int place_in_cell(int member, Item *it, int index, Item *occupant)
     Item *shown[96]; int count = hud_cell_count();
     hud_cell_layout(member, shown, count); /* everything shown keeps the cell it is in (nothing else moves) */
     for (int i = 0; i < count; i++) if (shown[i] && !(openBag && shown[i] == openBag && i == 0)) items_set_hud_cell(shown[i], i);
+    /* onto the same kind of stackable thing (Nuvie: a stack dropped on its own kind joins it): one stack, within the most one
+       stack holds - the user, issues.odt 2026-12-09: rocks moved onto rocks bundle, in a bag or out (Windows PlaceInCell) */
+    if (occupant && occupant != it && items_category(it) == CAT_OBJECT && items_category(occupant) == CAT_OBJECT && items_item_id(occupant) == items_item_id(it)
+        && items_stackable(CAT_OBJECT, items_item_id(it)) && member_carries(member, it)
+        && items_quantity(occupant) + items_quantity(it) <= items_most_in_stack(items_item_id(it)))
+    {
+        ItemPlace from; int category = items_category(it), itemId = items_item_id(it), sum = items_quantity(occupant) + items_quantity(it);
+        if (items_detach(it, &from))
+        {
+            items_set_quantity(occupant, sum);
+            items_detach_done(&from, category, itemId);
+            items_free(it); /* (pickedItem still names it until finish() - only as "a second pick", never read) */
+            return 1;
+        }
+    }
     int oldCell = items_hud_cell(it), here = 0;
     for (int i = 0; i < count; i++) if (shown[i] == it) here = 1;
     Item *placed = it;

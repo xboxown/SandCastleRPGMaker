@@ -1148,7 +1148,10 @@ PlaceCell:
         cmp MoveIdx
         beq .who
         sta PcOcc
-.who:   lda MoveIdx
+.who:   jsr JoinStack           ; onto the same kind of stack: one stack (carry set: joined)
+        bcc .nj
+        brl MoveDone
+.nj:    lda MoveIdx
         jsr ObjAt
         lda [ItemPtr]
         sta PcOld
@@ -1184,6 +1187,76 @@ PlaceCell:
         ora #$C000
         sta [ItemPtr]
         brl MoveDone
+; Move onto a cell holding the same kind of stack (PcOcc): the moved one (MoveIdx, carried - loose, worn or in a bag) joins it, if
+; both stack and the total stays within the most one stack holds (qty.s StkMost) - Nuvie: a stack dropped on its own kind joins
+; it (the user, issues.odt 2026-12-09: rocks onto rocks bundle, in a bag or out; Windows PlaceInCell the same). Carry set: joined.
+JoinStack:
+        lda PcOcc
+        cmp #$FFFF
+        bne .k1
+        brl .no
+.k1:
+        lda MoveIdx
+        jsr ObjAt
+        ldy #6
+        lda [ItemPtr],y
+        and #64+256             ; carried (the map's things: not here)
+        bne .k2
+        brl .no
+.k2:
+        ldy #8
+        lda [ItemPtr],y
+        sta JsName
+        lda PcOcc
+        jsr ObjAt
+        ldy #8
+        lda [ItemPtr],y
+        cmp JsName
+        beq .k3
+        brl .no
+.k3:
+        lda JsName
+        jsr StkMost
+        cmp #2
+        bcs .k4             ; it doesn't stack
+        brl .no
+.k4:
+        sta JsMost
+        lda PcOcc
+        jsr QtyOf
+        sta JsSum
+        lda MoveIdx
+        jsr QtyOf
+        clc
+        adc JsSum
+        sta JsSum
+        cmp JsMost
+        beq .ok
+        bcc .k5             ; too many for one stack: the two change places
+        brl .no
+.k5:
+.ok:    lda PcOcc
+        ldx JsSum
+        jsr QtySet
+        lda MoveIdx             ; the moved one: a spare again (gone, no name; out of its slot)
+        jsr ObjAt
+        ldy #6
+        lda [ItemPtr],y
+        and #$0FFF
+        ora #32
+        sta [ItemPtr],y
+        ldy #8
+        lda #$FFFF
+        sta [ItemPtr],y
+        jsr CloseIfOpen
+        sec
+        rts
+.no:    clc
+        rts
+JsName: .dw 0
+JsMost: .dw 0
+JsSum:  .dw 0
+
 PcCell: .dw 0
 PcOcc:  .dw 0
 PcOld:  .dw 0

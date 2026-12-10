@@ -1609,6 +1609,7 @@ void items_weights(int characterId, double *carried, double *max)
 
 /* CanCombine, for a stack on the map. */
 int items_stackable(int category, int itemId) { return can_combine(category, itemId); }
+int items_most_in_stack(int itemId) { return most_in_stack(itemId); }
 
 void *items_doll(const Item *it) { return it->doll; }
 void items_set_doll(Item *it, void *doll) { it->doll = doll; }

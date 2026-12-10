@@ -63,6 +63,22 @@ public partial class U6GameWindow
         return cells;
     }
 
+    /// <summary>The very thing taken out of wherever the member carries it (a slot, the loose things, a bag at any depth); false: not theirs.</summary>
+    private bool DetachCarried(CharacterDefinition member, InventoryItemInstance item)
+    {
+        if (member.Inventory.Contains(item)) { if (IsWornCursed(member, item)) return false; RemoveFromCharacter(member, item); return true; }
+        bool Walk(List<InventoryItemInstance> list)
+        {
+            foreach (var it in list)
+            {
+                if (it.Contents.Remove(item)) return true;
+                if (Walk(it.Contents)) return true;
+            }
+            return false;
+        }
+        return Walk(member.Inventory);
+    }
+
     /// <summary>How many carried cells the panel shows now (an open bag: its own grid).</summary>
     private int HudCellCount() => Hud.First(HudPieceKind.CarriedItems) is { } piece && CarriedGrid(piece) is var (c, r, _, _) ? c * r : 0;
 
@@ -76,6 +92,16 @@ public partial class U6GameWindow
         var bag = _hudOpenBag;
         var shown = HudCellLayout(member, HudCellCount()); // everything shown keeps the cell it is in (nothing else moves)
         for (int i = 0; i < shown.Length; i++) if (shown[i] is { } s && !(bag is not null && ReferenceEquals(s, bag) && i == 0)) s.HudCellRuntime = i;
+        // Onto the same kind of stackable thing (Nuvie: a stack dropped on its own kind joins it): one stack, if it stays within the
+        // most one stack holds (Object Editor) - the user, issues.odt 2026-12-09: rocks moved onto rocks bundle, in a bag or out.
+        if (occupant is not null && !ReferenceEquals(occupant, item) && occupant.Category == item.Category && occupant.ItemId == item.ItemId
+            && item.Category == ReferencedItemCategory.Object && CanCombine(ObjectDef(item.ItemId))
+            && Math.Max(1, occupant.Quantity) + Math.Max(1, item.Quantity) <= MostInStack(item.ItemId) && DetachCarried(member, item))
+        {
+            occupant.Quantity = Math.Max(1, occupant.Quantity) + Math.Max(1, item.Quantity);
+            RefreshAfterMove();
+            return true;
+        }
         int oldCell = item.HudCellRuntime;
         var placed = item;
         bool here = bag is not null ? bag.Contents.Contains(item) : member.Inventory.Contains(item) && !IsEquippedAnywhere(member, item);

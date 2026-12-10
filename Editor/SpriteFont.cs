@@ -35,8 +35,11 @@ internal sealed class SpriteFont
     /// <summary>The font's line height in pixels at scale 1 (the tallest glyph cell).</summary>
     public int CellHeight { get; private set; }
     public int SpaceWidth { get; private set; }
+    /// <summary>How many frames the sprite had when this font was made (a frame added or taken away: made again at once).</summary>
+    public int FrameCount { get; private set; }
 
     private static readonly Dictionary<SpriteEntry, (string Signature, SpriteFont Font)> Cache = new(ReferenceEqualityComparer.Instance);
+    private static readonly Dictionary<SpriteEntry, long> CheckedAt = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>The named font from the project's Fonts group, or null when it has no glyphs yet (callers then fall back to ordinary text).</summary>
     public static SpriteFont? For(SpriteDatabase sprites, string fontName)
@@ -49,6 +52,11 @@ internal sealed class SpriteFont
     public static SpriteFont? FromEntry(SpriteEntry entry)
     {
         if (entry.Frames.Count == 0) return null;
+        // The files' dates are checked at most once a second (a font drawn every frame - the clock, the HUD's words - read
+        // ~100 files' dates each time: the game slowed down wherever much text was drawn).
+        long now = Environment.TickCount64;
+        if (Cache.TryGetValue(entry, out var recent) && CheckedAt.TryGetValue(entry, out long at) && now - at < 1000 && recent.Font.FrameCount == entry.Frames.Count) return recent.Font;
+        CheckedAt[entry] = now;
 
         string signature = string.Join("|", entry.Frames.Select(f =>
             f.FilePath + ":" + (File.Exists(f.FilePath) ? File.GetLastWriteTimeUtc(f.FilePath).Ticks : 0)));
@@ -65,7 +73,7 @@ internal sealed class SpriteFont
 
     private static SpriteFont? Build(SpriteEntry entry)
     {
-        var font = new SpriteFont();
+        var font = new SpriteFont { FrameCount = entry.Frames.Count };
         var inkWidths = new List<int>();
         int maxCellWidth = 0;
         for (int i = 0; i < entry.Frames.Count; i++)

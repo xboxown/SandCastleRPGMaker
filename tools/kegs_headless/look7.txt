@@ -1,0 +1,54 @@
+wait 1800
+dbl 285 140
+wait 600
+move 36 50
+dbl 38 50
+wait 900
+click 163 145
+wait 1500
+key 25
+wait 60
+key 3c
+wait 40
+key 24
+wait 90
+key 25
+wait 60
+key 3c
+wait 40
+key 24
+wait 90
+key 25
+wait 60
+key 3c
+wait 40
+key 24
+wait 90
+key 25
+wait 60
+key 3c
+wait 40
+key 24
+wait 90
+key 25
+wait 60
+key 3c
+wait 40
+key 24
+wait 90
+key 25
+wait 60
+key 3c
+wait 40
+key 24
+wait 90
+key 25
+wait 60
+key 3c
+wait 40
+key 24
+wait 90
+key 3b
+wait 120
+shot /mnt/h/_sandcastle_test_temp/gsp/k/lk.raw
+quit

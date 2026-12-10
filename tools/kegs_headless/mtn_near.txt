@@ -1,0 +1,33 @@
+wait 1800
+move 30 40
+move 36 50
+dbl 36 50
+wait 900
+click 163 145
+wait 1500
+tap 3e
+wait 30
+tap 3e
+wait 30
+tap 3e
+wait 30
+tap 3e
+wait 30
+tap 3e
+wait 30
+tap 3e
+wait 30
+tap 3e
+wait 30
+tap 3e
+wait 30
+wait 120
+shot /mnt/h/_sandcastle_test_temp/gsp/k/m0.raw
+logon
+tap 3b
+tap 3b
+tap 3c
+tap 3c
+tap 3c
+logsave
+quit
