@@ -75,7 +75,9 @@ void u6_tell_wound(int characterId, int actor, int hpLeft, int maxHp, int dying,
 void u6_tell_attack(int attacker, int defender, int hit);           /* "Andrew attacks rat." / "Missed!" */
 int u6_says_line(int actor, int characterId, const char *line);     /* a Verbose line in the text area; 0: no text area */
 int u6_error(int number, const char *words);                        /* an error in the text area; 0: no text area */
-int u6_food(void);                                                  /* Ultima 6's food: no hunger, starving or mending by the hour */
+int u6_food(void);
+int u6_shown_actor(void);          /* the actor of the member the HUD's panel shows */
+void u6_say_word(const char *key); /* one of the Ultima 6 words (U6Keys) in the text area */                                                  /* Ultima 6's food: no hunger, starving or mending by the hour */
 int u6_party_full(int characterId);                                 /* Join Party refused (told): the party is full */
 
 /* Combat turn by turn: 1 while the world waits for the avatar's turn (call each frame, not while paused); the avatar strikes

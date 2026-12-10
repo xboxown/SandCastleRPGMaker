@@ -531,12 +531,13 @@ public sealed class AppleIIgsGamePack
         "I should put it down first.", "We cannot rest with foes about!", "{0}", "Saving isn't allowed here.", "Log error generated.", "Points left:",
         "You pour {0} into {1}.", "Hold still...", "That's a good girl!", "{1}: Don't we have a quest?", "You milk {0}...", "{2} {0}", "{0} explodes!", "You light the fuse of {0}!", "You douse the fuse of {0}.", "{0}", "No land nearby.", "I cannot carry any more!", // 133: the HUD's cells full (charspr.s - the Avatar's Verbose line Can't carry any more)
         "No free hand to hold it.", "How many? ", // 134: look.s ToggleLight; 135: Drop's stack question (inventory.s)
+        "You are poisoned.", "You are cursed.", "You are protected.", "You are invisible.", // 136-139: an ailment on the Avatar (ailments.s AilSaid - Windows Inflict)
         "Avatar" }; // the last: the Avatar's name
     public static readonly string[] WordIds = { "YouSay", "Bye", "NoHelp", "FunnyNoResponse", "Talk", "Nothing", "TalkSelf", "YouSee", "Gets", "NotPossible", "OutOfRange", "Look", "Get", "Use", "Locked", "Drop", "WhatPlace", "Drops",
         "Move", "Searching", "SearchNothing", "QuitAsk", "Saved", "Loaded", "NoSave",
         "Attack", "Attacks", "Missed", "Barely", "Lightly", "Heavily", "Critical", "Killed", "CombatBegin", "CombatBreakOff", "Pass", "Combat", "PressAKey", "KnockedOut", "NoResponse",
         "NewLevel", "Rest", "NotWhileCombat", "FoesNear", "HowManyHours", "PartyFull", "OnWhat", "Unlocked", "KeyNoFit", "PickBroke", "Locked", "Readies", "Unreadies",
-        "Cast", "NoSpellbook", "NoSpells", "NotInBook", "LevelTooLow", "NoMagicPoints", "NoReagents", "OnWhom", "Healed", "More", "NothingWritten", "TitleIntro", "TitleCreate", "TitleAcks", "TitleJourney", "ToWhom", "Gives", "Eats", "Locate",
+        "Cast", "NoSpellbook", "NoSpells", "NotInBook", "LevelTooLow", "NoMagicPoints", "NoReagents", "OnWhom", "Healed", "More", "NothingWritten", "TitleIntro", "TitleCreate", "TitleAcks", "TitleJourney", "ToWhom", "Gives", "YouEat", "Locate",
         "OthersNear", "WhoGuards", "NoOne", "Mealtime", "HasFood", "NoFood", "StandsGuard",
         "Gains", "NotReady", "Strength", "Dexterity", "Intelligence", "TooHeavy", "Solo", "PartyMode", "NotInSolo", "RestNotSolo", "TrapOff", "BurntOut", "TempCold", "TempFreezing", "TempHot", "TempBurning",
         "SkyHidden", "NoShadow", "North", "South", "West", "East", "KeysAdded", "NoKeys", "NotOnRing",

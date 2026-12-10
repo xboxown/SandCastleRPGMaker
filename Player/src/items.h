@@ -34,7 +34,7 @@ const char *items_refusal(void);
 /* Ultima 6: a bag's cells are full (Container Editor's Across x Down, less the first - the bag itself); excluding: already inside. */
 int u6_bag_full(const Item *bag, const Item *excluding);
 /* Ultima 6's Rest: one food (not a drink) eaten from what they carry, at any depth; 1 eaten. */
-int items_eat_one_food(int characterId);
+int items_eat_one_food(int characterId); /* the food eaten: its object id + 1 (0: none) */
 /* Items Inside, Item Charges: a carried bag by name, a carried thing of a kind, what's in a bag (counted / taken), charges. */
 Item *items_carried_named(int characterId, const char *name);
 Item *items_carried_kind(int characterId, int category, int itemId);

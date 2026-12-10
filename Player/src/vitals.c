@@ -545,6 +545,12 @@ int vitals_inflict(int characterId, int ailment)
         case PROTECTED: v->protectedLeft = 60000 + rnd(20000); break;
     }
     if (ailment == ASLEEP || ailment == PARALYZED) stop_acting(characterId, ailment == ASLEEP);
+    if (characterId == world_actor_character(0)) /* "You are poisoned." (Windows U6GameWindow Inflict - Ultima 6's text area; u6_note: Ultima 6 only) */
+    {
+        const char *what = ailment == POISONED ? "poisoned" : ailment == ASLEEP ? "asleep" : ailment == PARALYZED ? "paralyzed" : ailment == CHARMED ? "charmed"
+            : ailment == CURSED ? "cursed" : ailment == INVISIBLE ? "invisible" : ailment == PROTECTED ? "protected" : ailment == FEIGN_DEATH ? "playing dead" : ailment == WITHSTAND_DEATH ? "protected from death" : NULL;
+        if (what) { char line[64]; snprintf(line, sizeof line, "You are %s.", what); u6_note(line); }
+    }
     if (!quiet_ailment(ailment)) events_fire_character(characterId, 15 /* By Ailment Effect */);
     return 1;
 }

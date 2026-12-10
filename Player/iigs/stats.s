@@ -442,6 +442,10 @@ DoRest:
         jsr WPName
         lda #W_HASFOOD
         jsr Tell
+        lda RSlot               ; the food's effects on whoever ate it (the Object Editor's Food > Effects)
+        jsr SlotWP
+        lda RSpell
+        jsr EatSpell
         bra .next
 .hungry: lda RSlot
         jsr SlotWP
@@ -614,13 +618,12 @@ EatOne:
         brl .pass
 .no:    clc
         rts
-.eat:   ldy #6                  ; eaten: gone
-        lda [ItemPtr],y
-        ora #32
-        sta [ItemPtr],y
+.eat:   jsr EatTake             ; one eaten (ailments.s); its effects after "has food"
+        sta RSpell
         jsr RefreshInventory
         sec
         rts
+RSpell: .dw 0
 
 ; A = the owner code of the party's member A ($FFFF the Avatar, $8000 | map << 6 | place a member).
 OwnerCode:

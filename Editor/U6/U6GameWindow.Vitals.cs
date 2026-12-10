@@ -487,7 +487,7 @@ public partial class U6GameWindow
         var vitals = VitalsOf(character);
         var parts = new List<string>();
         if (GetHp(character) is int hp) parts.Add(MaxHp(character) > 0 ? $"HP {hp}/{MaxHp(character)}" : $"HP {hp}");
-        if (character.Survival.CanGetHungry)
+        if (character.Survival.CanGetHungry && !U6Food) // (Ultima 6: no hunger - no food count)
             parts.Add($"food {vitals.Food}" + (vitals.Food <= 0 ? " (starving)" : vitals.Food <= character.Survival.HungryAtOrBelow ? " (hungry)" : ""));
         parts.AddRange(Ailments.All.Where(a => vitals.Ailments.HasFlag(a)).Select(a => Ailments.Describe(a).ToLowerInvariant()));
         return string.Join(", ", parts);

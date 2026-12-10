@@ -1192,6 +1192,21 @@ static void eat(const Used *u, int eater)
     magic_apply_effects(get(food, "Effects"), eater, cause, -1);
 }
 
+/* Ultima 6 (Nuvie U6UseCode::use_food): whoever carries it (the member shown) eats or drinks one - no hunger, no "full";
+   "You eat the food." / "You drink it.", then its Effects (poison, sleep, a Common Event...) on the eater (the user, 2026-12-09). */
+static void u6_eat(const Used *u)
+{
+    cJSON *food = get(u->def, "Food");
+    int eater = u6_shown_actor();
+    if (flag(food, "IsLiquid") && flag(food, "Undrinkable")) { u6_say_word("NotPossible"); return; }
+    if (u->uid > 0) combat_owned_theft(u->uid);
+    sound_play(num(food, "EatSoundResourceId", -1));
+    use_up_one(u);
+    u6_say_word(flag(food, "IsLiquid") ? "YouDrink" : "YouEat");
+    char cause[96]; snprintf(cause, sizeof cause, "\"%s\"", str(u->def, "Name"));
+    magic_apply_effects(get(food, "Effects"), eater, cause, -1);
+}
+
 static void food_target(void *context, const GumpsPick *pick)
 {
     Used *u = (Used *)context;
@@ -1260,6 +1275,7 @@ static int use(Used u)
     {
         case OT_FOOD:
             if (fire_use(&u)) return 1;
+            if (u6_food()) { u6_eat(&using); return 1; } /* Ultima 6: Nuvie's use_food (Ultima 7's food levels stay in Ultima 7) */
             snprintf(prompt, sizeof prompt, "Who eats \"%s\"?", str(u.def, "Name"));
             gumps_choose_target(prompt, food_target, &using);
             return 1;

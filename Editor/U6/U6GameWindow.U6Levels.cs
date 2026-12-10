@@ -283,7 +283,12 @@ public partial class U6GameWindow
         var fed = new HashSet<CharacterDefinition>();
         foreach (var member in party)
         {
-            if (EatOneFood(member)) { fed.Add(member); U6Say(W("HasFood", "", member.Name)); }
+            if (EatOneFood(member) is { } eaten)
+            {
+                fed.Add(member);
+                U6Say(W("HasFood", "", member.Name));
+                ApplyEffects(eaten.Food.Effects, member, $"\"{eaten.Name}\""); // its Effects (poison, sleep, a Common Event...) on whoever ate it
+            }
             else U6Say(W("NoFood", "", member.Name));
         }
         if (guard is not null) U6Say(W("StandsGuard", "", guard.Name));
@@ -327,18 +332,18 @@ public partial class U6GameWindow
         RunLevelCommands(commands, member, () => RestEach(commands, members, index + 1));
     }
 
-    private bool EatOneFood(CharacterDefinition member)
+    private WorldObject? EatOneFood(CharacterDefinition member)
     {
         foreach (var who in new[] { member }.Concat(GetPartyList().Where(m => m != member)))
             foreach (var (item, list, carrier) in CarriedItems(who))
             {
-                if (DefinitionOf(item) is not { Type: ObjectType.Food, Food.IsLiquid: false }) continue;
+                if (DefinitionOf(item) is not { Type: ObjectType.Food, Food.IsLiquid: false } food) continue;
                 if (item.Quantity > 1) item.Quantity--;
                 else if (ReferenceEquals(list, carrier.Inventory)) RemoveFromCharacter(carrier, item);
                 else list.Remove(item);
-                return true;
+                return food;
             }
-        return false;
+        return null;
     }
 
     // ---------- Searching a container on the map ----------

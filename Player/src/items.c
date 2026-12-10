@@ -466,13 +466,13 @@ int items_eat_one_food(int characterId)
     Carrier *k = carrier_of(characterId);
     Item *food = k ? food_in(k->items, k->count) : NULL;
     if (!food) return 0;
-    if (food->quantity > 1) { food->quantity--; return 1; }
+    if (food->quantity > 1) { food->quantity--; return food->itemId + 1; }
     ItemPlace from;
     int category = food->category, itemId = food->itemId;
     if (!items_detach(food, &from)) return 0;
     items_detach_done(&from, category, itemId);
     items_free(food);
-    return 1;
+    return itemId + 1;
 }
 
 /* Ultima 6 (U6BagFull): its cells are full - Container Editor's Across x Down, less the first (the container itself); none set: no limit. */

@@ -34,6 +34,7 @@ public partial class U6GameWindow
     private void UseFoodItem(Used u)
     {
         if (FireUseEvent(u)) return;
+        if (U6Food) { U6EatFood(u); return; } // Ultima 6: Nuvie's use_food (Ultima 7's food levels stay in Ultima 7)
         BeginChoosingTarget($"Who eats \"{u.Obj.Name}\"?", target =>
         {
             if (!ToolStillThere(u.Source)) return;
@@ -41,6 +42,25 @@ public partial class U6GameWindow
             if (u.Obj.Food.IsLiquid && ThingTargeted(target) is { Obj.Type: ObjectType.LiquidContainer } container && PourBetween(container, u)) return;
             if (CharacterTargeted(target) is { } eater) Eat(u, eater);
         });
+    }
+
+    /// <summary>
+    /// Ultima 6 (Nuvie U6UseCode::use_food): whoever carries it eats or drinks one - no hunger, no food levels, no "full"
+    /// (Ultima 7's food stays in Ultima 7). "You eat the food." / "You drink it." Then its Effects (Object Editor > Food:
+    /// poison, sleep, heal... or Custom - its own commands, a Common Event) on the eater - the user, 2026-12-09.
+    /// </summary>
+    private void U6EatFood(Used u)
+    {
+        var eater = HudMember ?? _player;
+        if (eater is null || IsDead(eater)) return;
+        if (u.Obj.Food.IsLiquid && u.Obj.Food.Undrinkable) { U6Say(W("NotPossible")); return; }
+        if (u.Placed is not null && ObjectOwner(u.Obj, u.Placed) is { } owned) Theft(owned.Owner, owned.FactionId);
+        PlaySound(u.Obj.Food.EatSoundResourceId);
+        UseUpOne(u.Source);
+        U6Say(W(u.Obj.Food.IsLiquid ? "YouDrink" : "YouEat"));
+        ApplyEffects(u.Obj.Food.Effects, eater, $"\"{u.Obj.Name}\"");
+        RefreshHudPanel();
+        ShowClock();
     }
 
     /// <summary>consumeEdible.</summary>

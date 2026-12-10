@@ -816,7 +816,8 @@ public partial class MainWindow
         }
         // A light source's Other: $F000, lit (bit 8), how far it lights (1-7, from its Brightness: a candle 1, a lamp 7).
         // Food: $C400 + how much it feeds (Object Editor > Food: Nutrition).
-        int FoodCode(WorldObject def) => 0xC400 | Math.Clamp(def.Food.Nutrition, 1, 255);
+        // Food (Ultima 6 - Nuvie: no hunger, eaten at Rest or with Use): its Effects as a spell of its own, + 1 (0: none) - ailments.s EatTake.
+        int FoodCode(WorldObject def) => 0xC400 | (def.Food.Effects.Any(e => IIgsEffect(e.Kind)) ? Math.Min(ItemSpell(def, def.Food.Effects, false) + 1, 1023) : 0);
         // Plants, tools, crafting stations, musical instruments: Other $D000 | their record's number (made at the end).
         var specialOf = new Dictionary<int, int>();
         var specialDefs = new List<WorldObject>();
@@ -2557,7 +2558,11 @@ public partial class MainWindow
         pack.PortraitRect = portraitRect;
         if (carriedPiece is not null && cell > 0) pack.CarriedGrid = (carriedPiece.X, carriedPiece.Y, Math.Clamp(carriedPiece.Columns, 1, 16), Math.Clamp(carriedPiece.Rows, 1, 12), cell);
         if (design.First(HudPieceKind.MemberName) is { } namePiece) pack.NameRect = (namePiece.X & ~1, namePiece.Y, Math.Min(320 - (namePiece.X & ~1), (namePiece.Width + 3) / 4 * 4), namePiece.Height);
-        for (int i = 0; i < AppleIIgsGamePack.WordIds.Length; i++) pack.Words[i] = U6Words.Of(_systemSettings.Ultima6, AppleIIgsGamePack.WordIds[i]);
+        for (int i = 0; i < AppleIIgsGamePack.WordIds.Length; i++)
+        {
+            string id = AppleIIgsGamePack.WordIds[i], said = U6Words.Of(_systemSettings.Ultima6, id);
+            if (said != id) pack.Words[i] = said; // (a word System Settings doesn't know - "NoLand", "DouseFuse": the pack's own text stays, not its id)
+        }
         pack.Words[134] = U6Words.Of(_systemSettings.Ultima6, "NoFreeHand"); // a light lit in a hand (look.s ToggleLight)
         pack.Words[135] = U6Words.Of(_systemSettings.Ultima6, "HowMany"); // Drop's stack question (inventory.s DropCntKey)
         if (PlayerCharacter() is { } fullWho) pack.Words[133] = fullWho.Verbose.Get(VerboseKind.CarryFull) is { Count: > 0 } fullLines ? fullLines[0] : ""; // Character Editor > Verbose: Can't carry any more

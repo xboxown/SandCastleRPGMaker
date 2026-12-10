@@ -863,7 +863,7 @@ static const char *WORDS[][2] = {
     { "DungeonTurnLeft", "Turn left" }, { "DungeonTurnRight", "Turn right" },
     { "TurnOf", "{1}:" }, { "Pass", "Pass" },
     { "NotWhileCombat", "-Not while in Combat!" }, { "FoesNear", "-Not while foes are near!" }, { "OthersNear", "-Not while others are near!" },
-    { "RestNotSolo", "-Not in solo mode!" }, { "HowManyHours", "How many hours? " }, { "HowMany", "How many? " }, { "WhoGuards", "Who will guard? " }, { "NoOne", "none" },
+    { "RestNotSolo", "-Not in solo mode!" }, { "HowManyHours", "How many hours? " }, { "YouEat", "You eat the food." }, { "YouDrink", "You drink it." }, { "HowMany", "How many? " }, { "WhoGuards", "Who will guard? " }, { "NoOne", "none" },
     { "Mealtime", "Mealtime!" }, { "HasFood", "{1} has food." }, { "NoFood", "{1} has no food." },
     { "StandsGuard", "{1} stands guard while the party rests." }, { "Healed", "{1} has healed." },
     { "NoSpellbook", "No spellbook is readied." }, { "NoSpells", "No spells in the spellbook." }, { "NotInBook", "That spell is not in thy spellbook!" },
@@ -3166,6 +3166,8 @@ static void set_level_variables(int who, int earned, int rose)
 }
 
 static int actor_of_char(int characterId) { int a = characterId >= 0 ? world_actor_by_character(characterId) : -1; return a >= 0 ? a : 0; }
+int u6_shown_actor(void) { return actor_of_char(member_shown()); }
+void u6_say_word(const char *key) { u6_say(word(key)); }
 
 /* The leveling system's events with this trigger, each run with the one it is about as its Self. */
 static void level_events(const char *trigger, int who, int earned, int rose)
@@ -3413,8 +3415,17 @@ static void sleep_for(int hours, int guard)
     {
         int member = restParty[i], ate = items_eat_one_food(member);
         for (int j = 0; !ate && j < restPartyCount; j++) if (j != i) ate = items_eat_one_food(restParty[j]);
-        fed[i] = ate;
+        fed[i] = ate != 0;
         u6_say(wordf(ate ? "HasFood" : "NoFood", "", char_name(member)));
+        if (ate) /* its Effects (Object Editor > Food: poison, sleep, a Common Event...) on whoever ate it */
+        {
+            cJSON *o; cJSON_ArrayForEach(o, get(get(project(), "Objects"), "Objects")) if (num(o, "Id", -2) == ate - 1)
+            {
+                char cause[96]; snprintf(cause, sizeof cause, "\"%s\"", str(o, "Name"));
+                magic_apply_effects(get(get(o, "Food"), "Effects"), actor_of_char(member), cause, -1);
+                break;
+            }
+        }
     }
     if (guard >= 0) u6_say(wordf("StandsGuard", "", char_name(guard)));
     events_advance_minutes(hours * 60);

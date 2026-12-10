@@ -385,12 +385,29 @@ BlowAils:
 .o:     rts
 
 ; A spell's effect (EKind on WP): carry set if it was an ailment's or food's.
+W_YOUPOISONED  = 136
+W_YOUCURSED    = 137
+W_YOUPROTECTED = 138
+W_YOUINVISIBLE = 139
+
+; A = a word: told if the effect's target (WP) is the Avatar.
+AilSaid:
+        sta ASaid
+        jsr WPIsAvatar
+        bcc .o
+        lda ASaid               ; a line of its own (combat.s Tell)
+        jsr Tell
+.o:     rts
+ASaid:  .dw 0
+
 AilEffect:
         lda EKind
         cmp #3                  ; Poison
         bne .k2
         lda #A_POISON
         jsr AilOn
+        lda #W_YOUPOISONED             ; "You are ..." (the Avatar - Windows Inflict)
+        jsr AilSaid
         sec
         rts
 .k2:    cmp #2                  ; Cure Poison
@@ -403,6 +420,8 @@ AilEffect:
         bne .k9
         lda #A_CURSE
         jsr AilOn
+        lda #W_YOUCURSED             ; "You are ..." (the Avatar - Windows Inflict)
+        jsr AilSaid
         sec
         rts
 .k9:    cmp #9                  ; Remove Curse
@@ -415,12 +434,16 @@ AilEffect:
         bne .k11
         lda #A_PROT
         jsr AilOn
+        lda #W_YOUPROTECTED             ; "You are ..." (the Avatar - Windows Inflict)
+        jsr AilSaid
         sec
         rts
 .k11:   cmp #11                 ; Invisibility
         bne .k14
         lda #A_INVIS
         jsr AilOn
+        lda #W_YOUINVISIBLE             ; "You are ..." (the Avatar - Windows Inflict)
+        jsr AilSaid
         jsr DrawView
         sec
         rts
@@ -630,14 +653,6 @@ EatIt:
         sta ItemPtr
         lda GridRec+2
         sta ItemPtr+2
-        ldy #10
-        lda [ItemPtr],y
-        and #$00FF
-        sta EAmt
-        ldy #6
-        lda [ItemPtr],y
-        ora #32
-        sta [ItemPtr],y
         ldy #8
         lda [ItemPtr],y
         jsr NameNumber
@@ -646,23 +661,59 @@ EatIt:
         sta WP
         lda ViewP+2
         sta WP+2
-        ldy #FOOD
-        lda [WP],y
-        cmp #$FFFF
-        beq .t
-        clc
-        adc EAmt
-        cmp #32
-        bcc .f
-        lda #31
-.f:     sta [WP],y
-.t:     jsr WPName
-        jsr RefreshInventory
-        lda #W_EATS
+        jsr WPName
+        lda #W_EATS             ; You eat the food. (U6Keys YouEat - Nuvie use_food)
         jsr Tell
+        lda GridRec
+        sta ItemPtr
+        lda GridRec+2
+        sta ItemPtr+2
+        jsr EatTake
+        pha
+        jsr ViewPtr
+        lda ViewP
+        sta WP
+        lda ViewP+2
+        sta WP+2
+        pla
+        jsr EatSpell
+        jsr RefreshInventory
         lda #1
         sta TurnUsed
         rts
+
+; Ultima 6 (Nuvie use_food / TimedRest::eat): one of the food at ItemPtr eaten - one off its stack, the last one gone. A = its
+; effects' spell + 1 (0: none - the Object Editor's Food > Effects; the user, 2026-12-09: poison food, sleepy food, a Common Event).
+EatTake:
+        ldy #10
+        lda [ItemPtr],y
+        and #$03FF
+        sta ETSp
+        jsr QtyTakeOne          ; (qty.s) carry set: some left
+        bcs .left
+        ldy #6
+        lda [ItemPtr],y
+        ora #32
+        sta [ItemPtr],y
+.left:  lda ETSp
+        rts
+ETSp:   .dw 0
+
+; A = a food's spell + 1 (0 none): its effects on WP.
+EatSpell:
+        cmp #0
+        beq .o
+        dec a
+        jsr SpellAt             ; (magic.s) ItemPtr its record
+        ldy #0
+.cp:    lda [ItemPtr],y
+        sta SpBuf,y
+        iny
+        iny
+        cpy #64
+        bcc .cp
+        jsr ApplySpell
+.o:     rts
 
 AilTab:   .ds 24*16+2
 AilTick:  .dw 0

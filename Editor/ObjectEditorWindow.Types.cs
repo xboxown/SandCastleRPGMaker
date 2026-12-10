@@ -282,7 +282,8 @@ public partial class ObjectEditorWindow
         kind.Children.Add(liquid);
         body.Children.Add(kind);
         var row = new WrapPanel();
-        row.Children.Add(NumberField(f.IsLiquid ? "Nutrition when drunk" : "Nutrition (Exult: apple 2, bread 4, ham 24)", () => f.Nutrition, v => f.Nutrition = (int)Math.Clamp(v, 0, SurvivalSettings.MaxFood)));
+        if (!U6NoHunger) // (Ultima 6: no hunger - nutrition means nothing there; Ultima 5, 7 and 8 keep it)
+            row.Children.Add(NumberField(f.IsLiquid ? "Nutrition when drunk" : "Nutrition (Exult: apple 2, bread 4, ham 24)", () => f.Nutrition, v => f.Nutrition = (int)Math.Clamp(v, 0, SurvivalSettings.MaxFood)));
         row.Children.Add(SoundPicker(f.IsLiquid ? "Drink sound" : "Eat sound", () => f.EatSoundResourceId, v => f.EatSoundResourceId = v));
         if (!f.IsLiquid) row.Children.Add(Check("Stackable (garlic, berries)", () => obj.IsStackable, v => obj.IsStackable = v));
         body.Children.Add(row);
@@ -295,8 +296,13 @@ public partial class ObjectEditorWindow
             body.Children.Add(Note("A liquid is what buckets and bottles hold. Here you say what it does; each Liquid Container says how it looks full of it. Wells, troughs and animals (a cow) are set to give it."));
             body.Children.Add(LiquidsHelpButton());
         }
-        body.Children.Add(EffectsEditor(f.IsLiquid ? "Drinking it also does (optional - wine, a poisoned well)" : "Also does (optional - poisoned food, a healing herb)", f.Effects));
+        if (U6NoHunger) body.Children.Add(Note("Ultima 6: nobody gets hungry. Food is eaten with Use (whoever carries it) and at Rest's mealtime (each member eats one - only those fed heal, once every 12 hours, as Nuvie). What it does below happens both ways."));
+        body.Children.Add(EffectsEditor(U6NoHunger ? (f.IsLiquid ? "Drinking it does (optional - wine, a poisoned well, a Common Event)" : "Eating it does (optional - poison, sleep, healing, a Common Event)")
+            : f.IsLiquid ? "Drinking it also does (optional - wine, a poisoned well)" : "Also does (optional - poisoned food, a healing herb)", f.Effects));
     }
+
+    /// <summary>An Ultima 6 project with Ultima 6's food (no hunger): not Ultima 5 (it gets hungry), not System Settings' Ultima 7 food.</summary>
+    private static bool U6NoHunger => ProjectSession.IsUltima6 && !ProjectSession.IsUltima5 && ProjectSession.SettingsProvider?.Invoke()?.Ultima6.UseUltima7Food != true;
 
     private void BuildPotion(WorldObject obj)
     {
@@ -1013,7 +1019,7 @@ public partial class ObjectEditorWindow
         {
             panel.Children.Clear();
             panel.Children.Add(new TextBlock { Text = label });
-            var choices = Enum.GetValues<MagicEffectKind>().Where(k => k != MagicEffectKind.Custom).Select(k => new EffectChoice(k, null))
+            var choices = Enum.GetValues<MagicEffectKind>().Where(k => k != MagicEffectKind.Custom && !(k == MagicEffectKind.Nourish && U6NoHunger)).Select(k => new EffectChoice(k, null)) // (Ultima 6: no Nourish - no hunger)
                 .Concat(_db.CustomEffects.Select(c => new EffectChoice(MagicEffectKind.Custom, c))).ToList();
             foreach (var effect in effects.ToList())
             {

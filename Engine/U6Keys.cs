@@ -207,6 +207,8 @@ public static class U6Words
         ("WhoGuards", "Who will guard? ", "Rest: the question (a member's number, 0 none)"),
         ("NoOne", "none", "Rest: no one guards"),
         ("Mealtime", "Mealtime!", "Rest: the party eats"),
+        ("YouEat", "You eat the food.", "Ultima 6: Use on food (Nuvie use_food)"),
+        ("YouDrink", "You drink it.", "Ultima 6: Use on a drink (Nuvie use_food: wine, mead, ale)"),
         ("HasFood", "{1} has food.", "Rest: a member eats"),
         ("NoFood", "{1} has no food.", "Rest: a member with nothing to eat"),
         ("StandsGuard", "{1} stands guard while the party rests.", "Rest: the guard"),
