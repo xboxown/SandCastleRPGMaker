@@ -138,6 +138,8 @@ void items_set_quantity(Item *it, int quantity);
 int items_hud_cell(const Item *it);
 /* Ultima 6 / 5: the most one stack of this object holds (Object Editor > Bundle - MostInStack). */
 int items_most_in_stack(int itemId);
+/* Two-handed (Object Editor): it takes both hands. */
+int items_is_two_handed(const Item *it);
 void items_set_hud_cell(Item *it, int cell);
 /* The rest of a split stack put back where it was (a new id of that place's own). */
 void items_put_back_copy(const ItemPlace *place, Item *copy);

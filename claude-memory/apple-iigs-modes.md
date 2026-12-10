@@ -54,3 +54,9 @@ b832 (2026-12-09): body slots are grid cursor stops (wear.s ShowWorn lists empty
 Move second pick on a slot -> wear.s ReadyIn (own slot or a hand 10/11); missile.s TakeAmmo also searches inside party bags
 (InPartyBag). Tested in headless KEGS with sling1-15 scripts (tools/kegs_headless) + iigsreal mode gs-slime (test target);
 the bag-ammo shot not seen (slime rushes in). Cursor order: bag/pack items, then slots in HUD order (head, neck, body, RH...).
+
+b841 (2026-12-10): FIRST CODE SEGMENT NEARLY FULL - 63842 of 65536 bytes. New IIgs code goes in the second code segment (.code2)
+(remember the b752 lesson: a .dw jump table naming a .code2 routine needs a one-line wrapper in its own segment).
+Speed tools: tools/kegs_headless/pcsample.py (driver "regs N" = one PC sample a frame -> routines), pace_mtn.sh DISK KEY (steps a
+second on a fresh editor disk). b841 found: path.s searched the whole 64x64 window every turn for a monster blocked by mountains
+(1.2 steps/s at 20,60) - now 600 squares max, a "no way" mark skips 8 tries, OccAt uses RowOf; ShowWorn one pass (WornScan).

@@ -8,6 +8,7 @@
 ; it works - SvPtr is only a saved game's while one is read).
 
 PA_W = 64                       ; the window, cells across and down
+PA_LOOK = 600                   ; the most squares one search looks at
 PA_D = 0                        ; the work memory: each cell's way in (0 not reached, 1 +x, 2 -x, 3 +y, 4 -y, 5 the start, 6 shut)
 PA_Q = 4096                     ; the cells to look at (words); after the search, the way back
 PA_S = 12288                    ; the ways kept: 8 x (CP 4, goal x y 4, length, at 4, the steps 64)
@@ -126,8 +127,14 @@ PathFollow:
 .have:  sty PaY
         tya
         clc
-        adc #10
+        adc #8
         tay
+        lda [SvPtr],y           ; length 0: "no way there" (PathStep's mark) - kept, nothing to follow
+        bne .hw
+        clc
+        rts
+.hw:    iny
+        iny
         lda [SvPtr],y           ; at
         dey
         dey
@@ -196,8 +203,65 @@ PathStep:
         bcc .m
         clc                     ; (no memory: nothing moved)
         rts
-.m:     jsr PaSearch
+.m:     jsr PaSlot              ; searched lately for this goal and no way found: not again yet (the user, 2026-12-09: walking
+        bcc .s                  ; by the mountains at 20,60 - a monster that can't get round them searched the whole window
+        tya                     ; every turn - 1.2 steps a second instead of 3.3)
+        clc
+        adc #8
+        tay
+        lda [SvPtr],y           ; length 0: the mark
+        bne .s
+        iny
+        iny
+        lda [SvPtr],y           ; its count of tries left before searching again
+        beq .s
+        dec a
+        sta [SvPtr],y
+        clc
+        rts
+.s:     pha                     ; at most one search each 6 ticks, for all walkers together (a tenth of a second) - the rest
+        pha                     ; try again on a later turn (the walk by the mountains at 20,60: several that couldn't get
+        tool $2503              ; round searched again and again)
+        pla
+        sta PaNow
+        pla
+        lda PaNow
+        sec
+        sbc PaLast
+        cmp #6
+        bcs .go
+        clc
+        rts
+.go:    lda PaNow
+        sta PaLast
+        jsr PaSearch
         bcs .way
+        jsr PaMem               ; no way: marked - the next 8 tries skip the search
+        jsr PaSlotFor
+        lda CP
+        sta [SvPtr],y
+        iny
+        iny
+        lda CP+2
+        sta [SvPtr],y
+        iny
+        iny
+        lda GX
+        sta [SvPtr],y
+        iny
+        iny
+        lda GY
+        sta [SvPtr],y
+        iny
+        iny
+        lda #0
+        sta [SvPtr],y           ; length 0
+        iny
+        iny
+        lda #8
+        sta [SvPtr],y           ; tries left
+        clc
+        rts
         clc
         rts
 .way:   jmp PathFollow
@@ -292,8 +356,8 @@ PaSearch:
         sta PaTail
         lda #$7FFF
         sta PaBestH
-        lda #PA_W*PA_W
-        sta PaLeft
+        lda #PA_LOOK            ; at most this many squares looked at (the nearest so far kept): a goal past mountains no longer
+        sta PaLeft              ; floods the whole window (2026-12-09, by the mountains at 20,60)
 .loop:  lda PaHead
         cmp PaTail
         bcc .more
@@ -618,6 +682,8 @@ PaClamp:
 .o:     rts
 
 PaHandle: .dd 0
+PaNow:    .dw 0
+PaLast:   .dw 0
 PaAddr:   .dd 0
 PaMap:    .dw 0
 PaNext:   .dw 0

@@ -216,6 +216,7 @@ double items_own_weight(int category, int itemId) { return dbl(def_of(category, 
 static double volume_of(const Item *it) { return dbl(def_of(it->category, it->itemId), "Volume") * it->quantity; }
 
 static int is_two_handed(const Item *it) { return it->category != CAT_CONTAINER && flag(def_of(it->category, it->itemId), "IsTwoHanded"); }
+int items_is_two_handed(const Item *it) { return it && is_two_handed(it); }
 
 static int holds(Item **list, int count, const Item *target)
 {

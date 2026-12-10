@@ -245,11 +245,26 @@ public partial class U6GameWindow
         var holder = new Canvas { Width = piece.Width, Height = piece.Height, IsHitTestVisible = false };
         Canvas.SetLeft(holder, piece.X);
         Canvas.SetTop(holder, piece.Y);
+        if (SlotCoveredByTwoHanded(piece, member)) // a two-handed weapon held elsewhere: hidden, or another sprite (HUD Editor)
+        {
+            if (piece.WhileTwoHanded == 2 && SpriteOfLink(piece.TwoHandedSprite) is { } cover) holder.Children.Add(HudImage(cover, 0, 0, piece.Width, piece.Height, _hudPanelAnimators, fit: true));
+            return holder;
+        }
         var worn = member.EquippedSlots.TryGetValue(piece.Slot, out int id) ? member.Inventory.FirstOrDefault(i => i.InstanceId == id) : null;
         var sprite = worn is not null ? DollLook.ItemSprite(worn.Category, worn.ItemId, _objects, _books, _containers, _sprites) : SpriteOfLink(piece.Sprite);
         if (sprite is not null) holder.Children.Add(HudImage(sprite, 0, 0, piece.Width, piece.Height, worn is not null ? _hudPanelAnimators : null, fit: true)); // worn: it moves as on the map (issues.odt 2026-12-08)
         if (worn is not null) AddQuantity(holder, worn.Quantity, 0, 0, piece.Width, piece.Height);
         return holder;
+    }
+
+    /// <summary>A body slot set to hide or change (HUD Editor > While a two-handed weapon is held) while the member holds one in
+    /// another slot - and has nothing in this one.</summary>
+    private bool SlotCoveredByTwoHanded(HudPiece piece, CharacterDefinition member)
+    {
+        if (piece.WhileTwoHanded == 0 || member.EquippedSlots.ContainsKey(piece.Slot)) return false;
+        foreach (var (slot, instanceId) in member.EquippedSlots)
+            if (slot != piece.Slot && member.Inventory.FirstOrDefault(i => i.InstanceId == instanceId) is { } held && IsPaperdollItemTwoHanded(held)) return true;
+        return false;
     }
 
     /// <summary>What the member carries and doesn't wear - and what's in the bag on their back - cell by cell.</summary>

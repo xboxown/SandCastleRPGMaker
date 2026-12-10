@@ -73,8 +73,110 @@ WornIn:
 .yes:   sec
         rts
 
+; WsTab: each body slot's worn thing (the shown member's; the first in the objects, as WornIn), 0 none - one look at the objects.
+WornScan:
+        ldx #0
+.c:     stz WsTab,x
+        inx
+        inx
+        cpx #64
+        bcc .c
+        lda ObjPtr
+        sta ItemPtr
+        lda ObjPtr+2
+        sta ItemPtr+2
+        lda ObjCount
+        sta WN
+        beq .o
+.l:     ldy #6
+        lda [ItemPtr],y
+        bit #$F000
+        beq .n                  ; not worn
+        and #96+256
+        cmp #64                 ; carried, not gone, not in a bag
+        bne .n
+        ldy #14
+        lda [ItemPtr],y
+        cmp CurOwner
+        bne .n
+        ldy #6
+        lda [ItemPtr],y
+        xba
+        lsr a
+        lsr a
+        and #$003C              ; the slot x 4
+        tax
+        lda WsTab,x
+        ora WsTab+2,x
+        bne .n                  ; (the first one, as WornIn)
+        lda ItemPtr
+        sta WsTab,x
+        lda ItemPtr+2
+        sta WsTab+2,x
+.n:     lda #16
+        jsr NextItem
+        dec WN
+        bne .l
+.o:     rts
+WsTab:   .ds 64
+
+; Slot WK (ShowWorn: CellX, CellY its place, WornSlot its code) set to hide or change while two-handed (CovTab), empty, and a
+; two-handed thing worn in another slot: its picture drawn in its place (the HUD there without it / with the other sprite).
+; Carry set: covered - not drawn as a slot, no cursor stop.
+SlotCovered:
+        lda WK
+        asl a
+        asl a
+        tax
+        cpx CovT
+        bcs .no
+        lda CovTab,x
+        beq .no
+        lda CovTab+2,x
+        sta ScSpr
+        lda WornSlot            ; something worn here: as ever
+        and #$000F
+        asl a
+        asl a
+        tax
+        lda WsTab,x
+        ora WsTab+2,x
+        bne .no
+        ldx #0                  ; a two-handed thing worn in any slot?
+.f:     lda WsTab+2,x
+        ora WsTab,x
+        beq .nx
+        lda WsTab,x
+        sta ItemPtr
+        lda WsTab+2,x
+        sta ItemPtr+2
+        phx
+        ldy #8
+        lda [ItemPtr],y
+        jsr SlotRuleOf          ; (qty.s) minus: two-handed
+        plx
+        cmp #0
+        bmi .yes
+.nx:    inx
+        inx
+        inx
+        inx
+        cpx #64
+        bcc .f
+.no:    clc
+        rts
+.yes:   lda ScSpr
+        cmp #$FFFF
+        beq .drawn
+        sta SprId
+        jsr DrawPic
+.drawn: sec
+        rts
+ScSpr:  .dw 0
+
 ; After the pack's things in the grid: each slot's worn thing, drawn in its place, listed for the cursor.
 ShowWorn:
+        jsr WornScan            ; every slot's worn thing in one look at the objects (was a look per slot - 15 x every object)
         lda #1                  ; (a bag open too: the body slots stay listed - Windows' panel cells, Move from a bag readies)
         sta WornMode
         stz WK
@@ -99,9 +201,21 @@ ShowWorn:
         lda SlotTab,x
         sta WornSlot
         jsr RestoreRect
-        lda WornSlot
-        jsr WornIn
-        bcc .empty
+        jsr SlotCovered         ; hidden / another picture while a two-handed weapon is held elsewhere (HUD Editor): no cursor stop
+        bcc .nc
+        brl .n
+.nc:    lda WornSlot            ; (WornScan's table: WornIn for this slot)
+        and #$000F
+        asl a
+        asl a
+        tax
+        lda WsTab,x
+        ora WsTab+2,x
+        beq .empty
+        lda WsTab,x
+        sta ItemPtr
+        lda WsTab+2,x
+        sta ItemPtr+2
         jsr ShowOne
 .n:     inc WK
         bra .l

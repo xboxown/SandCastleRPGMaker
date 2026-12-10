@@ -286,7 +286,28 @@ ParseSlotRules:
         inx
         inx
         bra .c
-.d:     rts
+.d:     lda [Ptr],y             ; version 79: the body slots while two-handed (wear.s CovTab: mode, sprite - BodySlots' order)
+        cmp #17
+        bcc .cn
+        lda #16
+.cn:    asl a
+        asl a
+        sta CovT
+        iny
+        iny
+        ldx #0
+.cc:    cpx CovT
+        bcs .cd
+        lda [Ptr],y
+        sta CovTab,x
+        iny
+        iny
+        inx
+        inx
+        bra .cc
+.cd:    rts
+CovT:   .dw 0
+CovTab: .ds 64
 
 ; A = a name -> A = its slot rule (0 none; flags set by it: minus - two-handed).
 SlotRuleOf:

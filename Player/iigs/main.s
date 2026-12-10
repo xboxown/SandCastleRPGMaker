@@ -758,7 +758,7 @@ ParseData:
         bne .bad
         ldy #4
         lda [DataPtr],y
-        cmp #78
+        cmp #79
         beq .known
 .bad:   sec
         rts
@@ -1682,17 +1682,18 @@ NextItem:
 OccAt:
         jsr WrapXY              ; (moves.s)
         stx T2
-        sty MulA
-        lda MapW
-        sta MB0
-        jsr Mul16
+        lda MapW                ; y x width from the rows' table, as MapTile (Mul16 for every cell slowed the path search -
+        cmp MtW                 ; 2026-12-09: by the mountains at 20,60)
+        beq .t
+        jsr MakeRows
+.t:     tya
+        asl a
+        tax
+        lda RowOf,x
         clc
-        lda MulR
-        adc T2
+        adc T2                  ; (a 256 x 256 map at most: fits in 16 bits)
         sta MulR
-        lda MulR+2
-        adc #0
-        sta MulR+2
+        stz MulR+2
         clc
         lda OccPtr
         adc MulR
@@ -1700,6 +1701,7 @@ OccAt:
         lda OccPtr+2
         adc MulR+2
         sta Ptr+2
+        ldx #0                  ; (X 0 afterwards, as Mul16 left it)
         lda [Ptr]
         and #$00FF
         rts

@@ -560,6 +560,15 @@ public sealed class HudEditorWindow : Window
                 slot.SelectionChanged += (_, _) => { if (slot.SelectedItem is EquipmentSlot s) { piece.Slot = s; Redraw(); } };
                 _props.Children.Add(Labeled("Body slot", slot));
                 _props.Children.Add(SpritePicker("Sprite of the empty slot (optional)", piece.Sprite, link => { piece.Sprite = link; Redraw(); }));
+                // While a two-handed weapon is held in another slot (the user, 2026-12-09): this slot as ever, hidden, or another sprite.
+                var twoChoices = new[] { "Show it as ever", "Hide it", "Replace it with another sprite" };
+                var two = new ComboBox { Width = 220, ItemsSource = twoChoices, SelectedIndex = Math.Clamp(piece.WhileTwoHanded, 0, 2) };
+                _props.Children.Add(Labeled("While a two-handed weapon is held", two));
+                var twoSprite = SpritePicker("The sprite shown in its place", piece.TwoHandedSprite, link => { piece.TwoHandedSprite = link; Redraw(); });
+                twoSprite.Visibility = piece.WhileTwoHanded == 2 ? Visibility.Visible : Visibility.Collapsed;
+                two.SelectionChanged += (_, _) => { piece.WhileTwoHanded = Math.Max(0, two.SelectedIndex); twoSprite.Visibility = piece.WhileTwoHanded == 2 ? Visibility.Visible : Visibility.Collapsed; Redraw(); };
+                _props.Children.Add(twoSprite);
+                _props.Children.Add(Note("In play, while the member holds a weapon marked Two-Handed (Object Editor) in another slot - the right hand: this slot hides, or shows the sprite above instead. Nothing can be put in it then, so the cursor skips it. Usually set on the left hand."));
                 break;
             }
             case HudPieceKind.CarriedItems:

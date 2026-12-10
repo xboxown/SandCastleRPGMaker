@@ -319,6 +319,10 @@ public class HudPiece
     public SpriteLink HoverSprite { get; set; } = new();
     public HudVerb Verb { get; set; }
     public EquipmentSlot Slot { get; set; } = EquipmentSlot.Head;
+    /// <summary>A body slot while the member holds a two-handed weapon in another slot (the user, 2026-12-09 - the left hand, as a rule):
+    /// 0 shown as ever, 1 hidden, 2 another sprite in its place (TwoHandedSprite). Hidden or replaced, the cursor doesn't stop there.</summary>
+    public int WhileTwoHanded { get; set; }
+    public SpriteLink TwoHandedSprite { get; set; } = new();
     /// <summary>Picture: drawn in front of the panel's pieces (body slots and what they wear, carried items, portrait, stats, name).
     /// Off (the default): behind them - a paperdoll picture under the weapons and armour.</summary>
     public bool InFront { get; set; }

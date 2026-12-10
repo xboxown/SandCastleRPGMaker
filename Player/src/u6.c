@@ -45,6 +45,7 @@ static void take_control(int actor);
 static void follow_all(int on_);
 static void draw_cursors(int over, uint32_t ms);
 static int member_shown(void);
+static int slot_covered(cJSON *piece, int member);
 static int party_list(int *ids, int max);
 static int looked = -1, partyView;
 /* talking (below): who - their face and name in the panel while the talk goes on */
@@ -352,6 +353,11 @@ static void draw_panel_piece(cJSON *piece, int kind, int member, cJSON *mj, uint
         }
         case P_BODYSLOT:
         {
+            if (slot_covered(piece, member)) /* a two-handed weapon held elsewhere: hidden, or another sprite (HUD Editor) */
+            {
+                if (num(piece, "WhileTwoHanded", 0) == 2) draw_sprite_fit(sprite_of(get(piece, "TwoHandedSprite")), x, y, w, h, ms);
+                break;
+            }
             const Item *worn = items_in_slot(member, num(piece, "Slot", 0));
             const Sprite *s = worn ? item_sprite(worn) : sprite_of(get(piece, "Sprite"));
             draw_sprite_fit(s, x, y, w, h, ms);
@@ -389,6 +395,16 @@ static void draw_panel_piece(cJSON *piece, int kind, int member, cJSON *mj, uint
 /* ---------------- Bags (U6GameWindow.U6Things) ---------------- */
 
 /* openBag (declared above): the bag open in the panel - one the shown member carries */
+
+/* A body slot set to hide or change while a two-handed weapon is held in another slot (HUD Editor > While a two-handed weapon is
+   held), empty, and the member holds one: covered - not drawn as a slot, no cursor stop (Windows SlotCoveredByTwoHanded). */
+static int slot_covered(cJSON *piece, int member)
+{
+    int slot = num(piece, "Slot", 0);
+    if (num(piece, "WhileTwoHanded", 0) == 0 || items_in_slot(member, slot)) return 0;
+    for (int s = 0; s < 15; s++) if (s != slot && items_is_two_handed(items_in_slot(member, s))) return 1;
+    return 0;
+}
 
 static int member_carries(int member, Item *it)
 {
@@ -1253,7 +1269,7 @@ static int panel_cells(Cell *cells, int max)
     cJSON_ArrayForEach(p, get(hud, "Pieces"))
         if (num(p, "Kind", -1) == P_CHARSPRITE && n < max) cells[n++] = (Cell){ num(p, "X", 0), num(p, "Y", 0), num(p, "Width", 16), num(p, "Height", 16), -1, -2 };
     cJSON_ArrayForEach(p, get(hud, "Pieces"))
-        if (num(p, "Kind", -1) == P_BODYSLOT && n < max) cells[n++] = (Cell){ num(p, "X", 0), num(p, "Y", 0), num(p, "Width", 16), num(p, "Height", 16), num(p, "Slot", 0), -1 };
+        if (num(p, "Kind", -1) == P_BODYSLOT && n < max && !slot_covered(p, member_shown())) cells[n++] = (Cell){ num(p, "X", 0), num(p, "Y", 0), num(p, "Width", 16), num(p, "Height", 16), num(p, "Slot", 0), -1 };
     cJSON_ArrayForEach(p, get(hud, "Pieces"))
         if (num(p, "Kind", -1) == P_CARRIED)
         {

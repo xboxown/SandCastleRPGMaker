@@ -2121,6 +2121,12 @@ public partial class MainWindow
         }
         foreach (var (cp, pp) in customPanels.Zip(panelPics))
             pack.HudPanels.Add((pp.X, pp.Y, pp.W, pp.H, cp.Key.Length > 0 ? AppleIIgsTalk.IIgsKeyCode(cp.Key) : 0, cp.StartsOpen));
+        foreach (var (cm, cpx, cw, ch) in pack.PendingSlotCovers) // body slots while two-handed: their pictures as sprites
+        {
+            if (cm == 0 || cpx.Length == 0) { pack.SlotCovers.Add((0, 0xFFFF)); continue; }
+            pack.SlotCovers.Add((cm, spritePixels.Count));
+            spritePixels.Add((cpx, cw, ch));
+        }
         foreach (var (dk, dx, dy, dw, dh, dframes) in pack.PendingDials)
         {
             int dfirst = spritePixels.Count;
@@ -2830,8 +2836,24 @@ public partial class MainWindow
                     break;
                 case HudPieceKind.BodySlot: // the inventory view: what the Avatar wears there, or the slot's own picture
                 {
+                    // While a two-handed weapon is held elsewhere (HUD Editor): the HUD there without the slot (hidden), or with the other
+                    // sprite on it - a picture of its own the player draws in its place (wear.s ShowWorn).
+                    int cx = piece.X & ~1, cw = Math.Min(320 - cx, (piece.Width + 3) / 4 * 4), ch = Math.Min(200 - piece.Y, piece.Height);
+                    uint[]? cover = null;
+                    if (!quiet && piece.WhileTwoHanded != 0 && cw > 0 && ch > 0)
+                    {
+                        var keep = new uint[cw * ch];
+                        for (int yy = 0; yy < ch; yy++) Array.Copy(canvas, (piece.Y + yy) * 320 + cx, keep, yy * cw, cw);
+                        if (piece.WhileTwoHanded == 2) Draw(Of(piece.TwoHandedSprite), piece.X, piece.Y, piece.Width, piece.Height, fit: true);
+                        cover = new uint[cw * ch];
+                        for (int yy = 0; yy < ch; yy++) { Array.Copy(canvas, (piece.Y + yy) * 320 + cx, cover, yy * cw, cw); Array.Copy(keep, yy * cw, canvas, (piece.Y + yy) * 320 + cx, cw); }
+                    }
                     Draw(Of(piece.Sprite), piece.X, piece.Y, piece.Width, piece.Height, fit: true); // empty: the player draws what is worn there
-                    if (!quiet) pack.BodySlots.Add(((int)piece.Slot + 1, piece.X, piece.Y));
+                    if (!quiet)
+                    {
+                        pack.BodySlots.Add(((int)piece.Slot + 1, piece.X, piece.Y));
+                        pack.PendingSlotCovers.Add((cover is null ? 0 : piece.WhileTwoHanded, cover ?? Array.Empty<uint>(), cw, ch));
+                    }
                     break;
                 }
                 case HudPieceKind.CarriedItems: // its empty cells (the things carried are drawn by the player)

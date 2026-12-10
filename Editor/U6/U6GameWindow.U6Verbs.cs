@@ -673,7 +673,8 @@ public partial class U6GameWindow
         foreach (var piece in Hud.Pieces.Where(p => p.Kind == HudPieceKind.CharacterSprite)) // the Character Sprite first (CarriedIndex -2)
             cells.Add(new PanelCell(new Rect(piece.X, piece.Y, piece.Width, piece.Height), null, -2));
         foreach (var piece in Hud.Pieces.Where(p => p.Kind == HudPieceKind.BodySlot))
-            cells.Add(new PanelCell(new Rect(piece.X, piece.Y, piece.Width, piece.Height), piece.Slot, -1));
+            if (HudMember is not { } shown || !SlotCoveredByTwoHanded(piece, shown)) // (hidden / covered while a two-handed weapon is held: no stop)
+                cells.Add(new PanelCell(new Rect(piece.X, piece.Y, piece.Width, piece.Height), piece.Slot, -1));
         foreach (var piece in Hud.Pieces.Where(p => p.Kind == HudPieceKind.CarriedItems))
         {
             var (columns, rows, cell, _) = CarriedGrid(piece); // an open bag: its own grid (U6GameWindow.U6Things.cs)

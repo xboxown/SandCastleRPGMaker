@@ -434,7 +434,7 @@ public static class SuperHiRes
 /// </summary>
 public sealed class AppleIIgsGamePack
 {
-    public const ushort Version = 78;
+    public const ushort Version = 79;
     public ushort[] Palette { get; set; } = new ushort[16];
     /// <summary>The 24-bit pictures reduced into it (the editor's Colour Preview and the check; not written).</summary>
     public AppleIIgsPreviewData? Preview { get; set; }
@@ -511,6 +511,10 @@ public sealed class AppleIIgsGamePack
     /// <summary>Version 78 (qty.s SlotRuleOf, wear.s ReadyIn - Windows FitsInSlot / TryEquipInSlot): each name's rule - bit 15 two-handed,
     /// bits 0-3 its own body slot (EquipmentSlot + 1: ammo's and a container's location slot; 0 none - the hands only).</summary>
     public List<(int Name, int Rule)> SlotRules { get; } = new();
+    /// <summary>Version 79 (wear.s ShowWorn): each body slot (BodySlots' order) while a two-handed weapon is held elsewhere - mode (0 as
+    /// ever, 1 hidden, 2 another sprite) and the picture drawn in its place (the HUD there without the slot / with the other sprite; $FFFF none).</summary>
+    public List<(int Mode, int Sprite)> SlotCovers { get; } = new();
+    public List<(int Mode, uint[] Px, int W, int H)> PendingSlotCovers { get; } = new();
     /// <summary>you say, bye, no help, funny no response, talk, nothing, talking to yourself.</summary>
     public List<string> Words { get; } = new() { "you say: ", "bye", "\"I cannot help thee with that.\"", "Funny, no response.", "Talk", "nothing", "Talking to yourself?",
         "You see {0}.", "{1} gets {0}.", "Not possible.", "Out of range!", "Look", "Get", "Use", "Locked.", "Drop", "Where?", "{1} drops {0}.",
@@ -1185,6 +1189,8 @@ public sealed class AppleIIgsGamePack
         foreach (var (kn, km) in StackMost.Take(64)) { w.Write((ushort)kn); w.Write((ushort)Math.Clamp(km, 1, 999)); }
         w.Write((ushort)Math.Min(SlotRules.Count, 64)); // version 78: two-handed things, ammo's and bags' own slots (qty.s)
         foreach (var (rn, rr) in SlotRules.Take(64)) { w.Write((ushort)rn); w.Write((ushort)rr); }
+        w.Write((ushort)Math.Min(SlotCovers.Count, 16)); // version 79: body slots while two-handed (wear.s)
+        foreach (var (cm, cs) in SlotCovers.Take(16)) { w.Write((ushort)cm); w.Write((ushort)cs); }
         return ms.ToArray();
     }
 

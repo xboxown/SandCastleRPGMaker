@@ -1,0 +1,15 @@
+wait 1800
+dbl 285 140
+wait 600
+move 36 50
+dbl 38 50
+wait 900
+click 163 145
+wait 1500
+tap 3d
+tap 3d
+tap 3d
+tap 3d
+tap 3d
+regs 180
+quit
