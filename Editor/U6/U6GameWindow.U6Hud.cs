@@ -314,7 +314,12 @@ public partial class U6GameWindow
         _cursorBlink?.Stop();
         if (!cursor || cursorSprite is null || lines.Count == 0) return;
         string last = lines[^1];
-        var image = HudImage(cursorSprite, HudTextWidth(last, area.FontName) + (last.Length > 0 ? 1 : 0), y - lineH, DollLook.Frame(cursorSprite)?.PixelWidth ?? 6, DollLook.Frame(cursorSprite)?.PixelHeight ?? lineH, null);
+        int cw = DollLook.Frame(cursorSprite)?.PixelWidth ?? 6, ch = DollLook.Frame(cursorSprite)?.PixelHeight ?? lineH;
+        // Words waiting for a key (a screenful written, more to come): the cursor at the text area's bottom right (the user, 2026-12-09)
+        var (cx, cy) = _talkMore.Count > 0 && _hudVerb is null && _hudPrompt.Length == 0
+            ? (Math.Max(0, area.Width - cw), Math.Max(0, area.Height - ch))
+            : (HudTextWidth(last, area.FontName) + (last.Length > 0 ? 1 : 0), y - lineH);
+        var image = HudImage(cursorSprite, cx, cy, cw, ch, null);
         if (cursorSprite.Frames.Count > 1) _cursorAnimator = new SpriteAnimator(cursorSprite, image, _resources, 0);
         else
         {

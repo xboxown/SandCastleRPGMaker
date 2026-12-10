@@ -255,6 +255,38 @@ CaretShow:
         jmp CaretDraw
 .out:   rts
 
+; The cursor at the text area's bottom right: words waiting for a key (a Show Text's screenful - talk.s; the user, 2026-12-09).
+CaretCorner:
+        lda CaretSpr
+        cmp #$FFFF
+        beq .out
+        lda CaretOn
+        beq .new
+        jsr CaretHide
+.new:   lda CaretW
+        bne .sz
+        jsr CaretSize
+.sz:    lda TextX
+        clc
+        adc TextW
+        sec
+        sbc CaretW
+        sbc #2
+        and #$FFFE
+        sta CaretX
+        lda TextY
+        clc
+        adc TextH
+        sec
+        sbc CaretH
+        sbc #1
+        sta CaretY
+        lda #1
+        sta CaretOn
+        stz CaretGone
+        jmp CaretDraw
+.out:   rts
+
 ; The cursor off (the HUD's picture or the box's colour back where it was).
 CaretHide:
         lda CaretOn

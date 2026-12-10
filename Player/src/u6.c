@@ -57,6 +57,7 @@ static void carried_grid(cJSON *piece, int member, int *columns, int *rows, int 
 static void u6_reset_play(void);
 static Item *openBag; /* the bag open in the panel (Bags, below) */
 static int member_carries(int member, Item *it);
+static int verb; /* (the verb being done - defined below) */
 static void toggle_view(void);
 static void (*askAnswer)(char letter); /* a key asked for (below) */
 static uint32_t *hudCache, hudSig; static int hudCacheable = -1; /* the HUD kept drawn (u6_draw, at the end) */
@@ -709,7 +710,9 @@ static void draw_text_area(cJSON *piece, uint32_t ms)
     {
         const Picture *p = sprite_picture_at(cursorSprite, ms);
         int lastW = words_width(f, shown[count - 1]);
-        if (p) blit_fill(p, x + lastW + (shown[count - 1][0] ? 1 : 0), y + (line - 1) * lh, p->width, p->height, 0);
+        /* words waiting for a key (a screenful written, more to come): at the text area's bottom right (the user, 2026-12-09) */
+        if (p && u6_talk_more_waiting() && !prompt[0] && verb < 0) blit_fill(p, x + (w > p->width ? w - p->width : 0), y + (h > p->height ? h - p->height : 0), p->width, p->height, 0);
+        else if (p) blit_fill(p, x + lastW + (shown[count - 1][0] ? 1 : 0), y + (line - 1) * lh, p->width, p->height, 0);
     }
 }
 

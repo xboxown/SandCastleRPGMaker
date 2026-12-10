@@ -299,6 +299,7 @@ SayResume:
         sta SayMode
         lda #19
         sta Mode
+        jsr CaretCorner         ; the cursor at the text area's bottom right while it waits (sprite.s)
         sec
         rts
 .wgo:   lda TxtAt               ; (the word's start: written again after a wait)
@@ -365,8 +366,9 @@ SayResume:
         rep #$20
         .a16
         cpx #0
-        beq .sep
-        lda SayOn               ; (a Show Text's words only)
+        bne .wd
+        brl .sep
+.wd:    lda SayOn               ; (a Show Text's words only)
         beq .nw
         lda SayNoPg             ; the word goes on a new line and that one is past the screenful: the new line, then the wait
         bne .nw
@@ -402,6 +404,7 @@ SayResume:
         sta SayMode
         lda #19
         sta Mode
+        jsr CaretCorner         ; the cursor at the text area's bottom right while it waits (sprite.s)
         sec
         rts
 .nw:    lda TxtColor
