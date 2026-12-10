@@ -75,3 +75,4 @@
 - [Emulator testing liked](emulator-testing-liked.md) — user enjoys Claude running KEGS/VICE/C player itself to test; keep doing it with screenshots
 - [SID composer](sid-composer.md) — b833 C64 SID: composer window + rule-based AI, .SID import (6502 emu), C64 IRQ player, music bank under I/O
 - [U6 inventory moves](u6-inventory-moves-2026-12-09.md) — free cells in bags/loose things, Move onto a loose bag, Drop How many?, IIgs slot checks: Windows+IIgs b834, C player b835 - all done
+- [Tutorial book](tutorial-book.md) — CommandList.docx tutorials become a PDF book later: end-user wording, WARNING + recovery for common mistakes
