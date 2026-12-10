@@ -33,7 +33,10 @@ public partial class MainWindow
             if (IsUltima8) U8ProjectionCanvas.SetPlacement(image, U8Placement.Cell); // its diamond on its cell, as the game draws it
             MapCanvas.Children.Add(image);
             _mapCellVisuals[(x, y)] = image;
-            _mapCellAnimators[(x, y)] = new SpriteAnimator(animationSprite, image, _resourceDatabase);
+            var cellAnimator = new SpriteAnimator(animationSprite, image, _resourceDatabase);
+            _mapCellAnimators[(x, y)] = cellAnimator;
+            HookAnimatedCellsView();
+            if (!CellInView(x, y)) cellAnimator.Pause(); // (off the screen: still - it moves when scrolled into view)
             // Ultima 6 / 5: the overlay's tile over the moving ground (issues.odt 2026-12-08: the sea under its shore stood still) - the
             // chunk draws the overlay under this picture, so the square's own overlay goes over it.
             if (_currentFloor <= 1 && _map?.OverlayLayer() is { } over && over.GetTile(x, y, _map.Width) is int o and >= 0 && TileSource(o) is { } top)
@@ -50,6 +53,35 @@ public partial class MainWindow
     }
 
     private readonly Dictionary<(int X, int Y), Image> _mapCellOverlays = new();
+
+    // Only the animated squares on the screen move (issues.odt 2026-12-10: a map with 3366 moving water squares kept the editor at
+    // 70% of a processor drawing them all, off the screen too - typing in every window lagged, the caret jumping). Scrolled or
+    // zoomed: those coming into view move on, those leaving stop on their frame.
+    private bool _animatedViewHooked;
+    private void HookAnimatedCellsView()
+    {
+        if (_animatedViewHooked) return;
+        _animatedViewHooked = true;
+        MapScrollViewer.ScrollChanged += (_, _) => UpdateAnimatedCellsInView();
+    }
+
+    /// <summary>The cell is on the screen (or near it): its animation plays. Before the view is laid out, and in Ultima 8's diamonds: always.</summary>
+    private bool CellInView(int x, int y)
+    {
+        if (IsUltima8 || MapScrollViewer.ViewportWidth <= 0 || MapScrollViewer.ViewportHeight <= 0) return true;
+        double cw = CellW * ZoomScale, ch = CellH * ZoomScale;
+        if (cw <= 0 || ch <= 0) return true;
+        int left = (int)Math.Floor(MapScrollViewer.HorizontalOffset / cw) - 2, top = (int)Math.Floor(MapScrollViewer.VerticalOffset / ch) - 2;
+        int right = (int)Math.Ceiling((MapScrollViewer.HorizontalOffset + MapScrollViewer.ViewportWidth) / cw) + 2;
+        int bottom = (int)Math.Ceiling((MapScrollViewer.VerticalOffset + MapScrollViewer.ViewportHeight) / ch) + 2;
+        return x >= left && x <= right && y >= top && y <= bottom;
+    }
+
+    private void UpdateAnimatedCellsInView()
+    {
+        foreach (var ((x, y), animator) in _mapCellAnimators)
+            if (CellInView(x, y)) animator.Resume(); else animator.Pause();
+    }
 
     /// <summary>A square drawn again from what it is now: its ground (moving, if animated) and its overlay over it - after painting
     /// the ground or the overlay, erasing, filling under the overlay.</summary>
