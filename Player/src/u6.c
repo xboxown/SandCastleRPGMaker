@@ -1477,15 +1477,19 @@ static void open_sound(int own)
 
 /* Use on a chest or a body on the map (U6Search / U6SearchBody): locked - its rattle; its own By Use events first; else what it
    holds spills out on its square: "Searching here, you find a dagger, 3 arrows." */
-static void search(int uid)
+static void search_by(int uid, int byLook);
+static void search(int uid) { search_by(uid, 0); }
+/* byLook (Look beside it - Nuvie Events::search): a locked one shows nothing, no rattle; no By Use events, no opening sound. */
+static void search_by(int uid, int byLook)
 {
     int c, id, q, x, y, n;
     world_thing_info(uid, &c, &id, &q, &x, &y, &n);
     Item *box = items_parked(uid, c, id, q);
     cJSON *d = id <= -1000 || id < 0 ? get(get(project(), "Settings"), "BodyContainer") : container_json(id);
+    if (byLook && box && items_is_locked(box)) { u6_say(word("SearchNothing")); return; }
     if (box && items_is_locked(box)) { sound_play(num(d, "LockedRattleSoundResourceId", -1)); u6_say(word("Locked")); return; }
-    if (id >= 0 && events_fire_item(5, id, TR_USE)) return; /* its own events say what opening it does */
-    open_sound(num(d, "OpenSoundResourceId", -1));
+    if (!byLook && id >= 0 && events_fire_item(5, id, TR_USE)) return; /* its own events say what opening it does */
+    if (!byLook) open_sound(num(d, "OpenSoundResourceId", -1));
     Item **inside;
     if (!box || items_contents(box, &inside) == 0) { u6_say(word("SearchNothing")); return; }
     char names[400] = "";
@@ -1517,6 +1521,13 @@ static void pick_map_cell(int cx, int cy, int givenActor, int givenUid)
             else if (actor < 0 && !uid) tile_name(cx, cy, name, sizeof name);
             finish(name, wordf("YouSee", name, ""), NULL);
             if (actor > 0) looked = world_actor_character(actor);
+            /* a thing on the map beside the player: searched too (Nuvie Events::lookAtCursor) - a container or a body spills, anything
+               else: nothing; not people, not what is carried (the panel's Look is pick_panel_cell) - the user, 2026-12-10 */
+            if (actor < 0 && uid && next_to(controlled_actor(), cx, cy, 1))
+            {
+                int c, i, q, tx, ty, nn; world_thing_info(uid, &c, &i, &q, &tx, &ty, &nn);
+                if (c == 5) search_by(uid, 1); else u6_say(word("SearchNothing"));
+            }
             break;
         case 1: /* Cast: the spell's target */
             cast_on_cell(cx, cy, actor, uid, name);

@@ -349,12 +349,13 @@ public partial class U6GameWindow
     // ---------- Searching a container on the map ----------
 
     /// <summary>U6UseCode::use_container on the map: locked - no; otherwise "Searching here, you find ..." and what's in it spills out where it stands.</summary>
-    private void U6Search(PlacedItemInstance box, ContainerData data)
+    private void U6Search(PlacedItemInstance box, ContainerData data, bool byLook = false)
     {
+        if (byLook && IsLockedNow(box, data)) { U6Say(W("SearchNothing")); return; } // (Look: a locked box shows nothing - no rattle)
         if (IsLockedNow(box, data)) { PlaySound(data.LockedRattleSoundResourceId); U6Say(W("Locked")); return; }
-        if (TryFireEventPages(data, data.EventPages, BookTriggerConditionBased.ByUseItem, data.Id, string.Empty)) return; // its own events say what opening it does
+        if (!byLook && TryFireEventPages(data, data.EventPages, BookTriggerConditionBased.ByUseItem, data.Id, string.Empty)) return; // its own events say what opening it does
         _hudHeard = new List<string>(); // the engine's own notes ("Opened ... - playing ...") stay out of the text area
-        try { PlayOpenSound(data.OpenSoundResourceId, data.Name); EnsureContainerSeeded(box, data); }
+        try { if (!byLook) PlayOpenSound(data.OpenSoundResourceId, data.Name); EnsureContainerSeeded(box, data); }
         finally { _hudHeard = null; }
         var found = box.Contents.ToList();
         if (found.Count == 0) { U6Say(W("SearchNothing")); return; }
@@ -385,6 +386,31 @@ public partial class U6GameWindow
         U6Say(W("Look") + "-" + name);
         U6Say(W("YouSee", name));
         ShowLooked(thing); // a person: their portrait in the panel
+        LookSearch(thing); // next to it on the map: searched too (Nuvie Events::search)
+    }
+
+    /// <summary>
+    /// Look on a thing lying on the MAP within one square (Nuvie Events::lookAtCursor - look, then search): "Searching here, you
+    /// find ..." - a container or a body spills what it holds; anything else: nothing. Never for what is carried or in a bag (Look in
+    /// the inventory stays as it is), never for a living character. The user, 2026-12-10: a body with a plate, looked at, kept it.
+    /// </summary>
+    private void LookSearch(object? thing)
+    {
+        if (_player is null || thing is null or CharacterDefinition) return;
+        if (SquareOfThing(thing) is not { } at || !NextTo(_player, at.X, at.Y)) return;
+        switch (thing)
+        {
+            case PlacedCharacter placed when _mapCharacters.FirstOrDefault(m => m.Placement == placed) is { } body:
+                if (IsDead(body.Character)) U6SearchBody(body); // a body
+                break; // (someone alive: not searched)
+            case PlacedItemInstance { Category: ReferencedItemCategory.Container } box when ContainerDef(box.ItemId) is { } data:
+                U6Search(box, data, byLook: true);
+                RefreshHudPanel();
+                break;
+            case PlacedItemInstance or ObjectInstance:
+                U6Say(W("SearchNothing"));
+                break;
+        }
     }
 
     /// <summary>A double click on the map (Events::multiuse): someone - talk (in combat, attack a foe); a thing - use it (in combat, attack it); the avatar - nothing.</summary>

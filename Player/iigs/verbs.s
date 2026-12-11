@@ -387,7 +387,20 @@ PickCell:
         cmp #1
         bne .lp
         jsr ShowMoney
-.lp:    jmp PromptLine
+.lp:    lda Kind                ; a thing on the map beside the Avatar: searched too (Nuvie Events::lookAtCursor - the user,
+        cmp #3                  ; 2026-12-10: a body with a plate, looked at, kept it) - a container spills, else nothing;
+        bne .lpp                ; not people, not what is carried (the grid's Look is GridVerb)
+        jsr NextToCursor
+        bcc .lpp
+        jsr NewLine
+        jsr ObjFlags
+        and #128+8
+        cmp #128                ; a container, not locked
+        bne .lnone
+        jmp SearchSpill
+.lnone: lda #20                 ; Searching here, you find nothing.
+        jsr Format
+.lpp:   jmp PromptLine
 .np:    brl .notpossible        ; (near jumps for the branches below)
 .rg:    brl .range
 .get:   cmp #VERB_GET
@@ -1444,11 +1457,13 @@ UseContainer:
         jmp PromptLine
 .near:  jsr ObjFlags
         and #8
-        beq .open
+        beq SearchSpill
         lda #14                 ; Locked.
         jsr Format
         jmp PromptLine
-.open:  jsr ObjFlags
+; The container at ItemPtr (on the map, beside the Avatar): what is in it spills out - "Searching here, you find ..." (Use, and Look).
+SearchSpill:
+        jsr ObjFlags
         jsr IndexOf
         sta Into
         lda [ItemPtr]

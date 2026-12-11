@@ -351,6 +351,7 @@ public partial class U6GameWindow
                 else if (thing is null && SquareSeen(cx, cy) && TileNameAt(cx, cy) is { } ground) name = ground; // the ground: its tile's name (Tile Properties)
                 FinishHudVerb(name, W("YouSee", name));
                 ShowLooked(thing); // a person: their portrait
+                if (SquareSeen(cx, cy)) LookSearch(thing); // on the map next to it: searched too (Nuvie) - U6GameWindow.U6Levels.cs
                 break;
             case HudVerb.Cast:
                 CastOnCell(cx, cy, thing); // a spell's target (U6GameWindow.U6Cast.cs)
