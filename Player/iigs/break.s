@@ -151,6 +151,11 @@ BreakHit:
 .q:     lda #H_DESTROYED        ; Destroyed object (hist.s)
         jsr HistItem
         jsr BrName
+        ldy #8                  ; its own By Destroy Item event (ownev.s T_DESTROYED - the user, 2026-12-10: a smashed mirror
+        lda [ItemPtr],y         ; made in its place, as Windows FireObjectEvent)
+        ldx #T_DESTROYED
+        jsr ObjEvQueue
+        jsr BrName              ; (ItemPtr again)
         lda [ItemPtr]           ; where it stood
         sta BrX
         ldy #2

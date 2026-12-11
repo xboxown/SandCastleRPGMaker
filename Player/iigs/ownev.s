@@ -11,6 +11,7 @@ T_USED = 12
 T_USEON = 13
 T_EQUIPPED = 20                 ; a weapon / armour readied: its On Equip Common Event (wear.s)
 T_UNEQUIPPED = 21               ; put away: its On Unequip
+T_DESTROYED = 22                ; broken to pieces (break.s): its By Destroy Item
 
 ParseOwnEvents:
         lda [Ptr]

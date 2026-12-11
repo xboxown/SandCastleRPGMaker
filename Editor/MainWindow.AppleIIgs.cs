@@ -1830,6 +1830,7 @@ public partial class MainWindow
                     BookTriggerConditionBased.ByUseItem => (13, 2),
                     BookTriggerConditionBased.ByCombineItem when owner => (13, 2), // an item combined onto a thing: on the IIgs, used on it
                     BookTriggerConditionBased.ByHit when owner => (9, 2),
+                    BookTriggerConditionBased.ByDestroyItem when owner => (22, 2), // break.s: broken to pieces (ownev.s T_DESTROYED)
                     BookTriggerConditionBased.ByTradeItem when owner => (15, 2),
                     BookTriggerConditionBased.ByAfterReadItem when owner => (16, 2),
                     BookTriggerConditionBased.ByDeath when owner => (10, 2),

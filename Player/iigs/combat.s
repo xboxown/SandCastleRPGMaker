@@ -156,7 +156,7 @@ AttackPicked:
         lda Kind
         cmp #2
         beq .who
-        cmp #1
+        cmp #3                  ; a thing (Kind 3 - it said 1, the Avatar: every Attack on a thing was "Not possible", 2026-12-10)
         bne .np
         lda CurX                ; an object within reach: a blow at it (break.s)
         sec
