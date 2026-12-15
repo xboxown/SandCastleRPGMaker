@@ -273,7 +273,7 @@ static void die(int characterId, const char *cause)
     if (actor == 0)
     {
         /* the main character: no built-in message - its own By Death events decide; from then on the player can do nothing */
-        if (!world_set_pose(0, "Body", -1)) world_set_pose(0, "Idle", -1);
+        if (!world_set_pose(0, "Body", -1) && !world_set_pose(0, "Unconscious", -1) && !world_set_pose(0, "Sleeping", -1)) world_set_pose(0, "Idle", -1); /* lying, whatever killed them (U6GameWindow.Vitals.cs Die) */
         gameOver = 1;
         combat_death_music();
         char line[128];

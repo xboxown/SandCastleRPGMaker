@@ -59,6 +59,7 @@ RefreshInventory:
 .cd:    stz WornMode
 .done:  jsr ShowWorn            ; what is worn, in its slot (wear.s)
         jsr OffEnd
+        jsr DrawWeights         ; E and I in stones (weights.s, b847) - on the screen itself
         lda Mode
         cmp #5
         bne .out

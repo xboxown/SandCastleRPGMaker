@@ -2146,6 +2146,7 @@ public partial class MainWindow
         if (portraitPanel is not null) pack.PortraitPanel = SuperHiRes.Pack(portraitPanel, pack.PanelRect.Width, pack.PanelRect.Height, pack.Palette, spriteZeroIsClear: false);
         for (int i = 0; i < pack.PortraitLabels.Count; i++)
             if (pack.PortraitLabels[i].Color < 0) pack.PortraitLabels[i] = pack.PortraitLabels[i] with { Color = SuperHiRes.Nearest(pack.Palette, (uint)(-pack.PortraitLabels[i].Color - 1) | 0xFF000000u, false) };
+        if (pack.WeightsPiece is { } wpc && wpc.Color < 0) pack.WeightsPiece = wpc with { Color = SuperHiRes.Nearest(pack.Palette, (uint)(-wpc.Color - 1) | 0xFF000000u, false) };
         for (int i = 0; i < pack.DateTexts.Count; i++)
             if (pack.DateTexts[i].Color < 0) pack.DateTexts[i] = pack.DateTexts[i] with { Color = SuperHiRes.Nearest(pack.Palette, (uint)(-pack.DateTexts[i].Color - 1) | 0xFF000000u, false) };
         for (int i = 0; i < pack.Labels.Count; i++)
@@ -2871,6 +2872,9 @@ public partial class MainWindow
                     break;
                 case HudPieceKind.DateText:
                     if (!quiet) pack.DateTexts.Add((piece.X, piece.Y, LabelColor(piece.TextColor)));
+                    break;
+                case HudPieceKind.Weights: // the inventory view's E / I weights (weights.s - drawn live by the player)
+                    if (!quiet) pack.WeightsPiece = (piece.X & ~1, piece.Y, Math.Min(320 - (piece.X & ~1), (piece.Width + 3) / 4 * 4), Math.Max(8, piece.Height), LabelColor(piece.TextColor), piece.Text);
                     break;
                 case HudPieceKind.BodySlot: // the inventory view: what the Avatar wears there, or the slot's own picture
                 {

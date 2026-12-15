@@ -103,7 +103,7 @@ public sealed class HudEditorWindow : Window
         foreach (var (label, group) in new[]
         {
             ("Screen:", new[] { HudPieceKind.GameView, HudPieceKind.TextArea, HudPieceKind.Panel, HudPieceKind.Picture }),
-            ("Panel:", new[] { HudPieceKind.BodySlot, HudPieceKind.CarriedItems, HudPieceKind.CharacterSprite, HudPieceKind.Portrait, HudPieceKind.Stats, HudPieceKind.MemberName, HudPieceKind.CombatMode }),
+            ("Panel:", new[] { HudPieceKind.BodySlot, HudPieceKind.CarriedItems, HudPieceKind.CharacterSprite, HudPieceKind.Weights, HudPieceKind.Portrait, HudPieceKind.Stats, HudPieceKind.MemberName, HudPieceKind.CombatMode }),
             ("Buttons:", new[] { HudPieceKind.CommandButton, HudPieceKind.CustomButton }),
             ("Extras:", new[] { HudPieceKind.Compass, HudPieceKind.SunMoon, HudPieceKind.DateText, HudPieceKind.Label })
         })
@@ -286,6 +286,7 @@ public sealed class HudEditorWindow : Window
         HudPieceKind.Stats => "Portrait view: the member's stats, one per line.",
         HudPieceKind.MemberName => "The shown member's name, in either view.",
         HudPieceKind.CombatMode => "The shown member's combat mode, as words (Command, Front, Rear, Flank, Berserk, Retreat, Assault).",
+        HudPieceKind.Weights => "Inventory view: what the member carries, in stones, as Ultima 6 shows under the paper doll - E what they wear and hold (at most their Strength: more can't be readied), I everything (at most 2 x Strength).",
         HudPieceKind.CommandButton => "A verb: Attack, Cast, Talk, Look, Get, Drop, Move, Use, Rest, Combat - clicked, or its key typed. Its own sprite (animated or not), and one while pressed.",
         HudPieceKind.CustomButton => "Your own button: a click runs its event once (Always, Only Once - it can be clicked again when the event has finished). Its own sprite.",
         HudPieceKind.Compass => "Which way the wind blows: a sprite of 8 frames - N, NE, E, SE, S, SW, W, NW.",
@@ -406,6 +407,7 @@ public sealed class HudEditorWindow : Window
             HudPieceKind.Portrait => (56, 64),
             HudPieceKind.Stats => (72, 80),
             HudPieceKind.MemberName or HudPieceKind.DateText or HudPieceKind.CombatMode or HudPieceKind.Label => (100, 8),
+            HudPieceKind.Weights => (120, 8),
             HudPieceKind.SunMoon => (136, 16),
             _ => (16, 16)
         };
@@ -593,6 +595,16 @@ public sealed class HudEditorWindow : Window
             case HudPieceKind.MemberName or HudPieceKind.DateText or HudPieceKind.CombatMode:
                 _props.Children.Add(FontRow(piece));
                 break;
+            case HudPieceKind.Weights:
+            {
+                _props.Children.Add(FontRow(piece));
+                var pattern = new TextBox { Text = piece.Text.Length > 0 ? piece.Text : HudPiece.WeightsPattern, Width = 220, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 2, 0, 2) };
+                pattern.TextChanged += (_, _) => { piece.Text = pattern.Text.Trim() == HudPiece.WeightsPattern ? string.Empty : pattern.Text; Redraw(); };
+                _props.Children.Add(new TextBlock { Text = "Words ({E} {EMax} {I} {IMax})" });
+                _props.Children.Add(pattern);
+                _props.Children.Add(Note("E: what the member wears and holds, at most their Strength (more can't be readied). I: everything they carry, at most 2 x Strength. In stones (Object Editor > Weight)."));
+                break;
+            }
             case HudPieceKind.GameView:
                 _props.Children.Add(Note($"{piece.Width / 16.0:0.#} x {piece.Height / 16.0:0.#} cells of 16 pixels."));
                 break;
@@ -835,6 +847,10 @@ public sealed class HudEditorWindow : Window
                 return holder;
             case HudPieceKind.DateText:
                 holder.Children.Add(Words("7-19-0161 Wind:NW", piece, w, z));
+                holder.Children.Add(Dashed(new Size(w, h), z, Brushes.Orange, null));
+                return holder;
+            case HudPieceKind.Weights:
+                holder.Children.Add(Words(HudPiece.WeightsText(piece.Text, 12, 25, 30, 50), piece, w, z));
                 holder.Children.Add(Dashed(new Size(w, h), z, Brushes.Orange, null));
                 return holder;
             case HudPieceKind.CombatMode:

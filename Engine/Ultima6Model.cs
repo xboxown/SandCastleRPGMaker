@@ -295,7 +295,11 @@ public enum HudPieceKind
     Label,
     /// <summary>The shown member's look (animated) - an open bag's look while one is open, as Savage Empire / Martian Dreams; the
     /// cursor picks it: its On Activate Common Event, or by itself the open bag closes, else the stats show (issues.odt 2026-12-08).</summary>
-    CharacterSprite
+    CharacterSprite,
+    /// <summary>Inventory view: what the shown member carries in stones, as Ultima 6 shows under the paper doll - "E:3/23s I:9/46s":
+    /// E what they wear and hold (at most their Strength), I all they carry (at most 2 x Strength). Its Text is the pattern
+    /// ({E} {EMax} {I} {IMax}; empty: Ultima 6's) - the user, issues.odt 2026-12-14.</summary>
+    Weights
 }
 
 /// <summary>The verbs of the command bar (Ultima 6's reference card: the first letter of each).</summary>
@@ -328,7 +332,15 @@ public class HudPiece
     public bool InFront { get; set; }
     /// <summary>Panel contents: drawn over the HUD's other pieces, as the game draws them - after them, member by member.</summary>
     public static bool IsPanelContent(HudPieceKind kind) => kind is HudPieceKind.BodySlot or HudPieceKind.CarriedItems or HudPieceKind.Portrait
-        or HudPieceKind.Stats or HudPieceKind.MemberName or HudPieceKind.CombatMode or HudPieceKind.CharacterSprite;
+        or HudPieceKind.Stats or HudPieceKind.MemberName or HudPieceKind.CombatMode or HudPieceKind.CharacterSprite or HudPieceKind.Weights;
+    /// <summary>Weights: Ultima 6's pattern when its Text is empty.</summary>
+    public const string WeightsPattern = "E:{E}/{EMax}s I:{I}/{IMax}s";
+    /// <summary>Weights' words: the pattern with the stones filled in (whole stones, or one decimal for a part of one).</summary>
+    public static string WeightsText(string pattern, double equipped, double equippedMax, double total, double totalMax)
+    {
+        static string N(double v) => Math.Abs(v - Math.Round(v)) < 0.05 ? Math.Round(v).ToString("0") : v.ToString("0.0");
+        return (pattern.Trim().Length > 0 ? pattern : WeightsPattern).Replace("{EMax}", N(equippedMax)).Replace("{IMax}", N(totalMax)).Replace("{E}", N(equipped)).Replace("{I}", N(total));
+    }
     /// <summary>Carried items: cells across and down, each this many pixels.</summary>
     public int Columns { get; set; } = 4;
     public int Rows { get; set; } = 3;
@@ -361,7 +373,7 @@ public class HudPiece
     /// <summary>Which view of the panel shows it: inventory pieces, portrait pieces, or always.</summary>
     public static HudPanelView ViewOf(HudPieceKind kind) => kind switch
     {
-        HudPieceKind.BodySlot or HudPieceKind.CarriedItems or HudPieceKind.CharacterSprite => HudPanelView.Inventory,
+        HudPieceKind.BodySlot or HudPieceKind.CarriedItems or HudPieceKind.CharacterSprite or HudPieceKind.Weights => HudPanelView.Inventory,
         HudPieceKind.Portrait or HudPieceKind.Stats => HudPanelView.Portrait,
         _ => HudPanelView.Always
     };
@@ -380,6 +392,7 @@ public class HudPiece
         HudPieceKind.CombatMode => "Combat Mode",
         HudPieceKind.Label => "Label",
         HudPieceKind.CharacterSprite => "Character Sprite",
+        HudPieceKind.Weights => "Weights",
         _ => kind.ToString()
     };
 

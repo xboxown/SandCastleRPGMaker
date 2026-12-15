@@ -522,6 +522,9 @@ public sealed class AppleIIgsGamePack
     public List<int[]> Footprints { get; } = new();
     /// <summary>Version 80 (bed.s BoxLook): a trap's icon by its name - on the map its record's icon word holds its facing (floor.s).</summary>
     public List<(int Name, int Icon)> TrapIcons { get; } = new();
+    /// <summary>Version 80 (weights.s): the HUD's Weights piece - x, y, width, height, colour ($FFFF the text's), its words (\x01 E,
+    /// \x02 E's most, \x03 I, \x04 I's most); null: none.</summary>
+    public (int X, int Y, int W, int H, int Color, string Pattern)? WeightsPiece { get; set; }
     /// <summary>you say, bye, no help, funny no response, talk, nothing, talking to yourself.</summary>
     public List<string> Words { get; } = new() { "you say: ", "bye", "\"I cannot help thee with that.\"", "Funny, no response.", "Talk", "nothing", "Talking to yourself?",
         "You see {0}.", "{1} gets {0}.", "Not possible.", "Out of range!", "Look", "Get", "Use", "Locked.", "Drop", "Where?", "{1} drops {0}.",
@@ -1204,6 +1207,14 @@ public sealed class AppleIIgsGamePack
         foreach (var fp in Footprints.Take(64)) for (int i = 0; i < 5; i++) w.Write((ushort)(short)(i < fp.Length ? fp[i] : 0));
         w.Write((ushort)Math.Min(TrapIcons.Count, 32)); // version 80: traps' icons (bed.s BoxLook)
         foreach (var (tn, ti) in TrapIcons.Take(32)) { w.Write((ushort)tn); w.Write((ushort)ti); }
+        if (WeightsPiece is { } wp) // version 80: the Weights piece (weights.s)
+        {
+            w.Write((ushort)wp.X); w.Write((ushort)wp.Y); w.Write((ushort)wp.W); w.Write((ushort)wp.H); w.Write((ushort)wp.Color);
+            string pat = (wp.Pattern.Trim().Length > 0 ? wp.Pattern : HudPiece.WeightsPattern).Replace("{EMax}", "\u0002").Replace("{IMax}", "\u0004").Replace("{E}", "\u0001").Replace("{I}", "\u0003");
+            var pb = Encoding.ASCII.GetBytes(new string(pat.Select(ch => ch is >= ' ' and <= '~' or '\u0001' or '\u0002' or '\u0003' or '\u0004' ? ch : '?').Take(40).ToArray()));
+            w.Write((byte)pb.Length); w.Write(pb); w.Write((byte)0);
+        }
+        else w.Write((ushort)0xFFFF);
         return ms.ToArray();
     }
 

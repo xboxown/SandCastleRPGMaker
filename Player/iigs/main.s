@@ -2702,6 +2702,7 @@ TryMove:
         .include "charspr.s"
         .include "qty.s"
         .include "sit.s"
+        .include "weights.s"    ; the HUD's Weights piece, Ultima 6's equipped limit (b847)
         .code1
 
 ; The Disk Swap screen's sound, loaded now if it is here (it can't come from a disk that isn't in).

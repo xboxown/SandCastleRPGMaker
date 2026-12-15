@@ -370,7 +370,43 @@ ParseSlotRules:
         inx
         inx
         bra .tc
-.td:    rts
+.td:    lda [Ptr],y             ; version 80: the Weights piece (weights.s): x ($FFFF none), y, w, h, colour, its words
+        sta WtX
+        cmp #$FFFF
+        beq .wd
+        iny
+        iny
+        ldx #0
+.wp:    lda [Ptr],y
+        sta WtY,x
+        iny
+        iny
+        inx
+        inx
+        cpx #8
+        bcc .wp
+        lda [Ptr],y             ; the words: a length byte, the text, 0
+        and #$00FF
+        cmp #41
+        bcc .wl
+        lda #40
+.wl:    sta WtLen
+        iny
+        ldx #0
+        sep #$20
+        .a8
+.wc:    cpx WtLen
+        bcs .we
+        lda [Ptr],y
+        sta WtPat,x
+        iny
+        inx
+        bra .wc
+.we:    lda #0
+        sta WtPat,x
+        rep #$20
+        .a16
+.wd:    rts
 BxT:    .dw 0
 CovT:   .dw 0
 CovTab: .ds 64

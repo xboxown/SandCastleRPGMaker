@@ -1059,6 +1059,7 @@ public partial class U6GameWindow
     private bool TryEquipInSlot(DragOrigin origin, CharacterDefinition character, object slotKey)
     {
         if (!CheckWeight(origin, character)) return false; // drag.cc Check_weight
+        if (!CheckEquippedWeight(origin, character)) return false; // Ultima 6: what is worn and held at most their Strength (U6GameWindow.Weight.cs)
         if (!FitsInSlot(origin, character, slotKey))
         {
             StatusText.Text = $"\"{PayloadName(origin)}\" doesn't go there - only in a hand, or its own slot.";

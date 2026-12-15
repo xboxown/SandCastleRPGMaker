@@ -1620,6 +1620,27 @@ void items_weights(int characterId, double *carried, double *max)
     *max = k ? 2.0 * k->strength : 0;
 }
 
+/* Ultima 6 (b847): what someone wears and holds (their slots, each thing once), and their Strength - U6GameWindow.Weight.cs. */
+double items_equipped_weight(int characterId, const Item *except)
+{
+    Carrier *k = carrier_of(characterId);
+    if (!k) return 0;
+    double sum = 0;
+    int seen[64], seenCount = 0;
+    for (int s = 0; s < k->slotCount; s++)
+    {
+        int id = k->slots[s].instanceId, dup = 0;
+        for (int i = 0; i < seenCount; i++) if (seen[i] == id) dup = 1;
+        if (dup || id == 0) continue;
+        if (seenCount < 64) seen[seenCount++] = id;
+        for (int i = 0; i < k->count; i++)
+            if (k->items[i]->instanceId == id && k->items[i] != except) { sum += items_weight_of(k->items[i]); break; }
+    }
+    return sum;
+}
+int items_strength(int characterId) { Carrier *k = carrier_of(characterId); return k ? k->strength : 0; }
+int items_weighed(int characterId) { Carrier *k = carrier_of(characterId); return k && (k->inParty || k->isPlayer); }
+
 /* CanCombine, for a stack on the map. */
 int items_stackable(int category, int itemId) { return can_combine(category, itemId); }
 int items_most_in_stack(int itemId) { return most_in_stack(itemId); }

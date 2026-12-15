@@ -204,6 +204,8 @@ public partial class U6GameWindow
             {
                 HudPieceKind.MemberName => HudWordsAt(piece, member.Name),
                 HudPieceKind.CombatMode => HudWordsAt(piece, U6ModeWord(member)), // U6GameWindow.U6CombatModes.cs
+                HudPieceKind.Weights => HudWordsAt(piece, HudPiece.WeightsText(piece.Text, EquippedWeight(member), Stat(member, BuiltInStatKind.Strength, 10), // (U6GameWindow.Weight.cs)
+                    ItemWeights.Carried(member, _containers, _books, _objects), ItemWeights.MaxCarry(Stat(member, BuiltInStatKind.Strength, 10)))),
                 HudPieceKind.Stats => HudWordsAt(piece, string.Join("\n", (piece.StatIds.Count > 0 ? _stats.Stats.Where(s => piece.StatIds.Contains(s.Id)) : _stats.Stats)
                     .Select(s => $"{s.Name} {StatText(member, s.Id)}"))),
                 HudPieceKind.Portrait => HudPortrait(piece, member),

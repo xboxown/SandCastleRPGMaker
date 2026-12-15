@@ -273,7 +273,16 @@ WearUse:
         sta EquipTrig
         lda #W_UNREADIES
         bra WearSaid
-.ready: ldy #10                 ; into its slot: what is there goes back to the pack
+.ready: lda Src                 ; Ultima 6: what is worn and held at most their Strength (weights.s, b847)
+        sta ItemPtr
+        lda Src+2
+        sta ItemPtr+2
+        jsr IndexOf
+        jsr WearWeightOk
+        bcs .wok
+        jsr RefreshInventory
+        jmp PromptLine
+.wok:   ldy #10                 ; into its slot: what is there goes back to the pack
         lda [Src],y
         xba
         lsr a
@@ -342,7 +351,12 @@ WearSaid:
 ; to the pack. "{1} readies {0}." and its On Equip, as Use.
 ReadyIn:
         stz Mode
-        lda MoveIdx
+        lda MoveIdx             ; Ultima 6: what is worn and held at most their Strength (weights.s, b847)
+        jsr WearWeightOk
+        bcs .wok
+        jsr RefreshInventory
+        jmp PromptLine
+.wok:   lda MoveIdx
         jsr ObjAt
         ldy #8                  ; its rule (two-handed; ammo's and a bag's own slot - Object / Container Editor)
         lda [ItemPtr],y

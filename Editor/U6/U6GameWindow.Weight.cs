@@ -30,6 +30,23 @@ public partial class U6GameWindow
         return false;
     }
 
+    /// <summary>Ultima 6: what a member wears and holds (its body slots), in stones - at most their Strength (issues.odt 2026-12-14).</summary>
+    private double EquippedWeight(CharacterDefinition who, object? excluding = null) =>
+        ItemsInSlots(who).Where(e => !ReferenceEquals(e.Item, excluding)).Select(e => e.Item).Distinct().Sum(i => ItemWeights.WeightOf(i, _containers, _books, _objects));
+
+    /// <summary>Ultima 6's equipped limit: readying this may not take what they wear and hold past their Strength - "Too heavy!".</summary>
+    private bool CheckEquippedWeight(DragOrigin origin, CharacterDefinition who)
+    {
+        if (!(who == _player || who.IsInParty)) return true;
+        var payload = PayloadObject(origin);
+        if (ItemsInSlots(who).Any(e => ReferenceEquals(e.Item, payload))) return true; // moved from one slot to another: no more worn
+        double worn = EquippedWeight(who, payload), adding = PayloadWeight(origin), most = Stat(who, BuiltInStatKind.Strength, 10);
+        if (worn + adding <= most) return true;
+        U6Say(W("TooHeavy"));
+        StatusText.Text = $"Too heavy to ready: {who.Name} already wears and holds {worn:0.#} of the {most} stones they can (their Strength).";
+        return false;
+    }
+
     /// <summary>What the dragged thing weighs, with everything inside it.</summary>
     private double PayloadWeight(DragOrigin origin)
     {

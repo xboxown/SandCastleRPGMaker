@@ -109,8 +109,9 @@ static int draw_cast_panel(cJSON *panel);
 static void cast_on_cell(int cx, int cy, int actor, int uid, const char *name);
 
 enum { P_PICTURE, P_GAMEVIEW, P_TEXTAREA, P_PANEL, P_BODYSLOT, P_CARRIED, P_PORTRAIT, P_STATS, P_MEMBERNAME, P_COMMAND, P_CUSTOM,
-       P_COMPASS, P_SUNMOON, P_DATE, P_COMBATMODE, P_LABEL, P_CHARSPRITE }; /* HudPieceKind, in its order (numbers in game.json) */
+       P_COMPASS, P_SUNMOON, P_DATE, P_COMBATMODE, P_LABEL, P_CHARSPRITE, P_WEIGHTS }; /* HudPieceKind, in its order (numbers in game.json) */
 enum { VIEW_ALWAYS, VIEW_INVENTORY, VIEW_PORTRAIT }; /* HudPanelView */
+static void weights_text(const char *pattern, double e, double emax, double i, double imax, char *out, size_t size);
 enum { TR_USE = 2 };                                  /* BookTriggerConditionBased.ByUseItem */
 static const char *VERBS[] = { "Attack", "Cast", "Talk", "Look", "Get", "Drop", "Move", "Use", "Rest", "Combat" }; /* HudVerb */
 
@@ -333,6 +334,15 @@ static void draw_panel_piece(cJSON *piece, int kind, int member, cJSON *mj, uint
     {
         case P_MEMBERNAME: words_at(piece, str(mj, "Name")); break;
         case P_COMBATMODE: words_at(piece, mode_word(member)); break;
+        case P_WEIGHTS: /* what they carry, as Ultima 6 shows under the paper doll (U6GameWindow.U6Hud.cs) */
+        {
+            double carried, most; char t[96];
+            items_weights(member, &carried, &most);
+            int strength = items_strength(member);
+            weights_text(str(piece, "Text"), items_equipped_weight(member, NULL), strength, carried, 2.0 * strength, t, sizeof t);
+            words_at(piece, t);
+            break;
+        }
         case P_PORTRAIT:
             if (str(mj, "FaceSpriteName")[0]) draw_sprite_fit(sprite_find(str(mj, "FaceSpriteGroup"), str(mj, "FaceSpriteName")), x, y, w, h, ms);
             break;
@@ -489,8 +499,27 @@ static void carried_grid(cJSON *piece, int member, int *columns, int *rows, int 
     if (*cell < 4) *cell = 4;
 }
 
-static int view_of(int kind) { return kind == P_BODYSLOT || kind == P_CARRIED || kind == P_CHARSPRITE ? VIEW_INVENTORY : kind == P_PORTRAIT || kind == P_STATS ? VIEW_PORTRAIT : VIEW_ALWAYS; }
-static int is_panel_content(int kind) { return kind == P_BODYSLOT || kind == P_CARRIED || kind == P_PORTRAIT || kind == P_STATS || kind == P_MEMBERNAME || kind == P_COMBATMODE || kind == P_CHARSPRITE; }
+static int view_of(int kind) { return kind == P_BODYSLOT || kind == P_CARRIED || kind == P_CHARSPRITE || kind == P_WEIGHTS ? VIEW_INVENTORY : kind == P_PORTRAIT || kind == P_STATS ? VIEW_PORTRAIT : VIEW_ALWAYS; }
+static int is_panel_content(int kind) { return kind == P_BODYSLOT || kind == P_CARRIED || kind == P_PORTRAIT || kind == P_STATS || kind == P_MEMBERNAME || kind == P_COMBATMODE || kind == P_CHARSPRITE || kind == P_WEIGHTS; }
+
+/* The Weights piece's words (HudPiece.WeightsText): its pattern ({E} {EMax} {I} {IMax}; empty: "E:{E}/{EMax}s I:{I}/{IMax}s") filled in -
+   whole stones, or one decimal for a part of one (b847). */
+static void weights_text(const char *pattern, double e, double emax, double i, double imax, char *out, size_t size)
+{
+    if (!pattern || !pattern[0]) pattern = "E:{E}/{EMax}s I:{I}/{IMax}s";
+    size_t n = 0;
+    for (const char *p = pattern; *p && n + 16 < size; )
+    {
+        double v = -1; int skip = 0;
+        if (!strncmp(p, "{EMax}", 6)) { v = emax; skip = 6; }
+        else if (!strncmp(p, "{IMax}", 6)) { v = imax; skip = 6; }
+        else if (!strncmp(p, "{E}", 3)) { v = e; skip = 3; }
+        else if (!strncmp(p, "{I}", 3)) { v = i; skip = 3; }
+        if (skip) { double r = floor(v + 0.5); n += (size_t)snprintf(out + n, size - n, fabs(v - r) < 0.05 ? "%.0f" : "%.1f", fabs(v - r) < 0.05 ? r : v); p += skip; }
+        else out[n++] = *p++;
+    }
+    out[n] = 0;
+}
 
 /* ---------------- The text area and the date ---------------- */
 

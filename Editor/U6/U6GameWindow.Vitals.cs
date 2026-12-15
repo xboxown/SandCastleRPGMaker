@@ -175,7 +175,7 @@ public partial class U6GameWindow
             // The main character: no built-in message - its own By Death events decide what happens (a Show Text, music, ...).
             // From then on the player can do nothing at all (no moving, dragging, using, talking, opening or identifying);
             // only a dialog box raised by those events can still be clicked through. Loading a saved game will come later.
-            ApplyPoseSprite(PoseByName("Body") ?? _idlePose);
+            ApplyPoseSprite(PoseByName("Body") ?? PoseByName("Unconscious") ?? PoseByName("Sleeping") ?? _idlePose); // lying, whatever killed them (no Body pose: as knocked out - issues.odt 2026-12-14)
             _heldDirectionKeys.Clear();
             CancelPointer();
             _choosingTarget = null;

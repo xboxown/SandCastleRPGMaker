@@ -1985,6 +1985,8 @@ int gumps_u6_give(Item *it, int characterId)
 int gumps_u6_ready(Item *it, int characterId, int slotKey)
 {
     if (!items_fits_slot(characterId, it, slotKey) || !items_slot_free(characterId, slotKey)) { u6_note("It doesn't go there."); return 0; }
+    /* Ultima 6: what is worn and held at most their Strength - "Too heavy!" (U6GameWindow.Weight.cs CheckEquippedWeight, b847) */
+    if (items_weighed(characterId) && items_equipped_weight(characterId, it) + items_weight_of(it) > items_strength(characterId) + 0.001) { u6_say(u6_word("TooHeavy")); return 0; }
     ItemPlace from;
     int category = items_category(it), itemId = items_item_id(it);
     if (!items_detach(it, &from)) return 0;
