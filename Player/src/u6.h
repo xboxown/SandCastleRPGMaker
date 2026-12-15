@@ -66,6 +66,9 @@ int u6_talk_click(int x, int y);   /* a listed reply clicked (Conversation Style
 
 /* Rest as the R verb does (the hours, who guards): lying down in a bed in Ultima 6 (b845). */
 void u6_rest_verb(void);
+/* Ultima 6's Peer (the land round the party, small) and Wizard Eye (an eye moved through walls) - spells, a map object, commands (b848). */
+void u6_peer(int size, int mark);
+void u6_wizard_eye(int range, int moves, int token);
 /* A book read the Ultima 6 way: its words in the text area, a screenful at a time ("<more>": any key, Escape stops). 1 shown. */
 int u6_read_book(int bookId);
 /* Ctrl+Q: "Quit the game? (Y/N)" in the text area; 0 when this game has none (the engine's own prompt). */

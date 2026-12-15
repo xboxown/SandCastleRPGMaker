@@ -228,6 +228,13 @@ public partial class ObjectEditorWindow
     {
         var m = obj.MapPicture;
         var body = Group("Map");
+        if (ProjectSession.IsUltima6) // Ultima 6: a peer gem or a crystal ball is a map that behaves as the spell (issues.odt 2026-12-14)
+        {
+            var useAs = new ComboBox { Width = 320, ItemsSource = new[] { "Its picture (below)", "Peer - the land around the party, small, through walls", "Wizard Eye - an eye moved through walls (20 squares, 25 moves)" }, SelectedIndex = Math.Clamp(m.UseAs, 0, 2) };
+            useAs.SelectionChanged += (_, _) => m.UseAs = useAs.SelectedIndex;
+            body.Children.Add(Labeled("When it's used", useAs));
+            body.Children.Add(Note("Peer: Ultima 6's spell and peer gem - the land around the party drawn small from its tiles, no one on it, any key ends it (the Show Map View command, Around the party). Wizard Eye: its spell and crystal ball - the arrow keys move an eye through walls and doors, everything seen even in the dark, at most 20 squares from the party and 25 moves; Escape brings the view back (the Wizard Eye command)."));
+        }
         body.Children.Add(SpritePicker("Map picture (shown when it's used)", () => (m.Picture.SpriteGroup, m.Picture.SpriteName), (g, n) => { m.Picture.SpriteGroup = g; m.Picture.SpriteName = n; }));
         body.Children.Add(SpritePicker(ProjectSession.IsUltima6 ? "Frame (optional - the parchment the map is shown in)" : "Paperdoll (optional - the parchment or frame the map is shown in)", () => (m.PaperdollSprite.SpriteGroup, m.PaperdollSprite.SpriteName), (g, n) => { m.PaperdollSprite.SpriteGroup = g; m.PaperdollSprite.SpriteName = n; }));
         var inset = new WrapPanel();
@@ -1019,7 +1026,8 @@ public partial class ObjectEditorWindow
         {
             panel.Children.Clear();
             panel.Children.Add(new TextBlock { Text = label });
-            var choices = Enum.GetValues<MagicEffectKind>().Where(k => k != MagicEffectKind.Custom && !(k == MagicEffectKind.Nourish && U6NoHunger)).Select(k => new EffectChoice(k, null)) // (Ultima 6: no Nourish - no hunger)
+            var choices = Enum.GetValues<MagicEffectKind>().Where(k => k != MagicEffectKind.Custom && !(k == MagicEffectKind.Nourish && U6NoHunger)
+                    && !(k is MagicEffectKind.Peer or MagicEffectKind.WizardEye && !ProjectSession.IsUltima6)) /* (Ultima 6's own) */.Select(k => new EffectChoice(k, null)) // (Ultima 6: no Nourish - no hunger)
                 .Concat(_db.CustomEffects.Select(c => new EffectChoice(MagicEffectKind.Custom, c))).ToList();
             foreach (var effect in effects.ToList())
             {

@@ -1989,6 +1989,53 @@ static int command_key_took(const PlatformEvent *e)
 /* Ask For Direction (b778 - U6GameWindow.U5.cs): the words said, then the event waits for a walking key (Escape: cancelled); the square
    that way into its variables (X, Y, the way's name, the thing there). */
 static int mapView, mapViewMark; /* Show Map View on (u6_draw: world_draw_map_view) */
+/* Peer (Ultima 6): Show Map View round the party, size squares across (U6GameWindow.MapView.cs ShowMapView) */
+void u6_peer(int size, int mark)
+{
+    int mw = world_map_w(), mh = world_map_h(), px, py, pf;
+    if (mw <= 0) return;
+    world_player_cell(&px, &py, &pf);
+    if (size < 8) size = 8;
+    int w = size < mw ? size : mw, h = size < mh ? size : mh, x0 = px - w / 2, y0 = py - h / 2;
+    if (x0 < 0) x0 = 0; if (x0 > mw - w) x0 = mw - w; if (y0 < 0) y0 = 0; if (y0 > mh - h) y0 = mh - h;
+    world_map_view_area(x0, y0, w, h);
+    mapView = 1; mapViewMark = mark;
+}
+/* Wizard Eye (U6GameWindow.WizardEye.cs): the view held on an eye the walking keys move - through walls, all seen (a held camera: no
+   sight) - at most range squares from the party, moves steps; Escape or the last one brings it back. token: a command waiting. */
+static int eyeOn, eyeX, eyeY, eyeFromX, eyeFromY, eyeRange, eyeMoves, eyeToken;
+static void eye_place(void) { world_camera_hold(1, (eyeX + 0.5) * world_tile_w(), (eyeY + 0.5) * world_tile_h()); }
+void u6_wizard_eye(int range, int moves, int token)
+{
+    int px, py, pf;
+    world_player_cell(&px, &py, &pf);
+    if (eyeOn && eyeToken) events_doll_answered(eyeToken, 1);
+    eyeOn = 1; eyeX = eyeFromX = px; eyeY = eyeFromY = py; eyeRange = range > 0 ? range : 20; eyeMoves = moves > 0 ? moves : 25; eyeToken = token;
+    eye_place();
+}
+static void eye_end(void)
+{
+    eyeOn = 0;
+    world_camera_hold(0, 0, 0);
+    if (eyeToken) { int t = eyeToken; eyeToken = 0; events_doll_answered(t, 1); }
+}
+static int eye_key(const PlatformEvent *e)
+{
+    if (!eyeOn) return 0;
+    if (e->type != EV_KEY_DOWN) return 1;
+    if (key_is(e, "Cancel") || !strcmp(e->keyName, "Escape")) { eye_end(); return 1; }
+    int dx = key_is(e, "Left") || key_is(e, "UpLeft") || key_is(e, "DownLeft") ? -1 : key_is(e, "Right") || key_is(e, "UpRight") || key_is(e, "DownRight") ? 1 : 0;
+    int dy = key_is(e, "Up") || key_is(e, "UpLeft") || key_is(e, "UpRight") ? -1 : key_is(e, "Down") || key_is(e, "DownLeft") || key_is(e, "DownRight") ? 1 : 0;
+    if (!dx && !dy) return 1;
+    int nx = eyeX + dx, ny = eyeY + dy;
+    if (nx < eyeFromX - eyeRange || nx > eyeFromX + eyeRange || nx < 0 || nx >= world_map_w()) nx = eyeX;
+    if (ny < eyeFromY - eyeRange || ny > eyeFromY + eyeRange || ny < 0 || ny >= world_map_h()) ny = eyeY;
+    if (nx == eyeX && ny == eyeY) return 1;
+    eyeX = nx; eyeY = ny; eyeMoves--;
+    eye_place();
+    if (eyeMoves <= 0) eye_end();
+    return 1;
+}
 static int dirAskToken; static cJSON *dirAskParams;
 static const struct { int dx, dy; const char *name; } DWAYS[4] = { { 0, -1, "North" }, { 1, 0, "East" }, { 0, 1, "South" }, { -1, 0, "West" } };
 static int dir_ask_took(const PlatformEvent *e)
@@ -2052,6 +2099,7 @@ int u6_key(const PlatformEvent *e)
     if (dropFlying) return 1; /* a dropped thing in the air: keys and clicks wait until it lands (drop_fly) */
     if (hasHud) note_key_event(e);
     if (key_ask_took(e)) return 1; /* Ask For Key: the next key is the action's */
+    if (eye_key(e)) return 1; /* Wizard Eye: the walking keys move it, Escape closes it */
     if (dir_ask_took(e)) return 1; /* Ask For Direction: a walking key, or Escape */
     if (mapView) { if (e->type == EV_KEY_DOWN && !e->keyRepeat) mapView = 0; return 1; } /* Show Map View: any key puts it away */
     if (input_key(e)) return 1; /* Type Text, Pick Picture, Distribute Points */
@@ -4521,8 +4569,13 @@ int u6_command(int type, cJSON *params, int whoCharacter, int activator, int tok
         }
         case C_U6ShowMapView: /* Show Map View: the map drawn small from its tiles - a gem, a crystal ball; any key puts it away */
             if (world_map_w() <= 0) return -1;
+            if (!strncmp(str(params, "Area"), "Around", 6)) { u6_peer(str(params, "Size")[0] ? (int)floor(formula("Size") + 0.5) : 64, strcmp(str(params, "MarkParty"), "False") != 0); return 1; } /* Peer */
+            world_map_view_area(0, 0, 0, 0);
             mapView = 1; mapViewMark = strcmp(str(params, "MarkParty"), "False") != 0;
             return 1;
+        case C_U6WizardEye: /* Wizard Eye: the commands after it wait till the eye is gone */
+            u6_wizard_eye((int)floor(formula("Range") + 0.5), (int)floor(formula("Moves") + 0.5), token);
+            return 0;
         case C_U6DungeonWall: /* Dungeon Wall: puts a slot on an edge, or reads the slot there */
         {
             int x = (int)floor(formula("X") + 0.5), y = (int)floor(formula("Y") + 0.5);

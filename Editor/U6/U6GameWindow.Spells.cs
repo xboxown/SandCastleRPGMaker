@@ -35,7 +35,8 @@ public partial class U6GameWindow
 
     private static bool IsSpotEffect(MagicEffectKind kind) => kind is MagicEffectKind.Teleport or MagicEffectKind.Mark or MagicEffectKind.Recall
         or MagicEffectKind.Summon or MagicEffectKind.CreateItem or MagicEffectKind.CreateField or MagicEffectKind.DouseLights or MagicEffectKind.IgniteLights
-        or MagicEffectKind.RevealTraps or MagicEffectKind.DestroyTraps or MagicEffectKind.TimeStop or MagicEffectKind.Tremor or MagicEffectKind.Locate or MagicEffectKind.DestroyField;
+        or MagicEffectKind.RevealTraps or MagicEffectKind.DestroyTraps or MagicEffectKind.TimeStop or MagicEffectKind.Tremor or MagicEffectKind.Locate or MagicEffectKind.DestroyField
+        or MagicEffectKind.Peer or MagicEffectKind.WizardEye;
 
     private static bool IsThingEffect(MagicEffectKind kind) => kind is MagicEffectKind.MagicUnlock or MagicEffectKind.MagicLock or MagicEffectKind.Telekinesis;
 
@@ -244,6 +245,12 @@ public partial class U6GameWindow
         {
             case MagicEffectKind.Teleport:
                 MoveCasterTo(caster, cell, null);
+                break;
+            case MagicEffectKind.Peer: // Ultima 6's Peer: the land around the party, small (U6GameWindow.MapView.cs)
+                ShowMapView(true, 64, true);
+                break;
+            case MagicEffectKind.WizardEye: // Ultima 6's Wizard Eye (U6GameWindow.WizardEye.cs)
+                StartWizardEye();
                 break;
             case MagicEffectKind.Mark:
                 _marks[caster] = (CellOf(caster).X, CellOf(caster).Y, LiftOf(caster));

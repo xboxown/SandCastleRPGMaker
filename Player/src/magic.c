@@ -55,7 +55,7 @@ enum
     E_HEAL, E_MANA, E_CURE_POISON, E_POISON, E_SLEEP, E_AWAKEN, E_PARALYZE, E_CURE_PARALYSIS, E_CURSE, E_REMOVE_CURSE, E_PROTECTION, E_INVISIBILITY,
     E_LIGHT, E_DAMAGE, E_NOURISH, E_CUSTOM, E_TELEPORT, E_MARK, E_RECALL, E_SUMMON, E_CREATE_ITEM, E_CREATE_FIELD, E_UNLOCK, E_LOCK, E_DOUSE, E_IGNITE,
     E_REVEAL_TRAPS, E_DESTROY_TRAPS, E_TELEKINESIS, E_CHARM, E_FEAR, E_DANCE, E_RESURRECT, E_CLONE, E_REVEAL_INVISIBLE, E_TIME_STOP, E_TREMOR, E_LOCATE,
-    E_DESTROY_FIELD, E_COMMON_EVENT, E_LEVITATE, E_TRANSLATE, E_FEIGN_DEATH, E_WITHSTAND_DEATH
+    E_DESTROY_FIELD, E_COMMON_EVENT, E_LEVITATE, E_TRANSLATE, E_FEIGN_DEATH, E_WITHSTAND_DEATH, E_PEER, E_WIZARD_EYE
 };
 enum { A_POISONED = 1, A_ASLEEP = 2, A_PARALYZED = 4, A_CHARMED = 8, A_CURSED = 16, A_INVISIBLE = 32, A_PROTECTED = 64 };
 enum { K_STRENGTH = 1, K_MAGIC = 5, K_HITS = 6, K_MANA = 7, K_LEVEL = 8, K_EXP = 9 };
@@ -212,7 +212,7 @@ static void spot_effect(cJSON *effect, int caster, int cx, int cy, int radius, i
 static void character_spell(cJSON *effect, int target, int by);
 static void summon(cJSON *kind, int caster, int cx, int cy, int count, double seconds);
 
-static int is_spot(int k) { return k == E_TELEPORT || k == E_MARK || k == E_RECALL || k == E_SUMMON || k == E_CREATE_ITEM || k == E_CREATE_FIELD || k == E_DOUSE || k == E_IGNITE || k == E_REVEAL_TRAPS || k == E_DESTROY_TRAPS || k == E_TIME_STOP || k == E_TREMOR || k == E_LOCATE || k == E_DESTROY_FIELD; }
+static int is_spot(int k) { return k == E_TELEPORT || k == E_MARK || k == E_RECALL || k == E_SUMMON || k == E_CREATE_ITEM || k == E_CREATE_FIELD || k == E_DOUSE || k == E_IGNITE || k == E_REVEAL_TRAPS || k == E_DESTROY_TRAPS || k == E_TIME_STOP || k == E_TREMOR || k == E_LOCATE || k == E_DESTROY_FIELD || k == E_PEER || k == E_WIZARD_EYE; }
 static int is_thing(int k) { return k == E_UNLOCK || k == E_LOCK || k == E_TELEKINESIS; }
 static int is_harmful(int k) { return k == E_DAMAGE || k == E_POISON || k == E_SLEEP || k == E_PARALYZE || k == E_CURSE || k == E_CHARM || k == E_FEAR || k == E_DANCE; }
 
@@ -510,6 +510,8 @@ static void spot_effect(cJSON *effect, int caster, int cx, int cy, int radius, i
         case E_TIME_STOP: if (seconds * 1000 > timeStopMs) timeStopMs = seconds * 1000; game_log("Time stands still."); break;
         case E_TREMOR: screen_shake(amount < 2 ? 2 : amount > 20 ? 20 : amount, 2); break;
         case E_LOCATE: snprintf(line, sizeof line, "%s stands at %d, %d.", name_of(caster), x0, y0); game_log(line); break;
+        case E_PEER: u6_peer(64, 1); break; /* Ultima 6's Peer */
+        case E_WIZARD_EYE: u6_wizard_eye(20, 25, 0); break; /* Ultima 6's Wizard Eye */
     }
 }
 

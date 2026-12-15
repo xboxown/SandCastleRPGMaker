@@ -558,7 +558,7 @@ public partial class MainWindow
     }
 
     /// <summary>The spell effects the Apple IIgs player does (Player/iigs/magic.s, ailments.s).</summary>
-    private static bool IIgsEffect(MagicEffectKind k) => k is not (MagicEffectKind.Levitate or MagicEffectKind.Translate); // (Custom: from b754, as a Common Event - list item 47)
+    private static bool IIgsEffect(MagicEffectKind k) => k is not (MagicEffectKind.Levitate or MagicEffectKind.Translate or MagicEffectKind.Peer or MagicEffectKind.WizardEye); // (Custom: from b754, as a Common Event - list item 47)
 
     /// <summary>An effect's kind number on the IIgs: a Custom effect runs its commands as a Common Event effect does (spells2.s ECommon).</summary>
     private static int IIgsEffectKind(MagicEffectKind k) => (int)(k == MagicEffectKind.Custom ? MagicEffectKind.CommonEvent : k);

@@ -51,6 +51,7 @@ int world_on_screen(double px, double py, double margin);
 void world_view_center(double *x, double *y);
 int world_indoors(void);
 void world_camera_hold(int held, double x, double y);
+void world_map_view_area(int x0, int y0, int w, int h); /* Peer: Show Map View round the party (w 0: the whole map) */
 void world_camera_center(double *x, double *y);
 void world_camera_follow(int actor);
 void world_eye_cell(int *x, int *y, int *onFloor);

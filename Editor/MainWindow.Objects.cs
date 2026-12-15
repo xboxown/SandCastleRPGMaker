@@ -95,7 +95,15 @@ public partial class MainWindow
         if (_map is null) return;
         if (_objectPick is { } pick) { pick(x, y); return; } // linking a lever, setting a ladder's destination
         // On a placed object: select it and drag it (Ctrl+click places another on top of it instead).
-        if (ObjectAt(x, y) is { } existing && !Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+        bool onTop = Keyboard.Modifiers.HasFlag(ModifierKeys.Control);
+        if (ProjectSession.IsUltima6 && _selectedObjectId >= 0 && ObjectAt(x, y) is { } under && under.ObjectId != _selectedObjectId)
+        {
+            // Ultima 6 (issues.odt 2026-12-14): the picked thing clicked on a table goes on it by itself; on something that holds
+            // nothing up, Ctrl+click is refused - "cannot stack on it".
+            if (HoldsThingsUp(under)) onTop = true;
+            else if (onTop && !U6MayStackOn(under, _objectDatabase.Objects.FirstOrDefault(o => o.Id == _selectedObjectId)?.Name ?? "it")) return;
+        }
+        if (ObjectAt(x, y) is { } existing && !onTop)
         {
             SelectObjectInstance(existing);
             _draggingObject = existing;

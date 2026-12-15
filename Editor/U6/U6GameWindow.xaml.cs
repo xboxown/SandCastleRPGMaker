@@ -1613,6 +1613,7 @@ public partial class U6GameWindow : Window
     {
         if (VideoKey(e.Key)) { e.Handled = true; return; } // a video playing: only its skip keys (U6GameWindow.Video.cs)
         if (_dropFlying) { e.Handled = true; return; } // a dropped thing in the air: keys wait until it lands (U6GameWindow.U6Verbs.cs FlyDrop)
+        if (_wizardEye is not null) { e.Handled = true; WizardEyeKey(U8KeyCapture.RealKey(e)); return; } // the eye moves (U6GameWindow.WizardEye.cs)
         if (DirAskTook(e)) return; // Ask For Direction waiting (U6GameWindow.U5.cs)
         if (KeyAskTook(e)) return; // Ask For Key waiting: the key is its (U6GameWindow.U6Keys.cs)
         if (LetterAskTook(e)) return; // Rest's hours or guard, a dream's choice (U6GameWindow.U6Levels.cs)

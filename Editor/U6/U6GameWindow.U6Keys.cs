@@ -25,6 +25,7 @@ public partial class U6GameWindow
         var h = _execContext.GameHandlers;
         _execContext.GameActions[EventCommandType.U6AskKey] = AskKeyCommand;
         _execContext.GameActions[EventCommandType.U6AskDirection] = AskDirectionCommand; // (U6GameWindow.U5.cs)
+        _execContext.GameActions[EventCommandType.U6WizardEye] = WizardEyeCommand; // (U6GameWindow.WizardEye.cs)
         h[EventCommandType.U6DungeonWall] = DungeonWallCommand; // (U6GameWindow.Dungeon3D.cs)
         h[EventCommandType.U6RunEventHere] = c =>
         {

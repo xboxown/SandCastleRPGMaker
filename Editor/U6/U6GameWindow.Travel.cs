@@ -126,6 +126,8 @@ public partial class U6GameWindow
     {
         if (FireUseEvent(u)) return;
         var m = u.Obj.MapPicture;
+        if (m.UseAs == 1) { ShowMapView(true, 64, true); return; } // a peer gem (Object Editor > Map > When it's used)
+        if (m.UseAs == 2) { StartWizardEye(); return; } // a crystal ball
         BitmapSource? First(SpriteLink link) => link.IsSet && ObjectLooks.Find(_sprites, link.SpriteGroup, link.SpriteName) is { Frames.Count: > 0 } sprite ? LoadStaticFrame(sprite.Frames[0].FilePath) : null;
         var map = First(m.Picture);
         if (map is null) { StatusText.Text = $"\"{u.Obj.Name}\" has no picture (Object Editor > Map)."; return; }

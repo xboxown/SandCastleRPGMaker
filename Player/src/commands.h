@@ -259,6 +259,7 @@ enum Command
     C_U6SetWind = 251,
     C_U6FireMissile = 252,
     C_U6HudPanel = 253,
+    C_U6WizardEye = 254,
     C_COUNT
 };
 
@@ -455,7 +456,7 @@ static const char *const COMMAND_NAMES[] =
     "U6 Show Hide Piece", "U6 Set Piece Picture", "U6 Set Piece Text", "U6 Move Piece", "U6 Show Hide Panel", "U6 Enable Panel Key", "U6 Disable Panel Key",
     "U6 Title Action",
     "U6 Enter Cave", "U6 Play Anim Scene", "U6 Ask Direction", "U6 Dungeon Wall", "U6 Run Event Here", "U6 Do Verb", "U6 Say Text",
-    "U6 Show Map View", "U6 Set Wind", "U6 Fire Missile", "U6 HUD Panel",
+    "U6 Show Map View", "U6 Set Wind", "U6 Fire Missile", "U6 HUD Panel", "U6 Wizard Eye",
 };
 
 #endif

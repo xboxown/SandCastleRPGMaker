@@ -2645,22 +2645,26 @@ static void dungeon_draw(uint32_t *pixels, uint32_t ms)
 
 /* Show Map View (U6GameWindow.MapView.cs): the map the party is on, each square its tile shrunk to k x k pixels (as big as fits the
    Game View), the party marked with a red cross. */
+static int mvX0, mvY0, mvW, mvH; /* Peer: the square round the party Show Map View shows (mvW 0: the whole map) */
+void world_map_view_area(int x0, int y0, int w, int h) { mvX0 = x0; mvY0 = y0; mvW = w; mvH = h; }
 void world_draw_map_view(uint32_t *pixels, int mark)
 {
     if (mapW <= 0 || mapH <= 0) return;
+    int ax = mvW > 0 ? mvX0 : 0, ay = mvW > 0 ? mvY0 : 0, aw = mvW > 0 ? mvW : mapW, ah = mvW > 0 ? mvH : mapH;
     int vw = u6View ? viewW : SCREEN_W, vh = u6View ? viewH : SCREEN_H, vx = u6View ? viewX : 0, vy = u6View ? viewY : 0;
-    int k = (int)fmin((double)vw * frame_scale / mapW, (double)vh * frame_scale / mapH);
+    int k = (int)fmin((double)vw * frame_scale / aw, (double)vh * frame_scale / ah);
     if (k < 1) k = 1; if (k > 16 * frame_scale) k = 16 * frame_scale;
     int floorNo = floor_of(player.lift < 0 ? 0 : player.lift);
     const unsigned short *dummy = NULL; (void)dummy;
     int L = vx * frame_scale, T = vy * frame_scale, R = (vx + vw) * frame_scale, B = (vy + vh) * frame_scale;
     for (int y = T; y < B && y < FRAME_H; y++) for (int x = L; x < R && x < FRAME_W; x++) pixels[(size_t)y * FRAME_W + x] = 0xFF000000u;
-    int ox = L + ((R - L) - mapW * k) / 2, oy = T + ((B - T) - mapH * k) / 2;
-    for (int cy = 0; cy < mapH; cy++)
-        for (int cx = 0; cx < mapW; cx++)
+    int ox = L + ((R - L) - aw * k) / 2, oy = T + ((B - T) - ah * k) / 2;
+    for (int cy = 0; cy < ah; cy++)
+        for (int cx = 0; cx < aw; cx++)
         {
-            int tile = floorNo >= 1 && floorNo <= MAX_FLOORS && floors[floorNo] ? floors[floorNo][cy * mapW + cx] : -1;
-            if (tile < 0 && floors[1]) tile = floors[1][cy * mapW + cx];
+            int at = (ay + cy) * mapW + ax + cx;
+            int tile = floorNo >= 1 && floorNo <= MAX_FLOORS && floors[floorNo] ? floors[floorNo][at] : -1;
+            if (tile < 0 && floors[1]) tile = floors[1][at];
             const Picture *t = tile >= 0 ? tile_picture(tile, 0) : NULL;
             for (int y = 0; y < k; y++)
             {
@@ -2677,7 +2681,7 @@ void world_draw_map_view(uint32_t *pixels, int mark)
         }
     if (mark)
     {
-        int cx = ox + (int)((floor(player.px / tileW) + 0.5) * k), cy = oy + (int)((floor(player.py / tileH) + 0.5) * k), r = k / 2 > 2 ? k / 2 : 3;
+        int cx = ox + (int)((floor(player.px / tileW) - ax + 0.5) * k), cy = oy + (int)((floor(player.py / tileH) - ay + 0.5) * k), r = k / 2 > 2 ? k / 2 : 3;
         for (int d = -r; d <= r; d++)
         {
             if (cy + d >= T && cy + d < B && cx >= L && cx < R) pixels[(size_t)(cy + d) * FRAME_W + cx] = 0xFFFF0000u;

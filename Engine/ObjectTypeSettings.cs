@@ -93,7 +93,13 @@ public enum MagicEffectKind
     /// <summary>Falls and gets up; for Seconds those fooled by it leave them be (Ultima 8's Mask of Death).</summary>
     FeignDeath,
     /// <summary>The next blow that would kill them restores full health instead, once (Ultima 8's Withstand Death).</summary>
-    WithstandDeath
+    WithstandDeath,
+    // ---- build 848: appended (Ultima 6 - the user, issues.odt 2026-12-14) ----
+    /// <summary>Ultima 6's Peer (and a peer gem): the land around the party drawn small from its tiles, no one on it, through walls; any key ends it.</summary>
+    Peer,
+    /// <summary>Ultima 6's Wizard Eye (and a crystal ball): an eye the player moves - through walls, 20 squares from the caster at most,
+    /// 25 moves - seeing all, even in the dark; Escape (or its last move) brings the view back.</summary>
+    WizardEye
 }
 
 /// <summary>Who a spell with a reach touches.</summary>
@@ -125,6 +131,7 @@ public class MagicEffect
     {
         MagicEffectKind.RestoreMana => "Restore Mana",
         MagicEffectKind.FeignDeath => "Feign Death",
+        MagicEffectKind.WizardEye => "Wizard Eye",
         MagicEffectKind.WithstandDeath => "Withstand Death",
         MagicEffectKind.CurePoison => "Cure Poison",
         MagicEffectKind.CureParalysis => "Cure Paralysis",
@@ -187,6 +194,8 @@ public class MagicEffect
         MagicEffectKind.Translate => $"Every language reads plainly for {e.Seconds} s",
         MagicEffectKind.FeignDeath => $"Plays dead, ignored by those it fools, {e.Seconds} s",
         MagicEffectKind.WithstandDeath => "The next killing blow restores full health",
+        MagicEffectKind.Peer => "The land around the party, small (Peer)",
+        MagicEffectKind.WizardEye => "An eye moved through walls, 20 squares, 25 moves",
         _ => KindName(e.Kind)
     };
 
@@ -277,6 +286,9 @@ public class MapSettings
     public int OpenSoundResourceId { get; set; } = -1;
     /// <summary>Mark where the party is - Exult does when someone in the party carries a sextant and they're outdoors.</summary>
     public bool ShowLocation { get; set; } = true;
+    /// <summary>Ultima 6 (issues.odt 2026-12-14): what Use does - 0 its picture (as ever), 1 Peer (the land around the party, small),
+    /// 2 Wizard Eye (an eye moved through walls).</summary>
+    public int UseAs { get; set; }
     /// <summary>Exult: the mark needs a sextant in the party. Unticked: always shown (outdoors).</summary>
     public bool LocationNeedsSextant { get; set; } = true;
     /// <summary>Exult: no mark while inside (under a roof - a house, a cave with a ceiling). Unticked: marked inside too (a map of a dungeon).</summary>

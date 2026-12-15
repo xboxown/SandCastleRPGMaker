@@ -108,6 +108,39 @@ public partial class MainWindow
         return (false, false, false, 1, 1, 1, 0, 0);
     }
 
+    // ---------- Ultima 6: things stack by themselves (the user, issues.odt 2026-12-14) ----------
+    // Ultima 6, The Savage Empire and Martian Dreams have no height to set: a thing put on a table lies on it. Here a click on a
+    // table (or anything ticked "Things can be put on top of it") with something picked puts it on top, where it was clicked; a
+    // thing put or dropped on something that holds nothing up is refused - "cannot stack on it" - until that is fixed.
+
+    /// <summary>Whether things can be put on this one (a table, a solid tile, or "Things can be put on top of it").</summary>
+    private bool HoldsThingsUp(object thing)
+    {
+        var (category, id) = IdentityOf(thing);
+        var info = StackInfoOf(category, id);
+        return info.Elevates || info.Surface;
+    }
+
+    /// <summary>A picked thing's name (Objects / Books / Containers tab).</summary>
+    private string NameOfPick(ReferencedItemCategory category, int id) => category switch
+    {
+        ReferencedItemCategory.Object => _objectDatabase.Objects.FirstOrDefault(o => o.Id == id)?.Name ?? "it",
+        ReferencedItemCategory.Book => _bookDatabase.Books.FirstOrDefault(b => b.Id == id)?.Name ?? "it",
+        ReferencedItemCategory.Container => _containerDatabase.Containers.FirstOrDefault(c => c.Id == id)?.Name ?? "it",
+        _ => "it"
+    };
+
+    /// <summary>Ultima 6: putting something on <paramref name="under"/> - refused with a message when nothing can rest on it. True: go on.</summary>
+    private bool U6MayStackOn(object under, string what)
+    {
+        if (!ProjectSession.IsUltima6 || HoldsThingsUp(under)) return true;
+        string name = NameOfThing(under);
+        MessageBox.Show(this, $"Cannot stack on it: \"{what}\" can't be put on \"{name}\".\n\nTo let things rest on \"{name}\", tick \"Things can be put on top of it\" in the Object Editor (a table always can).",
+            "Map Editor", MessageBoxButton.OK, MessageBoxImage.Warning);
+        StatusText.Text = $"Cannot stack on \"{name}\".";
+        return false;
+    }
+
     /// <summary>The game's FootprintAt: horizontally centred on its tile, bottom edge on the tile's bottom edge, then its 8px offset and solid-box offset.</summary>
     private (int Left, int Top) FootprintCorner(int cellX, int cellY, int offsetX, int offsetY, int sizeX, int sizeY) =>
         (cellX * UnitsPerTileX + (int)Math.Floor((UnitsPerTileX - sizeX) / 2.0) + offsetX, (cellY + 1) * UnitsPerTileY - sizeY + offsetY);
@@ -502,6 +535,12 @@ public partial class MainWindow
     private void FreeMode_MouseLeftButtonDown(Point p, bool ctrl)
     {
         _lastFreeMouse = p;
+        if (ProjectSession.IsUltima6 && PickedThing is { } pickedNow && ThingAtPoint(p) is { } under && !IdentityOf(under).Equals((pickedNow.Category, pickedNow.Id)))
+        {
+            // Ultima 6: something picked, clicked on a table: put on it, where clicked; on something that holds nothing up: refused.
+            if (HoldsThingsUp(under)) ctrl = true;
+            else if (ctrl && !U6MayStackOn(under, NameOfPick(pickedNow.Category, pickedNow.Id))) return;
+        }
         if (!ctrl && ThingAtPoint(p) is { } hit && VisualOfThing(hit) is { } visual)
         {
             SelectFree(hit);
@@ -559,6 +598,12 @@ public partial class MainWindow
         int raise = RaiseOf(dragged switch { ObjectInstance d => d.Z, PlacedItemInstance d => d.Z, _ => 0 });
         // A hung (or staying) thing is moved by where its picture is now, at the same height.
         var dropped = PictureCornerFor(p - _freeDragGrab, visual.Width, visual.Height);
+        // Ultima 6: dropped on something that holds nothing up - refused, it goes back where it was.
+        if (ProjectSession.IsUltima6 && !hanging && ThingAtPoint(p, t => !ReferenceEquals(t, dragged)) is { } droppedOn && !U6MayStackOn(droppedOn, NameOfThing(dragged)))
+        {
+            RedrawAfterSettle(dragged);
+            return true;
+        }
         var (x, y, ox, oy, z) = ResolveFreeSpot(category, id, dropped.X + (hanging ? raise * 4 : 0), dropped.Y + (hanging ? raise * 4 : 0), visual.Width, visual.Height, dragged);
         if (hanging) z = MapFloors.BaseLift(_currentFloor) + raise;
         switch (dragged)

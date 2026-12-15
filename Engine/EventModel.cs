@@ -162,7 +162,9 @@ public enum EventCommandType
     // ---- Ultima 5: the wind, missiles (ultima5.txt items 10-11) ----
     U6SetWind, U6FireMissile,
     // ---- Ultima 6: the panel's views and bags from an event (issues.odt 2026-12-08: the Character Sprite) ----
-    U6HudPanel
+    U6HudPanel,
+    // ---- Ultima 6's Wizard Eye: an eye the player moves through walls (issues.odt 2026-12-14) ----
+    U6WizardEye
 }
 
 /// <summary>

@@ -683,6 +683,8 @@ static void use_map(const Used *u)
 {
     if (fire_use(u)) return;
     cJSON *m = get(u->def, "MapPicture");
+    if (u6_on() && num(m, "UseAs", 0) == 1) { u6_peer(64, 1); return; } /* a peer gem (Object Editor > Map > When it's used) */
+    if (u6_on() && num(m, "UseAs", 0) == 2) { u6_wizard_eye(20, 25, 0); return; } /* a crystal ball */
     char line[160];
     const Picture *map = sprite_picture_at(link_sprite(get(m, "Picture")), 0), *doll = sprite_picture_at(link_sprite(get(m, "PaperdollSprite")), 0);
     if (!map) { snprintf(line, sizeof line, "\"%s\" has no picture (Object Editor > Map).", str(u->def, "Name")); say(line); return; }
