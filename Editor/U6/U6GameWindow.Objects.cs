@@ -72,7 +72,8 @@ public partial class U6GameWindow
         if (obj is not null && StairLook.PoseOf(obj, _objects, instance.Facing) is { } stairPose) // a designed staircase: every step its own (animated) picture
             return StairLook.Visual(stairPose, _sprites, _resources, _tileWidth, _tileHeight, animators, landings: false); // landing tiles: drawn with their floor (BuildLandingVisuals)
         var overridden = instance.LookOverrideRuntime?.Split('/', 2) is [var lookGroup, var lookName] ? _sprites.Groups.FirstOrDefault(g => g.Name == lookGroup)?.Sprites.FirstOrDefault(sp => sp.Name == lookName) : null; // Change Object Look
-        if (obj is not null && (overridden ?? ObjectLooks.SpriteFor(obj, StateOf(instance), _sprites)) is { } sprite && (sprite.Frames.Count > 0 || File.Exists(sprite.FilePath)))
+        var sleptIn = obj is not null && _bedsSleptIn.Contains(instance) ? SleptInLook(instance, obj) : null; // someone asleep in it (U6GameWindow.Furniture.cs)
+        if (obj is not null && (overridden ?? sleptIn ?? ObjectLooks.SpriteFor(obj, StateOf(instance), _sprites)) is { } sprite && (sprite.Frames.Count > 0 || File.Exists(sprite.FilePath)))
         {
             var (width, height) = QuantizedSpriteSize(sprite);
             var image = new Image { Width = width, Height = height, IsHitTestVisible = true };

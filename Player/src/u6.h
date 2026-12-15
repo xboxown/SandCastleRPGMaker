@@ -64,6 +64,8 @@ int u6_talk_key(const struct PlatformEvent *e);
 int u6_talk_text(int ch);
 int u6_talk_click(int x, int y);   /* a listed reply clicked (Conversation Style): 1 taken */
 
+/* Rest as the R verb does (the hours, who guards): lying down in a bed in Ultima 6 (b845). */
+void u6_rest_verb(void);
 /* A book read the Ultima 6 way: its words in the text area, a screenful at a time ("<more>": any key, Escape stops). 1 shown. */
 int u6_read_book(int bookId);
 /* Ctrl+Q: "Quit the game? (Y/N)" in the text area; 0 when this game has none (the engine's own prompt). */

@@ -417,6 +417,11 @@ public class FurnitureFacing
     /// The chair itself is always drawn under its sitter.
     /// </summary>
     public SpriteLink BackSprite { get; set; } = new();
+    /// <summary>
+    /// Bed only, Ultima 6 (optional): the bed's own picture with someone asleep in it - while anyone lies in the bed it is
+    /// drawn with this and the sleeper isn't drawn, as Nuvie's U6Actor::wt_sleep (the bed's "person sleeping" frame).
+    /// </summary>
+    public SpriteLink SleptInSprite { get; set; } = new();
 }
 
 /// <summary>Chairs and beds: one look per facing (like a character pose), each with its own seats or sleeping places.</summary>

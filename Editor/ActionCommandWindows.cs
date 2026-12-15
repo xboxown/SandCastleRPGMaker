@@ -24,6 +24,9 @@ internal sealed class MapThingField
     private (int X, int Y)? _cell;
     /// <summary>From a variable: the thing whose handle a variable holds (Find Thing) - a body, something dropped or made during play.</summary>
     private readonly ComboBox _variable = new() { Width = 180, IsEditable = true, Margin = new Thickness(6, 0, 0, 0), ToolTip = "A variable Find Thing put a thing's handle into. Empty: the thing picked on the map above." };
+    /// <summary>This object (Object Kit): the very copy whose own event page this is - it goes where the object goes, every copy its own.</summary>
+    private readonly CheckBox _self = new() { Content = "This object (the one whose own event this is)", Margin = new Thickness(0, 3, 0, 0),
+        ToolTip = "On an object's own event page (Object Editor > Events): the very copy whose event is running - wherever it is placed, however many copies there are. No map pick needed, nothing to change when it is moved." };
 
     public MapThingField(Window owner, StackPanel rows, EventCommand? existing, string what, Func<string, bool> accepts)
     {
@@ -43,7 +46,9 @@ internal sealed class MapThingField
         _variable.ItemsSource = ProjectSession.VariablesProvider?.Invoke()?.Variables.Select(v => v.Name).Distinct().OrderBy(n => n).ToList() ?? new List<string>();
         fromVariable.Children.Add(_variable);
         rows.Children.Add(fromVariable);
+        rows.Children.Add(_self);
         string saved = existing?.Get("Thing") ?? "";
+        if (saved == "Self") { _self.IsChecked = true; saved = ""; }
         if (saved.StartsWith("Var:")) { _variable.Text = saved[4..]; saved = ""; }
         Fill(saved, existing?.Get("ThingName"));
     }
@@ -76,7 +81,7 @@ internal sealed class MapThingField
 
     public bool Validate()
     {
-        if (_variable.Text.Trim().Length > 0) return true;
+        if (_self.IsChecked == true || _variable.Text.Trim().Length > 0) return true;
         if (_cell is not null && _things.SelectedItem is ThingChoice) return true;
         MessageBox.Show(_owner, $"Pick the {_what} on the map.", _owner.Title, MessageBoxButton.OK, MessageBoxImage.Information);
         return false;
@@ -84,6 +89,14 @@ internal sealed class MapThingField
 
     public void Save(EventCommand command)
     {
+        if (_self.IsChecked == true)
+        {
+            command.Parameters["Thing"] = "Self";
+            command.Parameters["ThingName"] = "this object";
+            command.Parameters["X"] = "";
+            command.Parameters["Y"] = "";
+            return;
+        }
         if (_variable.Text.Trim() is { Length: > 0 } variable)
         {
             command.Parameters["Thing"] = "Var:" + variable;
@@ -113,7 +126,8 @@ internal sealed class MapThingField
     public static bool IsAnyThing(string key) => true;
 
     public static string Describe(EventCommand command) =>
-        command.Get("Thing").StartsWith("Var:") ? $"the thing in {command.Get("Thing")[4..]}"
+        command.Get("Thing") == "Self" ? "this object"
+        : command.Get("Thing").StartsWith("Var:") ? $"the thing in {command.Get("Thing")[4..]}"
             : $"{(command.Get("ThingName") is { Length: > 0 } n ? n : "?")} at ({command.Get("X")}, {command.Get("Y")})";
 }
 

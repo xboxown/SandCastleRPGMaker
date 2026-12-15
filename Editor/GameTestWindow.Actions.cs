@@ -321,6 +321,7 @@ public partial class GameTestWindow
     private object? ThingOf(EventCommand command)
     {
         if (command.Get("Thing").StartsWith("Var:")) return ThingFromVariable(command); // Find Thing's handle (.FindThing.cs)
+        if (command.Get("Thing") == "Self") return _firingOwner is ObjectInstance or PlacedItemInstance ? _firingOwner : null; // this object: the very copy whose own event this is (Object Kit)
         var parts = command.Get("Thing").Split(':');
         int.TryParse(command.Get("X"), out int x);
         int.TryParse(command.Get("Y"), out int y);

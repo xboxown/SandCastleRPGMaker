@@ -5,7 +5,10 @@
 ; hours (or till dawn). Then the rest itself (stats.s DoRest: mealtime, the hours, healing) with no guard. A bedroll
 ; in the pack: "I should put it down first.". Sleep On Bed (EXT 8): the same with the bed nearest the Avatar.
 ; Special kind 12 (a bed): +1 flags (1 asks the hours, 2 a bedroll, 4 till dawn), +2 its question ($FFFF: "How many
-; hours?"), +4 fewest, +5 most, +6 own hours, +7 its cancel line ($FFFF none).
+; hours?"), +4 fewest, +5 most, +6 own hours, +7 its cancel line ($FFFF none), +9 how many sleeper looks, +10 the pairs
+; (its look, its look with someone asleep in it).
+; b845 (the user, issues.odt 2026-12-14 - as the Windows engine now): Use on a bed in play rests as the Rest verb does
+; (R: refused with foes or others near, the hours 0-9, who guards); a bed not ticked to ask: just walked up to.
 
 SP_BED     = 12
 W_PUTDOWN  = 116
@@ -42,7 +45,17 @@ BedUse:
         lda #W_FOESREST
         jsr PrintSaid
         jmp BdEnd
-.calm:  lda SpRec+1
+.calm:  lda BdEvent              ; a bed used in play (not Sleep On Bed): Ultima 6's Rest
+        bne .old
+        lda SpRec+1
+        and #2
+        bne .old
+        lda SpRec+1
+        and #1
+        bne .rest
+        jmp BdEnd
+.rest:  jmp StartRest           ; (stats.s)
+.old:   lda SpRec+1
         and #1
         beq .own
         lda SpRec+2             ; its question
@@ -108,6 +121,248 @@ BedUse:
         jsr DoRest              ; (stats.s)
         sec
         rts
+
+; ---- a bed with someone asleep in it (Nuvie's U6Actor::wt_sleep: the bed's "person sleeping" frame, the sleeper hidden) ----
+
+; Src = the record of the object at ItemPtr if it is a bed with sleeper looks: carry set, A = how many pairs (Src changed).
+BedLooks:
+        ldy #10
+        lda [ItemPtr],y
+        and #$F000
+        cmp #$D000
+        bne .no
+        lda [ItemPtr],y
+        and #$0FFF
+        cmp SpCount
+        bcs .no
+        asl a
+        tay
+        lda SpOffs
+        sta Src
+        lda SpOffs+2
+        sta Src+2
+        lda [Src],y
+        clc
+        adc SpBlob
+        sta Src
+        lda SpBlob+2
+        adc #0
+        sta Src+2
+        lda [Src]
+        and #$00FF
+        cmp #SP_BED
+        bne .no
+        ldy #9
+        lda [Src],y
+        and #$00FF
+        beq .no
+        sec
+        rts
+.no:    clc
+        rts
+
+; DrawCharacters (main.s), a sleeper at ItemPtr: a bed with sleeper looks under it shows the sleeper in it (its record's
+; look changed) - carry set: the sleeper isn't drawn. ItemPtr kept.
+SleptInBed:
+        lda T4
+        pha
+        lda T5
+        pha
+        lda CP
+        pha
+        lda CP+2
+        pha
+        lda Src
+        pha
+        lda Src+2
+        pha
+        lda ItemPtr
+        sta SbChr
+        lda ItemPtr+2
+        sta SbChr+2
+        lda [ItemPtr]
+        sta SbX
+        ldy #2
+        lda [ItemPtr],y
+        sta SbY
+        stz SbI
+        stz SbHit
+.l:     lda SbI
+        cmp ObjCount
+        bcs .done
+        jsr SbObj               ; ItemPtr = object SbI
+        ldy #6                  ; on this map, not carried
+        lda [ItemPtr],y
+        and #$F000+96+256
+        cmp CurBits
+        bne .n
+        lda [ItemPtr]           ; the sleeper on it: its cell or the one left of / above it
+        sec
+        sbc SbX
+        cmp #2
+        bcs .n
+        ldy #2
+        lda [ItemPtr],y
+        sec
+        sbc SbY
+        cmp #2
+        bcs .n
+        jsr BedLooks
+        bcc .n
+        sta SbN
+        ldy #10
+.p:     lda [Src],y             ; its look: the look with the sleeper
+        sta T4
+        iny
+        iny
+        lda [Src],y
+        sta T5
+        iny
+        iny
+        phy
+        ldy #4
+        lda [ItemPtr],y
+        cmp T5
+        beq .in                 ; already
+        cmp T4
+        bne .np
+        lda T5
+        sta [ItemPtr],y
+.in:    ply
+        lda #1
+        sta SbHit
+        bra .done
+.np:    ply
+        dec SbN
+        bne .p
+.n:     inc SbI
+        bra .l
+.done:  lda SbChr
+        sta ItemPtr
+        lda SbChr+2
+        sta ItemPtr+2
+        pla
+        sta Src+2
+        pla
+        sta Src
+        pla
+        sta CP+2
+        pla
+        sta CP
+        pla
+        sta T5
+        pla
+        sta T4
+        lda SbHit
+        cmp #1                  ; carry set: in a bed
+        rts
+
+; ItemPtr = object SbI (16 bytes each; past 64 KB the bank too).
+SbObj:
+        lda SbI
+        stz SbHi
+        asl a
+        asl a
+        asl a
+        rol SbHi
+        asl a
+        rol SbHi
+        clc
+        adc ObjPtr
+        sta ItemPtr
+        lda ObjPtr+2
+        adc SbHi
+        sta ItemPtr+2
+        rts
+
+; DrawObjects (main.s), the object at ItemPtr: a bed showing a sleeper in it with no one asleep on it any more - its own
+; look back. ItemPtr kept.
+BedAwake:
+        lda T4
+        pha
+        lda T5
+        pha
+        lda CP
+        pha
+        lda CP+2
+        pha
+        lda Src
+        pha
+        lda Src+2
+        pha
+        jsr BedLooks
+        bcc .out
+        sta SbN
+        ldy #10
+.p:     lda [Src],y
+        sta T4
+        iny
+        iny
+        lda [Src],y
+        sta T5
+        iny
+        iny
+        phy
+        ldy #4
+        lda [ItemPtr],y
+        cmp T5
+        beq .slept
+        ply
+        dec SbN
+        bne .p
+        bra .out
+.slept: ply
+        lda ChrPtr              ; anyone asleep on it?
+        sta CP
+        lda ChrPtr+2
+        sta CP+2
+        lda ChrCount
+        sta SbN
+.c:     lda SbN
+        beq .back
+        ldy #6
+        lda [CP],y
+        and #16+4               ; asleep, not dead
+        cmp #16
+        bne .nc
+        lda [ItemPtr]
+        sec
+        sbc [CP]
+        cmp #2
+        bcs .nc
+        ldy #2
+        lda [ItemPtr],y
+        sec
+        sbc [CP],y
+        cmp #2
+        bcc .out                ; still asleep in it
+.nc:    jsr NextCP              ; (schedule.s)
+        dec SbN
+        bra .c
+.back:  ldy #4                  ; its own look again
+        lda T4
+        sta [ItemPtr],y
+.out:   pla
+        sta Src+2
+        pla
+        sta Src
+        pla
+        sta CP+2
+        pla
+        sta CP
+        pla
+        sta T5
+        pla
+        sta T4
+        rts
+
+SbChr:    .dd 0
+SbX:      .dw 0
+SbY:      .dw 0
+SbI:      .dw 0
+SbN:      .dw 0
+SbHi:     .dw 0
+SbHit:    .dw 0
 
 ; Done: the prompt (not in an event's command).
 BdEnd:  lda BdEvent

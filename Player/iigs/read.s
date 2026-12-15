@@ -82,7 +82,7 @@ ReadText:
         lda #1
         sta EvRunning
         sta EvHit
-        sta SayNoPg             ; (its own <more> pages: no Show Text waits - talk.s)
+        stz SayNoPg             ; (b845: a screenful, then the text area's cursor waits - as a Show Text, talk.s)
         lda #3
         sta Mode
         jmp RunTalk

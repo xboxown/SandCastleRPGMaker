@@ -214,11 +214,14 @@ public partial class U6GameWindow
         try { PlayOpenSound(book.OpenSoundResourceId, book.Name); } finally { _hudHeard = null; }
         if (lines.Count == 0) { U6Say(W("NothingWritten")); return; }
         int perScreen = area is null ? 8 : Math.Max(2, area.Height / Math.Max(1, HudLineHeight(area.FontName)) - 1);
+        // A screenful, then the text area's cursor waits at its bottom right as a long Show Text's does - any key goes on,
+        // Escape stops (the user, issues.odt 2026-12-14: no "<more>"; the Apple IIgs pages it the same way).
         void Show(int from)
         {
             foreach (var line in lines.Skip(from).Take(perScreen)) U6Say(line);
             if (from + perScreen >= lines.Count) return;
-            AskLetter(W("More"), " 0", key => { if (key == ' ') Show(from + perScreen); });
+            _pageWait = true;
+            AskLetter(string.Empty, AnyKey, key => { _pageWait = false; if (key == ' ') Show(from + perScreen); else RefreshHudText(); });
         }
         Show(0);
     }

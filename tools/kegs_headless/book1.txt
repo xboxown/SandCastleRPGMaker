@@ -1,0 +1,62 @@
+wait 1800
+move 280 135
+move 285 140
+dbl 285 140
+wait 600
+move 36 50
+move 39 50
+dbl 39 50
+wait 900
+click 163 145
+wait 1500
+key 31
+wait 60
+key 31
+wait 60
+key 31
+wait 60
+key 31
+wait 60
+key 31
+wait 60
+shot /mnt/h/_sandcastle_test_temp/odt9/b_1.raw
+key 3d
+wait 40
+key 3d
+wait 40
+key 3d
+wait 40
+key 20
+wait 60
+key 3d
+wait 20
+key 3b
+wait 20
+shot /mnt/h/_sandcastle_test_temp/odt9/b_2.raw
+mem /mnt/h/_sandcastle_test_temp/odt9/m0.bin c0200 40
+mem /mnt/h/_sandcastle_test_temp/odt9/n0.bin ccbc0 60
+key 24
+wait 3
+mem /mnt/h/_sandcastle_test_temp/odt9/m1.bin c0200 40
+mem /mnt/h/_sandcastle_test_temp/odt9/n1.bin ccbc0 60
+wait 10
+mem /mnt/h/_sandcastle_test_temp/odt9/m2.bin c0200 40
+mem /mnt/h/_sandcastle_test_temp/odt9/n2.bin ccbc0 60
+shot /mnt/h/_sandcastle_test_temp/odt9/b_2b.raw
+wait 20
+mem /mnt/h/_sandcastle_test_temp/odt9/m3.bin c0200 40
+mem /mnt/h/_sandcastle_test_temp/odt9/n3.bin ccbc0 60
+shot /mnt/h/_sandcastle_test_temp/odt9/b_2c.raw
+wait 27
+shot /mnt/h/_sandcastle_test_temp/odt9/b_3.raw
+wait 15
+shot /mnt/h/_sandcastle_test_temp/odt9/b_3b.raw
+wait 15
+shot /mnt/h/_sandcastle_test_temp/odt9/b_3c.raw
+key 31
+wait 60
+shot /mnt/h/_sandcastle_test_temp/odt9/b_4.raw
+key 31
+wait 60
+shot /mnt/h/_sandcastle_test_temp/odt9/b_5.raw
+quit

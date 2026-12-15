@@ -69,6 +69,7 @@ typedef struct ObjectDef
     int id, type, sizeX, sizeY, sizeZ, solid, solidOffX, solidOffY, stackable, elevates, floorTile, portable;
     const Sprite *own, *open, *lit, *spent, *musicOpen;
     const Sprite *facing[8], *turned[8], *back[8]; /* back: a chair's back per facing, drawn over its sitter (FurnitureFacing.BackSprite) */
+    const Sprite *slept[8];           /* Ultima 6: a bed's look per facing with someone asleep in it (FurnitureFacing.SleptInSprite) */
     int doorStartsOpen, lightStartsLit, occludes;
     int doorStartsLocked, openOffX, openOffY;
     /* How a door opens (DoorOpening: 0 swing, 1 animation, 2 slide, 3 fade), by itself, with its double, by hand or not. */
@@ -102,6 +103,7 @@ typedef struct Thing
     int spent; double burnLeft;                      /* a light burnt out; the game minutes it has left (-1: not started) */
     cJSON *placed;                                   /* its Map Editor entry (a container's own contents) */
     const Sprite *lookOverride;                      /* Change Object Look: another sprite (NULL: its own) */
+    int sleptIn;                                     /* Ultima 6: a bed drawn with someone asleep in it (set_cover) */
     int seq;                                         /* when last put down (0: when made, its uid) - ties in drawing order go to the later */
     int elevates, liesUnder, wallSetPiece, vehicle, homeFloor, staysPut; /* gravity: rests on top / holds things up; put underneath; fixed pieces; the floor it's on */
     int hp, hpSet;                                   /* hit points left in play (Attack Object) */
@@ -334,6 +336,7 @@ static void read_objects(cJSON *project)
             int dir = dir_of(f->string);
             d->facing[dir] = link_of(get(f, "Sprite"));
             d->back[dir] = get(get(f, "BackSprite"), "SpriteName") && str(get(f, "BackSprite"), "SpriteName")[0] ? link_of(get(f, "BackSprite")) : NULL;
+            d->slept[dir] = get(get(f, "SleptInSprite"), "SpriteName") && str(get(f, "SleptInSprite"), "SpriteName")[0] ? link_of(get(f, "SleptInSprite")) : NULL;
             cJSON *spot;
             cJSON_ArrayForEach(spot, get(f, "Spots"))
                 if (d->spotCount[dir] < 8) { d->spotX[dir][d->spotCount[dir]] = get(spot, "X") ? get(spot, "X")->valuedouble : 0; d->spotY[dir][d->spotCount[dir]++] = get(spot, "Y") ? get(spot, "Y")->valuedouble : 0; }
@@ -396,6 +399,7 @@ static const Sprite *look_of(const Thing *t)
             for (int i = 0; i < d->liquidCount; i++) if (d->liquidFood[i] == t->liquid && t->liquid >= 0) return d->liquidLook[i] ? d->liquidLook[i] : own;
             return own;
         case T_CHAIR: case T_BED:
+            if (t->sleptIn) { int sf = d->facing[t->facing] ? t->facing : d->facing[DIR_S] ? DIR_S : -1; if (sf < 0) for (int i = 0; i < 8 && sf < 0; i++) if (d->facing[i]) sf = i; if (sf >= 0 && d->slept[sf]) return d->slept[sf]; }
             if (d->facing[t->facing]) return d->facing[t->facing];
             if (d->facing[DIR_S]) return d->facing[DIR_S];
             for (int i = 0; i < 8; i++) if (d->facing[i]) return d->facing[i];
@@ -1131,6 +1135,7 @@ void world_stand_up(int actor);
 void world_cancel_player_sit(void);
 int world_keys_held(void) { return keysHeld; }
 void world_keys_let_go(void) { keysHeld = 0; }
+static int asleep_in_bed_look(int actor);
 static Actor *actor_of(int i);
 void world_walks_update(double seconds);
 void world_walk_cancel(int actor);
@@ -3343,6 +3348,7 @@ static void draw_world_once(uint32_t *pixels, uint32_t ms)
         int invisible = vitals_has(a->characterId, 32), shimmer = invisible && (i < 0 || items_in_party(a->characterId));
         if (invisible && !shimmer) continue; /* ShowInvisibility: unseen */
         if (rideUid && i >= 0 && items_in_party(a->characterId)) continue; /* aboard with you: out of sight */
+        if (asleep_in_bed_look(i < 0 ? 0 : i + 1)) continue; /* in a bed drawn with them in it (Ultima 6) */
         const Sprite *s = a->walkingNow && a->walking[slot_of(a->facing)] ? a->walking[slot_of(a->facing)] : a->idle[slot_of(a->facing)];
         if (rideUid && i < 0 && ride_sprite(a->walkingNow)) s = ride_sprite(a->walkingNow); /* riding: its look (RideSprite) */
         uint32_t at = ms; /* standing plays its Idle frames too, as Windows */
@@ -4780,7 +4786,20 @@ static Thing *cover_of(const Thing *bed)
 }
 
 /* Exult Sleep_schedule: the cover turned down over a sleeper (its second frame), or the bed made again (its first). */
-static void set_cover(const Thing *bed, int turnedDown) { Thing *c = cover_of(bed); if (c) c->fixedFrame = turnedDown ? 2 : 1; }
+/* Exult's cover turned down / the bed made; Ultima 6 (Nuvie U6Actor::wt_sleep): a bed with a "someone asleep in it" look shows it
+   and its sleeper isn't drawn (U6GameWindow.Furniture.cs SetCover). */
+static void set_cover(const Thing *bed, int turnedDown)
+{
+    int f = furniture_facing(bed->def, bed->facing);
+    if (f >= 0 && bed->def->slept[f]) ((Thing *)bed)->sleptIn = turnedDown;
+    Thing *c = cover_of(bed); if (c) c->fixedFrame = turnedDown ? 2 : 1;
+}
+static int asleep_in_bed_look(int actor)
+{
+    if (actor < 0 || actor > npcCount || !seats[actor].uid || !seats[actor].bed) return 0;
+    const Thing *t = thing_by_uid(seats[actor].uid);
+    return t && t->sleptIn;
+}
 
 static int someone_on(int uid) { for (int a = 0; a <= npcCount; a++) if (seats[a].uid == uid) return 1; return 0; }
 

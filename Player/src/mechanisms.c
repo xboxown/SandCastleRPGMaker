@@ -32,6 +32,7 @@
 #include "magic.h"
 #include "platform.h"
 #include "pictures.h"
+#include "u6.h"
 #include "../third_party/cJSON.h"
 #include <math.h>
 #include <stdint.h>
@@ -1012,6 +1013,7 @@ static void ask_sleep(int bed, cJSON *obj)
         if (num(obj, "Type", -1) == OT_BEDROLL && !combat_foes_in_sight()) sleep_hours(bedroll_hours(obj), bed); /* its own hours, or until dawn */
         return;
     }
+    if (u6_on() && num(obj, "Type", -1) != OT_BEDROLL) { u6_rest_verb(); return; } /* Ultima 6: no slider - Rest's "How many hours?" (b845) */
     memset(&slider, 0, sizeof slider);
     slider.bed = bed;
     int max = num(f, "SleepMaxHours", 12), step = num(f, "SleepStepHours", 1) > 1 ? num(f, "SleepStepHours", 1) : 1, value = num(f, "SleepDefaultHours", 8);

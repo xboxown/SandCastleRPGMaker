@@ -177,6 +177,10 @@ public partial class U6GameWindow
     // ---------- A key asked for in the text area (Rest's hours, its guard, a dream's choice) ----------
 
     private (string Allowed, Action<char> Answer)? _letterAsk;
+    /// <summary>AskLetter's "any key": every key goes on (' '), Escape stops ('0'); nothing is written (a book's next screenful).</summary>
+    private const string AnyKey = "\u0001any";
+    /// <summary>Words waiting for a key with no question (a book's screenful): the text area's cursor at its bottom right.</summary>
+    private bool _pageWait;
 
     private void AskLetter(string question, string allowed, Action<char> answer)
     {
@@ -192,6 +196,14 @@ public partial class U6GameWindow
         e.Handled = true;
         if (e.IsRepeat) return true;
         var key = U8KeyCapture.RealKey(e);
+        if (ask.Allowed == AnyKey)
+        {
+            if (key is Key.LeftShift or Key.RightShift or Key.LeftCtrl or Key.RightCtrl or Key.LeftAlt or Key.RightAlt or Key.System or Key.LWin or Key.RWin) return true;
+            _letterAsk = null;
+            _hudPrompt = string.Empty;
+            ask.Answer(key == Key.Escape ? '0' : ' ');
+            return true;
+        }
         char? c = key is >= Key.D0 and <= Key.D9 ? (char)('0' + (key - Key.D0))
             : key is >= Key.NumPad0 and <= Key.NumPad9 ? (char)('0' + (key - Key.NumPad0))
             : key is >= Key.A and <= Key.Z ? (char)('A' + (key - Key.A))

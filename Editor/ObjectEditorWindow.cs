@@ -771,6 +771,12 @@ public partial class ObjectEditorWindow : Window
                     (g, n) => { facing.BackSprite.SpriteGroup = g; facing.BackSprite.SpriteName = n; ShowFacing(); }));
                 detail.Children.Add(Note("The chair is always drawn under whoever sits in it. For a chair facing north or west, give it its back: a copy of this sprite with everything but the backrest erased (see-through), the same size - it is laid exactly over the chair and drawn over the sitter, so the seat is under them and the back covers their back."));
             }
+            else if (ProjectSession.IsUltima6 && obj.Type == ObjectType.Bed) // Ultima 6, Savage Empire, Martian Dreams: the bed's picture changes (issues.odt 2026-12-14)
+            {
+                detail.Children.Add(SpritePicker($"{_furnitureFacing} with someone asleep in it (optional)", () => (facing.SleptInSprite.SpriteGroup, facing.SleptInSprite.SpriteName),
+                    (g, n) => { facing.SleptInSprite.SpriteGroup = g; facing.SleptInSprite.SpriteName = n; ShowFacing(); }));
+                detail.Children.Add(Note("As Ultima 6 does it (Nuvie): while anyone lies in this bed, the bed is drawn with this picture - the sleeper in it, the blanket over them - and the sleeper themselves isn't drawn. Getting up puts the bed's own picture back. None: the sleeper is drawn lying on the bed in their Sleeping pose."));
+            }
             detail.Children.Add(BuildSpotEditor(facing, bed));
         }
         block.Children.Add(poseBorder);
@@ -778,7 +784,7 @@ public partial class ObjectEditorWindow : Window
         body.Children.Add(block);
         ShowFacing();
 
-        if (bed && obj.Type == ObjectType.Bed)
+        if (bed && obj.Type == ObjectType.Bed && !ProjectSession.IsUltima6) // (no cover in Ultima 6: its bed's own picture changes - above)
         {
             var covers = new List<object> { new WorldObject { Id = -1, Name = "(No cover)" } };
             covers.AddRange(_db.Objects.Where(o => o.Type == ObjectType.Junk && o.FramesAreStates));
@@ -790,6 +796,13 @@ public partial class ObjectEditorWindow : Window
         }
         body.Children.Add(SoundPicker(bed ? "Lie down sound" : "Sit sound", () => f.SitSoundResourceId, v => f.SitSoundResourceId = v));
         if (!bed) return;
+        if (ProjectSession.IsUltima6) // no slider in Ultima 6: lying down rests as its Rest verb does, asked in the text area
+        {
+            var rest = Group("Sleeping in it (the player)");
+            rest.Children.Add(Check("Lying down, rest (Ultima 6's Rest: \"How many hours?\" in the text area)", () => f.AsksSleepHours, v => f.AsksSleepHours = v));
+            rest.Children.Add(Note("Ticked: the player lying down is asked how many hours (0-9) and who stands guard, as the Rest verb asks - the party eats its mealtime, the hours pass and the fed heal. Refused, as Rest is, with foes or others near. Unticked: lying down is just lying down."));
+            return;
+        }
         var sleep = Group("Sleeping in it (the player)");
         sleep.Children.Add(Check("Ask how many hours to sleep (the slider - Edit > Settings > Slider)", () => f.AsksSleepHours, v => { f.AsksSleepHours = v; ShowCurrent(); }));
         if (!f.AsksSleepHours) { sleep.Children.Add(Note("Unticked: lying down is just lying down - no sleep, no time passing.")); return; }

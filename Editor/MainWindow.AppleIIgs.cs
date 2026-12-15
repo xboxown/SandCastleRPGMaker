@@ -144,17 +144,17 @@ public partial class MainWindow
         catch (Exception ex) { problems.Add("The tiles couldn't be read: " + ex.Message); }
         if (PlayerCharacter() is null) problems.Add("No Avatar: tick Test Player on a character (Character Editor) - the game is played as them.");
         problems.AddRange(PictureSizeProblems());
-        // Talk: the commands the IIgs player doesn't do yet are left out of it.
-        var leftOut = new SortedSet<string>();
-        int SoundOk(int id) => _resourceDatabase.Entries.Any(r => r.Id == id && r.Kind is ResourceKind.Sound or ResourceKind.Music) ? 0 : -1;
+        // The game built as Build builds it (its items, pictures, maps): the commands that build really leaves out, and the
+        // colours as it reduces them (b845: no dry compile without the game's things - issues.odt 2026-12-14).
         var gameMaps = maps.Take(AppleIIgsLimits.MaxMaps).ToList();
-        int MapOk(int id) => gameMaps.FindIndex(m => m.Id == id);
-        foreach (var who in _characterDatabase.Characters.Where(c => c.TalkCommands.Count > 0))
-            foreach (var type in AppleIIgsTalk.Compile(who.TalkCommands, _ => 0, out _, SoundOk, MapOk).Unsupported) leftOut.Add(type);
+        var colourNotes = new List<string>();
+        AppleIIgsTalk.BeginCollect();
+        try { colourNotes = IIgsColourNotes(MakeAppleIIgsPack()); }
+        catch { }
+        var leftOut = AppleIIgsTalk.EndCollect();
         const string works = "Show Text with replies, Set / Conditional Branch on variables and switches, Labels, Play Sound, Change Map, Teleport (the Avatar), Join / Leave Party, Give Item (to the Avatar), Remove Item, Change HP, Change Stat (built-in stats), Wait, Place / Remove Character, Kill Character, Change Schedule, Set Time, Set Door State, Show / Erase Picture, Game Over, Quit Game, Save / Load Game, Shop, Change State, Modify Ailments, Change Food Level, Calculate, While, Repeat, Select Case, Break / Next Loop, Wait Until, Call Common Event, Advance IF (variables, items, stats, time), Show Bark, Play / Fade In / Stop Music, Set Volume, Resume Map Music, Change Weather, Drive Vehicle, Stop Driving, Set Vehicle Speed, Travel Vehicle, Rise A Level, Meditate At Shrine, Run Leveling Event, Scene Text and Scene Choice (in the text area, with {formulas}, {LevelWho}, {RestGuard}), Text Operation, Get Game Data, Swap Variables, Input Text, Input Number, every array and grid command, For Each (formulas with texts, arrays, grids and the game's functions) and Stop Conversation work";
-        if (leftOut.Count > 0) problems.Add($"Note: in the characters' talk, these commands aren't on the Apple IIgs yet and are left out there: {string.Join(", ", leftOut)}. {works}.");
+        if (leftOut.Count > 0) problems.Add($"Note: these commands (in talk, events or Common Events) aren't on the Apple IIgs yet and are left out there: {string.Join(", ", leftOut)}. {works}.");
         // Map events: their pages run on the Apple IIgs by these triggers (Player/iigs/events.s); others are left out.
-        var eventsLeftOut = new SortedSet<string>();
         var triggersLeftOut = new SortedSet<string>();
         var iigsTriggers = new HashSet<BookTriggerConditionBased> { BookTriggerConditionBased.ByEnter, BookTriggerConditionBased.ByStay, BookTriggerConditionBased.ByExit,
             BookTriggerConditionBased.Always, BookTriggerConditionBased.ByHavingAnItem, BookTriggerConditionBased.ByNotHavingAnItem, BookTriggerConditionBased.ByDropItem,
@@ -164,10 +164,8 @@ public partial class MainWindow
                 foreach (var page in ev.EventPages.Where(pg => pg.Commands.Count > 0))
                 {
                     var t = page.Conditions.TriggerConditionBased;
-                    if (!iigsTriggers.Contains(t) || (t == BookTriggerConditionBased.ByUseItem && page.Conditions.TriggerItemReference is not null)) { triggersLeftOut.Add(t.ToString()); continue; }
-                    foreach (var type in AppleIIgsTalk.Compile(page.Commands, _ => 0, out _, SoundOk, MapOk).Unsupported) eventsLeftOut.Add(type);
+                    if (!iigsTriggers.Contains(t) || (t == BookTriggerConditionBased.ByUseItem && page.Conditions.TriggerItemReference is not null)) triggersLeftOut.Add(t.ToString());
                 }
-        if (eventsLeftOut.Count > 0) problems.Add($"Note: in the map events, these commands aren't on the Apple IIgs yet and are left out there: {string.Join(", ", eventsLeftOut)}. {works}.");
         // (List item 49: Windows never sets these off for a map event either - they are triggers of things', characters' and paperdolls' own events.)
         if (triggersLeftOut.Count > 0) problems.Add($"Note: map event pages started by {string.Join(", ", triggersLeftOut)} never run - in Windows' Ultima 6 too: a map event (a square) is set off By Enter, Stay, Exit, Use (the action button), Always, Having / Not Having an Item, Drop and Pickup Item. Put those pages on the thing's or the character's own events.");
         // Spells: the effects the Apple IIgs does.
@@ -181,8 +179,7 @@ public partial class MainWindow
         foreach (var h in ProjectSession.Houses.Where(h => h.Vehicle is { DashboardDollId: >= 0 }))
             problems.Add($"Note: vehicle \"{h.Name}\" has a dashboard paperdoll: the Apple IIgs has no paperdolls - use its controls or driver's seat (and the vehicle commands in events).");
         // The colours as the build reduces them: what is lost (the whole game made as Build makes it).
-        try { problems.AddRange(IIgsColourNotes(MakeAppleIIgsPack())); }
-        catch { }
+        problems.AddRange(colourNotes);
         var hudDesign = _systemSettings.Ultima6.Hud;
         if (hudDesign.First(HudPieceKind.GameView) is not null && (hudDesign.Width != AppleIIgsLimits.ScreenWidth || hudDesign.Height != AppleIIgsLimits.ScreenHeight))
             problems.Add($"The HUD is {hudDesign.Width} x {hudDesign.Height}: the Apple IIgs's screen is {AppleIIgsLimits.ScreenWidth} x {AppleIIgsLimits.ScreenHeight} (HUD Editor).");
@@ -2488,12 +2485,19 @@ public partial class MainWindow
                     case ObjectType.Bed or ObjectType.Bedroll:
                     {
                         var fu = d.Furniture;
-                        bool asks = d.Type == ObjectType.Bed || fu.AsksSleepHours;
+                        bool asks = fu.AsksSleepHours; // (a bed: Ultima 6's Rest when ticked - bed.s; b845)
                         b.Add(12); b.Add((byte)((asks ? 1 : 0) | (d.Type == ObjectType.Bedroll ? 2 : 0) | (d.Type == ObjectType.Bedroll && d.Bedroll.WakeAtDawn ? 4 : 0)));
                         W(b, fu.SleepQuestion.Trim().Length > 0 ? pack.NameOf(fu.SleepQuestion.Trim()) : 0xFFFF);
                         b.Add((byte)Math.Clamp(fu.SleepMinHours, 1, 9)); b.Add((byte)Math.Clamp(fu.SleepMaxHours, 1, 9));
                         b.Add((byte)Math.Clamp(d.Type == ObjectType.Bedroll ? d.Bedroll.SleepHours : 8, 1, 24));
                         W(b, fu.CancelSleepLine.Trim().Length > 0 ? pack.NameOf(fu.CancelSleepLine.Trim()) : 0xFFFF);
+                        // +9 / +10: a bed's looks with someone asleep in it (Object Editor > Bed, Ultima 6 - Nuvie's wt_sleep): pairs
+                        // of its look and that look with a sleeper (bed.s BedLooks; issues.odt 2026-12-14).
+                        var sleptIn = d.Type != ObjectType.Bed ? new List<(int, int)>()
+                            : fu.Facings.Values.Where(fa => fa.Sprite.IsSet && fa.SleptInSprite.IsSet).Select(fa => (LinkSprite(fa.Sprite), LinkSprite(fa.SleptInSprite)))
+                                .Where(pr => pr.Item1 != 0xFFFF && pr.Item2 != 0xFFFF).Distinct().Take(8).ToList();
+                        b.Add((byte)sleptIn.Count);
+                        foreach (var (look, slept) in sleptIn) { W(b, look); W(b, slept); }
                         break;
                     }
                     case ObjectType.LiquidContainer:

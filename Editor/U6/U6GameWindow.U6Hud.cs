@@ -313,7 +313,7 @@ public partial class U6GameWindow
         bool boxed = TalkBoxPiece is not null;
         DrawTalkBox(); // the conversation's own box, if it has one (U6GameWindow.U6TalkStyle.cs)
         if (!boxed) lines.AddRange(ReplyListLines()); // picking from a list: the replies
-        bool cursor = !boxed && (_hudVerb is not null || _hudPrompt.Length > 0 || _talkMore.Count > 0);
+        bool cursor = !boxed && (_hudVerb is not null || _hudPrompt.Length > 0 || _talkMore.Count > 0 || _pageWait);
         var cursorSprite = SpriteOfLink(area.Sprite);
         if (cursor) lines.AddRange(HudWrap(_hudPrompt + (cursorSprite is null ? "_" : ""), area.Width, area.FontName));
         int fit = Math.Max(1, area.Height / Math.Max(1, lineH));
@@ -327,11 +327,13 @@ public partial class U6GameWindow
         }
         // The cursor sprite (HUD Editor > Text Area): after the last words; one frame blinks, frames play.
         _cursorBlink?.Stop();
+        _cursorAnimator?.Stop(); // (the last one's frames stop: a new one for the new picture)
+        _cursorAnimator = null;
         if (!cursor || cursorSprite is null || lines.Count == 0) return;
         string last = lines[^1];
         int cw = DollLook.Frame(cursorSprite)?.PixelWidth ?? 6, ch = DollLook.Frame(cursorSprite)?.PixelHeight ?? lineH;
         // Words waiting for a key (a screenful written, more to come): the cursor at the text area's bottom right (the user, 2026-12-09)
-        var (cx, cy) = _talkMore.Count > 0 && _hudVerb is null && _hudPrompt.Length == 0
+        var (cx, cy) = (_talkMore.Count > 0 || _pageWait) && _hudVerb is null && _hudPrompt.Length == 0
             ? (Math.Max(0, area.Width - cw), Math.Max(0, area.Height - ch))
             : (HudTextWidth(last, area.FontName) + (last.Length > 0 ? 1 : 0), y - lineH);
         var image = HudImage(cursorSprite, cx, cy, cw, ch, null);

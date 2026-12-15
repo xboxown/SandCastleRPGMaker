@@ -225,10 +225,19 @@ public class ScriptCommandWindow : FactionCommandWindowBase
             {
                 AddLabel(field.Label);
                 string prefix = field.Key.EndsWith("X") ? field.Key[..^1] : field.Key;
+                CheckBox? atSelf = null; // Create Object: at this object's square (Object Kit)
+                if (_spec.Type == EventCommandType.CreateObject)
+                {
+                    atSelf = new CheckBox { Content = "At this object's square (the one whose own event this is)", IsChecked = existing?.Get("AtSelf") == "True", Margin = new Thickness(0, 0, 0, 3),
+                        ToolTip = "On an object's own event page: where that very copy stands (or stood - a By Destroy Item page: where it broke). Nothing to change when it is moved; every copy its own place." };
+                    Rows.Children.Add(atSelf);
+                }
                 var spot = new MapCellField(this, Rows, existing, prefix, withFloor: true);
                 bool optional = _spec.Type is EventCommandType.MoveCamera or EventCommandType.PlaceCharacter or EventCommandType.ChangeMap or EventCommandType.FindThing or EventCommandType.MoveObject; // Move Object: or by formulas
                 _savers.Add(c =>
                 {
+                    if (atSelf is not null) c.Parameters["AtSelf"] = atSelf.IsChecked == true ? "True" : "False";
+                    if (atSelf?.IsChecked == true) { c.Parameters[prefix + "X"] = ""; c.Parameters[prefix + "Y"] = ""; return true; }
                     if (optional && spot.Cell is null) return true;
                     if (!spot.Validate()) return false;
                     spot.Save(c, prefix);
@@ -548,5 +557,6 @@ public class ScriptCommandWindow : FactionCommandWindowBase
     };
 
     private static string SpotText(EventCommand command, string prefix) =>
+        command.Get("AtSelf") == "True" ? "at this object" :
         command.Get(prefix + "X") is { Length: > 0 } x ? $"({x}, {command.Get(prefix + "Y")}) floor {command.Get(prefix + "Floor")}" : "";
 }

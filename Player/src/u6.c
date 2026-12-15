@@ -51,6 +51,8 @@ static int looked = -1, partyView;
 /* talking (below): who - their face and name in the panel while the talk goes on */
 static int talking; static const Sprite *talkerFace; static char talkerName[64];
 static int u6_talk_more_waiting(void);
+static int pageWait; /* a book's screenful waiting for a key, no question: the text area's cursor at its bottom right (b845) */
+#define ANY_KEY "\001any" /* ask_letter's "any key": every key goes on (' '), Escape stops ('0'); nothing written */
 static void talk_tick(uint32_t ms);
 static int carried_items(int member, Item **out, int max);
 static void hud_cell_layout(int member, Item **cells, int count);
@@ -705,7 +707,7 @@ static void draw_text_area(cJSON *piece, uint32_t ms)
     int x = num(piece, "X", 0), y = num(piece, "Y", 0), w = num(piece, "Width", 16), h = num(piece, "Height", 16), lh = line_height(f);
     uint32_t c = colour_of(str(piece, "TextColor"));
     const Sprite *cursorSprite = sprite_of(get(piece, "Sprite"));
-    int cursor = prompt[0] != 0 || u6_talk_more_waiting();
+    int cursor = prompt[0] != 0 || u6_talk_more_waiting() || pageWait;
     /* the lines, then the line being typed (with "_" when the area has no cursor sprite); the last that fit */
     const char *shown[MAX_LINES + 40]; char typed[4][192]; static char listed[32][192]; int count = 0;
     for (int i = 0; i < lineCount; i++) shown[count++] = lines[i];
@@ -727,7 +729,7 @@ static void draw_text_area(cJSON *piece, uint32_t ms)
         const Picture *p = sprite_picture_at(cursorSprite, ms);
         int lastW = words_width(f, shown[count - 1]);
         /* words waiting for a key (a screenful written, more to come): at the text area's bottom right (the user, 2026-12-09) */
-        if (p && u6_talk_more_waiting() && !prompt[0] && verb < 0) blit_fill(p, x + (w > p->width ? w - p->width : 0), y + (h > p->height ? h - p->height : 0), p->width, p->height, 0);
+        if (p && (u6_talk_more_waiting() || pageWait) && !prompt[0] && verb < 0) blit_fill(p, x + (w > p->width ? w - p->width : 0), y + (h > p->height ? h - p->height : 0), p->width, p->height, 0);
         else if (p) blit_fill(p, x + lastW + (shown[count - 1][0] ? 1 : 0), y + (line - 1) * lh, p->width, p->height, 0);
     }
 }
@@ -1354,6 +1356,33 @@ static void finish(const char *target, const char *told1, const char *told2)
 
 /* HudAct: the engine acts; its refusals kept and told after the verb's line (none: Not possible). */
 static void act_begin(void) { heardOn = 1; heardCount = 0; }
+static void act_end(const char *target, int done, const char *saidIfDone);
+static int put_down(Item *it, int owner, int cx, int cy);
+static int put_down_count(Item *it, int cx, int cy, int count);
+
+/* Drop: the thing flies from whoever drops it to the spot, then lands - as the Windows engine's FlyDrop and Nuvie's DropEffect
+   (the user, issues.odt 2026-12-14). Keys wait while it is in the air. 1: it is flying (it lands by drop_lands). */
+static int dropFlying; static Item *flyItem; static int flyOwner, flyX, flyY, flyCount; static char flyName[128];
+static void drop_lands(void *context, int hit, double x, double y)
+{
+    (void)context; (void)hit; (void)x; (void)y;
+    dropFlying = 0;
+    act_begin();
+    int ok = flyCount > 0 ? put_down_count(flyItem, flyX, flyY, flyCount) : put_down(flyItem, flyOwner, flyX, flyY);
+    act_end(flyName, ok, wordf("Drops", flyName, char_name(flyOwner)));
+}
+static int drop_fly(Item *item, int owner, int cx, int cy, int count, const char *name)
+{
+    int from = owner >= 0 ? owner : controlled_actor(), ax, ay, floor;
+    world_actor_cell(from, &ax, &ay, &floor);
+    if (ax == cx && ay == cy) return 0; /* at its feet: nothing to fly */
+    const Sprite *look = world_item_look(items_category(item), items_item_id(item), 0, 0, 0, items_quantity(item), 0);
+    flyItem = item; flyOwner = owner; flyX = cx; flyY = cy; flyCount = count;
+    snprintf(flyName, sizeof flyName, "%s", name);
+    if (!look || !combat_launch(look, from, -1, (cx + 0.5) * world_tile_w(), (cy + 0.5) * world_tile_h(), drop_lands, NULL)) return 0;
+    dropFlying = 1;
+    return 1;
+}
 static void act_end(const char *target, int done, const char *saidIfDone)
 {
     heardOn = 0;
@@ -1575,6 +1604,7 @@ static void pick_map_cell(int cx, int cy, int givenActor, int givenUid)
             {
                 if (!next_to(controlled_actor(), cx, cy, 5)) { finish(word("WhatPlace"), word("OutOfRange"), NULL); break; } /* MapWindow::can_drop_or_move_obj: within 5 */
                 char itemName[128]; snprintf(itemName, sizeof itemName, "%s", items_name(items_category(pickedItem), items_item_id(pickedItem)));
+                if (verb == 5 && drop_fly(pickedItem, pickedOwner, cx, cy, dropCount, itemName)) { dropCount = -1; break; } /* it flies there first (Nuvie's DropEffect) */
                 act_begin(); { int ok = verb == 5 && dropCount > 0 ? put_down_count(pickedItem, cx, cy, dropCount) : put_down(pickedItem, pickedOwner, cx, cy); act_end(itemName, ok, wordf("Drops", itemName, char_name(pickedOwner))); }
                 dropCount = -1;
                 break;
@@ -1980,6 +2010,7 @@ static void run_pending_key_event(void)
 int u6_key(const PlatformEvent *e)
 {
     if (!on) return 0;
+    if (dropFlying) return 1; /* a dropped thing in the air: keys and clicks wait until it lands (drop_fly) */
     if (hasHud) note_key_event(e);
     if (key_ask_took(e)) return 1; /* Ask For Key: the next key is the action's */
     if (dir_ask_took(e)) return 1; /* Ask For Direction: a walking key, or Escape */
@@ -3255,6 +3286,15 @@ static int letter_ask_took(const PlatformEvent *e)
     if (e->keyRepeat) return 1;
     const char *k = e->keyName;
     char c = 0;
+    if (!strcmp(askAllowed, ANY_KEY))
+    {
+        if (strstr(k, "Shift") || strstr(k, "Ctrl") || strstr(k, "Alt") || strstr(k, "Win") || strstr(k, "Control")) return 1;
+        void (*any)(char) = askAnswer;
+        askAnswer = NULL;
+        prompt[0] = 0;
+        any(!strcmp(k, "Escape") ? '0' : ' ');
+        return 1;
+    }
     if (k[0] == 'D' && k[1] >= '0' && k[1] <= '9' && !k[2]) c = k[1];
     else if (!strncmp(k, "NumPad", 6) && k[6] >= '0' && k[6] <= '9') c = k[6];
     else if (k[0] >= 'A' && k[0] <= 'Z' && !k[1]) c = k[0];
@@ -3528,6 +3568,8 @@ static void rest_hours(char key)
 }
 
 /* Rest: not in combat, with foes or others near (within 5, not in the party), or in solo mode; then the hours and the guard. */
+static void rest(void);
+void u6_rest_verb(void) { rest(); } /* lying down in a bed (mechanisms.c ask_sleep) */
 static void rest(void)
 {
     const char *refused = NULL;
@@ -3572,9 +3614,11 @@ static void book_more(char key);
 static void book_show(void)
 {
     for (int i = 0; i < bookPerScreen && bookAt < bookLineCount; i++) u6_say(bookLines[bookAt++]);
-    if (bookAt < bookLineCount) ask_letter(word("More"), " 0", book_more); /* any key goes on, Escape stops */
+    /* a screenful, then the text area's cursor waits at its bottom right as a long Show Text's - any key goes on, Escape stops
+       (the user, issues.odt 2026-12-14: no "<more>") */
+    if (bookAt < bookLineCount) { pageWait = 1; ask_letter("", ANY_KEY, book_more); }
 }
-static void book_more(char key) { if (key == ' ') book_show(); }
+static void book_more(char key) { pageWait = 0; if (key == ' ') book_show(); }
 
 int u6_read_book(int bookId)
 {

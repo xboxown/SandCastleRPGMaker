@@ -411,8 +411,18 @@ public partial class U6GameWindow
     private bool CreateObjectCommand(EventCommand command)
     {
         if (!Enum.TryParse<ReferencedItemCategory>(command.Get("Category"), out var category) || !int.TryParse(command.Get("ItemId"), out int itemId) || itemId < 0) return false;
-        if (!int.TryParse(command.Get("X"), out int x) || !int.TryParse(command.Get("Y"), out int y) || !InsideMap(x, y)) return false;
-        int floor = int.TryParse(command.Get("Floor"), out int f) ? f : 1;
+        int x, y, floor;
+        if (command.Get("AtSelf") == "True") // at this object's square (Object Kit): the copy whose own event this is - even one just broken
+        {
+            (int sx, int sy, int sz) = _firingOwner switch { ObjectInstance o => (o.X, o.Y, o.Z), PlacedItemInstance i => (i.X, i.Y, i.Z), _ => (-1, -1, 0) };
+            if (sx < 0 || !InsideMap(sx, sy)) return false;
+            (x, y, floor) = (sx, sy, MapFloors.FloorOfLift(sz));
+        }
+        else
+        {
+            if (!int.TryParse(command.Get("X"), out x) || !int.TryParse(command.Get("Y"), out y) || !InsideMap(x, y)) return false;
+            floor = int.TryParse(command.Get("Floor"), out int f) ? f : 1;
+        }
         int quantity = Math.Max(1, (int)FormulaNumber(command, "Quantity"));
         foreach (var gift in MakeGifts(category, itemId, quantity)) PlaceNewThing(gift, x, y, floor);
         RefreshAfterMove();

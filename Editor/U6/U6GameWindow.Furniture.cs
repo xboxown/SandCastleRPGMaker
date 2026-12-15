@@ -331,6 +331,7 @@ public partial class U6GameWindow
     {
         _headingToSeat.Remove(who);
         if (!_seats.Remove(who, out var seat)) return;
+        if (seat.Bed && SleeperVisual(who) is { Visibility: Visibility.Hidden } hidden) hidden.Visibility = Visibility.Visible; // out of a bed drawn with them in it
         SyncChairBacks(); // the chair's back goes at once - nobody sits under it any more
         var obj = DefinitionOf(seat.Furniture);
         if (seat.Bed && obj is not null && !_seats.Values.Any(s => ReferenceEquals(s.Furniture, seat.Furniture))) SetCover(seat.Furniture, obj, turnedDown: false);
@@ -385,9 +386,29 @@ public partial class U6GameWindow
         obj.Furniture.CoverObjectId < 0 ? null
             : _map.Objects.FirstOrDefault(o => o.ObjectId == obj.Furniture.CoverObjectId && o.X == bed.X && o.Y == bed.Y && o.ContainerInstanceId < 0);
 
-    /// <summary>Exult Sleep_schedule: the cover turned down over a sleeper (frame 2), or the bed made again (frame 1).</summary>
+    /// <summary>Beds drawn with someone asleep in them (Object Editor > Bed: "with someone asleep in it" - Ultima 6).</summary>
+    private readonly HashSet<ObjectInstance> _bedsSleptIn = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>Whoever lies in a bed, as drawn: the player's own picture or the character's.</summary>
+    private UIElement? SleeperVisual(CharacterDefinition who) => who == _player ? _playerImage : MapCharacterOf(who)?.Visual;
+
+    /// <summary>The bed's picture with someone asleep in it, for the facing it is placed with (none: null).</summary>
+    private SpriteEntry? SleptInLook(ObjectInstance bed, WorldObject obj) =>
+        obj.Type == ObjectType.Bed && obj.Furniture.Facings.TryGetValue(obj.Furniture.ResolveDirection(bed.Facing) ?? bed.Facing, out var facing) && facing.SleptInSprite.IsSet
+            ? ObjectLooks.Find(_sprites, facing.SleptInSprite.SpriteGroup, facing.SleptInSprite.SpriteName) : null;
+
+    /// <summary>Exult Sleep_schedule: the cover turned down over a sleeper (frame 2), or the bed made again (frame 1).
+    /// Ultima 6 (Nuvie U6Actor::wt_sleep): a bed with a "someone asleep in it" picture shows it and the sleeper is hidden.</summary>
     private void SetCover(ObjectInstance bed, WorldObject obj, bool turnedDown)
     {
+        if (SleptInLook(bed, obj) is not null)
+        {
+            bool was = _bedsSleptIn.Contains(bed);
+            if (turnedDown) _bedsSleptIn.Add(bed); else _bedsSleptIn.Remove(bed);
+            if (was != turnedDown) RefreshObjectLook(bed);
+            foreach (var (who, seat) in _seats)
+                if (seat.Bed && ReferenceEquals(seat.Furniture, bed) && SleeperVisual(who) is { } sleeper) sleeper.Visibility = turnedDown ? Visibility.Hidden : Visibility.Visible;
+        }
         if (CoverOf(bed, obj) is not { } cover) return;
         cover.FrameRuntime = turnedDown ? 1 : 0;
         RefreshObjectLook(cover);

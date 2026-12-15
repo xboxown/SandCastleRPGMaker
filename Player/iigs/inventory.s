@@ -940,6 +940,7 @@ DropHere:
         jsr OccAt
         bne .nn
         jsr DropSplit           ; a part of a stack: a spare takes it, the rest stays carried
+        jsr DropFly             ; it flies there first (missile.s; Nuvie's DropEffect - b845)
         lda DropRec             ; the open bag shut if it goes
         sta ItemPtr
         lda DropRec+2

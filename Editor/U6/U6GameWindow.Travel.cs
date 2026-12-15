@@ -289,6 +289,7 @@ public partial class U6GameWindow
             if (bed.Type == ObjectType.Bedroll && !FoesInSight()) SleepTheHoursAway(BedrollHours(bed), null);
             return;
         }
+        if (bed.Type == ObjectType.Bed) { U6Rest(); return; } // Ultima 6: no slider - its Rest verb's "How many hours?" in the text area (issues.odt 2026-12-14)
         int max = Math.Clamp(f.SleepMaxHours, 1, SliderSettings.MaxValue), min = Math.Clamp(f.SleepMinHours, 1, max);
         // From 0: 0 is "don't sleep" (the sleeper says so and gets up).
         ShowNumberSlider(f.SleepQuestion, 0, max, Math.Max(1, f.SleepStepHours), Math.Clamp(f.SleepDefaultHours, min, max), hours =>

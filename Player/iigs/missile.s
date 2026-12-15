@@ -360,6 +360,54 @@ Fly:
 .end:   stz NoBlit
         jmp DrawView
 
+; Drop: the thing (DropRec) flies from the Avatar to the cursor's cell before it lands - as the Windows engine's FlyDrop and
+; Nuvie's DropEffect (the user, issues.odt 2026-12-14: "see the item fly there when dropped instead of appear there").
+DropFly:
+        lda PX
+        sta DfFrom
+        lda PY
+        sta DfFrom+2
+        lda CurX
+        sta DfTo
+        lda CurY
+        sta DfTo+2
+        lda DropRec
+        sta ItemPtr
+        lda DropRec+2
+        sta ItemPtr+2
+        ldy #4                  ; its look
+        lda [ItemPtr],y
+        sta MSprite
+        lda AtkP+2              ; (whoever AtkP / DefP were: kept)
+        pha
+        lda AtkP
+        pha
+        lda DefP+2
+        pha
+        lda DefP
+        pha
+        lda #DfFrom
+        sta AtkP
+        lda #DfTo
+        sta DefP
+        lda MyBank
+        sta AtkP+2
+        sta DefP+2
+        jsr Fly
+        pla
+        sta DefP
+        pla
+        sta DefP+2
+        pla
+        sta AtkP
+        pla
+        sta AtkP+2
+        lda #$FFFF
+        sta MSprite
+        rts
+
+DfFrom:   .dw 0,0
+DfTo:     .dw 0,0
 NoBlit:   .dw 0
 FlX:      .dw 0
 FlY:      .dw 0

@@ -1,0 +1,46 @@
+---
+name: issues-odt-2026-12-14
+description: "issues.odt #9 (saved 2026-12-14, issues.odt REPLACED again): 14 items, U6 Windows + Apple IIgs only (U7/U8 untouched) except the global Draw tools fix; progress per item"
+metadata:
+  type: project
+---
+
+Read 2026-12-15 after a crash (user: "read issue.odt and do that first", then resume). Pictures extracted from media/image1-9.png.
+Every item is ULTIMA 6 ONLY (Windows + Apple IIgs; the C player follows per the parity rule) - "PLEASE DO NOT TOUCH U7 AND U8" -
+except item 3 (Draw menu, editor-global U5-U8).
+
+1. Book (Use a note): text races by - stop after each text-area screenful like Show Text; use the HUD text-area cursor
+   instead of "<more>"; the cursor animation: show one frame, pause until a key, next frame (Say Text too).
+2. D (Drop): the item flies to the spot (like a missile) instead of appearing there.
+3. Draw menu (ALL modes): Line / Rectangle / Circle draw nothing on release; right button with Single Tile erases one click at a
+   time (should drag-erase like the pencil); right button with Line/Rect/Circle erases in that shape.
+4. Bed object type (U6): remove the slider (Edit > Settings > Slider) and the cover; U6 sleep = optional "sleeping in it" bed
+   sprite swap (check Nuvie/SE/MD).
+5. IIgs: commands left out (picture 3: the "not on the Apple IIgs" note - Area commands, Create Object a thing not on IIgs) ->
+   make every Windows event command work on the IIgs (disk space allowed); audit all commands.
+6. Containers (U6): optional Locked sprite + Magically locked sprite + Open sprite (chest/crate open look when opened; a backpack
+   leaves it empty); active only when filled. Windows + IIgs. Confirm Martian Dreams does this.
+7. Sextant: disappears when used and shows no coordinates (Windows + IIgs). Picture 9: Map type has "Mark where the party is /
+   only with a sextant". Sextant itself must show coords (U6: "You're at N° E°" style, Nuvie).
+8. Table (obstacle, Solid ticked, size 32x32) is walked through - Windows + IIgs.
+9. U6 automatic stacking (Google AI notes as a guide, check Nuvie/SE/MD): in the Map Editor click an object onto a table -> stacks
+   on it automatically, free placement on the table; editor refuses ("cannot stack on it") when the thing under isn't stackable-on.
+10. Caltrops (Object type Trap): fine on the floor, in the hand/inventory it looks like a wall; dropped it is fine again.
+    Check U6 Windows + IIgs (and look at U7/U8 but don't change).
+11. Death by anything (trap) skipped the body pose: straight to "Andrew killed! Press a key". Any death shows the body (U6 now).
+12. Weight (U6): paperdoll shows E (equipped, max = STR) and I (inventory, max = STR x 2) in stones; block readying past E.
+13. Map object (U6): pick a behaviour - Peer (static overhead minimap, 1 tile = 1-2 px, no actors, sees through walls, any key
+    exits) or Wizard Eye (movable eye, passes walls, 20-tile range, ~20-30 moves, full live view). Add the spells too.
+14. Event commands (U5-U8 general) to build Peer/Wizard Eye yourself + CommandList.docx tutorial.
+
+Also: before the crash, uncommitted b845 work: "This object" (Thing = "Self") in MapThingField + "At this object's square"
+(AtSelf) on Create Object, runtime in U6/U7(GameTestWindow)/U8 ScriptWorld+Actions. Ship it with the first build.
+
+Progress: (update here as items finish)
+- 1 DONE (uncommitted, b845): Windows U6Things/U6Levels/U6Hud (AnyKey + _pageWait corner cursor), IIgs CompileText = one SAY + read.s stz SayNoPg + sprite.s CaretTick plays in modes 10/19 (KEGS-tested: tools/kegs_headless/book1.txt), C u6.c pageWait/ANY_KEY. Harness gotcha: copy new SANDCASTLE into H:/_sandcastle_test_temp/iigsreal/run/Runtimes/AppleIIgs; Pillow gone -> scratchpad shot2png_nopil.py
+- 2 DONE (uncommitted): Windows U6Verbs FlyDrop (CompositionTarget, _dropFlying blocks keys/picks), IIgs missile.s DropFly (jsr from inventory.s DropHere; KEGS drop1.txt seen mid-air), C u6.c drop_fly via combat_launch + dropFlying.
+- 3 DONE (uncommitted): MainWindow.xaml.cs - shapes never stamped because PaletteTabs.SelectedIndex==0 (Maps tab inserted first); right-drag erase (_isFreehandErasing), right-button shapes erase on MouseRightButtonUp (_shapeErasing), mouse captured during shapes. Not run-tested (needs real mouse).
+- 4 DONE (uncommitted): FurnitureFacing.SleptInSprite; Object Editor U6: picker per facing, no cover, no slider (AsksSleepHours = U6 Rest); U6 engine _bedsSleptIn + SleeperVisual hidden, AskHowLongToSleep bed -> U6Rest; IIgs bed record +9 pairs, bed.s SleptInBed/BedAwake (from main.s DrawCharacters/DrawObjects), Use bed -> StartRest; C world.c slept[8]/sleptIn/asleep_in_bed_look, mechanisms.c ask_sleep -> u6_rest_verb. IIgs slept-in look NOT run-tested (no bed in user's project).
+- 5 PART 1 (b845): the Check note was FALSE - AppleIIgsProblems compiled without Env (Item null). Now AppleIIgsTalk.BeginCollect/EndCollect around MakeAppleIIgsPack; user's game: nothing left out. Also Self ($FFFD name -> ext.s ThingOfSelf) + AtSelf (CreateObject X $FFFF) on IIgs; C events.c execRun/thing_self/AtSelf.
+- 5 PART 2 TODO: U6 commands the IIgs compiler drops entirely: ChangeTile, SelectItem, ControlSelfSwitch, U6AskDirection, U6RunEventHere, U6DoVerb, U6ShowMapView, U6SetWind, U6FireMissile (audit: scratchpad audit_cmds.py vs NotInUltima6). IIgs code seg 1 = 64090/65536: new code in .code2.
+- b845 checkpoint = items 1-4 + Check fix + Self/AtSelf. Harness: iigsreal.exe <proj> x.2mg check prints AppleIIgsProblems.

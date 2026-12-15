@@ -1737,6 +1737,7 @@ DrawObjects:
         tay
         jsr CellOnScreen
         bcc .n
+        jsr BedAwake            ; a bed showing a sleeper no longer there: its own look (bed.s, b845)
         ldy #4
         lda [ItemPtr],y
         sta SprId
@@ -1797,7 +1798,10 @@ DrawCharacters:
         lda [ItemPtr],y
         and #16
         beq .sit
-        lda #4
+        jsr SleptInBed          ; in a bed drawn with them in it: not drawn (bed.s, b845)
+        bcc .slp
+        brl .n
+.slp:   lda #4
         bra .pose
 .sit:   ldy #50                 ; its schedule's activity: sit ($80), at its spot
         lda [ItemPtr],y

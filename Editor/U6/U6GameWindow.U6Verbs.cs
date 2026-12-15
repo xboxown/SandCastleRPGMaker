@@ -340,7 +340,7 @@ public partial class U6GameWindow
 
     private void PickMapCell(int cx, int cy, object? given = null)
     {
-        if (_hudVerb is not { } verb || _player is null) return;
+        if (_hudVerb is not { } verb || _player is null || _dropFlying) return; // (a dropped thing in the air: FlyDrop)
         var thing = given ?? ThingOnCell(cx, cy); // a double click names what was clicked
         if (thing is not null && !ReferenceEquals(thing, _player) && !SquareSeen(cx, cy)) thing = null; // black (out of sight): nothing to look at, talk to or use (issues.odt 2026-11-30)
         string name = ThingName(thing);
@@ -424,7 +424,9 @@ public partial class U6GameWindow
                 {
                     string itemName = HudItemName(picked.Item);
                     int count = _hudVerb == HudVerb.Drop ? Math.Clamp(_hudDropCount, 1, Math.Max(1, picked.Item.Quantity)) : Math.Max(1, picked.Item.Quantity); // (Move: the whole stack, as Nuvie)
-                    HudAct(itemName, () => DropCarriedAt(picked.Owner, picked.Item, (cx, cy), count), W("Drops", itemName, picked.Owner.Name));
+                    void Land() => HudAct(itemName, () => DropCarriedAt(picked.Owner, picked.Item, (cx, cy), count), W("Drops", itemName, picked.Owner.Name));
+                    if (_hudVerb == HudVerb.Drop) FlyDrop(picked.Owner, picked.Item, (cx, cy), Land); // it flies there, then lands (Nuvie's DropEffect)
+                    else Land();
                 }
                 break;
             case HudVerb.Move when _hudPickedThing is null:
@@ -447,6 +449,46 @@ public partial class U6GameWindow
                 FinishHudVerb(name, W("NotPossible"));
                 break;
         }
+    }
+
+    /// <summary>A dropped thing on its way (FlyDrop): keys and clicks wait until it lands.</summary>
+    private bool _dropFlying;
+
+    /// <summary>Drop: the thing flies from whoever drops it to the spot, then lands - as Nuvie's DropEffect (a ThrowObjectEffect
+    /// at 192 pixels a second on 16-pixel squares: 12 squares a second); the user, issues.odt 2026-12-14.</summary>
+    private void FlyDrop(CharacterDefinition owner, InventoryItemInstance item, (int X, int Y) cell, Action land)
+    {
+        var (fx, fy) = PixelOf(owner);
+        if (double.IsNaN(fx)) (fx, fy) = PixelOf(_player!);
+        double tx = (cell.X + 0.5) * _tileWidth, ty = (cell.Y + 0.5) * _tileHeight;
+        double distance = Math.Sqrt((tx - fx) * (tx - fx) + (ty - fy) * (ty - fy));
+        if (distance < _tileWidth / 2.0) { land(); return; } // at its feet: nothing to fly
+        var visual = BuildItemIcon(item.Category, item.ItemId, null);
+        double w = double.IsNaN(visual.Width) ? _tileWidth : visual.Width, h = double.IsNaN(visual.Height) ? _tileHeight : visual.Height;
+        visual.IsHitTestVisible = false;
+        Panel.SetZIndex(visual, AboveEverythingZIndex - 100); // in the air: over what it flies past
+        GameCanvas.Children.Add(visual);
+        double seconds = distance / (12.0 * _tileWidth);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        _dropFlying = true;
+        void Place(double t)
+        {
+            Canvas.SetLeft(visual, fx + (tx - fx) * t - w / 2);
+            Canvas.SetTop(visual, fy + (ty - fy) * t - h / 2);
+        }
+        Place(0);
+        EventHandler? frame = null;
+        frame = (_, _) =>
+        {
+            double t = Math.Min(1, clock.Elapsed.TotalSeconds / Math.Max(0.01, seconds));
+            Place(t);
+            if (t < 1) return;
+            System.Windows.Media.CompositionTarget.Rendering -= frame;
+            GameCanvas.Children.Remove(visual);
+            _dropFlying = false;
+            land();
+        };
+        System.Windows.Media.CompositionTarget.Rendering += frame;
     }
 
     private void PickPanelCell(PanelCell cell)

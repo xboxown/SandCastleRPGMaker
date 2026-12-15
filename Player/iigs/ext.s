@@ -431,7 +431,11 @@ AoAttack:
 
 ; ItemPtr = the object named AoName at AoX, AoY (on this map, not gone, not carried): carry set.
 AoFind:
-        lda ObjPtr
+        lda AoName              ; $FFFD: this object - the one whose own event this is (ownev.s SelfRec; b845)
+        cmp #$FFFD
+        bne .any
+        jmp ThingOfSelf
+.any:   lda ObjPtr
         sta ItemPtr
         lda ObjPtr+2
         sta ItemPtr+2
@@ -1740,7 +1744,21 @@ XtCreate:
         lda [TalkPtr],y
         and #$00FF
         sta CoN
-        beq .done
+        bne .some
+.none:  brl .done
+.some:  lda CoX                 ; X $FFFF: at this object's square (ownev.s SelfRec - even one just broken; b845)
+        cmp #$FFFF
+        bne .one
+        lda SelfRec+2
+        beq .none
+        sta ItemPtr+2
+        lda SelfRec
+        sta ItemPtr
+        lda [ItemPtr]
+        sta CoX
+        ldy #2
+        lda [ItemPtr],y
+        sta CoY
 .one:   lda ObjPtr
         sta ItemPtr
         lda ObjPtr+2
@@ -1846,6 +1864,32 @@ XtThing:
         cmp #$FFFE
         beq ThingOfVar
         jmp AoFind
+
+; This object (the editor's "This object" - Thing "Self", name $FFFD): ItemPtr = SelfRec, carry set if it is on this map
+; (not gone, carried or inside); AoX, AoY, AoName then its own.
+ThingOfSelf:
+        lda SelfRec+2
+        beq .no
+        sta ItemPtr+2
+        lda SelfRec
+        sta ItemPtr
+        ldy #6
+        lda [ItemPtr],y
+        and #$F000+32+64+256
+        cmp CurBits
+        bne .no
+        lda [ItemPtr]
+        sta AoX
+        ldy #2
+        lda [ItemPtr],y
+        sta AoY
+        ldy #8
+        lda [ItemPtr],y
+        sta AoName
+        sec
+        rts
+.no:    clc
+        rts
 
 ; A thing from a variable (Find Thing's handle: its object number, in variable AoX): ItemPtr on it, carry set if it is on
 ; this map (not gone, carried or inside); AoX, AoY, AoName then its own.

@@ -158,6 +158,18 @@ public sealed class AppleIIgsTalk
     private readonly Func<string, (int Map, int Index)?>? _who;
     public HashSet<string> Unsupported { get; } = new();
 
+    /// <summary>The Apple IIgs Check: every compile made while the real game is built (MainWindow.MakeAppleIIgsPack, with the
+    /// game's items, pictures and maps) is kept, so the Check lists what that build really leaves out - not a dry compile
+    /// without the game's things, which called every object-naming command "a thing not on the IIgs" (b845; issues.odt 2026-12-14).</summary>
+    [ThreadStatic] private static List<AppleIIgsTalk>? _collected;
+    public static void BeginCollect() => _collected = new List<AppleIIgsTalk>();
+    public static SortedSet<string> EndCollect()
+    {
+        var all = new SortedSet<string>(_collected?.SelectMany(t => t.Unsupported) ?? Enumerable.Empty<string>());
+        _collected = null;
+        return all;
+    }
+
     private AppleIIgsTalk(Func<string, int> variable, Func<int, int>? sound, Func<int, int>? world, Func<string, (int Map, int Index)?>? who) { _variable = variable; _sound = sound; _world = world; _who = who; }
 
     /// <summary>The code for a list of commands; variable(name) gives a variable's or switch's number, sound(id) a Sound Editor sound's number in GAME.DAT (-1: not there).</summary>
@@ -167,6 +179,7 @@ public sealed class AppleIIgsTalk
         Func<string, (int Map, int Index)?>? who = null, Env? env = null)
     {
         var talk = new AppleIIgsTalk(variable, sound, world, who) { Extra = env };
+        _collected?.Add(talk);
         talk.Run(commands);
         code = talk._code.ToArray();
         return talk;
@@ -194,6 +207,7 @@ public sealed class AppleIIgsTalk
         Func<int, int>? world = null, Func<string, (int Map, int Index)?>? who = null, Env? env = null, string? eventName = null)
     {
         var talk = new AppleIIgsTalk(variable, sound, world, who) { Extra = env };
+        _collected?.Add(talk);
         if (eventName is not null) talk._eventHash = NameHash(eventName);
         mask = 0;
         foreach (var page in pages)
@@ -240,30 +254,15 @@ public sealed class AppleIIgsTalk
         return talk;
     }
 
-    /// <summary>A book's words read in the text area (Ultima 6): a screenful (lines of about chars letters) at a time, "<more>" between.</summary>
+    /// <summary>A book's words read in the text area (Ultima 6): one SAY the player wraps and pages itself - a screenful, then
+    /// the text area's cursor waits for a key, as a long Show Text (talk.s SayText; the user, issues.odt 2026-12-14: the old
+    /// "<more>" pages were cut by a guess at the letters per line, so each ran past the text area and scrolled away).</summary>
     public static byte[] CompileText(string text, int chars, int lines)
     {
         var talk = new AppleIIgsTalk(_ => 0, null, null, null);
-        var all = new List<string>();
-        static int Shown(string s) => s.Count(ch => ch is not ('\u0003' or '\u0004')) - s.Count(ch => ch == '\u0003'); // (a colour's number takes no room either)
-        foreach (var paragraph in ColourMarks(text.Replace("\r", "").TrimEnd()).Split('\n'))
-        {
-            var line = "";
-            foreach (var word in paragraph.Split(' '))
-            {
-                if (line.Length > 0 && Shown(line) + 1 + Shown(word) > chars) { all.Add(line); line = ""; }
-                line = line.Length == 0 ? word : line + " " + word;
-            }
-            all.Add(line);
-        }
-        string? open = null;
-        for (int i = 0; i < all.Count; i += Math.Max(1, lines))
-        {
-            if (i > 0) talk.B(More);
-            string chunk = (open is null ? "" : "\u0003" + open) + string.Join("\n", all.Skip(i).Take(Math.Max(1, lines)));
-            for (int k = 0; k < chunk.Length; k++) if (chunk[k] == '\u0003' && k + 1 < chunk.Length) open = chunk[k + 1].ToString(); else if (chunk[k] == '\u0004') open = null;
-            talk.SayLineMarked(chunk);
-        }
+        string words = ColourMarks(text.Replace("\r", "").TrimEnd());
+        var bytes = Encoding.Latin1.GetBytes(new string(words.Select(ch => ch is '\n' or '\u0003' or '\u0004' || ch is >= ' ' and <= '~' ? ch : ch == '’' ? '\'' : ch is '“' or '”' ? '"' : '?').Take(16000).ToArray()));
+        if (bytes.Length > 0) { talk.B(Say); talk.W(bytes.Length); talk._code.AddRange(bytes); talk.B(0); }
         talk.B(End);
         return talk._code.ToArray();
     }
@@ -971,7 +970,7 @@ public sealed class AppleIIgsTalk
                     // EXT 2 ATKOBJ who x y name (ext.s, break.s): the thing - the object (or container) of that name nearest x, y.
                     var thing = cmd.Get("Thing").Split(':');
                     bool thingVar = cmd.Get("Thing").StartsWith("Var:");
-                    int? thingName = thingVar ? 0xFFFE : thing.Length == 3 && thing[0] is "Object" or "Item" ? Extra?.Item?.Invoke(thing[0] == "Object" ? "Object" : thing[1], thing[2])?.Name : null;
+                    int? thingName = cmd.Get("Thing") == "Self" ? 0xFFFD : thingVar ? 0xFFFE : thing.Length == 3 && thing[0] is "Object" or "Item" ? Extra?.Item?.Invoke(thing[0] == "Object" ? "Object" : thing[1], thing[2])?.Name : null;
                     if (!WhoCode(cmd.Get("Who"), out int m, out int x) || thingName is null) { Unsupported.Add("Attack Object (someone not on a map, or a thing not on the IIgs)"); break; }
                     B(Ext); B((int)ExtOp.AttackObject); W(m); W(x); W(thingVar ? _variable(cmd.Get("Thing")[4..]) : Number(cmd.Get("X"))); W(thingVar ? 0 : Number(cmd.Get("Y"))); W(thingName.Value);
                     break;
@@ -1016,7 +1015,8 @@ public sealed class AppleIIgsTalk
                 {
                     // EXT 18 CREATE (ext.s): at most 8 at once.
                     if (Extra?.Item?.Invoke(cmd.Get("Category"), cmd.Get("ItemId")) is not { } ci) { Unsupported.Add("Create Object (a thing not on the IIgs)"); break; }
-                    B(Ext); B((int)ExtOp.CreateObject); W(ci.Name); W(ci.Sprite); W(ci.Icon); W(ci.Flags); W(ci.Other); W(Number(cmd.Get("X"))); W(Number(cmd.Get("Y")));
+                    bool atSelf = cmd.Get("AtSelf") == "True"; // at this object's square (b845): X $FFFF - ext.s XtCreate takes SelfRec's place
+                    B(Ext); B((int)ExtOp.CreateObject); W(ci.Name); W(ci.Sprite); W(ci.Icon); W(ci.Flags); W(ci.Other); W(atSelf ? 0xFFFF : Number(cmd.Get("X"))); W(atSelf ? 0 : Number(cmd.Get("Y")));
                     B(Math.Clamp(Number(cmd.Get("Quantity")), 1, 8));
                     break;
                 }
@@ -1027,7 +1027,7 @@ public sealed class AppleIIgsTalk
                     // EXT 19 / 21 / 22 (ext.s): the thing - the one of that name at its spot (a thing from a variable: Find Thing, item 20).
                     var tp = cmd.Get("Thing").Split(':');
                     bool fromVar = cmd.Get("Thing").StartsWith("Var:");
-                    int? tn = fromVar ? 0xFFFE : tp.Length == 3 && tp[0] is "Object" or "Item" ? Extra?.Item?.Invoke(tp[0] == "Object" ? "Object" : tp[1], tp[2])?.Name : null;
+                    int? tn = cmd.Get("Thing") == "Self" ? 0xFFFD : fromVar ? 0xFFFE : tp.Length == 3 && tp[0] is "Object" or "Item" ? Extra?.Item?.Invoke(tp[0] == "Object" ? "Object" : tp[1], tp[2])?.Name : null;
                     if (tn is null) { Unsupported.Add($"{ScriptCommands.Of(cmd.Type)?.Name ?? cmd.Type.ToString()} (a thing not on the IIgs)"); break; }
                     int tx = fromVar ? _variable(cmd.Get("Thing")[4..]) : Number(cmd.Get("X")), ty = fromVar ? 0 : Number(cmd.Get("Y"));
                     if (cmd.Type == EventCommandType.DeleteObject) { B(Ext); B((int)ExtOp.DeleteObject); W(tx); W(ty); W(tn.Value); }
@@ -1088,7 +1088,7 @@ public sealed class AppleIIgsTalk
                     // EXT 27 SETBOX x y boxname empty name sprite icon flags other count (ext.s): at most 8 put in.
                     var bp = cmd.Get("Thing").Split(':');
                     bool boxVar = cmd.Get("Thing").StartsWith("Var:");
-                    int? boxName = boxVar ? 0xFFFE : bp.Length == 3 && bp[0] is "Object" or "Item" ? Extra?.Item?.Invoke(bp[0] == "Object" ? "Object" : bp[1], bp[2])?.Name : null;
+                    int? boxName = cmd.Get("Thing") == "Self" ? 0xFFFD : boxVar ? 0xFFFE : bp.Length == 3 && bp[0] is "Object" or "Item" ? Extra?.Item?.Invoke(bp[0] == "Object" ? "Object" : bp[1], bp[2])?.Name : null;
                     bool put = cmd.Get("Category").Length > 0 && int.TryParse(cmd.Get("ItemId"), out int pid) && pid >= 0;
                     var pi = put ? Extra?.Item?.Invoke(cmd.Get("Category"), cmd.Get("ItemId")) : null;
                     if (boxName is null || put && pi is null) { Unsupported.Add("Set Container Contents (a container from a variable, or a thing not on the IIgs)"); break; }

@@ -77,3 +77,4 @@
 - [U6 inventory moves](u6-inventory-moves-2026-12-09.md) — free cells in bags/loose things, Move onto a loose bag, Drop How many?, IIgs slot checks: Windows+IIgs b834, C player b835 - all done
 - [Tutorial book](tutorial-book.md) — CommandList.docx tutorials become a PDF book later: end-user wording, WARNING + recovery for common mistakes
 - [Mega65 waiting](mega65-waiting.md) — environment ready 2026-12-09; do nothing until the green light; don't over-fit to xemu (real hardware)
+- [issues.odt #9](issues-odt-2026-12-14.md) — 2026-12-14 list (14 items, U6 Windows+IIgs only + global Draw tools); per-item progress; crash 2026-12-15

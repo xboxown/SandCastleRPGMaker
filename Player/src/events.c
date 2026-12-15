@@ -1748,11 +1748,16 @@ static int thing_from_var(const Cmd *c)
     return world_thing_by_handle((int)floor(get_var(param(c, "Thing") + 4) + 0.5));
 }
 static int thing_is_var(const Cmd *c) { return strncmp(param(c, "Thing"), "Var:", 4) == 0; }
+/* "This object" (Thing "Self", b845): the placed copy whose own event is running (the run's ownerUid); -1 if none / gone. */
+static Run *execRun; /* the run whose command is being done (execute) */
+static int thing_is_self(const Cmd *c) { return strcmp(param(c, "Thing"), "Self") == 0; }
+static int thing_self(void) { return execRun && execRun->ownerUid > 0 && world_thing_there(execRun->ownerUid) ? execRun->ownerUid : -1; }
 
 static int thing_of(const Cmd *c)
 {
     char kind[16], cat[16];
     int a1, a2, x = atoi(param(c, "X")), y = atoi(param(c, "Y"));
+    if (thing_is_self(c)) return thing_self();
     if (thing_is_var(c)) return thing_from_var(c);
     if (!sscanf_like(param(c, "Thing"), kind, cat, &a1, &a2)) return -1;
     if (!strcmp(kind, "Object")) return world_find_object(a1, a2, x, y);
@@ -1814,6 +1819,7 @@ extern volatile int ps3dbg_event; /* testing: the PS3's watchdog (platform_ps3.c
 #endif
 static int execute(Run *r, const Cmd *c)
 {
+    execRun = r;
     char text[160];
 #ifdef SANDCASTLE_NETLOG
     ps3dbg_event = (int)c->type;
@@ -1896,7 +1902,8 @@ static int execute(Run *r, const Cmd *c)
             const char *thing = param(c, "Thing");
             int x = atoi(param(c, "X")), y = atoi(param(c, "Y")), uid = -1, a1 = 0, a2 = 0;
             char kind[16] = "", cat[16] = "";
-            if (thing_is_var(c)) uid = thing_from_var(c);
+            if (thing_is_self(c)) uid = thing_self();
+            else if (thing_is_var(c)) uid = thing_from_var(c);
             else if (sscanf_like(thing, kind, cat, &a1, &a2))
             {
                 if (strcmp(kind, "Object") == 0) uid = world_find_object(a1, a2, x, y);
@@ -2468,14 +2475,21 @@ static int execute(Run *r, const Cmd *c)
         case C_CreateObject:
         {
             int category = category_of(param(c, "Category")), itemId = atoi(param(c, "ItemId"));
-            if (category < 0 || itemId < 0 || !param(c, "X")[0]) return 1;
+            int atSelf = !strcmp(param(c, "AtSelf"), "True"), cx = atoi(param(c, "X")), cy = atoi(param(c, "Y"));
+            int f = param(c, "Floor")[0] ? atoi(param(c, "Floor")) : 1;
+            if (atSelf) /* at this object's square (b845): the copy whose own event this is - even one just broken */
+            {
+                if (!r->ownerUid) return 1;
+                int sc, si, sq, sn; world_thing_info(r->ownerUid, &sc, &si, &sq, &cx, &cy, &sn);
+                f = world_thing_floor(r->ownerUid);
+            }
+            if (category < 0 || itemId < 0 || (!atSelf && !param(c, "X")[0])) return 1;
             int quantity = (int)formula_number(c, "Quantity");
             Item *gifts[100];
             int n = items_make_gifts(category, itemId, quantity > 0 ? quantity : 1, gifts, 100);
-            int f = param(c, "Floor")[0] ? atoi(param(c, "Floor")) : 1;
             for (int i = 0; i < n; i++)
             {
-                int uid = world_thing_put(items_category(gifts[i]), items_item_id(gifts[i]), items_quantity(gifts[i]), atoi(param(c, "X")), atoi(param(c, "Y")), f);
+                int uid = world_thing_put(items_category(gifts[i]), items_item_id(gifts[i]), items_quantity(gifts[i]), cx, cy, f);
                 if (uid >= 0) items_park(uid, gifts[i]); else items_free(gifts[i]);
             }
             return 1;
@@ -2783,7 +2797,7 @@ static int execute(Run *r, const Cmd *c)
         {
             int actor = actor_for(r, param(c, "Who")), x = atoi(param(c, "X")), y = atoi(param(c, "Y")), a1, a2;
             char kind[16], cat[16];
-            int uid = thing_is_var(c) ? thing_from_var(c) : sscanf_like(param(c, "Thing"), kind, cat, &a1, &a2) && !strcmp(kind, "Object") ? world_find_object(a1, a2, x, y) : -1;
+            int uid = thing_is_self(c) ? thing_self() : thing_is_var(c) ? thing_from_var(c) : sscanf_like(param(c, "Thing"), kind, cat, &a1, &a2) && !strcmp(kind, "Object") ? world_find_object(a1, a2, x, y) : -1;
             if (actor < 0) return 1;
             if (uid < 0 || world_thing_type(uid) != 7) { game_log("Sit: that chair isn't there."); return 1; }
             begin_action(r, actor, A_SIT);

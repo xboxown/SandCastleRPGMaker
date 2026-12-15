@@ -92,6 +92,8 @@ public partial class MainWindow : Window
     private readonly List<Rectangle> _shapePreviewVisuals = new();
     private SolidColorBrush? _shapePreviewBrush;
     private bool _isFreehandPainting; // click-and-drag with Draw=Single paints continuously, like a normal pencil tool - no modifier key needed
+    private bool _isFreehandErasing; // the same with the right button: erases as it goes (the user, issues.odt 2026-12-14)
+    private bool _shapeErasing; // a Line / Rectangle / Circle made with the right button: erased in that shape on release
 
     // Ctrl+drag "pick up and move" state, for object instances or events.
     private GameEvent? _draggingEvent;
@@ -1781,6 +1783,8 @@ public partial class MainWindow : Window
         MapCanvas.MouseLeave += MapCanvas_MouseLeave;
         MapCanvas.MouseRightButtonDown -= MapCanvas_MouseRightButtonDown;
         MapCanvas.MouseRightButtonDown += MapCanvas_MouseRightButtonDown;
+        MapCanvas.MouseRightButtonUp -= MapCanvas_MouseRightButtonUp;
+        MapCanvas.MouseRightButtonUp += MapCanvas_MouseRightButtonUp;
 
         // Ground-truth diagnostic for Issue #2/#3 investigation: exact real
         // numbers, not visual estimation. If the visible grid looks larger
@@ -1940,6 +1944,8 @@ public partial class MainWindow : Window
         {
             // Line/Rectangle/Circle: remember the start cell, stamp the shape on mouse-up.
             _shapeStartCell = (x, y);
+            _shapeErasing = false;
+            MapCanvas.CaptureMouse(); // let go off the map too: the shape still ends
         }
     }
 
@@ -1975,9 +1981,9 @@ public partial class MainWindow : Window
         }
 
         // Live shape preview: only while a Line/Rectangle/Circle drag is actually in progress (left button still held).
-        if (_shapeStartCell is { } start && e.LeftButton == MouseButtonState.Pressed)
+        if (_shapeStartCell is { } start && (_shapeErasing ? e.RightButton : e.LeftButton) == MouseButtonState.Pressed)
         {
-            UpdateShapePreview(start.x, start.y, hoverX, hoverY);
+            UpdateShapePreview(start.x, start.y, Math.Clamp(hoverX, 0, _map.Width - 1), Math.Clamp(hoverY, 0, _map.Height - 1));
         }
 
         if (_editMode == EditMode.Object) { ObjectMode_MouseMove(hoverX, hoverY, e.LeftButton); return; }
@@ -1988,6 +1994,14 @@ public partial class MainWindow : Window
         if (_editMode == EditMode.Free) { FreeMode_MouseMove(rawPoint, e.LeftButton); return; }
         if (_editMode == EditMode.Zone) { ZoneMode_MouseMove(hoverX, hoverY, e.LeftButton); return; }
 
+        if (_isFreehandErasing) // Single Tile with the right button held: erases as the pencil paints (the user, issues.odt 2026-12-14)
+        {
+            if (e.RightButton != MouseButtonState.Pressed) { _isFreehandErasing = false; return; }
+            if (!inBounds) return;
+            SetTileUndoable(PaintLayer, hoverX, hoverY, -1);
+            RefreshCellVisual(hoverX, hoverY);
+            return;
+        }
         if (!_isFreehandPainting) return;
         if (e.LeftButton != MouseButtonState.Pressed)
         {
@@ -2017,6 +2031,7 @@ public partial class MainWindow : Window
         _isFreehandPainting = false;
 
         var (x, y) = CellFromPoint(e.GetPosition(MapCanvas));
+        if (_shapeStartCell is not null && !_shapeErasing) { MapCanvas.ReleaseMouseCapture(); (x, y) = (Math.Clamp(x, 0, _map.Width - 1), Math.Clamp(y, 0, _map.Height - 1)); }
 
         if (WallPlot_MouseLeftButtonUp(x, y)) return; // MainWindow.WallPlot.cs
         if (MountainPlot_MouseLeftButtonUp(x, y)) { FlushTileStroke(); return; } // MainWindow.MountainPlot.cs: a line / rectangle is one step
@@ -2038,7 +2053,9 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (_shapeStartCell is { } start && IsInsideMap(x, y) && _selectedTileIndex >= 0 && PaletteTabs.SelectedIndex == 0)
+        // (b845: it asked for PaletteTabs.SelectedIndex == 0 - the Tileset tab before the Maps tab was put in front of it - so
+        // Line, Rectangle and Circle never painted; the user, issues.odt 2026-12-14)
+        if (_shapeStartCell is { } start && !_shapeErasing && IsInsideMap(x, y) && _selectedTileIndex >= 0)
         {
             IEnumerable<(int x, int y)> cells = _drawShape switch
             {
@@ -2054,9 +2071,40 @@ public partial class MainWindow : Window
                 SetTileUndoable(PaintLayer, cx, cy, VariantOf(PaintTileIndex, cx, cy)); // kept for Undo (MainWindow.Undo.cs)
                 RefreshCellVisual(cx, cy);
             }
+            FlushTileStroke(); // the whole shape is one Undo step
         }
+        if (_shapeErasing) return; // (a right-button shape: ended by its own button)
         _shapeStartCell = null;
         ClearShapePreview();
+    }
+
+    /// <summary>The right button let go: a Line / Rectangle / Circle made with it erases the tiles in that shape; a Single Tile
+    /// erasing stroke ends (the user, issues.odt 2026-12-14).</summary>
+    private void MapCanvas_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        _isFreehandErasing = false;
+        if (_map is null || _shapeStartCell is not { } start || !_shapeErasing) { FlushTileStroke(); return; }
+        MapCanvas.ReleaseMouseCapture();
+        var (x, y) = CellFromPoint(e.GetPosition(MapCanvas));
+        (x, y) = (Math.Clamp(x, 0, _map.Width - 1), Math.Clamp(y, 0, _map.Height - 1));
+        IEnumerable<(int x, int y)> cells = _drawShape switch
+        {
+            DrawShape.Line => CellsForLine(start.x, start.y, x, y),
+            DrawShape.Rectangle => CellsForRectangle(start.x, start.y, x, y),
+            DrawShape.Circle => CellsForCircle(start.x, start.y, x, y),
+            _ => Array.Empty<(int, int)>()
+        };
+        foreach (var (cx, cy) in cells)
+        {
+            if (!IsInsideMap(cx, cy)) continue;
+            SetTileUndoable(PaintLayer, cx, cy, -1);
+            RefreshCellVisual(cx, cy);
+        }
+        FlushTileStroke(); // the whole shape is one Undo step
+        _shapeStartCell = null;
+        _shapeErasing = false;
+        ClearShapePreview();
+        e.Handled = true;
     }
 
     private void MapCanvas_MouseRightButtonDown(object sender, MouseButtonEventArgs e)
@@ -2123,10 +2171,19 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (_drawShape != DrawShape.Single) // Line / Rectangle / Circle: drawn with the right button, erased in that shape on release
+        {
+            _shapeStartCell = (x, y);
+            _shapeErasing = true;
+            MapCanvas.CaptureMouse();
+            UpdateShapePreview(x, y, x, y);
+            return;
+        }
         {
             SetTileUndoable(PaintLayer, x, y, -1); // kept for Undo (MainWindow.Undo.cs)
 
             RefreshCellVisual(x, y); // its chunk drawn again without it (MainWindow.TileChunks.cs); the overlay gone: the ground as it is
+            _isFreehandErasing = true; // held and dragged: erases as it goes, as the pencil paints
         }
     }
 

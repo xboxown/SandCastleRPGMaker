@@ -367,8 +367,13 @@ CaretTick:
         lda CaretOn
         beq .out
         lda Mode                ; (not over a question's cursor or a screen of its own)
+        cmp #19                 ; words waiting for a key (a Show Text's or a book's screenful - talk.s): it plays on
+        beq .go                 ; (b845: it stood still until a key, the user - issues.odt 2026-12-14)
+        cmp #10                 ; ("<more>", read.s)
+        beq .go
         cmp #7
         bcs .out
+.go:
         lda CaretSpr
         asl a
         asl a
