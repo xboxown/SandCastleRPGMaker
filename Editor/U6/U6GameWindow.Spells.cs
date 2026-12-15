@@ -195,6 +195,13 @@ public partial class U6GameWindow
         {
             case MagicEffectKind.MagicUnlock:
                 if (thing is ObjectInstance door && DefinitionOf(door) is { Type: ObjectType.Door } doorObj && door.IsLockedRuntime == true) UnlockDoor(door, doorObj, "unlockmagic");
+                else if (thing is PlacedItemInstance { Category: ReferencedItemCategory.Container } magicChest && ContainerDef(magicChest.ItemId) is { } magicData && IsMagicLockedNow(magicChest, magicData))
+                {
+                    SetMagicLocked(magicChest, false); // Unlock Magic: the magic lock goes (a key's lock stays - Ultima 6)
+                    PlaySound(magicData.UnlockSoundResourceId);
+                    RecordItem("unlockmagic", ReferencedItemCategory.Container, magicChest.ItemId);
+                    StatusText.Text = $"\"{magicData.Name}\" is no longer magically locked.";
+                }
                 else if (thing is PlacedItemInstance { Category: ReferencedItemCategory.Container } chest && ContainerDef(chest.ItemId) is { } data && IsLockedNow(chest, data))
                 {
                     chest.IsLockedRuntime = false;
@@ -213,7 +220,8 @@ public partial class U6GameWindow
                 }
                 else if (thing is PlacedItemInstance { Category: ReferencedItemCategory.Container } box && ContainerDef(box.ItemId) is { } boxData)
                 {
-                    box.IsLockedRuntime = true;
+                    box.IsOpenRuntime = null; // shut first
+                    SetMagicLocked(box, true); // Ultima 6's Magic Lock: magically locked - only Unlock Magic opens it (issues.odt 2026-12-14)
                     PlaySound(boxData.LockSoundResourceId);
                     StatusText.Text = $"\"{boxData.Name}\" is locked.";
                 }

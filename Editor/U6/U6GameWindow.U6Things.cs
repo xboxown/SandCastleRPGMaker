@@ -152,6 +152,7 @@ public partial class U6GameWindow
     private bool U6UseBag(InventoryItemInstance item, string name)
     {
         if (!IsBag(item)) return false;
+        if (!ReferenceEquals(item, _hudOpenBag) && ContainerDef(item.ItemId) is { } shut && IsLockedNow(item, shut)) { PlaySound(shut.LockedRattleSoundResourceId); FinishHudVerb(name, W("Locked")); return true; } // locked or magically locked: it stays shut
         if (ReferenceEquals(item, _hudOpenBag)) _hudOpenBag = null;
         else
         {

@@ -37,6 +37,9 @@ public partial class ContainerEditorWindow
             behavior.Children.Insert(solid, spriteRow);
             behavior.Children.Insert(solid, title);
             spritesGroup.Visibility = Visibility.Collapsed; // the locked sprite, the open view's background, its sounds, close button and item frame
+            // Ultima 6's own looks (the user, issues.odt 2026-12-14 - Nuvie's chest frames): optional, each used only when set.
+            int next = behavior.Children.IndexOf(spriteRow) + 1;
+            foreach (var row in BuildU6Looks()) behavior.Children.Insert(next++, row);
         }
 
         // Starting Contents: the preview is the picked thing alone (BuildU6ContentsPreview) - its note says so; picking one to add shows it too.
@@ -49,6 +52,69 @@ public partial class ContainerEditorWindow
     }
 
     private TextBlock? _u6PreviewNote;
+
+    // ---------- Ultima 6: its looks while locked, magically locked and open ----------
+
+    private sealed record U6Look(ComboBox Combo, Func<ContainerData, (string Group, string Name)> Get, Action<ContainerData, string, string> Set);
+    private readonly List<U6Look> _u6Looks = new();
+    private readonly CheckBox _u6MagicLocked = new() { Content = "Starts magically locked (no key or lockpick opens it - only Unlock Magic)", Margin = new Thickness(0, 2, 0, 8) };
+
+    private IEnumerable<UIElement> BuildU6Looks()
+    {
+        UIElement Row(string title, string tip, Func<ContainerData, (string, string)> get, Action<ContainerData, string, string> set)
+        {
+            var combo = new ComboBox { DisplayMemberPath = "Name" };
+            var look = new U6Look(combo, get, set);
+            _u6Looks.Add(look);
+            combo.SelectionChanged += (_, _) =>
+            {
+                if (_suppress || ContainerListBox.SelectedItem is not ContainerData c || combo.SelectedItem is not SpriteEntry sp) return;
+                set(c, _sprites.Groups.FirstOrDefault(g => g.Sprites.Contains(sp))?.Name ?? string.Empty, sp.Name);
+            };
+            var expand = new Button { Content = "Expand...", Padding = new Thickness(6, 0, 6, 0), Margin = new Thickness(8, 0, 0, 0), ToolTip = "Pick it from the Container folders' sprites, with their pictures." };
+            expand.Click += (_, _) =>
+            {
+                if (ContainerListBox.SelectedItem is not ContainerData c) return;
+                var (g, n) = get(c);
+                if (SpriteBrowserWindow.Pick(this, _sprites, SpriteFolderIdentity.Container, null, g.Length > 0 ? g : null, n) is not { } picked) return;
+                set(c, picked.Group, picked.Name);
+                PopulateSpriteChoices(combo, picked.Group, picked.Name);
+            };
+            var clear = new Button { Content = "Clear", Padding = new Thickness(8, 1, 8, 1), Margin = new Thickness(6, 0, 0, 0), ToolTip = "None: this look isn't used." };
+            clear.Click += (_, _) =>
+            {
+                if (ContainerListBox.SelectedItem is not ContainerData c) return;
+                set(c, string.Empty, string.Empty);
+                _suppress = true; combo.SelectedItem = null; _suppress = false;
+            };
+            var dock = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
+            DockPanel.SetDock(clear, Dock.Right); DockPanel.SetDock(expand, Dock.Right);
+            dock.Children.Add(clear); dock.Children.Add(expand); dock.Children.Add(combo);
+            var panel = new StackPanel();
+            panel.Children.Add(new TextBlock { Text = title, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 2), ToolTip = tip });
+            panel.Children.Add(dock);
+            return panel;
+        }
+        yield return Row("Locked Sprite (optional - how it looks while locked)", "Shown instead of the World Sprite while it is locked - on the map and in the inventory. Empty: locked or not, it looks the same.",
+            c => (c.LockedSpriteGroup, c.LockedSpriteName), (c, g, n) => { c.LockedSpriteGroup = g; c.LockedSpriteName = n; });
+        yield return Row("Magically Locked Sprite (optional)", "Shown while it is magically locked (Magic Lock, or Starts magically locked below). Empty: its Locked Sprite, else the World Sprite.",
+            c => (c.MagicLockedSpriteGroup, c.MagicLockedSpriteName), (c, g, n) => { c.MagicLockedSpriteGroup = g; c.MagicLockedSpriteName = n; });
+        yield return Row("Open Sprite (optional - how it looks opened)", "Set: Use opens it - on the map it shows this and what is inside spills out, Use again closes it; carried, it shows this while it is open in the inventory. Empty (a backpack): it never looks open.",
+            c => (c.OpenSpriteGroup, c.OpenSpriteName), (c, g, n) => { c.OpenSpriteGroup = g; c.OpenSpriteName = n; });
+        _u6MagicLocked.Checked += (_, _) => { if (!_suppress && ContainerListBox.SelectedItem is ContainerData c) c.IsMagicallyLocked = true; };
+        _u6MagicLocked.Unchecked += (_, _) => { if (!_suppress && ContainerListBox.SelectedItem is ContainerData c) c.IsMagicallyLocked = false; };
+        yield return _u6MagicLocked;
+        yield return new TextBlock { Text = "As Ultima 6, The Savage Empire and Martian Dreams draw a chest or crate (Nuvie: closed, open, locked and magically locked are frames of its tile): each look here is used only when it is set.", TextWrapping = TextWrapping.Wrap, Foreground = System.Windows.Media.Brushes.DimGray, Margin = new Thickness(0, 0, 0, 8) };
+    }
+
+    /// <summary>The selected container's Ultima 6 looks and its magic lock, shown.</summary>
+    private void LoadU6Looks(ContainerData container)
+    {
+        _suppress = true;
+        foreach (var look in _u6Looks) { var (g, n) = look.Get(container); PopulateSpriteChoices(look.Combo, g.Length > 0 ? g : null, n); }
+        _u6MagicLocked.IsChecked = container.IsMagicallyLocked;
+        _suppress = false;
+    }
 
     /// <summary>Ultima 6's Starting Contents preview (issues.odt 2026-12-08): not Ultima 7's free canvas - the thing picked in the list
     /// (or the one about to be added), at its own size doubled, its frames played if it is animated.</summary>

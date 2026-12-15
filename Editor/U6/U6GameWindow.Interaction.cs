@@ -1385,6 +1385,7 @@ public partial class U6GameWindow
                     ItemId = m.Item.ItemId,
                     Quantity = 1,
                     IsLockedRuntime = m.Item.IsLockedRuntime, // its lock goes with it
+                    IsMagicLockedRuntime = m.Item.IsMagicLockedRuntime, // and its magic lock (Ultima 6)
                     BelongsToId = m.Item.BelongsToId, // and whose it is
                     // InstanceId 0 = this placed container was never opened, so it still holds its authored Starting Contents; anything else already has live Contents, carried over exactly as they are, empty or not.
                     Contents = m.Item.Category != ReferencedItemCategory.Container ? new List<InventoryItemInstance>()
@@ -1461,6 +1462,7 @@ public partial class U6GameWindow
             placed.InstanceId = _nextContainerRuntimeInstanceId++;
             placed.Contents = item.Contents;
             placed.IsLockedRuntime = item.IsLockedRuntime; // its lock goes with it
+            placed.IsMagicLockedRuntime = item.IsMagicLockedRuntime; // and its magic lock (Ultima 6)
         }
         return placed;
     }

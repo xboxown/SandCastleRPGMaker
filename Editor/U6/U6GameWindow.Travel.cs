@@ -103,9 +103,11 @@ public partial class U6GameWindow
     private void UseSextant(Used u)
     {
         if (FireUseEvent(u)) return;
-        if (PlayerUnderRoof) { StatusText.Text = $"\"{u.Obj.Name}\" can't see the sky from in here."; return; }
+        // Ultima 6: in the text area, as the Apple IIgs (travel.s UseSextant) - "12 North, 3 West." (issues.odt 2026-12-14: Windows
+        // floated it over an inventory window Ultima 6 mode doesn't have, so nothing showed)
+        if (PlayerUnderRoof) { U6Say(W("SkyHidden", u.Obj.Name)); return; }
         var (lat, longi) = Coordinates(u.Obj.Sextant);
-        SayOver(u, $"{Math.Abs(lat)} {(lat < 0 ? "North" : "South")}, {Math.Abs(longi)} {(longi < 0 ? "West" : "East")}", 4000);
+        U6Say(W(lat < 0 ? "North" : "South", Math.Abs(lat).ToString()) + " " + W(longi < 0 ? "West" : "East", Math.Abs(longi).ToString()));
     }
 
     /// <summary>Exult's coordinates: (tile - origin) / tiles-per-degree, in 8-pixel tiles, truncated toward 0 as C does.</summary>
@@ -182,12 +184,12 @@ public partial class U6GameWindow
         if (FireUseEvent(u)) return;
         if (u.Obj.Clock.Sundial && (PlayerUnderRoof || _clock.Hour < 6 || _clock.Hour >= 18))
         {
-            StatusText.Text = $"\"{u.Obj.Name}\" casts no shadow.";
+            U6Say(W("NoShadow", u.Obj.Name)); // (Ultima 6: the text area)
             return;
         }
         // Pocketwatch: " " + hour + ":" + minute (two digits) + "am" / "pm", noon being pm.
         int hour = _clock.Hour % 12 == 0 ? 12 : _clock.Hour % 12;
-        SayOver(u, $" {hour}:{_clock.Minute:00}{(_clock.Hour < 12 ? "am" : "pm")}");
+        U6Say($"{hour}:{_clock.Minute:00}{(_clock.Hour < 12 ? "am" : "pm")}"); // (Ultima 6: the text area, as the Apple IIgs)
     }
 
     // ================= Bedroll =================

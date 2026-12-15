@@ -1060,6 +1060,10 @@ GridVerb:
         beq .bag
         and #$C000
         beq .bag
+        lda [ItemPtr],y         ; a special ($Dxxx - a sextant, clock, map, wand, potion...): its own use, never readied
+        and #$F000              ; (b846: a sextant was "readied" into no slot and vanished - issues.odt 2026-12-14)
+        cmp #$D000
+        beq .bag
         lda [ItemPtr],y         ; food: eaten (ailments.s)
         jsr IsFood
         bcc .nfood
@@ -1457,8 +1461,11 @@ UseContainer:
         jmp PromptLine
 .near:  jsr ObjFlags
         and #8
-        beq SearchSpill
-        lda #14                 ; Locked.
+        bne .lk
+        jsr BoxOpenToggle       ; one with an Open Sprite: opened (then it spills) or shut again (bed.s, b845)
+        bcc SearchSpill
+        jmp PromptLine
+.lk:    lda #14                 ; Locked.
         jsr Format
         jmp PromptLine
 ; The container at ItemPtr (on the map, beside the Avatar): what is in it spills out - "Searching here, you find ..." (Use, and Look).

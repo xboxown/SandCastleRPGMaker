@@ -47,12 +47,45 @@ public partial class U6GameWindow
     private static readonly string[] KeyDoesntFitBarks = { "The key doesn't fit.", "Maybe it is another key." };
 
     /// <summary>Whether this container is locked right now, wherever it is - its own state once a key or lockpick changed it, otherwise as its Container Editor entry starts.</summary>
-    private static bool IsLockedNow(IHasContainerContents container, ContainerData data) => container switch
+    private static bool IsLockedNow(IHasContainerContents container, ContainerData data) => IsMagicLockedNow(container, data) || container switch
     {
         PlacedItemInstance placed => placed.IsLockedRuntime ?? data.IsLocked,
         InventoryItemInstance carried => carried.IsLockedRuntime ?? data.IsLocked,
         _ => data.IsLocked
     };
+
+    /// <summary>Ultima 6: magically locked right now (Magic Lock, or Container Editor > Starts magically locked) - locked too, but no
+    /// key or lockpick opens it; only Unlock Magic (issues.odt 2026-12-14).</summary>
+    private static bool IsMagicLockedNow(IHasContainerContents container, ContainerData data) => container switch
+    {
+        PlacedItemInstance placed => placed.IsMagicLockedRuntime ?? data.IsMagicallyLocked,
+        InventoryItemInstance carried => carried.IsMagicLockedRuntime ?? data.IsMagicallyLocked,
+        _ => data.IsMagicallyLocked
+    };
+
+    private void SetMagicLocked(IHasContainerContents container, bool locked)
+    {
+        if (container is PlacedItemInstance placed) placed.IsMagicLockedRuntime = locked;
+        else if (container is InventoryItemInstance carried) carried.IsMagicLockedRuntime = locked;
+        RefreshContainerLook(container);
+    }
+
+    /// <summary>Open now: on the map, opened by Use (it has an Open Sprite); carried, the bag open in the inventory panel.</summary>
+    private bool IsOpenNow(IHasContainerContents container) => container switch
+    {
+        PlacedItemInstance placed => placed.IsOpenRuntime == true,
+        InventoryItemInstance carried => ReferenceEquals(carried, _hudOpenBag),
+        _ => false
+    };
+
+    private SpriteEntry? LookSprite(string group, string name) =>
+        string.IsNullOrEmpty(name) ? null : _sprites.Groups.FirstOrDefault(g => g.Name == group)?.Sprites.FirstOrDefault(s => s.Name == name)
+            ?? _sprites.Groups.SelectMany(g => g.Sprites).FirstOrDefault(s => s.Name == name);
+
+    /// <summary>A carried thing's picture in the HUD now: a container's by its state (ContainerSprite), anything else its own.</summary>
+    private SpriteEntry? CarriedLookNow(InventoryItemInstance item) =>
+        item.Category == ReferencedItemCategory.Container && ContainerDef(item.ItemId) is { } data ? ContainerSprite(data, item) ?? DollLook.ItemSprite(item.Category, item.ItemId, _objects, _books, _containers, _sprites)
+            : DollLook.ItemSprite(item.Category, item.ItemId, _objects, _books, _containers, _sprites);
 
     private void SetLocked(IHasContainerContents container, bool locked)
     {
@@ -69,10 +102,14 @@ public partial class U6GameWindow
     /// </summary>
     private SpriteEntry? ContainerSprite(ContainerData data, IHasContainerContents? instance)
     {
-        bool locked = instance is null ? data.IsLocked : IsLockedNow(instance, data);
+        bool locked = instance is null ? data.IsLocked || data.IsMagicallyLocked : IsLockedNow(instance, data);
+        bool magic = instance is null ? data.IsMagicallyLocked : IsMagicLockedNow(instance, data);
+        // Ultima 6 (Nuvie's chest frames): magically locked, locked, open - each look used only when it is set (issues.odt 2026-12-14).
+        if (magic && LookSprite(data.MagicLockedSpriteGroup, data.MagicLockedSpriteName) is { } magicSprite) return magicSprite;
         if (locked && !string.IsNullOrEmpty(data.LockedSpriteName)
             && _sprites.Groups.FirstOrDefault(g => g.Name == data.LockedSpriteGroup)?.Sprites.FirstOrDefault(s => s.Name == data.LockedSpriteName) is { } lockedSprite)
             return lockedSprite;
+        if (!locked && instance is not null && IsOpenNow(instance) && LookSprite(data.OpenSpriteGroup, data.OpenSpriteName) is { } openSprite) return openSprite;
         return _sprites.Groups.FirstOrDefault(g => g.Name == data.SpriteGroup)?.Sprites.FirstOrDefault(s => s.Name == data.SpriteName);
     }
 
@@ -177,6 +214,7 @@ public partial class U6GameWindow
     private void UseKeyOn(WorldObject key, DragOrigin source, IHasContainerContents container, ContainerData data)
     {
         bool fits = data.RequiredKeyCategory == ReferencedItemCategory.Object && data.RequiredKeyItemId == key.Id;
+        if (IsMagicLockedNow(container, data)) { StatusText.Text = $"\"{data.Name}\" is magically locked - no key opens it."; FlashPointer(MousePointerKind.Blocked, playSound: true); return; }
         if (!fits)
         {
             // flashBlocked: the blocked pointer and its sound - or the container's own Wrong Key Sound instead.
@@ -220,6 +258,7 @@ public partial class U6GameWindow
             StatusText.Text = $"\"{data.Name}\" isn't locked.";
             return;
         }
+        if (IsMagicLockedNow(container, data)) { StatusText.Text = $"\"{data.Name}\" is magically locked - no lockpick opens it."; return; }
 
         int dexterity = _player is null ? 0 : Stat(_player, BuiltInStatKind.Dexterity, 10);
         int chance = Math.Clamp((dexterity - data.PickLockDifficulty) * 5 + 50, 5, 95);

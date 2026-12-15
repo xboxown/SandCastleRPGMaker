@@ -319,7 +319,9 @@ static const Sprite *item_sprite(const Item *it)
 {
     int lit, spent;
     items_light(it, &lit, &spent);
-    return world_item_look(items_category(it), items_item_id(it), lit, spent, items_is_locked(it), items_quantity(it), items_liquid(it, -1));
+    /* a box by its state: 1 locked, 2 magically locked, 4 open (the bag open in the panel) - U6GameWindow.Locks.cs CarriedLookNow */
+    int state = items_is_locked(it) | (items_is_magic_locked(it) ? 2 : 0) | (it == openBag ? 4 : 0);
+    return world_item_look(items_category(it), items_item_id(it), lit, spent, state, items_quantity(it), items_liquid(it, -1));
 }
 
 static void draw_sprite_fit(const Sprite *s, int x, int y, int w, int h, uint32_t ms) { if (s) world_blit(screen, sprite_picture_at(s, ms), x, y, w, h); }
@@ -871,6 +873,8 @@ static const char *WORDS[][2] = {
     { "Saved", "Game saved." }, { "Loaded", "Game loaded." }, { "NoSaving", "Saving isn't allowed here." }, { "NoSavedGame", "There is no saved game." },
     { "YouSay", "you say: " }, { "Bye", "bye" }, { "NoHelp", "\"I cannot help thee with that.\"" }, { "PickReply", "Choose: " },
     { "Searching", "Searching here, you find {0}." }, { "SearchNothing", "Searching here, you find nothing." }, { "Locked", "Locked." },
+    { "SkyHidden", "{0} can't see the sky from in here." }, { "North", "{0} North," }, { "South", "{0} South," }, { "West", "{0} West." },
+    { "East", "{0} East." }, { "NoShadow", "{0} casts no shadow." },
     { "NothingWritten", "There is nothing written." }, { "More", "<more>" },
     { "Attacks", "{1} attacks {0}." }, { "Missed", "Missed!" }, { "Barely", "{0} barely wounded." }, { "Lightly", "{0} lightly wounded." },
     { "Heavily", "{0} heavily wounded." }, { "Critical", "{0} critically wounded!" }, { "KnockedOut", "{0} is knocked out!" }, { "Killed", "{0} killed!" },
@@ -1518,6 +1522,11 @@ static void search_by(int uid, int byLook)
     if (byLook && box && items_is_locked(box)) { u6_say(word("SearchNothing")); return; }
     if (box && items_is_locked(box)) { sound_play(num(d, "LockedRattleSoundResourceId", -1)); u6_say(word("Locked")); return; }
     if (!byLook && id >= 0 && events_fire_item(5, id, TR_USE)) return; /* its own events say what opening it does */
+    if (!byLook && box && d && str(d, "OpenSpriteName")[0]) /* an Open Sprite: Use opens it (and it spills), Use again shuts it (Nuvie's use_container) */
+    {
+        if (items_is_open(box)) { items_set_open(box, 0); sound_play(num(d, "CloseSoundResourceId", -1)); return; }
+        items_set_open(box, 1);
+    }
     if (!byLook) open_sound(num(d, "OpenSoundResourceId", -1));
     Item **inside;
     if (!box || items_contents(box, &inside) == 0) { u6_say(word("SearchNothing")); return; }
@@ -1797,6 +1806,7 @@ static void pick_panel_cell(const Cell *cell)
         case 7:
             if (it && items_category(it) == 5) /* a bag: opens in the panel (Use the open one again: closed) */
             {
+                if (it != openBag && items_is_locked(it)) { sound_play(num(container_json(items_item_id(it)), "LockedRattleSoundResourceId", -1)); finish(name, word("Locked"), NULL); break; } /* locked or magically locked: it stays shut */
                 openBag = it == openBag ? NULL : it;
                 finish(name, NULL, NULL);
                 break;

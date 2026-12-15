@@ -330,7 +330,8 @@ static void thing_spell(cJSON *effect, int uid)
             else if (c == CAT_CONTAINER)
             {
                 Item *box = items_parked(uid, c, i, q);
-                if (items_is_locked(box)) { items_set_locked(box, 0); game_log("It is unlocked."); }
+                if (items_is_magic_locked(box)) { items_set_magic_locked(box, 0); game_log("It is no longer magically locked."); } /* Unlock Magic: the magic lock goes (Ultima 6) */
+                else if (items_is_locked(box)) { items_set_locked(box, 0); game_log("It is unlocked."); }
             }
             break;
         case E_LOCK:
@@ -340,7 +341,7 @@ static void thing_spell(cJSON *effect, int uid)
                 world_door_state(uid, &open, &locked);
                 if (!open) { world_door_set_locked(uid, 1); sound_play(num(get(object_def(i), "Door"), "LockSoundResourceId", -1)); game_log("It is locked."); }
             }
-            else if (c == CAT_CONTAINER) { items_set_locked(items_parked(uid, c, i, q), 1); game_log("It is locked."); }
+            else if (c == CAT_CONTAINER) { items_set_magic_locked(items_parked(uid, c, i, q), 1); game_log("It is magically locked."); } /* Ultima 6's Magic Lock: only Unlock Magic opens it */
             break;
         case E_TELEKINESIS: if (c == CAT_OBJECT) use_thing(uid); break; /* used from where the caster stands */
     }

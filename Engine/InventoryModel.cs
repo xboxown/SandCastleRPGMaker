@@ -97,6 +97,8 @@ public class InventoryItemInstance : IHasContainerContents, IHasDollState
 
     /// <summary>Per-instance lock state in play - only meaningful for a Container. Null until a key or lockpick changes it (it's then as the container's IsLocked says). Travels with the container wherever it goes, as in Exult, where a locked chest is its own shape.</summary>
     public bool? IsLockedRuntime { get; set; }
+    /// <summary>Ultima 6 containers: magically locked now (null = as its Container Editor entry starts).</summary>
+    public bool? IsMagicLockedRuntime { get; set; }
 
     /// <summary>An object's own paperdoll as it is now (a radio's door open, its tape in) - goes with it (see ObjectInstance).</summary>
     public DollState? DollRuntime { get; set; }

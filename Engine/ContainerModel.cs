@@ -118,6 +118,14 @@ public class ContainerData : PlaceableItemBase
     /// <summary>Ultima VII's locked chest is its own shape: optional sprite shown while this container is locked (on the map, in a slot, inside another container). Empty: it looks the same locked or not.</summary>
     public string LockedSpriteGroup { get; set; } = string.Empty;
     public string LockedSpriteName { get; set; } = string.Empty;
+    /// <summary>Ultima 6 (Nuvie's chest frames: closed, open, locked, magically locked - the user, issues.odt 2026-12-14): optional
+    /// looks while magically locked and while open. Each is used only when it is set; empty: the World Sprite (or the Locked Sprite).</summary>
+    public string MagicLockedSpriteGroup { get; set; } = string.Empty;
+    public string MagicLockedSpriteName { get; set; } = string.Empty;
+    public string OpenSpriteGroup { get; set; } = string.Empty;
+    public string OpenSpriteName { get; set; } = string.Empty;
+    /// <summary>Ultima 6: it starts magically locked - no key or lockpick opens it, only Unlock Magic (or a command).</summary>
+    public bool IsMagicallyLocked { get; set; } = false;
 
     /// <summary>Exult's extradimensional storage (a bag of holding): it weighs only itself, whatever is inside it.</summary>
     public bool ExtradimensionalStorage { get; set; } = false;

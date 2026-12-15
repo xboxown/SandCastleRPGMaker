@@ -344,6 +344,10 @@ public class PlacedItemInstance : IHasContainerContents
 
     /// <summary>Per-instance lock state in play - only meaningful for a Container. Null until a key or lockpick changes it (it's then as the container's IsLocked says); afterwards whether THIS chest is locked, since a key can lock it again (Exult's UseKeyOnChest).</summary>
     public bool? IsLockedRuntime { get; set; }
+    /// <summary>Ultima 6 containers: magically locked now (Magic Lock / Unlock Magic), null = as its Container Editor entry starts;
+    /// open now (Use opens it when it has an Open Sprite), null = closed.</summary>
+    public bool? IsMagicLockedRuntime { get; set; }
+    public bool? IsOpenRuntime { get; set; }
 
     /// <summary>
     /// Real, logical elevation/lift level - Ultima 7-style, per spec: NOT

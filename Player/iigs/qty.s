@@ -305,7 +305,73 @@ ParseSlotRules:
         inx
         inx
         bra .cc
-.cd:    rts
+.cd:    lda [Ptr],y             ; version 80: containers' looks by state (bed.s BoxLook: 8 words each)
+        cmp #33
+        bcc .bn
+        lda #32
+.bn:    sta BxCount
+        asl a
+        asl a
+        asl a
+        asl a
+        sta BxT
+        iny
+        iny
+        ldx #0
+.bc:    cpx BxT
+        bcs .bd
+        lda [Ptr],y
+        sta BxTab,x
+        iny
+        iny
+        inx
+        inx
+        bra .bc
+.bd:    lda [Ptr],y             ; version 80: solid things' squares (bed.s OccMark: name, dx0, dx1, dy0, dy1)
+        cmp #65
+        bcc .fn
+        lda #64
+.fn:    sta FpCount
+        asl a
+        asl a
+        clc
+        adc FpCount             ; x 5 words
+        asl a
+        sta BxT
+        iny
+        iny
+        ldx #0
+.fc:    cpx BxT
+        bcs .fd
+        lda [Ptr],y
+        sta FpTab,x
+        iny
+        iny
+        inx
+        inx
+        bra .fc
+.fd:    lda [Ptr],y             ; version 80: traps' icons (bed.s BoxLook: name, icon)
+        cmp #33
+        bcc .tn
+        lda #32
+.tn:    sta TrIcoN
+        asl a
+        asl a
+        sta BxT
+        iny
+        iny
+        ldx #0
+.tc:    cpx BxT
+        bcs .td
+        lda [Ptr],y
+        sta TrIcoTab,x
+        iny
+        iny
+        inx
+        inx
+        bra .tc
+.td:    rts
+BxT:    .dw 0
 CovT:   .dw 0
 CovTab: .ds 64
 

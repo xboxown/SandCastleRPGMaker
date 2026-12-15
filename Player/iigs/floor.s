@@ -672,9 +672,12 @@ TrapLine:
         sta FzSvL
         lda ItemPtr+2
         sta FzSvL+2
-        ldy #12                 ; its facing: the step
+        ldy #12                 ; its facing: the step (more than 3: its icon - it was carried and put down: south)
         lda [ItemPtr],y
-        and #3
+        cmp #4
+        bcc .fc
+        lda #0
+.fc:    and #3
         asl a
         tax
         lda TrDX,x

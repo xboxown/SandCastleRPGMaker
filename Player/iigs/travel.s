@@ -94,6 +94,10 @@ UseSextant:
         bcs .ns
         ldx #W_SOUTH
 .ns:    jsr TrSay
+        lda PenX                ; (a space after "North,")
+        clc
+        adc SpaceW
+        sta PenX
         lda SpRec+1             ; longitude
         cmp #$FFFF
         bne .ox

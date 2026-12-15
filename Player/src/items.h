@@ -149,6 +149,11 @@ int items_slot_free(int characterId, int slotKey);
 int items_equip_at(int characterId, Item *it, int slotKey);
 int items_put_into(Item *bag, Item *it, int atSpot, double x, double y);
 Item *items_parked(int uid, int category, int itemId, int quantity);
+int items_is_magic_locked(const Item *it);   /* Ultima 6: magically locked (b845) */
+void items_set_magic_locked(Item *it, int on);
+int items_is_open(const Item *it);           /* Ultima 6: a box on the map opened by Use */
+void items_set_open(Item *it, int on);
+const Item *items_parked_peek(int uid);      /* the thing parked under a map uid, or NULL (nothing made) */
 int items_alive(const Item *it);
 int items_use_light(Item *it);
 void items_weights(int characterId, double *carried, double *max);

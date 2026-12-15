@@ -30,6 +30,8 @@ struct Item
 {
     int instanceId, category, itemId, quantity;
     int locked;              /* -1 as its kind says, else 0 / 1 (IsLockedRuntime) */
+    int magicLocked;         /* Ultima 6: -1 as its kind says (IsMagicallyLocked), else 0 / 1 (IsMagicLockedRuntime) */
+    int open;                /* Ultima 6: a box on the map opened by Use (it has an Open Sprite - IsOpenRuntime) */
     int lit, spent; double burnLeft; /* a light: lit, burnt out, game minutes left (-1: not started) */
     int keys[32], keyCount, keysSet; /* a keyring: the keys on it (keysSet: its list is its own, not its Starting Keys) */
     int charges;                     /* a weapon with charges: how many left (-1: not used yet) */
@@ -108,7 +110,7 @@ static void remove_from(Item **list, int *count, const Item *item)
 static Item *new_item(int category, int itemId, int quantity)
 {
     Item *it = (Item *)calloc(1, sizeof(Item));
-    it->category = category; it->itemId = itemId; it->quantity = quantity > 0 ? quantity : 1; it->locked = -1; it->burnLeft = -1; it->charges = -1; it->cx = it->cy = UNPLACED; it->facing = 4; it->cursed = -1; it->hudCell = -1;
+    it->category = category; it->itemId = itemId; it->quantity = quantity > 0 ? quantity : 1; it->locked = -1; it->magicLocked = -1; it->burnLeft = -1; it->charges = -1; it->cx = it->cy = UNPLACED; it->facing = 4; it->cursed = -1; it->hudCell = -1;
     return it;
 }
 
@@ -161,6 +163,7 @@ static Item *read_item(cJSON *j)
     if (cJSON_IsNumber(get(j, "ContainerX")) && cJSON_IsNumber(get(j, "ContainerY"))) { it->cx = get(j, "ContainerX")->valuedouble; it->cy = get(j, "ContainerY")->valuedouble; }
     cJSON *locked = get(j, "IsLockedRuntime"), *c;
     if (cJSON_IsBool(locked)) it->locked = cJSON_IsTrue(locked);
+    if (cJSON_IsBool(get(j, "IsMagicLockedRuntime"))) it->magicLocked = cJSON_IsTrue(get(j, "IsMagicLockedRuntime"));
     it->lit = cJSON_IsTrue(get(j, "IsLitRuntime")); it->spent = cJSON_IsTrue(get(j, "IsSpentRuntime"));
     cJSON *key;
     cJSON_ArrayForEach(key, get(j, "KeyIdsRuntime")) if (it->keyCount < 32 && cJSON_IsNumber(key)) it->keys[it->keyCount++] = key->valueint;
@@ -713,6 +716,8 @@ Item *items_unpark(int uid, int category, int itemId, int quantity)
     }
     cJSON *locked = get(placed, "IsLockedRuntime");
     if (category == CAT_CONTAINER && cJSON_IsBool(locked)) it->locked = cJSON_IsTrue(locked);
+    if (category == CAT_CONTAINER && cJSON_IsBool(get(placed, "IsMagicLockedRuntime"))) it->magicLocked = cJSON_IsTrue(get(placed, "IsMagicLockedRuntime"));
+    if (category == CAT_CONTAINER) it->open = cJSON_IsTrue(get(placed, "IsOpenRuntime"));
     if (cJSON_IsObject(get(placed, "DollRuntime"))) it->doll = dolls_state_from_json(get(placed, "DollRuntime"));
     cJSON *placedKey;
     cJSON_ArrayForEach(placedKey, get(placed, "KeyIdsRuntime")) if (it->keyCount < 32 && cJSON_IsNumber(placedKey)) it->keys[it->keyCount++] = placedKey->valueint;
@@ -1351,7 +1356,12 @@ void items_spot(const Item *it, double *x, double *y) { *x = it->cx; *y = it->cy
 void items_set_spot(Item *it, double x, double y, int autoPlaced) { it->cx = x; it->cy = y; it->autoPlaced = autoPlaced; }
 int items_unplaced(const Item *it) { return it->cx <= UNPLACED || it->cy <= UNPLACED; }
 int items_auto_placed(const Item *it) { return it->autoPlaced; }
-int items_is_locked(const Item *it) { return it->category == CAT_CONTAINER && items_locked(it, flag(def_of(CAT_CONTAINER, it->itemId), "IsLocked")); }
+int items_is_locked(const Item *it) { return it->category == CAT_CONTAINER && (items_locked(it, flag(def_of(CAT_CONTAINER, it->itemId), "IsLocked")) || items_is_magic_locked(it)); }
+/* Ultima 6: magically locked - locked too, but no key or lockpick opens it; only Unlock Magic (U6GameWindow.Locks.cs IsMagicLockedNow). */
+int items_is_magic_locked(const Item *it) { return it && it->category == CAT_CONTAINER && (it->magicLocked >= 0 ? it->magicLocked : flag(def_of(CAT_CONTAINER, it->itemId), "IsMagicallyLocked")); }
+void items_set_magic_locked(Item *it, int on) { if (it) { it->magicLocked = on; if (on) it->open = 0; } }
+int items_is_open(const Item *it) { return it && it->open; }
+void items_set_open(Item *it, int on) { if (it) it->open = on; }
 void items_light(const Item *it, int *lit, int *spent) { *lit = it->lit; *spent = it->spent; }
 int items_stack_at_top(Item *container, Item *it)
 {
@@ -1432,7 +1442,7 @@ Item *items_copy_stack(const Item *it, int quantity)
 {
     Item *c = new_item(it->category, it->itemId, quantity);
     c->instanceId = it->instanceId;
-    c->locked = it->locked; c->lit = it->lit; c->spent = it->spent; c->burnLeft = it->burnLeft;
+    c->locked = it->locked; c->magicLocked = it->magicLocked; c->open = it->open; c->lit = it->lit; c->spent = it->spent; c->burnLeft = it->burnLeft;
     memcpy(c->keys, it->keys, sizeof c->keys); c->keyCount = it->keyCount; c->keysSet = it->keysSet;
     c->charges = it->charges; c->cx = it->cx; c->cy = it->cy; c->autoPlaced = it->autoPlaced;
     c->liquid = it->liquid; c->liquidSet = it->liquidSet; c->facing = it->facing;
@@ -1576,6 +1586,8 @@ int items_put_into(Item *bag, Item *it, int atSpot, double x, double y)
     return 1;
 }
 
+const Item *items_parked_peek(int uid) { for (int i = 0; i < parkedCount; i++) if (parked[i].uid == uid) return parked[i].item; return NULL; }
+
 /* The thing parked under a map uid, left where it is (a container open on the map); made the first time. */
 Item *items_parked(int uid, int category, int itemId, int quantity)
 {
@@ -1670,6 +1682,7 @@ cJSON *items_item_json(const Item *it)
     if (it->spent) cJSON_AddTrueToObject(j, "IsSpentRuntime");
     cJSON_AddNumberToObject(j, "BurnLeftRuntime", it->burnLeft);
     if (it->locked >= 0) cJSON_AddBoolToObject(j, "IsLockedRuntime", it->locked);
+    if (it->magicLocked >= 0) cJSON_AddBoolToObject(j, "IsMagicLockedRuntime", it->magicLocked);
     if (it->keyCount || it->keysSet) { cJSON *keys = cJSON_CreateArray(); for (int i = 0; i < it->keyCount; i++) cJSON_AddItemToArray(keys, cJSON_CreateNumber(it->keys[i])); cJSON_AddItemToObject(j, "KeyIdsRuntime", keys); }
     cJSON_AddNumberToObject(j, "ChargesRuntime", it->charges);
     cJSON_AddNumberToObject(j, "FacingRuntime", it->facing);
@@ -1719,6 +1732,8 @@ cJSON *items_save_thing(int uid, cJSON *entry)
             for (int i = 0; i < it->count; i++) cJSON_AddItemToArray(contents, items_item_json(it->contents[i]));
             put_into(entry, "OwnContents", contents);
             if (it->locked >= 0) put_into(entry, "IsLockedRuntime", cJSON_CreateBool(it->locked));
+            if (it->magicLocked >= 0) put_into(entry, "IsMagicLockedRuntime", cJSON_CreateBool(it->magicLocked));
+            if (it->open) put_into(entry, "IsOpenRuntime", cJSON_CreateBool(1));
         }
         if (it->charges >= 0) put_into(entry, "ChargesRuntime", cJSON_CreateNumber(it->charges));
         if (it->keysSet) { cJSON *keys = cJSON_CreateArray(); for (int i = 0; i < it->keyCount; i++) cJSON_AddItemToArray(keys, cJSON_CreateNumber(it->keys[i])); put_into(entry, "KeyIdsRuntime", keys); } /* a keychain lying on the map */

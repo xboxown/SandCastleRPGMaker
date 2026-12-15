@@ -434,7 +434,7 @@ public static class SuperHiRes
 /// </summary>
 public sealed class AppleIIgsGamePack
 {
-    public const ushort Version = 79;
+    public const ushort Version = 80;
     public ushort[] Palette { get; set; } = new ushort[16];
     /// <summary>The 24-bit pictures reduced into it (the editor's Colour Preview and the check; not written).</summary>
     public AppleIIgsPreviewData? Preview { get; set; }
@@ -515,6 +515,13 @@ public sealed class AppleIIgsGamePack
     /// ever, 1 hidden, 2 another sprite) and the picture drawn in its place (the HUD there without the slot / with the other sprite; $FFFF none).</summary>
     public List<(int Mode, int Sprite)> SlotCovers { get; } = new();
     public List<(int Mode, uint[] Px, int W, int H)> PendingSlotCovers { get; } = new();
+    /// <summary>Version 80 (bed.s BoxLook): containers' looks by state - world, locked, magically locked, open sprites, then the same
+    /// four icons ($FFFF none). The player picks by the flags (2048 magic, 8 locked, 16 open / the bag open in the grid).</summary>
+    public List<int[]> BoxLooks { get; } = new();
+    /// <summary>Version 80 (bed.s OccMark): solid things' squares - name, squares left / right of where it stands, up / down (signed).</summary>
+    public List<int[]> Footprints { get; } = new();
+    /// <summary>Version 80 (bed.s BoxLook): a trap's icon by its name - on the map its record's icon word holds its facing (floor.s).</summary>
+    public List<(int Name, int Icon)> TrapIcons { get; } = new();
     /// <summary>you say, bye, no help, funny no response, talk, nothing, talking to yourself.</summary>
     public List<string> Words { get; } = new() { "you say: ", "bye", "\"I cannot help thee with that.\"", "Funny, no response.", "Talk", "nothing", "Talking to yourself?",
         "You see {0}.", "{1} gets {0}.", "Not possible.", "Out of range!", "Look", "Get", "Use", "Locked.", "Drop", "Where?", "{1} drops {0}.",
@@ -1191,6 +1198,12 @@ public sealed class AppleIIgsGamePack
         foreach (var (rn, rr) in SlotRules.Take(64)) { w.Write((ushort)rn); w.Write((ushort)rr); }
         w.Write((ushort)Math.Min(SlotCovers.Count, 16)); // version 79: body slots while two-handed (wear.s)
         foreach (var (cm, cs) in SlotCovers.Take(16)) { w.Write((ushort)cm); w.Write((ushort)cs); }
+        w.Write((ushort)Math.Min(BoxLooks.Count, 32)); // version 80: containers' looks by state (bed.s BoxLook)
+        foreach (var bl in BoxLooks.Take(32)) for (int i = 0; i < 8; i++) w.Write((ushort)(i < bl.Length ? bl[i] : 0xFFFF));
+        w.Write((ushort)Math.Min(Footprints.Count, 64)); // version 80: solid things' squares (bed.s OccMark)
+        foreach (var fp in Footprints.Take(64)) for (int i = 0; i < 5; i++) w.Write((ushort)(short)(i < fp.Length ? fp[i] : 0));
+        w.Write((ushort)Math.Min(TrapIcons.Count, 32)); // version 80: traps' icons (bed.s BoxLook)
+        foreach (var (tn, ti) in TrapIcons.Take(32)) { w.Write((ushort)tn); w.Write((ushort)ti); }
         return ms.ToArray();
     }
 

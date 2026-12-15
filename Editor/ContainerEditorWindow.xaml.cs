@@ -230,6 +230,7 @@ public partial class ContainerEditorWindow : Window
 
         _lockedSpriteFilterGroup = string.IsNullOrEmpty(container.LockedSpriteGroup) ? null : container.LockedSpriteGroup;
         PopulateSpriteChoices(LockedSpriteCombo, container.LockedSpriteGroup, container.LockedSpriteName);
+        if (_isU6) LoadU6Looks(container); // Ultima 6's locked / magically locked / open looks (ContainerEditorWindow.U6.cs)
 
         _paperDollFilterGroup = string.IsNullOrEmpty(container.PaperDollSpriteGroup) ? null : container.PaperDollSpriteGroup;
         PopulateSpriteChoices(PaperDollCombo, container.PaperDollSpriteGroup, container.PaperDollSpriteName);

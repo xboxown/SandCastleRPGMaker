@@ -965,7 +965,7 @@ public partial class MainWindow
                 string name = DollLook.ItemName(new ItemReference { Category = thing.Category, ItemId = thing.ItemId }, _objectDatabase, _bookDatabase, _containerDatabase);
                 int f = 256 | 2;
                 if (thing.Category == ReferencedItemCategory.Container && _containerDatabase.Containers.FirstOrDefault(c => c.Id == thing.ItemId) is { } bag)
-                    f |= 128 | (bag.IsSolid ? 1 : 0) | ((thing.IsLockedRuntime ?? bag.IsLocked) ? 8 : 0);
+                    f |= 128 | (bag.IsSolid ? 1 : 0) | ((thing.IsLockedRuntime ?? bag.IsLocked) ? 8 : 0) | ((thing.IsMagicLockedRuntime ?? bag.IsMagicallyLocked) ? 8 | 2048 : 0); // (magically locked: 8 + 2048)
                 else if (_objectDatabase.Objects.FirstOrDefault(o => o.Id == thing.ItemId) is { } od)
                 {
                     if (od.IsSolid) f |= 1;
@@ -1092,6 +1092,10 @@ public partial class MainWindow
                     // A trap: its facing in the icon's place (a shooting trap fires that way - floor.s).
                     int facingCode = instance.Facing switch { SpriteDirection.North => 1, SpriteDirection.East => 2, SpriteDirection.West => 3, _ => 0 };
                     objects.Add((instance.X, instance.Y, n, objFlags | bits, pack.NameOf(def.Name), other, facingCode, -1));
+                    // ...and its real icon by its name (bed.s BoxLook puts it in when it is carried - issues.odt 2026-12-14: picked-up
+                    // caltrops showed picture 0 to 3, a wall, in the grid)
+                    int trapName = pack.NameOf(def.Name);
+                    if (IconLookOf(sprite, file) is int trapIcon and >= 0 && pack.TrapIcons.Count < 32 && pack.TrapIcons.All(ti => ti.Name != trapName)) pack.TrapIcons.Add((trapName, trapIcon));
                     continue;
                 }
                 if (instance.Quantity > 1 && Stacks(def)) stackCounts[objects.Count] = instance.Quantity; // a stack (qty.s)
@@ -1120,7 +1124,8 @@ public partial class MainWindow
                 if (placed.X < 0 || placed.Y < 0 || placed.X >= world.Width || placed.Y >= world.Height) continue;
                 int n = SpriteOf(DollLook.ItemSprite(ReferencedItemCategory.Container, data.Id, _objectDatabase, _bookDatabase, _containerDatabase, _spriteDatabase)?.Frames.FirstOrDefault()?.FilePath);
                 if (n < 0) continue;
-                int f = 128 | (data.IsSolid ? 1 : 0) | (data.CanBePicked && !data.IsBodyContainer ? 2 : 0) | ((placed.IsLockedRuntime ?? data.IsLocked) ? 8 : 0);
+                int f = 128 | (data.IsSolid ? 1 : 0) | (data.CanBePicked && !data.IsBodyContainer ? 2 : 0) | ((placed.IsLockedRuntime ?? data.IsLocked) ? 8 : 0)
+                    | ((placed.IsMagicLockedRuntime ?? data.IsMagicallyLocked) ? 8 | 2048 : 0) | (placed.IsOpenRuntime == true ? 16 : 0); // magically locked: 8 + 2048; open: 16 (box looks)
                 int keyCode = data.RequiredKeyCategory == ReferencedItemCategory.Object && data.RequiredKeyItemId >= 0 ? data.RequiredKeyItemId : 0xFFFF;
                 objects.Add((placed.X, placed.Y, n, f | bits, pack.NameOf(data.Name), keyCode, IconOf(DollLook.ItemSprite(ReferencedItemCategory.Container, data.Id, _objectDatabase, _bookDatabase, _containerDatabase, _spriteDatabase)?.Frames.FirstOrDefault()?.FilePath), -1));
                 var contents = placed.InstanceId != 0 ? placed.Contents : placed.OwnContents ?? data.StartingContents;
@@ -1150,7 +1155,7 @@ public partial class MainWindow
                     string? bagFile = DollLook.ItemSprite(ReferencedItemCategory.Container, bag.Id, _objectDatabase, _bookDatabase, _containerDatabase, _spriteDatabase)?.Frames.FirstOrDefault()?.FilePath;
                     int b = SpriteOf(bagFile);
                     if (b < 0) continue;
-                    objects.Add((0xFFFF, 0xFFFF, b, 64 | 128 | 2 | (bag.IsSolid ? 1 : 0) | ((item.IsLockedRuntime ?? bag.IsLocked) ? 8 : 0), pack.NameOf(bag.Name), 0xFFFF, IconOf(bagFile), owner));
+                    objects.Add((0xFFFF, 0xFFFF, b, 64 | 128 | 2 | (bag.IsSolid ? 1 : 0) | ((item.IsLockedRuntime ?? bag.IsLocked) ? 8 : 0) | ((item.IsMagicLockedRuntime ?? bag.IsMagicallyLocked) ? 8 | 2048 : 0), pack.NameOf(bag.Name), 0xFFFF, IconOf(bagFile), owner));
                     AddContents(item.Contents.Count > 0 ? item.Contents : bag.StartingContents, objects.Count - 1, 0);
                     continue;
                 }
@@ -2565,6 +2570,34 @@ public partial class MainWindow
         }
         foreach (var rd in _objectDatabase.Objects) SlotRule(rd.Name, rd.IsTwoHanded, rd.Type == ObjectType.Ammo ? rd.Ammo.PreferredEquipSlot : null);
         foreach (var rc in _containerDatabase.Containers.Where(c => !c.IsBodyContainer)) SlotRule(rc.Name, false, rc.PreferredEquipSlot);
+        // Version 80 (bed.s OccMark): a solid thing bigger than one square blocks every square its solid box (Object Editor > Solid
+        // size) covers, as the Windows engine's FootprintAt (centred on its square, standing on its bottom) - not only the square it
+        // stands on (the user, issues.odt 2026-12-14: a 2 x 2 table was walked through). By name: the squares left/right, up/down.
+        {
+            int u = Math.Max(1, start.Tileset.TileWidth / 8);
+            foreach (var sd in _objectDatabase.Objects.Where(o => o.IsSolid && (o.SizeX > u || o.SizeY > u || o.SolidOffsetX != 0 || o.SolidOffsetY != 0)))
+            {
+                int left = (int)Math.Floor((u - sd.SizeX) / 2.0) + sd.SolidOffsetX, top = u - sd.SizeY + sd.SolidOffsetY;
+                int dx0 = (int)Math.Floor(left / (double)u), dx1 = (int)Math.Floor((left + Math.Max(1, sd.SizeX) - 1) / (double)u);
+                int dy0 = (int)Math.Floor(top / (double)u), dy1 = (int)Math.Floor((top + Math.Max(1, sd.SizeY) - 1) / (double)u);
+                if (dx0 == 0 && dx1 == 0 && dy0 == 0 && dy1 == 0) continue;
+                int fn = pack.NameOf(sd.Name);
+                if (pack.Footprints.Count < 64 && pack.Footprints.All(f => f[0] != fn)) pack.Footprints.Add(new[] { fn, dx0, dx1, dy0, dy1 });
+            }
+        }
+        // Version 80 (bed.s BoxLook): containers' looks by state - world, locked, magically locked, open (sprites, then icons; $FFFF
+        // none) - Container Editor, Ultima 6 (the user, issues.odt 2026-12-14; Nuvie's chest frames).
+        foreach (var bx in _containerDatabase.Containers.Where(c => !c.IsBodyContainer && (c.LockedSpriteName.Length > 0 || c.MagicLockedSpriteName.Length > 0 || c.OpenSpriteName.Length > 0)))
+        {
+            string? FileOf(string g, string n) => n.Length == 0 ? null : (_spriteDatabase.Groups.FirstOrDefault(gr => gr.Name == g)?.Sprites.FirstOrDefault(s => s.Name == n)
+                ?? _spriteDatabase.Groups.SelectMany(gr => gr.Sprites).FirstOrDefault(s => s.Name == n))?.Frames.FirstOrDefault()?.FilePath;
+            string? worldFile = DollLook.ItemSprite(ReferencedItemCategory.Container, bx.Id, _objectDatabase, _bookDatabase, _containerDatabase, _spriteDatabase)?.Frames.FirstOrDefault()?.FilePath;
+            var files = new[] { worldFile, FileOf(bx.LockedSpriteGroup, bx.LockedSpriteName), FileOf(bx.MagicLockedSpriteGroup, bx.MagicLockedSpriteName), FileOf(bx.OpenSpriteGroup, bx.OpenSpriteName) };
+            int Spr(string? f) => f is null || !File.Exists(f) ? 0xFFFF : SpriteOf(f) is int sv and >= 0 ? sv : 0xFFFF;
+            int Ico(string? f) => f is null || !File.Exists(f) ? 0xFFFF : IconOf(f) is int iv and >= 0 ? iv : 0xFFFF;
+            var row = files.Select(Spr).Concat(files.Select(Ico)).ToArray();
+            if (row[0] != 0xFFFF && pack.BoxLooks.Count < 32) pack.BoxLooks.Add(row);
+        }
         pack.Characters.AddRange(characters);
         pack.PortraitRect = portraitRect;
         if (carriedPiece is not null && cell > 0) pack.CarriedGrid = (carriedPiece.X, carriedPiece.Y, Math.Clamp(carriedPiece.Columns, 1, 16), Math.Clamp(carriedPiece.Rows, 1, 12), cell);

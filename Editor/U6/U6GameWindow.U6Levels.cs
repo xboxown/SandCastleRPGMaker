@@ -366,6 +366,12 @@ public partial class U6GameWindow
         if (byLook && IsLockedNow(box, data)) { U6Say(W("SearchNothing")); return; } // (Look: a locked box shows nothing - no rattle)
         if (IsLockedNow(box, data)) { PlaySound(data.LockedRattleSoundResourceId); U6Say(W("Locked")); return; }
         if (!byLook && TryFireEventPages(data, data.EventPages, BookTriggerConditionBased.ByUseItem, data.Id, string.Empty)) return; // its own events say what opening it does
+        if (!byLook && LookSprite(data.OpenSpriteGroup, data.OpenSpriteName) is not null) // an Open Sprite: Use opens it (and it spills), Use again shuts it (Nuvie's use_container)
+        {
+            if (box.IsOpenRuntime == true) { box.IsOpenRuntime = null; PlaySound(data.CloseSoundResourceId); RefreshContainerLook(box); return; }
+            box.IsOpenRuntime = true;
+            RefreshContainerLook(box);
+        }
         _hudHeard = new List<string>(); // the engine's own notes ("Opened ... - playing ...") stay out of the text area
         try { if (!byLook) PlayOpenSound(data.OpenSoundResourceId, data.Name); EnsureContainerSeeded(box, data); }
         finally { _hudHeard = null; }

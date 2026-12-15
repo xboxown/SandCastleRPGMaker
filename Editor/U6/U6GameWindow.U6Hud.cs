@@ -233,7 +233,7 @@ public partial class U6GameWindow
     private FrameworkElement? HudCharacterSprite(HudPiece piece, CharacterDefinition member)
     {
         SpriteEntry? sprite = null;
-        if (_hudOpenBag is { } bag && Carries(member, bag)) sprite = DollLook.ItemSprite(bag.Category, bag.ItemId, _objects, _books, _containers, _sprites);
+        if (_hudOpenBag is { } bag && Carries(member, bag)) sprite = CarriedLookNow(bag); // (open: its Open Sprite)
         sprite ??= HudStateOf(piece).Sprite is { } set ? SpriteOfLink(set) : null;
         sprite ??= ResolveCharacterSprite(member, PoseByName("Idle"), SpriteDirection.South, out _, out _);
         sprite ??= SpriteOfLink(piece.Sprite);
@@ -251,7 +251,7 @@ public partial class U6GameWindow
             return holder;
         }
         var worn = member.EquippedSlots.TryGetValue(piece.Slot, out int id) ? member.Inventory.FirstOrDefault(i => i.InstanceId == id) : null;
-        var sprite = worn is not null ? DollLook.ItemSprite(worn.Category, worn.ItemId, _objects, _books, _containers, _sprites) : SpriteOfLink(piece.Sprite);
+        var sprite = worn is not null ? CarriedLookNow(worn) : SpriteOfLink(piece.Sprite);
         if (sprite is not null) holder.Children.Add(HudImage(sprite, 0, 0, piece.Width, piece.Height, worn is not null ? _hudPanelAnimators : null, fit: true)); // worn: it moves as on the map (issues.odt 2026-12-08)
         if (worn is not null) AddQuantity(holder, worn.Quantity, 0, 0, piece.Width, piece.Height);
         return holder;
@@ -281,7 +281,7 @@ public partial class U6GameWindow
         for (int n = 0; n < layout.Length; n++)
         {
             if (layout[n] is not { } item) continue;
-            if (DollLook.ItemSprite(item.Category, item.ItemId, _objects, _books, _containers, _sprites) is { } sprite)
+            if (CarriedLookNow(item) is { } sprite) // a container by its state: locked, magically locked, open (U6GameWindow.Locks.cs)
                 holder.Children.Add(HudImage(sprite, n % columns * cell, n / columns * cell, cell, cell, _hudPanelAnimators, fit: true)); // animated as on the map (issues.odt 2026-12-08)
             AddQuantity(holder, item.Quantity, n % columns * cell, n / columns * cell, cell, cell);
         }

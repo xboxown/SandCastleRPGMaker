@@ -221,6 +221,7 @@ static void key_on_box(cJSON *key, Item *keyItem, const Box *b)
 {
     char line[200];
     int fits = num(b->data, "RequiredKeyCategory", -1) == CAT_OBJECT && num(b->data, "RequiredKeyItemId", -1) == num(key, "Id", -2);
+    if (items_is_magic_locked(b->item)) { snprintf(line, sizeof line, "\"%s\" is magically locked - no key opens it.", str(b->data, "Name")); say(line); return; }
     if (!fits) { wrong_key(key, str(b->data, "Name"), b->data); return; }
     if (items_is_locked(b->item))
     {
@@ -275,6 +276,7 @@ static void lockpick_on_box(const Used *u, const Box *b)
 {
     char line[240];
     if (!items_is_locked(b->item)) { snprintf(line, sizeof line, "\"%s\" isn't locked.", str(b->data, "Name")); say(line); return; }
+    if (items_is_magic_locked(b->item)) { snprintf(line, sizeof line, "\"%s\" is magically locked - no lockpick opens it.", str(b->data, "Name")); say(line); return; }
     int chance = pick_chance(num(b->data, "PickLockDifficulty", 0));
     if (rnd(100) < chance)
     {
@@ -517,13 +519,28 @@ static void use_sextant(const Used *u)
 {
     if (fire_use(u)) return;
     char line[160];
-    if (world_indoors()) { snprintf(line, sizeof line, "\"%s\" can't see the sky from in here.", str(u->def, "Name")); say(line); return; }
+    if (world_indoors())
+    {
+        if (u6_on()) { const char *w = u6_word("SkyHidden"); const char *at = strstr(w, "{0}"); if (at) snprintf(line, sizeof line, "%.*s%s%s", (int)(at - w), w, str(u->def, "Name"), at + 3); else snprintf(line, sizeof line, "%s", w); u6_say(line); return; }
+        snprintf(line, sizeof line, "\"%s\" can't see the sky from in here.", str(u->def, "Name")); say(line); return;
+    }
     cJSON *s = get(u->def, "Sextant");
     int ox = num(s, "OriginCellX", -1) >= 0 ? num(s, "OriginCellX", -1) : world_map_w() / 2, oy = num(s, "OriginCellY", -1) >= 0 ? num(s, "OriginCellY", -1) : world_map_h() / 2;
     double originX = (ox + 0.5) * world_tile_w() / 8.0, originY = (oy + 0.5) * world_tile_h() / 8.0;
     int perDegree = num(s, "TilesPerDegree", 10) > 1 ? num(s, "TilesPerDegree", 10) : 1, tx, ty;
     world_player_units(&tx, &ty);
     int lat = (int)((ty - originY) / perDegree), lon = (int)((tx - originX) / perDegree); /* truncated toward 0, as C does */
+    if (u6_on()) /* Ultima 6: in the text area with its words - "20 North, 15 West." (U6GameWindow.Travel.cs, travel.s; b846) */
+    {
+        char a[16], b[16], one[64], two[64];
+        snprintf(a, sizeof a, "%d", abs(lat)); snprintf(b, sizeof b, "%d", abs(lon));
+        const char *wa = u6_word(lat < 0 ? "North" : "South"), *wb = u6_word(lon < 0 ? "West" : "East"), *pa = strstr(wa, "{0}"), *pb = strstr(wb, "{0}");
+        if (pa) snprintf(one, sizeof one, "%.*s%s%s", (int)(pa - wa), wa, a, pa + 3); else snprintf(one, sizeof one, "%s %s", a, wa);
+        if (pb) snprintf(two, sizeof two, "%.*s%s%s", (int)(pb - wb), wb, b, pb + 3); else snprintf(two, sizeof two, "%s %s", b, wb);
+        snprintf(line, sizeof line, "%s %s", one, two);
+        u6_say(line);
+        return;
+    }
     snprintf(line, sizeof line, "%d %s, %d %s", abs(lat), lat < 0 ? "North" : "South", abs(lon), lon < 0 ? "West" : "East");
     say_over(u, line, 4000);
 }
@@ -533,7 +550,12 @@ static void use_clock(const Used *u)
     if (fire_use(u)) return;
     int hour = events_hour(), minute = events_minute();
     char line[64];
-    if (flag(get(u->def, "Clock"), "Sundial") && (world_indoors() || hour < 6 || hour >= 18)) { snprintf(line, sizeof line, "\"%s\" casts no shadow.", str(u->def, "Name")); say(line); return; }
+    if (flag(get(u->def, "Clock"), "Sundial") && (world_indoors() || hour < 6 || hour >= 18))
+    {
+        if (u6_on()) { const char *w = u6_word("NoShadow"), *at = strstr(w, "{0}"); if (at) snprintf(line, sizeof line, "%.*s%s%s", (int)(at - w), w, str(u->def, "Name"), at + 3); else snprintf(line, sizeof line, "%s", w); u6_say(line); return; }
+        snprintf(line, sizeof line, "\"%s\" casts no shadow.", str(u->def, "Name")); say(line); return;
+    }
+    if (u6_on()) { snprintf(line, sizeof line, "%d:%02d%s", hour % 12 == 0 ? 12 : hour % 12, minute, hour < 12 ? "am" : "pm"); u6_say(line); return; } /* Ultima 6: the text area */
     snprintf(line, sizeof line, " %d:%02d%s", hour % 12 == 0 ? 12 : hour % 12, minute, hour < 12 ? "am" : "pm"); /* pocketwatch.uc */
     say_over(u, line, 2500);
 }

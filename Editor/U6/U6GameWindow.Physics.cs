@@ -332,6 +332,12 @@ public partial class U6GameWindow
                 here.Clear();
                 foreach (var b in solids)
                     if (x >= b.Left && x < b.Right && y >= b.Top && y < b.Bottom) here.Add(b);
+                // Ultima 6: nobody climbs onto a table - however low its Size Z, it stops walkers (issues.odt 2026-12-14: a table walked over)
+                if (here.Any(b => b.Solid && b.Entity is ObjectInstance ti && DefinitionOf(ti)?.Type == ObjectType.Table && b.Z <= lift + ActorMaxRise && b.TopLift > lift))
+                {
+                    blockReason = explain ? DescribeBlock(here, lift, height) : DebugNote("Blocked");
+                    return false;
+                }
                 if (!TryStepUnit(here, lift, height, out int unitLift))
                 {
                     blockReason = explain ? DescribeBlock(here, lift, height) : DebugNote("Blocked");

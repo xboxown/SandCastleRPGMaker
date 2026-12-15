@@ -758,7 +758,7 @@ ParseData:
         bne .bad
         ldy #4
         lda [DataPtr],y
-        cmp #79
+        cmp #80
         beq .known
 .bad:   sec
         rts
@@ -1618,19 +1618,7 @@ MakeOcc:
         and #$F000+96+256+1
         cmp CurBits1            ; solid, on this map
         bne .on
-        lda [ItemPtr]
-        tax
-        ldy #2
-        lda [ItemPtr],y
-        tay
-        jsr OccAt
-        sep #$20
-        .a8
-        lda [Ptr]
-        ora #1
-        sta [Ptr]
-        rep #$20
-        .a16
+        jsr OccMark             ; every square its solid box covers (bed.s, b846)
 .on:    lda #16
         jsr NextItem
         dec Item
@@ -1737,7 +1725,7 @@ DrawObjects:
         tay
         jsr CellOnScreen
         bcc .n
-        jsr BedAwake            ; a bed showing a sleeper no longer there: its own look (bed.s, b845)
+        jsr ObjLooks            ; a box's look by its state; a bed showing a sleeper no longer there: its own (bed.s, b845)
         ldy #4
         lda [ItemPtr],y
         sta SprId

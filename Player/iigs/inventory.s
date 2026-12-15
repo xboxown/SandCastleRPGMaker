@@ -124,6 +124,7 @@ ShowOne:
         lda WornSlot            ; its body slot (ShowWorn), 0 in the grid
         sta InvSlot,x
         inc InvCount
+        jsr BoxLook             ; a box: its icon by its state - locked, open (bed.s, b845)
         ldy #12                 ; its icon
         lda [ItemPtr],y
         cmp #$FFFF

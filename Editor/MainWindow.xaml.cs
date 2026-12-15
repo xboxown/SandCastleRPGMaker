@@ -2711,7 +2711,10 @@ public partial class MainWindow : Window
             var containerData = _containerDatabase.Containers.FirstOrDefault(c => c.Id == instance.ItemId);
             // A container that starts locked shows its Locked Sprite (if it has one), as it will when the game starts.
             sprite = containerData is null ? null
-                : (containerData.IsLocked && !string.IsNullOrEmpty(containerData.LockedSpriteName)
+                : (ProjectSession.IsUltima6 && containerData.IsMagicallyLocked && !string.IsNullOrEmpty(containerData.MagicLockedSpriteName) // (Ultima 6: starts magically locked)
+                    ? _spriteDatabase.Groups.FirstOrDefault(g => g.Name == containerData.MagicLockedSpriteGroup)?.Sprites.FirstOrDefault(s => s.Name == containerData.MagicLockedSpriteName)
+                    : null)
+                  ?? ((containerData.IsLocked || (ProjectSession.IsUltima6 && containerData.IsMagicallyLocked)) && !string.IsNullOrEmpty(containerData.LockedSpriteName)
                     ? _spriteDatabase.Groups.FirstOrDefault(g => g.Name == containerData.LockedSpriteGroup)?.Sprites.FirstOrDefault(s => s.Name == containerData.LockedSpriteName)
                     : null)
                   ?? _spriteDatabase.Groups.FirstOrDefault(g => g.Name == containerData.SpriteGroup)?.Sprites.FirstOrDefault(s => s.Name == containerData.SpriteName);

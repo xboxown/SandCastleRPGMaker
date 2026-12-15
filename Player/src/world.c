@@ -117,7 +117,7 @@ typedef struct Thing
     cJSON *steps;                                    /* a designed staircase: its steps for its facing */
 } Thing;
 
-typedef struct Body { int left, top, width, depth, z, height; } Body;
+typedef struct Body { int left, top, width, depth, z, height, table; } Body; /* table: Ultima 6's table - never climbed onto (b846) */
 
 #define MAX_POSES 48
 
@@ -370,6 +370,15 @@ static const Sprite *look_of(const Thing *t)
 {
     if (t->lookOverride) return t->lookOverride;
     const ObjectDef *d = t->def;
+    if (!d && t->category == 5 && t->itemId >= 0 && is_u6()) /* Ultima 6: a box on the map by its state - locked, magically locked, open */
+    {
+        const Item *box = items_parked_peek(t->uid);
+        cJSON *data = NULL, *o;
+        cJSON_ArrayForEach(o, get(get(get(gameJson, "Project"), "Containers"), "Containers")) if (num(o, "Id", -2) == t->itemId) { data = o; break; }
+        int magic = box ? items_is_magic_locked(box) : cJSON_IsTrue(get(data, "IsMagicallyLocked"));
+        int bits = (box ? items_is_locked(box) : cJSON_IsTrue(get(data, "IsLocked"))) | (magic ? 2 : 0) | (box && items_is_open(box) ? 4 : 0);
+        if (bits) { const Sprite *s = world_item_look(5, t->itemId, 0, 0, bits, 1, -1); if (s) return s; }
+    }
     if (!d) return t->sprite;
     const Sprite *own = d->turned[t->facing] ? d->turned[t->facing] : d->own;
     switch (d->type)
@@ -410,6 +419,7 @@ static const Sprite *look_of(const Thing *t)
 
 static void thing_box(const Thing *t, Body *b)
 {
+    b->table = is_u6() && t->def && t->def->type == T_TABLE; /* Ultima 6: a table stops walkers however low (b846) */
     b->left = t->x * unitsX + (int)floor((unitsX - t->sizeX) / 2.0) + t->offX + t->solidOffX; /* FootprintAt */
     b->top = (t->y + 1) * unitsY - t->sizeY + t->offY + t->solidOffY;
     b->width = t->sizeX; b->depth = t->sizeY;
@@ -446,7 +456,7 @@ static void add_thing_body(Thing *t)
         {
             ensure_bodies(n);
             t->body = bodyCount; t->bodyN = n;
-            for (int i = 0; i < n; i++) bodies[bodyCount++] = steps[i];
+            for (int i = 0; i < n; i++) { steps[i].table = 0; bodies[bodyCount++] = steps[i]; }
             return;
         }
     }
@@ -664,6 +674,7 @@ static int try_step(int l, int t, int w, int d, int lift, int height)
         {
             int n = 0;
             for (int i = 0; i < ns && n < 512; i++) if (overlaps(solids[i], x, y, 1, 1)) here[n++] = solids[i];
+            for (int i = 0; i < n; i++) if (here[i]->table && here[i]->z <= lift + 1 && here[i]->z + here[i]->height > lift) { step_refused("a table", x, y, 1, 1, lift, height, here, n); return -1; } /* Ultima 6: never climbed onto */
             int unitLift;
             if (!step_unit(here, n, lift, height, &unitLift)) { step_refused("a unit", x, y, 1, 1, lift, height, here, n); return -1; }
             if (unitLift > highest) highest = unitLift;
@@ -1099,6 +1110,7 @@ int world_build(cJSON *root)
         if (exact && cJSON_IsNumber(get(o, "LiftRuntime"))) a->lift = num(o, "LiftRuntime", a->lift); /* and as high */
         a->body = bodyCount;
         Body *b = &bodies[bodyCount++]; /* solid, like Exult's actors */
+        b->table = 0;
         b->left = al; b->top = at; b->width = a->sizeX; b->depth = a->sizeY; b->z = a->lift; b->height = a->sizeZ;
     }
     /* Everyone else (never placed on this map): off it, till Place Character brings them in. */
@@ -5803,8 +5815,13 @@ const Sprite *world_item_look(int category, int itemId, int lit, int spent, int 
     cJSON_ArrayForEach(o, list)
         if (num(o, "Id", -2) == itemId)
         {
-            const Sprite *lockedLook = locked && category == 5 ? sprite_find(str(o, "LockedSpriteGroup"), str(o, "LockedSpriteName")) : NULL;
-            return lockedLook ? lockedLook : sprite_find(str(o, "SpriteGroup"), str(o, "SpriteName"));
+            /* locked: 1 locked, 2 magically locked, 4 open (Ultima 6 - Nuvie's chest frames; each look only when set, b845) */
+            const Sprite *magicLook = (locked & 2) && category == 5 && str(o, "MagicLockedSpriteName")[0] ? sprite_find(str(o, "MagicLockedSpriteGroup"), str(o, "MagicLockedSpriteName")) : NULL;
+            if (magicLook) return magicLook;
+            const Sprite *lockedLook = (locked & 3) && category == 5 && str(o, "LockedSpriteName")[0] ? sprite_find(str(o, "LockedSpriteGroup"), str(o, "LockedSpriteName")) : NULL;
+            if (lockedLook) return lockedLook;
+            const Sprite *openLook = (locked & 4) && !(locked & 3) && category == 5 && str(o, "OpenSpriteName")[0] ? sprite_find(str(o, "OpenSpriteGroup"), str(o, "OpenSpriteName")) : NULL;
+            return openLook ? openLook : sprite_find(str(o, "SpriteGroup"), str(o, "SpriteName"));
         }
     return NULL;
 }

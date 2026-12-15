@@ -463,6 +463,14 @@ ELock:
         bcc .o
         ldy #6
         lda [ItemPtr],y
+        and #128                ; a container: shut, magically locked (8 + 2048: only Unlock Magic opens it - Ultima 6, b845)
+        beq .door
+        lda [ItemPtr],y
+        and #$FFEF
+        ora #8+2048
+        sta [ItemPtr],y
+        jmp BoxLook             ; (bed.s)
+.door:  lda [ItemPtr],y
         and #16                 ; (an open door can't be locked)
         bne .o
         lda [ItemPtr],y

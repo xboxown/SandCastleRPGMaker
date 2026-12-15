@@ -356,6 +356,254 @@ BedAwake:
         sta T4
         rts
 
+; ---- containers' looks by state (GAME.DAT version 80 - Container Editor, Ultima 6; Nuvie's chest frames) ----
+; BxTab: 8 words each - world, locked, magically locked, open sprites, then the same four icons ($FFFF none).
+
+; DrawObjects (main.s): the object at ItemPtr - a box's look by its state, a bed's sleeper.
+ObjLooks:
+        jsr BoxLook
+        jmp BedAwake
+
+; X = the BxTab entry (bytes) of the container at ItemPtr (its sprite one of the entry's four): carry set.
+BoxEntry:
+        ldy #6
+        lda [ItemPtr],y
+        and #128
+        beq .no
+        ldy #4
+        lda [ItemPtr],y
+        sta BxS
+        ldx #0
+        lda BxCount
+        sta BxN
+.e:     lda BxN
+        beq .no
+        lda BxS
+        cmp BxTab,x
+        beq .yes
+        cmp BxTab+2,x
+        beq .yes
+        cmp BxTab+4,x
+        beq .yes
+        cmp BxTab+6,x
+        beq .yes
+        txa
+        clc
+        adc #16
+        tax
+        dec BxN
+        bra .e
+.yes:   sec
+        rts
+.no:    clc
+        rts
+
+; The container at ItemPtr: its sprite and icon by its flags - magically locked (2048), locked (8), open (16, or the bag open
+; in the grid) - each look only if it has one, else the next; else its world look. ItemPtr kept.
+BoxLook:
+        phx
+        phy
+        jsr TrapIcon            ; a trap: its real icon (its facing was in the icon's place on the map)
+        jsr BoxEntry
+        bcc .out
+        stx BxE
+        ldy #6
+        lda [ItemPtr],y
+        sta BxF
+        ldy #0                  ; which column: 0 world, 2 locked, 4 magic, 6 open
+        and #2048
+        beq .nm
+        lda BxTab+4,x
+        cmp #$FFFF
+        beq .nm
+        ldy #4
+        bra .set
+.nm:    lda BxF
+        and #8
+        beq .nl
+        lda BxTab+2,x
+        cmp #$FFFF
+        beq .set                ; (locked with no locked look: its world look - never open)
+        ldy #2
+        bra .set
+.nl:    lda BxF
+        and #16
+        bne .op
+        lda BxF                 ; carried: the bag open in the grid
+        and #64+256
+        beq .set
+        jsr IndexOf
+        cmp OpenBag
+        bne .set
+.op:    ldx BxE
+        lda BxTab+6,x
+        cmp #$FFFF
+        beq .set
+        ldy #6
+.set:   sty BxC
+        tya
+        clc
+        adc BxE
+        tax
+        lda BxTab,x             ; the sprite
+        cmp #$FFFF
+        beq .out
+        ldy #4
+        sta [ItemPtr],y
+        lda BxTab+8,x           ; the icon
+        cmp #$FFFF
+        beq .out
+        ldy #12
+        sta [ItemPtr],y
+.out:   ply
+        plx
+        rts
+
+; A trap at ItemPtr whose icon word is still its facing (0-3, floor.s): its own icon (TrIcoTab by name) put there.
+TrapIcon:
+        ldy #12
+        lda [ItemPtr],y
+        cmp #4
+        bcs .out
+        ldy #8
+        lda [ItemPtr],y
+        ldx #0
+        ldy TrIcoN
+.f:     cpy #0
+        beq .out
+        cmp TrIcoTab,x
+        beq .hit
+        inx
+        inx
+        inx
+        inx
+        dey
+        bra .f
+.hit:   lda TrIcoTab+2,x
+        ldy #12
+        sta [ItemPtr],y
+.out:   rts
+
+TrIcoN:  .dw 0
+TrIcoTab:    .ds 32*4
+
+; Use on a box on the map (verbs.s UseContainer): one with an Open Sprite opens (16 on - carry clear: it spills) or, open,
+; shuts again (carry set: done). None: carry clear (it spills, as ever).
+BoxOpenToggle:
+        jsr BoxEntry
+        bcc .spill
+        lda BxTab+6,x
+        cmp #$FFFF
+        beq .spill
+        ldy #6
+        lda [ItemPtr],y
+        eor #16
+        sta [ItemPtr],y
+        and #16
+        php
+        jsr BoxLook
+        jsr DrawView
+        plp
+        bne .spill              ; opened just now: what is inside spills out
+        sec
+        rts
+.spill: clc
+        rts
+
+; ---- solid things bigger than a square (GAME.DAT version 80; the Windows engine's FootprintAt) ----
+; MakeOcc (main.s): the solid object at ItemPtr marks every square of its footprint in OccPtr (FpTab by its name: dx0, dx1,
+; dy0, dy1 around where it stands); not in the table: its own square. Squares off the map are left alone. ItemPtr kept.
+OccMark:
+        lda [ItemPtr]
+        sta FpX
+        ldy #2
+        lda [ItemPtr],y
+        sta FpY
+        stz FpX0
+        stz FpX1
+        stz FpY0
+        stz FpY1
+        ldy #8
+        lda [ItemPtr],y
+        ldx #0
+        ldy FpCount
+.f:     cpy #0
+        beq .go
+        cmp FpTab,x
+        beq .hit
+        pha
+        txa
+        clc
+        adc #10
+        tax
+        pla
+        dey
+        bra .f
+.hit:   lda FpTab+2,x
+        sta FpX0
+        lda FpTab+4,x
+        sta FpX1
+        lda FpTab+6,x
+        sta FpY0
+        lda FpTab+8,x
+        sta FpY1
+.go:    lda FpY0
+        sta FpDy
+.row:   lda FpX0
+        sta FpDx
+.col:   lda FpX
+        clc
+        adc FpDx
+        bmi .skip               ; off the map
+        cmp MapW
+        bcs .skip
+        tax
+        lda FpY
+        clc
+        adc FpDy
+        bmi .skip
+        cmp MapH
+        bcs .skip
+        tay
+        jsr OccAt
+        sep #$20
+        .a8
+        lda [Ptr]
+        ora #1
+        sta [Ptr]
+        rep #$20
+        .a16
+.skip:  lda FpDx
+        cmp FpX1
+        beq .ncol
+        inc FpDx
+        bra .col
+.ncol:  lda FpDy
+        cmp FpY1
+        beq .done
+        inc FpDy
+        bra .row
+.done:  rts
+
+FpCount:  .dw 0
+FpTab:    .ds 64*10
+FpX:      .dw 0
+FpY:      .dw 0
+FpX0:     .dw 0
+FpX1:     .dw 0
+FpY0:     .dw 0
+FpY1:     .dw 0
+FpDx:     .dw 0
+FpDy:     .dw 0
+
+BxCount:  .dw 0
+BxTab:    .ds 32*16
+BxS:      .dw 0
+BxN:      .dw 0
+BxE:      .dw 0
+BxF:      .dw 0
+BxC:      .dw 0
+
 SbChr:    .dd 0
 SbX:      .dw 0
 SbY:      .dw 0
