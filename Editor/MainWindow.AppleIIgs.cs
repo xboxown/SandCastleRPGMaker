@@ -158,7 +158,7 @@ public partial class MainWindow
         var triggersLeftOut = new SortedSet<string>();
         var iigsTriggers = new HashSet<BookTriggerConditionBased> { BookTriggerConditionBased.ByEnter, BookTriggerConditionBased.ByStay, BookTriggerConditionBased.ByExit,
             BookTriggerConditionBased.Always, BookTriggerConditionBased.ByHavingAnItem, BookTriggerConditionBased.ByNotHavingAnItem, BookTriggerConditionBased.ByDropItem,
-            BookTriggerConditionBased.ByPickupItem, BookTriggerConditionBased.ByUseItem };
+            BookTriggerConditionBased.ByPickupItem, BookTriggerConditionBased.ByUseItem, BookTriggerConditionBased.ByRunEventHere };
         foreach (var m in gameMaps)
             foreach (var ev in m.Events)
                 foreach (var page in ev.EventPages.Where(pg => pg.Commands.Count > 0))
@@ -620,18 +620,9 @@ public partial class MainWindow
         var tilePixels = new List<uint[]>();
         var flags = new List<byte>();
         var tileNames = new List<string>();
-        // A map's cells: each different cell picture once, composed from its layers (shared by all the maps).
-        ushort[] Grid(MapData world, int floor = 1, HashSet<(int, int)>? stairTops = null)
+        // A cell picture (its layers' key) as an IIgs tile - made the first time (Grid; Change Tile's new squares, b851).
+        int KeyTile(string key)
         {
-            var worldLayers = world.Layers.Where(l => l.Floor <= floor).ToList();
-            var slabs = world.Layers.Where(l => l.Floor == floor).ToList();
-            var grid = new ushort[world.Width * world.Height];
-            for (int y = 0; y < world.Height; y++)
-                for (int x = 0; x < world.Width; x++)
-                {
-                    string key = CellKey(world, worldLayers, x, y);
-                    if (floor > 1 && !slabs.Any(l => l.GetTile(x, y, world.Width) >= 0))
-                        key += stairTops?.Contains((x, y)) == true ? "|#stair" : "|#air"; // an upper floor: over nothing, it can't be walked (but down the stairs)
                     if (!keys.TryGetValue(key, out int n))
                     {
                         if (keys.Count >= AppleIIgsLimits.MaxTiles) throw new InvalidOperationException($"More than {AppleIIgsLimits.MaxTiles} different tiles.");
@@ -692,6 +683,21 @@ public partial class MainWindow
                         tileNames.Insert(n, tileName);
                         flags.Insert(n, (byte)((walkable ? 1 : 0) | (water ? 2 : 0)));
                     }
+            return n;
+        }
+        // A map's cells: each different cell picture once, composed from its layers (shared by all the maps).
+        ushort[] Grid(MapData world, int floor = 1, HashSet<(int, int)>? stairTops = null)
+        {
+            var worldLayers = world.Layers.Where(l => l.Floor <= floor).ToList();
+            var slabs = world.Layers.Where(l => l.Floor == floor).ToList();
+            var grid = new ushort[world.Width * world.Height];
+            for (int y = 0; y < world.Height; y++)
+                for (int x = 0; x < world.Width; x++)
+                {
+                    string key = CellKey(world, worldLayers, x, y);
+                    if (floor > 1 && !slabs.Any(l => l.GetTile(x, y, world.Width) >= 0))
+                        key += stairTops?.Contains((x, y)) == true ? "|#stair" : "|#air"; // an upper floor: over nothing, it can't be walked (but down the stairs)
+                    int n = KeyTile(key);
                     grid[y * world.Width + x] = (ushort)n;
                 }
             // Line of sight (U6GameWindow.U6Sight.cs): walls and what Occludes stop sight; walls, doors and windows always show.
@@ -1529,6 +1535,25 @@ public partial class MainWindow
                 if (giveDef is not null && SpecialOf(giveDef) is int gsc) other = gsc;
                 return (pack.NameOf(name), sprite, IconLookOf(itemLook, file), flags, other);
             },
+            TileChange = (tx, ty, tileNo) =>
+            {
+                var made = new List<(int Map, int Tile)>();
+                for (int mi = 0; mi < worldList.Count; mi++)
+                {
+                    var wm = worldList[mi];
+                    if (tx < 0 || ty < 0 || tx >= wm.Width || ty >= wm.Height) continue;
+                    var paint = wm.LayerForFloor(1);
+                    var parts = new List<string>();
+                    foreach (var l in wm.Layers.Where(l => l.Floor <= 1))
+                    {
+                        int t = ReferenceEquals(l, paint) ? tileNo : l.GetTile(tx, ty, wm.Width);
+                        if (t >= 0) parts.Add(wm.Tileset.SheetNameOf(t) + ":" + TileSheets.Local(t));
+                    }
+                    made.Add((mi, KeyTile(string.Join("|", parts))));
+                }
+                return made;
+            },
+            ObjectIds = () => _objectDatabase.Objects.Select(o => (pack.Names.IndexOf(o.Name), o.Id)).Where(p => p.Item1 >= 0).ToList(),
             Projectile = id => int.TryParse(id, out int pid) && _objectDatabase.Objects.FirstOrDefault(o => o.Id == pid) is { } pd
                 ? (Math.Max(0, Math.Min(pd.Projectile.DamageMin, pd.Projectile.DamageMax)), Math.Max(0, Math.Max(pd.Projectile.DamageMin, pd.Projectile.DamageMax))) : null,
             Picture = (group, name) =>
@@ -1844,6 +1869,7 @@ public partial class MainWindow
                     BookTriggerConditionBased.ByNotHavingAnItem => (6, 1),
                     BookTriggerConditionBased.ByDropItem => (7, 2),
                     BookTriggerConditionBased.ByPickupItem => (8, 2),
+                    BookTriggerConditionBased.ByRunEventHere when !owner => (9, 2), // Run Event Here (cmds2.s, b851)
                     _ => (0, 0)
                 };
                 if (t.Trigger == 0) { leftOut.Add(c.TriggerConditionBased == BookTriggerConditionBased.ByUseItem ? "By Use Item (an item used on it)" : c.TriggerConditionBased.ToString()); continue; }

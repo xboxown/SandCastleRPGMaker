@@ -630,7 +630,11 @@ StartDrop:
 InvKey:
         cmp #$1B
         bne .k0
-        lda #$FFFF
+        ldx Verb                ; Select Item: Escape - "" and -1 (cmds2.s)
+        cpx #VERB_SELECT
+        bne .ke
+        jmp SelectNone
+.ke:    lda #$FFFF
         sta MoveIdx
         stz Mode
         jsr RefreshInventory

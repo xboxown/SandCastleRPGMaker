@@ -146,6 +146,256 @@ ThingHere:
         bra .l
 .o:     rts
 
+; EXT 61 RUNHERE xvar yvar (6 bytes): Run Event Here - the map event on that square (the variables' values; $FFFF: the
+; party's square) runs its By Run Event Here pages (trigger 9 for a map event - events.s), after this event.
+XtRunHere:
+        iny
+        lda [TalkPtr],y
+        cmp #$FFFF
+        bne .v
+        lda PX
+        sta AdTX
+        lda PY
+        sta AdTY
+        bra .q
+.v:     asl a
+        tax
+        lda VarTab,x
+        sta AdTX
+        iny
+        iny
+        lda [TalkPtr],y
+        asl a
+        tax
+        lda VarTab,x
+        sta AdTY
+.q:     ldx AdTX
+        ldy AdTY
+        lda #9
+        jsr QueueEvent          ; (events.s)
+        lda #6
+        jmp Next
+
+; EXT 62 SELECT textvar idvar n (name id)*n (7 + 4n bytes): Select Item - the grid's cursor; the thing picked: its name into
+; textvar, its Object Editor id into idvar (n pairs: the names the editor knows; not among them: -1); Escape: "" and -1.
+VERB_SELECT = 13
+XtSelect:
+        iny
+        lda [TalkPtr],y
+        sta SlTV
+        iny
+        iny
+        lda [TalkPtr],y
+        sta SlIV
+        iny
+        iny
+        lda [TalkPtr],y
+        and #$00FF
+        sta SlN
+        iny
+        tya                     ; the pairs: TalkPtr + Y
+        clc
+        adc TalkPtr
+        sta SlTab
+        lda TalkPtr+2
+        adc #0
+        sta SlTab+2
+        lda SlN
+        asl a
+        asl a
+        clc
+        adc #7
+        clc
+        adc TPC
+        sta SlPC
+        lda #VERB_SELECT
+        sta Verb
+        lda GridCols
+        bne .g
+        jmp SelectNone          ; (no grid: nothing to pick)
+.g:     lda PanelView
+        beq .inv
+        stz PanelView
+        jsr DrawPanel
+.inv:   stz InvSel
+        lda #5
+        sta Mode
+        jmp RefreshInventory
+
+; The thing picked (GridRec): its name and id into the variables; the event goes on.
+SelectPicked:
+        lda GridHas
+        bne .has
+        jmp SelectNone
+.has:   lda GridRec
+        sta ItemPtr
+        lda GridRec+2
+        sta ItemPtr+2
+        ldy #8
+        lda [ItemPtr],y
+        sta SlName
+        jsr NameNumber          ; FmtName: its words
+        lda FmtName             ; (into the text variable: copied to a text of its own)
+        sta T5
+        jsr SlText
+        lda #$FFFF              ; its id: by its name
+        sta SlId
+        lda SlTab
+        sta Src
+        lda SlTab+2
+        sta Src+2
+        ldy #0
+        ldx SlN
+.f:     cpx #0
+        beq .id
+        lda [Src],y
+        cmp SlName
+        bne .n
+        iny
+        iny
+        lda [Src],y
+        sta SlId
+        bra .id
+.n:     iny
+        iny
+        iny
+        iny
+        dex
+        bra .f
+.id:    lda SlIV
+        cmp #$FFFF
+        beq .nb
+        asl a
+        tax
+        lda SlId
+        jsr SetVarNum
+.nb:    jmp SlBack
+
+SelectNone:
+        lda #SlEmpty
+        sta T5
+        lda MyBank
+        sta FmtName+2
+        jsr SlText
+        lda SlIV
+        cmp #$FFFF
+        beq SlBack
+        asl a
+        tax
+        lda #$FFFF
+        jsr SetVarNum
+SlBack: stz Verb
+        lda #3
+        sta Mode
+        jsr RefreshInventory
+        lda SlPC
+        sta TPC
+        jmp RunTalk
+
+; The words at FmtName+2 : T5 (a C string) into the text variable SlTV.
+SlText:
+        lda FmtName+2
+        cmp MyBank
+        beq .here
+        ldx #0                  ; (in another bank: copied here first)
+        lda FmtName
+        sta Src
+        lda FmtName+2
+        sta Src+2
+        ldy #0
+        sep #$20
+        .a8
+.c:     lda [Src],y
+        sta SlBuf,x
+        beq .cd
+        inx
+        iny
+        cpx #47
+        bcc .c
+        lda #0
+        sta SlBuf,x
+.cd:    rep #$20
+        .a16
+        lda #SlBuf
+        sta T5
+.here:  lda T5
+        jsr MineToTemp          ; (texts.s)
+        sta SVal
+        lda #1
+        sta PTag
+        lda SlTV
+        asl a
+        tax
+        lda SVal
+        jmp StoreVar
+
+SlTV:     .dw 0
+SlIV:     .dw 0
+SlN:      .dw 0
+SlTab:    .dd 0
+SlPC:     .dw 0
+SlName:   .dw 0
+SlId:     .dw 0
+SlEmpty:  .cstr ""
+SlBuf:    .ds 48
+
+; EXT 63 TILE x y n (map tile)*n (7 + 4n bytes): Change Tile - the square's new picture (the editor made it: on each map that
+; has the square, its tile number); on the map the Avatar is on, the square takes it (its sight marks kept).
+XtTile:
+        iny
+        lda [TalkPtr],y
+        sta TlX
+        iny
+        iny
+        lda [TalkPtr],y
+        sta TlY
+        iny
+        iny
+        lda [TalkPtr],y
+        and #$00FF
+        sta TlN
+        asl a
+        asl a
+        clc
+        adc #7
+        sta TlLen
+        iny
+.f:     lda TlN
+        beq .no
+        lda [TalkPtr],y
+        cmp CurMap
+        beq .hit
+        iny
+        iny
+        iny
+        iny
+        dec TlN
+        bra .f
+.hit:   iny
+        iny
+        lda [TalkPtr],y
+        sta TlT
+        ldx TlX
+        ldy TlY
+        jsr MapTile             ; Ptr: the square's word (main.s)
+        cmp #$FFFF
+        beq .no
+        lda [Ptr]
+        and #$C000
+        ora TlT
+        sta [Ptr]
+        jsr DrawView
+        bra .o
+.no:    stz LastOk
+.o:     lda TlLen
+        jmp Next
+
+TlX:      .dw 0
+TlY:      .dw 0
+TlN:      .dw 0
+TlT:      .dw 0
+TlLen:    .dw 0
+
 ; EXT 58 VERB key (3 bytes): Do Verb - the verb starts as its key would (its canonical key, actkeys.s), once the event is done.
 XtVerb:
         iny

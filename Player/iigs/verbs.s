@@ -982,6 +982,10 @@ MapTarget:
 ; The grid's pick for Look, Use, Move (InvKey: GridHas, GridRec).
 GridVerb:
         lda Verb
+        cmp #VERB_SELECT        ; Select Item: the event's answer (cmds2.s)
+        bne .gv
+        jmp SelectPicked
+.gv:    lda Verb
         cmp #VERB_MOVE
         bne .first
         lda MoveIdx

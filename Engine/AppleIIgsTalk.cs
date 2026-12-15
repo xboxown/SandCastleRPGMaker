@@ -72,7 +72,7 @@ public sealed class AppleIIgsTalk
     public const byte End = 0, Say = 1, Ask = 2, Jump = 3, SetV = 4, IfV = 5, Play = 6, Map = 7, Party = 8, Trig = 9, ItemOp = 10, Hit = 11,
         Give = 12, Take = 13, Hp = 14, StatOp = 15, WaitOp = 16, Place = 17, Kill = 18, Sched = 19, Time = 20, Door = 21, Pic = 22, Erase = 23, GameOp = 24, Pay = 25, Sell = 26, More = 27, Ail = 28, Calc = 29, IfX = 30, Haggle = 31, PayV = 32, Music = 33, Volume = 34, Resume = 35, Weather = 36, Vehicle = 37, SayF = 38, Rise = 39, Pick = 40, Input = 41, ListOp = 42, GridOp = 43, Ctl = 44, Act = 45, Fac = 46, Xchg = 47, Ext = 48;
     /// <summary>Op 48 EXT's sub-commands (Player/iigs/ext.s).</summary>
-    private enum ExtOp : byte { Equip = 0, Pose = 1, AttackObject = 2, Animation = 3, Picklock = 4, TakeFromContainer = 5, Follow = 6, Behavior = 7, SleepOnBed = 8, Shake = 9, Fade = 10, Flash = 11, DayNight = 12, Camera = 13, CameraFollow = 14, Look = 15, Name = 16, Resurrect = 17, CreateObject = 18, DeleteObject = 19, DeleteSelf = 20, MoveObject = 21, ObjectLook = 22, Count = 23, Inside = 24, Charges = 25, Equipped = 26, SetBox = 27, AreaFind = 28, AreaDelete = 29, AreaHurt = 30, FindThing = 31, ThingInfo = 32, Combine = 33, Learn = 34, Cast = 35, ResetStat = 36, StopSound = 37, Light = 38, BookText = 39, Log = 40, Keys = 41, HudFrame = 42, Portrait = 43, Style = 44, Scene = 45, Hud = 46, Fight = 47, GiveTo = 48, FacRel = 49, Title = 50, Purse = 51, Cave = 53, Anim = 54, MapView = 55, Eye = 56, AskDir = 57, Verb = 58, Wind = 59, Fire = 60 }
+    private enum ExtOp : byte { Equip = 0, Pose = 1, AttackObject = 2, Animation = 3, Picklock = 4, TakeFromContainer = 5, Follow = 6, Behavior = 7, SleepOnBed = 8, Shake = 9, Fade = 10, Flash = 11, DayNight = 12, Camera = 13, CameraFollow = 14, Look = 15, Name = 16, Resurrect = 17, CreateObject = 18, DeleteObject = 19, DeleteSelf = 20, MoveObject = 21, ObjectLook = 22, Count = 23, Inside = 24, Charges = 25, Equipped = 26, SetBox = 27, AreaFind = 28, AreaDelete = 29, AreaHurt = 30, FindThing = 31, ThingInfo = 32, Combine = 33, Learn = 34, Cast = 35, ResetStat = 36, StopSound = 37, Light = 38, BookText = 39, Log = 40, Keys = 41, HudFrame = 42, Portrait = 43, Style = 44, Scene = 45, Hud = 46, Fight = 47, GiveTo = 48, FacRel = 49, Title = 50, Purse = 51, Cave = 53, Anim = 54, MapView = 55, Eye = 56, AskDir = 57, Verb = 58, Wind = 59, Fire = 60, RunHere = 61, Select = 62, Tile = 63 }
     /// <summary>What the commands need from the game being built (all optional).</summary>
     public sealed class Env
     {
@@ -84,6 +84,10 @@ public sealed class AppleIIgsTalk
         public Func<string, string, (int Name, int Sprite, int Icon, int Flags, int Other)?>? Item;
         /// <summary>Fire Missile: a Projectile object (its id) -> its damage (min, max); null: not a projectile.</summary>
         public Func<string, (int Min, int Max)?>? Projectile;
+        /// <summary>Select Item: the objects' names (their numbers in the names) and Object Editor ids.</summary>
+        public Func<List<(int Name, int Id)>>? ObjectIds;
+        /// <summary>Change Tile: square x, y of the ground floor with tile t -> its IIgs tile on each map that has the square (map, tile).</summary>
+        public Func<int, int, int, List<(int Map, int Tile)>>? TileChange;
         /// <summary>A sprite (group, name) -> its picture's sprite number.</summary>
         public Func<string, string, int>? Picture;
         /// <summary>Play Pose (ext.s): (who - a character id, Player or Activator; the pose; its facing or "") -> its frames (sprite, ticks of 60); null: it has no such pose.</summary>
@@ -2218,6 +2222,35 @@ public sealed class AppleIIgsTalk
                     if (cmd.Get("Prompt").Trim() is { Length: > 0 } askWords) SayLine(askWords);
                     int V(string key) => cmd.Get(key).Trim().Length > 0 ? _variable(cmd.Get(key).Trim()) : 0xFFFF;
                     B(Ext); B((int)ExtOp.AskDir); W(V("XVariable")); W(V("YVariable")); W(V("DirVariable")); W(V("ThingVariable")); B(cmd.Get("NeedThing") == "True" ? 1 : 0);
+                    break;
+                }
+                case EventCommandType.U6RunEventHere: // EXT 61 RUNHERE xvar yvar (cmds2.s): the map event there, its By Run Event Here pages ($FFFF: the party's square)
+                {
+                    int hx = 0xFFFF, hy = 0xFFFF;
+                    if (cmd.Get("Where") == "The square X, Y")
+                    {
+                        hx = Hidden("herex"); hy = Hidden("herey");
+                        B(Calc); W(hx); Formula(cmd.Get("X").Length > 0 ? cmd.Get("X") : "TargetX", "Run Event Here");
+                        B(Calc); W(hy); Formula(cmd.Get("Y").Length > 0 ? cmd.Get("Y") : "TargetY", "Run Event Here");
+                    }
+                    B(Ext); B((int)ExtOp.RunHere); W(hx); W(hy);
+                    break;
+                }
+                case EventCommandType.SelectItem: // EXT 62 SELECT textvar idvar n (name id)*n (cmds2.s): the grid's cursor
+                {
+                    var known = (Extra?.ObjectIds?.Invoke() ?? new List<(int Name, int Id)>()).Take(255).ToList();
+                    if (cmd.Get("Prompt").Trim() is { Length: > 0 } selectWords) SayLine(selectWords);
+                    B(Ext); B((int)ExtOp.Select); W(_variable(cmd.Get("Variable"))); W(cmd.Get("IdVariable").Trim().Length > 0 ? _variable(cmd.Get("IdVariable").Trim()) : 0xFFFF);
+                    B(known.Count); foreach (var (kn, ki) in known) { W(kn); W(ki); }
+                    break;
+                }
+                case EventCommandType.ChangeTile: // EXT 63 TILE x y n (map tile)*n (cmds2.s): the square's new picture, made by the editor
+                {
+                    int floorNo = int.TryParse(cmd.Get("Floor"), out int tf) ? tf : 1;
+                    if (!int.TryParse(cmd.Get("X"), out int tx) || !int.TryParse(cmd.Get("Y"), out int ty) || !int.TryParse(cmd.Get("TileIndex").Trim(), out int tileNo) || floorNo != 1
+                        || Extra?.TileChange?.Invoke(tx, ty, tileNo) is not { Count: > 0 } onMaps)
+                    { Unsupported.Add("Change Tile (on the IIgs: a square of the ground floor and a tile number, not a formula)"); break; }
+                    B(Ext); B((int)ExtOp.Tile); W(tx); W(ty); B(Math.Min(onMaps.Count, 16)); foreach (var (tm, tt) in onMaps.Take(16)) { W(tm); W(tt); }
                     break;
                 }
                 case EventCommandType.U6DoVerb: // EXT 58 VERB its canonical key (actkeys.s ActCanon)

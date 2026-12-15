@@ -26,8 +26,11 @@ XtJump:   .dw XtEquip,XtPose,XtAtkObj,XtAnim,XtPick,XtTakeC,XtFollow,XtBehav,XtB
           .dw XtCount,XtInside,XtCharges,XtEquipped,XtSetBox
           .dw XtAreaFind,XtAreaDel,XtAreaHurt,XtFindThing,XtThingInfo,XtCombine,XtLearn,XtCast,XtResetStat,XtStopSnd
           .dw XtLight,XtBookText,XtLog,XtKeys,XtHudFrame,XtPortrait,XtStyle,XtScene,XtHud,XtFight,XtGiveTo,XtFacRel,XtTitle,XtPurse
-          .dw XtHist,XtCave,XtAnimScene,XtMapViewF,XtEyeF,XtAskDirF,XtVerbF,XtWindF,XtFireF
-EXT_COUNT = 61
+          .dw XtHist,XtCave,XtAnimScene,XtMapViewF,XtEyeF,XtAskDirF,XtVerbF,XtWindF,XtFireF,XtRunHereF,XtSelectF,XtTileF
+EXT_COUNT = 64
+XtTileF:    jmp XtTile          ; EXT 63 TILE: Change Tile (cmds2.s)
+XtSelectF:  jmp XtSelect        ; EXT 62 SELECT: Select Item (cmds2.s)
+XtRunHereF: jmp XtRunHere       ; EXT 61 RUNHERE: Run Event Here (cmds2.s)
 XtAskDirF:  jmp XtAskDir        ; EXT 57 ASKDIR: Ask For Direction (cmds2.s)
 XtVerbF:    jmp XtVerb          ; EXT 58 VERB: Do Verb
 XtWindF:    jmp XtWind          ; EXT 59 WIND: Set Wind
