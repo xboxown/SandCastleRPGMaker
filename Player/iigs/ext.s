@@ -26,8 +26,10 @@ XtJump:   .dw XtEquip,XtPose,XtAtkObj,XtAnim,XtPick,XtTakeC,XtFollow,XtBehav,XtB
           .dw XtCount,XtInside,XtCharges,XtEquipped,XtSetBox
           .dw XtAreaFind,XtAreaDel,XtAreaHurt,XtFindThing,XtThingInfo,XtCombine,XtLearn,XtCast,XtResetStat,XtStopSnd
           .dw XtLight,XtBookText,XtLog,XtKeys,XtHudFrame,XtPortrait,XtStyle,XtScene,XtHud,XtFight,XtGiveTo,XtFacRel,XtTitle,XtPurse
-          .dw XtHist,XtCave,XtAnimScene
-EXT_COUNT = 55
+          .dw XtHist,XtCave,XtAnimScene,XtMapViewF,XtEyeF
+EXT_COUNT = 57
+XtMapViewF: jmp XtMapView       ; EXT 55 MAPVIEW: Show Map View / Peer (eye.s)
+XtEyeF:     jmp XtEye           ; EXT 56 EYE: Wizard Eye (eye.s)
 
 ; EXT 52 HIST kind a b (7 bytes): something happened (hist.s) - the compiler's, at an event page's start: Event executed
 ; (16, its name's hash) and Event page executed (17, the hash, the page).

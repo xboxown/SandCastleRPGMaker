@@ -243,7 +243,20 @@ UseClock:
 
 ; ---- Map ----
 UseMap:
-        jsr ViewWH              ; (weather.s)
+        lda SpRec+16            ; When it's used (Object Editor > Map): 1 Peer, 2 Wizard Eye (eye.s, b849)
+        and #$00FF
+        cmp #1
+        bne .ne
+        jsr PeerNow
+        jsr PromptLine
+        sec
+        rts
+.ne:    cmp #2
+        bne .pic
+        jsr EyeNow
+        sec
+        rts
+.pic:   jsr ViewWH              ; (weather.s)
         jsr DrawView
         lda SpRec+1             ; its picture, in the middle of the view
         sta SprId

@@ -84,7 +84,7 @@ MoreEffect:
         sec
         sbc #16
         bcc .o
-        cmp #28
+        cmp #30
         bcs .o
         asl a
         tax
@@ -93,7 +93,10 @@ MoreEffect:
 
 EffJump:  .dw ETeleport,EMark,ERecall,ESummon,ECreate,EField,EUnlock,ELock,EDouse,EIgnite,ENone,ENone,ETele
           .dw ENone,ENone,ENone,EResurrect,EClone,EReveal,ETimeStop,ENone,ELocate,EDispel,ECommon,ENone,ENone,ENone,ENone
+          .dw EPeer,EEye        ; 44 Peer, 45 Wizard Eye (eye.s, b849)
 ENone:  rts
+EPeer:  jmp PeerNow
+EEye:   jmp EyeNow
 
 ETeleport:
         lda #$FFFF

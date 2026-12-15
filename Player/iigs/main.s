@@ -447,7 +447,12 @@ MainLoop:
         lda Key                 ; a Show Text's next screenful (talk.s)
         jsr SayGoKey
         brl MainLoop
-.not19: cmp #2
+.not19: cmp #20
+        bne .not20
+        lda Key                 ; Wizard Eye: the arrows move it, Escape closes it (eye.s)
+        jsr EyeKey
+        brl MainLoop
+.not20: cmp #2
         beq .typing
         brl MainLoop            ; the talk is running
 .typing: lda Key
@@ -2703,6 +2708,7 @@ TryMove:
         .include "qty.s"
         .include "sit.s"
         .include "weights.s"    ; the HUD's Weights piece, Ultima 6's equipped limit (b847)
+        .include "eye.s"        ; Peer, Show Map View, Wizard Eye (b849)
         .code1
 
 ; The Disk Swap screen's sound, loaded now if it is here (it can't come from a disk that isn't in).
