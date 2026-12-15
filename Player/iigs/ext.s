@@ -26,8 +26,12 @@ XtJump:   .dw XtEquip,XtPose,XtAtkObj,XtAnim,XtPick,XtTakeC,XtFollow,XtBehav,XtB
           .dw XtCount,XtInside,XtCharges,XtEquipped,XtSetBox
           .dw XtAreaFind,XtAreaDel,XtAreaHurt,XtFindThing,XtThingInfo,XtCombine,XtLearn,XtCast,XtResetStat,XtStopSnd
           .dw XtLight,XtBookText,XtLog,XtKeys,XtHudFrame,XtPortrait,XtStyle,XtScene,XtHud,XtFight,XtGiveTo,XtFacRel,XtTitle,XtPurse
-          .dw XtHist,XtCave,XtAnimScene,XtMapViewF,XtEyeF
-EXT_COUNT = 57
+          .dw XtHist,XtCave,XtAnimScene,XtMapViewF,XtEyeF,XtAskDirF,XtVerbF,XtWindF,XtFireF
+EXT_COUNT = 61
+XtAskDirF:  jmp XtAskDir        ; EXT 57 ASKDIR: Ask For Direction (cmds2.s)
+XtVerbF:    jmp XtVerb          ; EXT 58 VERB: Do Verb
+XtWindF:    jmp XtWind          ; EXT 59 WIND: Set Wind
+XtFireF:    jmp XtFire          ; EXT 60 FIRE: Fire Missile
 XtMapViewF: jmp XtMapView       ; EXT 55 MAPVIEW: Show Map View / Peer (eye.s)
 XtEyeF:     jmp XtEye           ; EXT 56 EYE: Wizard Eye (eye.s)
 

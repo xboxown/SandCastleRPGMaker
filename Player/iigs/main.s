@@ -311,6 +311,14 @@ start:
         tool $9104              ; ShowCursor: the mouse's pointer (mouse.s)
 MainLoop:
         jsr CurOn               ; the pointer back after drawing
+        lda PendKey             ; Do Verb (cmds2.s): its key, once the world is walking again
+        beq .np
+        ldx Mode
+        bne .np
+        sta Key
+        stz PendKey
+        brl .disp
+.np:
         jsr TimeGoesOn          ; animations, effects, music go on while keys are held too (combat.s, b762)
         pha
         pea $002A               ; mouse down, key down, auto-key
@@ -452,7 +460,12 @@ MainLoop:
         lda Key                 ; Wizard Eye: the arrows move it, Escape closes it (eye.s)
         jsr EyeKey
         brl MainLoop
-.not20: cmp #2
+.not20: cmp #22
+        bne .not22
+        lda Key                 ; Ask For Direction (cmds2.s)
+        jsr AskDirKey
+        brl MainLoop
+.not22: cmp #2
         beq .typing
         brl MainLoop            ; the talk is running
 .typing: lda Key
@@ -2709,6 +2722,7 @@ TryMove:
         .include "sit.s"
         .include "weights.s"    ; the HUD's Weights piece, Ultima 6's equipped limit (b847)
         .include "eye.s"        ; Peer, Show Map View, Wizard Eye (b849)
+        .include "cmds2.s"      ; Ask For Direction, Do Verb, Set Wind, Fire Missile (b850)
         .code1
 
 ; The Disk Swap screen's sound, loaded now if it is here (it can't come from a disk that isn't in).

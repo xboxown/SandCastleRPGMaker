@@ -72,7 +72,7 @@ public sealed class AppleIIgsTalk
     public const byte End = 0, Say = 1, Ask = 2, Jump = 3, SetV = 4, IfV = 5, Play = 6, Map = 7, Party = 8, Trig = 9, ItemOp = 10, Hit = 11,
         Give = 12, Take = 13, Hp = 14, StatOp = 15, WaitOp = 16, Place = 17, Kill = 18, Sched = 19, Time = 20, Door = 21, Pic = 22, Erase = 23, GameOp = 24, Pay = 25, Sell = 26, More = 27, Ail = 28, Calc = 29, IfX = 30, Haggle = 31, PayV = 32, Music = 33, Volume = 34, Resume = 35, Weather = 36, Vehicle = 37, SayF = 38, Rise = 39, Pick = 40, Input = 41, ListOp = 42, GridOp = 43, Ctl = 44, Act = 45, Fac = 46, Xchg = 47, Ext = 48;
     /// <summary>Op 48 EXT's sub-commands (Player/iigs/ext.s).</summary>
-    private enum ExtOp : byte { Equip = 0, Pose = 1, AttackObject = 2, Animation = 3, Picklock = 4, TakeFromContainer = 5, Follow = 6, Behavior = 7, SleepOnBed = 8, Shake = 9, Fade = 10, Flash = 11, DayNight = 12, Camera = 13, CameraFollow = 14, Look = 15, Name = 16, Resurrect = 17, CreateObject = 18, DeleteObject = 19, DeleteSelf = 20, MoveObject = 21, ObjectLook = 22, Count = 23, Inside = 24, Charges = 25, Equipped = 26, SetBox = 27, AreaFind = 28, AreaDelete = 29, AreaHurt = 30, FindThing = 31, ThingInfo = 32, Combine = 33, Learn = 34, Cast = 35, ResetStat = 36, StopSound = 37, Light = 38, BookText = 39, Log = 40, Keys = 41, HudFrame = 42, Portrait = 43, Style = 44, Scene = 45, Hud = 46, Fight = 47, GiveTo = 48, FacRel = 49, Title = 50, Purse = 51, Cave = 53, Anim = 54, MapView = 55, Eye = 56 }
+    private enum ExtOp : byte { Equip = 0, Pose = 1, AttackObject = 2, Animation = 3, Picklock = 4, TakeFromContainer = 5, Follow = 6, Behavior = 7, SleepOnBed = 8, Shake = 9, Fade = 10, Flash = 11, DayNight = 12, Camera = 13, CameraFollow = 14, Look = 15, Name = 16, Resurrect = 17, CreateObject = 18, DeleteObject = 19, DeleteSelf = 20, MoveObject = 21, ObjectLook = 22, Count = 23, Inside = 24, Charges = 25, Equipped = 26, SetBox = 27, AreaFind = 28, AreaDelete = 29, AreaHurt = 30, FindThing = 31, ThingInfo = 32, Combine = 33, Learn = 34, Cast = 35, ResetStat = 36, StopSound = 37, Light = 38, BookText = 39, Log = 40, Keys = 41, HudFrame = 42, Portrait = 43, Style = 44, Scene = 45, Hud = 46, Fight = 47, GiveTo = 48, FacRel = 49, Title = 50, Purse = 51, Cave = 53, Anim = 54, MapView = 55, Eye = 56, AskDir = 57, Verb = 58, Wind = 59, Fire = 60 }
     /// <summary>What the commands need from the game being built (all optional).</summary>
     public sealed class Env
     {
@@ -82,6 +82,8 @@ public sealed class AppleIIgsTalk
         public Func<string, string, bool, int>? AnimScene;
         /// <summary>An item (Category, ItemId) -> its name, sprite, icon and object flags in the game.</summary>
         public Func<string, string, (int Name, int Sprite, int Icon, int Flags, int Other)?>? Item;
+        /// <summary>Fire Missile: a Projectile object (its id) -> its damage (min, max); null: not a projectile.</summary>
+        public Func<string, (int Min, int Max)?>? Projectile;
         /// <summary>A sprite (group, name) -> its picture's sprite number.</summary>
         public Func<string, string, int>? Picture;
         /// <summary>Play Pose (ext.s): (who - a character id, Player or Activator; the pose; its facing or "") -> its frames (sprite, ticks of 60); null: it has no such pose.</summary>
@@ -209,6 +211,7 @@ public sealed class AppleIIgsTalk
         var talk = new AppleIIgsTalk(variable, sound, world, who) { Extra = env };
         _collected?.Add(talk);
         if (eventName is not null) talk._eventHash = NameHash(eventName);
+        ScriptExpression.IIgsSelfScope = eventName is null ? null : "ev" + NameHash(eventName); // its self switches (Control Self Switch)
         mask = 0;
         foreach (var page in pages)
         {
@@ -251,6 +254,7 @@ public sealed class AppleIIgsTalk
         }
         talk.B(End);
         code = talk._code.ToArray();
+        ScriptExpression.IIgsSelfScope = null;
         return talk;
     }
 
@@ -822,7 +826,8 @@ public sealed class AppleIIgsTalk
                 {
                     var choices = DialogChoices.HasChoices(cmd) ? DialogChoices.Read(cmd) : new List<DialogChoice>();
                     string text = Marked(cmd.Get("Text").Replace("\r", "").Trim(), choices.Select(c => c.Text).Where(t => t.Trim().Length > 0).ToList());
-                    if (text.Length > 0)
+                    if (choices.Count == 0 && System.Text.RegularExpressions.Regex.IsMatch(text, @"\{[^{}]+\}")) SayWords(cmd.Get("Text")); // {Variable} / {formula}: their values, as Windows (b850)
+                    else if (text.Length > 0)
                     {
                         text = ColourMarks(text); // [COLOR=...] (talk.s SayText)
                         var bytes = Encoding.Latin1.GetBytes(new string(text.Select(ch => ch is '\n' or '\u0001' or '\u0002' or '\u0003' or '\u0004' || ch is >= ' ' and <= '~' ? ch : ch == '’' ? '\'' : '?').Take(1000).ToArray()));
@@ -904,6 +909,9 @@ public sealed class AppleIIgsTalk
                     B(SetV); W(_variable(cmd.Get("VariableName"))); B(op); W(value);
                     break;
                 }
+                case EventCommandType.ControlSelfSwitch: // a hidden variable of this event and letter (self("A") reads it - b850)
+                    B(SetV); W(_variable(ScriptExpression.IIgsSelfVariable(cmd.Get("Letter").Length > 0 ? cmd.Get("Letter") : "A"))); B(0); W(cmd.Get("Value") == "Off" ? 0 : 1);
+                    break;
                 case EventCommandType.SetSwitch:
                     B(SetV); W(_variable(cmd.Get("SwitchName"))); B(0); W(bool.TryParse(cmd.Get("Value"), out bool sw) && sw ? 1 : 0);
                     break;
@@ -2205,6 +2213,39 @@ public sealed class AppleIIgsTalk
                     B(Ext); B((int)ExtOp.MapView); B(cmd.Get("MarkParty") != "False" ? 1 : 0); B(cmd.Get("Area").StartsWith("Around") ? 1 : 0);
                     W(Math.Clamp(cmd.Get("Size").Length > 0 && int.TryParse(cmd.Get("Size"), out int peerSize) ? peerSize : 64, 8, 256));
                     break;
+                case EventCommandType.U6AskDirection: // its words, then EXT 57 ASKDIR xvar yvar dirvar thingvar need (cmds2.s)
+                {
+                    if (cmd.Get("Prompt").Trim() is { Length: > 0 } askWords) SayLine(askWords);
+                    int V(string key) => cmd.Get(key).Trim().Length > 0 ? _variable(cmd.Get(key).Trim()) : 0xFFFF;
+                    B(Ext); B((int)ExtOp.AskDir); W(V("XVariable")); W(V("YVariable")); W(V("DirVariable")); W(V("ThingVariable")); B(cmd.Get("NeedThing") == "True" ? 1 : 0);
+                    break;
+                }
+                case EventCommandType.U6DoVerb: // EXT 58 VERB its canonical key (actkeys.s ActCanon)
+                {
+                    char key = cmd.Get("Verb") switch { "Rest" => 'r', "Talk" => 't', "Look" => 'l', "Attack" => 'a', "Get" => 'g', "Drop" => 'd', "Move" => 'm', "Use" => 'u', "Cast" => 'c', "Combat" => 'b', _ => '\0' };
+                    if (key == '\0') { Unsupported.Add("Do Verb (a verb the IIgs has no key for)"); break; }
+                    B(Ext); B((int)ExtOp.Verb); B(key);
+                    break;
+                }
+                case EventCommandType.U6SetWind: // EXT 59 WIND dir hours (cmds2.s): 0-7 N..NW, 8 calm, $FF its own again
+                {
+                    string[] winds = { "N", "NE", "E", "SE", "S", "SW", "W", "NW" };
+                    string pick = cmd.Get("Wind");
+                    int dir = pick == "Its own again" ? 0xFF : pick == "Calm" ? 8 : Array.IndexOf(winds, pick);
+                    if (dir < 0) dir = 8;
+                    B(Ext); B((int)ExtOp.Wind); B(dir); W(Math.Clamp(int.TryParse(cmd.Get("Hours"), out int windHours) ? windHours : 3, 1, 9999));
+                    break;
+                }
+                case EventCommandType.U6FireMissile: // the target into hidden variables, then EXT 60 FIRE sprite min max xvar yvar who (cmds2.s)
+                {
+                    if (Extra?.Item?.Invoke(cmd.Get("Category"), cmd.Get("ItemId")) is not { } missile || Extra?.Projectile?.Invoke(cmd.Get("ItemId")) is not { } hurt) { Unsupported.Add("Fire Missile (a missile not on the IIgs)"); break; }
+                    if (!WhoCode(cmd.Get("Who"), out int fireMap, out int fireIdx)) { Unsupported.Add("Fire Missile (someone not on a map)"); break; }
+                    int xv = Hidden("firex"), yv = Hidden("firey");
+                    B(Calc); W(xv); Formula(cmd.Get("X").Length > 0 ? cmd.Get("X") : "TargetX", "Fire Missile");
+                    B(Calc); W(yv); Formula(cmd.Get("Y").Length > 0 ? cmd.Get("Y") : "TargetY", "Fire Missile");
+                    B(Ext); B((int)ExtOp.Fire); W(missile.Sprite); W(hurt.Min); W(hurt.Max); W(xv); W(yv); W(fireMap); W(fireIdx);
+                    break;
+                }
                 case EventCommandType.U6WizardEye: // EXT 56 EYE range moves (eye.s)
                     B(Ext); B((int)ExtOp.Eye); W(Math.Clamp(int.TryParse(cmd.Get("Range"), out int eyeRange) ? eyeRange : 20, 1, 255)); W(Math.Clamp(int.TryParse(cmd.Get("Moves"), out int eyeMoves) ? eyeMoves : 25, 1, 999));
                     break;

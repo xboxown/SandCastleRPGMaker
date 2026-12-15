@@ -1529,6 +1529,8 @@ public partial class MainWindow
                 if (giveDef is not null && SpecialOf(giveDef) is int gsc) other = gsc;
                 return (pack.NameOf(name), sprite, IconLookOf(itemLook, file), flags, other);
             },
+            Projectile = id => int.TryParse(id, out int pid) && _objectDatabase.Objects.FirstOrDefault(o => o.Id == pid) is { } pd
+                ? (Math.Max(0, Math.Min(pd.Projectile.DamageMin, pd.Projectile.DamageMax)), Math.Max(0, Math.Max(pd.Projectile.DamageMin, pd.Projectile.DamageMax))) : null,
             Picture = (group, name) =>
             {
                 var sp = _spriteDatabase.Groups.FirstOrDefault(g => g.Name == group)?.Sprites.FirstOrDefault(x => x.Name == name)

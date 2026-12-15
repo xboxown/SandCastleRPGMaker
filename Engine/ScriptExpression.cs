@@ -380,6 +380,11 @@ public static class ScriptExpression
     /// 0 the end). Null (and why): something the Apple IIgs can't do - texts, lists, grids, the game's own functions.</summary>
     /// <summary>The Apple IIgs's names for a formula: arrays, grids (their numbers), characters (their map and place), stats
     /// (their word), things (their name's number).</summary>
+    /// <summary>The Apple IIgs: whose self switches self("A") reads - the event being compiled ("talk" outside one; AppleIIgsTalk).</summary>
+    [ThreadStatic] public static string? IIgsSelfScope;
+    /// <summary>A self switch as the Apple IIgs keeps it: a hidden variable of its event and letter.</summary>
+    public static string IIgsSelfVariable(string letter) => $"__self_{IIgsSelfScope ?? "talk"}_{letter.Trim().ToUpperInvariant()}";
+
     public sealed class IIgsNames
     {
         public Func<string, int>? Array, Grid, Stat, Item;
@@ -463,6 +468,7 @@ public static class ScriptExpression
             {
                 string f = c.FunctionName.ToLowerInvariant();
                 if (f is "round" or "floor" or "ceil" && c.Arguments.Count >= 1) { Emit(c.Arguments[0], code, variable, names); break; } // whole numbers already
+                if (f == "self") { code.Add(2); Word(code, variable(IIgsSelfVariable(c.Arguments.Count > 0 && c.Arguments[0] is Literal { Value: string sl } ? sl : "A"))); break; } // a self switch (Control Self Switch, b850)
                 if (IIgsGame.TryGetValue(f, out int gf) && !(f is "x" or "y" && names is null))
                 {
                     // Of whom: the first value, a character's name ("Self" / "Player" / none: the Avatar).

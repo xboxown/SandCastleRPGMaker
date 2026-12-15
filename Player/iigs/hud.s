@@ -303,7 +303,10 @@ Zero1:  lda #'0'
 
 ; WindI = the wind now (Windows' HudWind): ((day x 24 + hour) / 3 x 2654435761) >> 24, mod 10: 0 calm (8), else that mod 8.
 Wind:
-        lda Day
+        jsr WindSet             ; Set Wind's wind while it blows (cmds2.s)
+        bcc .own
+        rts
+.own:   lda Day
         asl a
         asl a
         asl a
