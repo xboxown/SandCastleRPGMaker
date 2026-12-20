@@ -320,4 +320,5 @@ int world_edge_stops(int fx, int fy, int tx, int ty, int player);   /* 0 none, 1
 void world_draw_map_view(uint32_t *pixels, int mark);
 int world_riding_sails(void);
 
+int world_sight_line_clear(int x0, int y0, int x1, int y1); /* nothing stops sight between them (Drop, Move) */
 #endif

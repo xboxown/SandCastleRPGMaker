@@ -1,0 +1,100 @@
+// File > Make a Copy for Windows / for the Apple IIgs: an Ultima 6 project carried between the two machines (the user,
+// issues.odt 2026-12-19: "I don't want to have to rewrite an Ultima 6 project to test the Windows mode").
+using System.IO;
+using System.Windows;
+using Microsoft.Win32;
+using SandcastleRpgMaker.Engine;
+
+namespace SandcastleRpgMaker.Editor;
+
+public partial class MainWindow
+{
+    /// <summary>
+    /// The project saved, then written whole into a new folder as a new project for the other machine - Ultima 6 Windows becomes
+    /// Ultima 6 Apple IIgs, and the other way round. Everything comes along (maps, objects, characters, events, sprites, sounds,
+    /// settings, the files beside it); the copy gets its own project id, so the two never mix. The project open now is not changed.
+    /// Going to the Apple IIgs, its limits apply to the copy: Game > Apple IIgs > Check lists what doesn't fit.
+    /// </summary>
+    private void MakeMachineCopyMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (_currentProjectFilePath is null || _currentProjectFolder is null || _currentProjectId is null) return;
+        if (_projectStyle != GameStyle.Ultima6)
+        {
+            MessageBox.Show(this, "A copy for the other machine is made for Ultima 6 projects: Ultima 6 (Windows) and Ultima 6 Apple IIgs.",
+                "Make a Copy for Another Machine", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        string target = _projectMachine == GameMachine.AppleIIgs ? GameMachine.Any : GameMachine.AppleIIgs;
+        string targetName = target == GameMachine.AppleIIgs ? "Apple IIgs" : "Windows";
+        if (MessageBox.Show(this, $"This project is saved first, then copied whole into a new folder as an Ultima 6 {targetName} project - "
+                + "maps, objects, characters, events, sprites, sounds and settings. This project stays as it is.\n\nGo on?",
+                $"Make a Copy for {targetName}", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
+        if (!SaveProject()) return;
+
+        string name = $"{_currentProjectName} ({targetName})";
+        var pick = new SaveFileDialog
+        {
+            Title = $"The {targetName} copy - put it in a new, empty folder",
+            Filter = "Sandcastle Project (*.msrp)|*.msrp",
+            FileName = name + ".msrp",
+            InitialDirectory = Path.GetDirectoryName(_currentProjectFolder.TrimEnd('\\', '/')) ?? _currentProjectFolder
+        };
+        if (pick.ShowDialog(this) != true) return;
+        string folder = Path.GetDirectoryName(pick.FileName) ?? "";
+        if (string.Equals(Path.GetFullPath(folder).TrimEnd('\\'), Path.GetFullPath(_currentProjectFolder).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase))
+        {
+            MessageBox.Show(this, "Pick another folder: a project's files (shapes.sdbx, objects.sdbx...) live beside it, so two projects can't share one.",
+                $"Make a Copy for {targetName}", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        if (Directory.GetFiles(folder, "*.msrp").Length > 0 || File.Exists(Path.Combine(folder, "shapes.sdbx")))
+        {
+            MessageBox.Show(this, "That folder already holds a project. Pick a new, empty folder (Save dialog: right-click > New > Folder).",
+                $"Make a Copy for {targetName}", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        try
+        {
+            WriteMachineCopy(pick.FileName, _currentProjectName ?? name, target); // the same name: it is the game's title (only the file says which machine)
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, $"The copy could not be made: {ex.Message}", $"Make a Copy for {targetName}", MessageBoxButton.OK, MessageBoxImage.Error);
+            return;
+        }
+        string limits = target == GameMachine.AppleIIgs
+            ? "\n\nThe Apple IIgs has its own limits (16 colours, tiles 16 x 16, sizes): open the copy and use Game > Apple IIgs > Check to see anything that doesn't fit."
+            : "";
+        if (MessageBox.Show(this, $"Made: {pick.FileName}{limits}\n\nOpen the {targetName} copy now? (This project is closed - it was saved.)",
+                $"Make a Copy for {targetName}", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        if (!CloseCurrentProject("opening the copy")) return;
+        LoadProjectFromPath(pick.FileName);
+    }
+
+    /// <summary>The project as it is in the editor, written into msrpPath's folder as a new project (its own id) for machine.</summary>
+    private void WriteMachineCopy(string msrpPath, string name, string machine)
+    {
+        string folder = Path.GetDirectoryName(msrpPath) ?? "";
+        var newId = Guid.NewGuid();
+        ProjectFiles.SaveShapeSdbx(Path.Combine(folder, "shapes.sdbx"), newId, _spriteDatabase);
+        ProjectFiles.SaveObjectsSdbx(Path.Combine(folder, "objects.sdbx"), newId, _bookDatabase);
+        ProjectFiles.SaveAudiosSdbx(Path.Combine(folder, "audios.sdbx"), newId, _resourceDatabase);
+        VideoStore.Save(Path.Combine(folder, "videos.sdbx"), newId, _videoDatabase);
+        var payload = CurrentPayload();
+        payload.Manifest = new ProjectManifest
+        {
+            ProjectId = newId, ProjectName = name, Platform = _currentProjectPlatform ?? "Windows", CreatedAtUtc = DateTime.UtcNow,
+            Style = GameStyle.Ultima6, Machine = machine
+        };
+        ProjectFiles.SaveManifest(msrpPath, payload);
+        // The maker's own files beside the project (pictures, notes) come along too.
+        if (_currentProjectFolder is null) return;
+        foreach (var file in Directory.GetFiles(_currentProjectFolder))
+        {
+            string ext = Path.GetExtension(file).ToLowerInvariant();
+            if (ext is ".msrp" or ".sdbx" or ".tmp" || Path.GetFileName(file).StartsWith("~$")) continue;
+            string to = Path.Combine(folder, Path.GetFileName(file));
+            if (!File.Exists(to)) File.Copy(file, to);
+        }
+    }
+}

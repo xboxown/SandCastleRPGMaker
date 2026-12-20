@@ -4,7 +4,7 @@
 ; after each step), the party aboard out of sight. Land goes where one can walk, Ocean over water only, Flight anywhere.
 ; Use on yourself: off, beside it (never onto water) - it stays there, facing the way it went.
 ; Special kind 16 (34 bytes): kind (byte: 0 land, 1 ocean, 2 flight), its looks - empty south, north, east, west; boarded
-; x 4; moving x 4 (words, $FFFF unset) -, the deed's name ($FFFF none), the words without it (a name), board sound,
+; x 4; moving x 4 (words, $FFFF unset) -, the deed's name ($FFFF none), the words without it (a code: a Show Text - b852), board sound,
 ; leave sound. Boarded, the object is flagged 16 + 32 (gone from the map, kept in saves): a loaded game rides again.
 
 SP_RIDE = 16
@@ -24,11 +24,12 @@ RideUse:
         jsr CountItem
         cmp #0
         bne .go
-        lda SpRec+28
-        jsr NameNumber
-        lda #W_SAY0
-        jsr Format
-        jsr PromptLine
+        lda SpRec+28            ; its words: a Show Text of their own (a code - any length, paged; b852)
+        tay
+        lda #18
+        ldx #$FFFE
+        jsr QueueEvent          ; (events.s)
+        jsr RunQueue
         sec
         rts
 .go:    jsr IndexOf             ; aboard

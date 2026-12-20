@@ -84,6 +84,8 @@ public sealed class AppleIIgsTalk
         public Func<string, string, (int Name, int Sprite, int Icon, int Flags, int Other)?>? Item;
         /// <summary>Fire Missile: a Projectile object (its id) -> its damage (min, max); null: not a projectile.</summary>
         public Func<string, (int Min, int Max)?>? Projectile;
+        /// <summary>How far a missile flies, in squares (its Projectile range, 8px tiles halved) - Fire Missile.</summary>
+        public Func<string, int>? ProjectileRange;
         /// <summary>Select Item: the objects' names (their numbers in the names) and Object Editor ids.</summary>
         public Func<List<(int Name, int Id)>>? ObjectIds;
         /// <summary>Change Tile: square x, y of the ground floor with tile t -> its IIgs tile on each map that has the square (map, tile).</summary>
@@ -2276,7 +2278,9 @@ public sealed class AppleIIgsTalk
                     int xv = Hidden("firex"), yv = Hidden("firey");
                     B(Calc); W(xv); Formula(cmd.Get("X").Length > 0 ? cmd.Get("X") : "TargetX", "Fire Missile");
                     B(Calc); W(yv); Formula(cmd.Get("Y").Length > 0 ? cmd.Get("Y") : "TargetY", "Fire Missile");
+                    // + range, from (1: this object), aim (1: the way Ask For Direction chose - from the party) - b852, as Windows.
                     B(Ext); B((int)ExtOp.Fire); W(missile.Sprite); W(hurt.Min); W(hurt.Max); W(xv); W(yv); W(fireMap); W(fireIdx);
+                    W(Extra?.ProjectileRange?.Invoke(cmd.Get("ItemId")) ?? 6); B(cmd.Get("From").StartsWith("This object") ? 1 : 0); B(cmd.Get("Aim").StartsWith("The way") ? 1 : 0);
                     break;
                 }
                 case EventCommandType.U6WizardEye: // EXT 56 EYE range moves (eye.s)

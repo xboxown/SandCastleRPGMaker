@@ -1,0 +1,27 @@
+wait 1800
+move 280 135
+move 285 140
+dbl 285 140
+wait 600
+move 36 50
+move 39 50
+dbl 39 50
+wait 900
+click 163 145
+wait 1500
+key 31
+wait 30
+shot /mnt/h/_sandcastle_test_temp/odt10/k1.raw
+key 31
+wait 30
+shot /mnt/h/_sandcastle_test_temp/odt10/k2.raw
+key 31
+wait 30
+shot /mnt/h/_sandcastle_test_temp/odt10/k3.raw
+key 31
+wait 30
+shot /mnt/h/_sandcastle_test_temp/odt10/k4.raw
+key 31
+wait 30
+shot /mnt/h/_sandcastle_test_temp/odt10/k5.raw
+quit

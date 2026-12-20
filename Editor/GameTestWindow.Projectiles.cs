@@ -124,7 +124,7 @@ public partial class GameTestWindow
         PlaySoundAt(t.TriggerSoundResourceId, trap);
         FireObjectEvent(trap, obj, BookTriggerConditionBased.ByEnter, victim is null ? null : MapCharacterOf(victim));
         var body = BodyOf(null, trap);
-        var (dx, dy) = FacingStep(trap.Facing);
+        var (dx, dy) = FacingStep(obj.Trap.ShootsToward(trap.Facing)); // (Object Editor > Trap > It shoots toward)
         Launch(projectile, (body.Left + body.Width / 2.0) * SpriteSizing.BaseUnit, (body.Top + body.Depth / 2.0) * SpriteSizing.BaseUnit, dx, dy, trap.Z + 1, trap);
     }
 
@@ -139,7 +139,7 @@ public partial class GameTestWindow
             if (_trapRearmMs.ContainsKey(trap) || (obj.Trap.OneShot && trap.TrapSprungRuntime)) continue;
             var body = BodyOf(null, trap);
             double tx = body.Left + body.Width / 2.0, ty = body.Top + body.Depth / 2.0;
-            var (dx, dy) = FacingStep(trap.Facing);
+            var (dx, dy) = FacingStep(obj.Trap.ShootsToward(trap.Facing)); // (Object Editor > Trap > It shoots toward)
             foreach (var who in AllLivingCharacters())
             {
                 var (px, py) = PixelOf(who);

@@ -542,6 +542,20 @@ public partial class ObjectEditorWindow : Window
             var trigger = new ComboBox { Width = 260, ItemsSource = triggers.Select(x => x.Item1).ToList(), SelectedIndex = Math.Max(0, Array.FindIndex(triggers, x => x.Item2 == t.TriggeredBy)) };
             trigger.SelectionChanged += (_, _) => { t.TriggeredBy = triggers[Math.Max(0, trigger.SelectedIndex)].Item2; ShowCurrent(); };
             row.Children.Add(Labeled("Set off by", trigger));
+            // Which way it shoots (the user, issues.odt 2026-12-19): the placed copy's facing, or one way for every copy.
+            var ways = new List<(string Name, int Dir)> { ("The way each copy faces (Map Editor)", -1), ("North", (int)SpriteDirection.North) };
+            if (ProjectSession.IsUltima8) ways.Add(("North-east", (int)SpriteDirection.NorthEast));
+            ways.Add(("East", (int)SpriteDirection.East));
+            if (ProjectSession.IsUltima8) ways.Add(("South-east", (int)SpriteDirection.SouthEast));
+            ways.Add(("South", (int)SpriteDirection.South));
+            if (ProjectSession.IsUltima8) ways.Add(("South-west", (int)SpriteDirection.SouthWest));
+            ways.Add(("West", (int)SpriteDirection.West));
+            if (ProjectSession.IsUltima8) ways.Add(("North-west", (int)SpriteDirection.NorthWest));
+            if (!ways.Any(w => w.Dir == t.ShootDirection)) t.ShootDirection = -1; // (a diagonal from an Ultima 8 project: as placed)
+            var way = new ComboBox { Width = 230, ItemsSource = ways.Select(w => w.Name).ToList(), SelectedIndex = ways.FindIndex(w => w.Dir == t.ShootDirection),
+                ToolTip = ProjectSession.IsUltima8 ? "Ultima 8: any of the eight directions." : "North, east, south or west - or the way each placed copy faces (Map Editor: right-click it > Facing)." };
+            way.SelectionChanged += (_, _) => t.ShootDirection = ways[Math.Max(0, way.SelectedIndex)].Dir;
+            row.Children.Add(Labeled("It shoots toward", way));
             if (t.TriggeredBy == TrapTrigger.LineOfFire)
                 row.Children.Add(NumberField("It sees this far (tiles of 8px)", () => t.RangeTiles, v => t.RangeTiles = (int)Math.Clamp(v, 1, 200)));
         }
@@ -604,7 +618,10 @@ public partial class ObjectEditorWindow : Window
         if (obj.Type == ObjectType.Tile)
             flags.Children.Add(Check("Floor - part of the ground: drawn under everything on its floor, walls included", () => obj.IsFloorTile, v => { obj.IsFloorTile = v; ShowCurrent(); },
                 "Like the map's own tiles (Exult's terrain): always placed at its floor's height and drawn before everything else on that floor, so it can go under a wall, a table or a bed without covering them. Tick Solid too for an upper floor people and things stand on (it holds them up, and is a ceiling for whoever is below); without Solid it is flat and holds nothing up. Its step-on events fire either way."));
-        else if (obj.Type is not (ObjectType.Wall or ObjectType.Trap or ObjectType.Door or ObjectType.Window or ObjectType.Stairs))
+        else if (obj.Type == ObjectType.Trap) // (the user, issues.odt 2026-12-19: a statue that shoots was walked through)
+            flags.Children.Add(Check("Solid (blocks walking)", () => obj.IsSolid, v => { obj.IsSolid = v; obj.SizeZ = v ? Math.Max(2, obj.SizeZ) : 0; ShowCurrent(); },
+                "Tick it for a trap that stands in the way - a statue or a wall that shoots. Leave it unticked for a trap on the ground (caltrops, a pressure spike): nobody can step onto a solid one, so it would never go off by being stepped on."));
+        else if (obj.Type is not (ObjectType.Wall or ObjectType.Door or ObjectType.Window or ObjectType.Stairs))
             flags.Children.Add(Check("Solid (blocks walking)", () => obj.IsSolid, v => obj.IsSolid = v));
         if (obj.Type != ObjectType.Window) // a window's sight is its shutters' setting (Window, above)
             flags.Children.Add(Check("Occludes (blocks line of sight)", () => obj.Occludes, v => obj.Occludes = v));
@@ -630,7 +647,7 @@ public partial class ObjectEditorWindow : Window
         {
             obj.SizeX = size.SizeX;
             obj.SizeY = size.SizeY;
-            obj.SizeZ = obj.Type == ObjectType.Trap || (obj.Type == ObjectType.Tile && !obj.IsSolid) ? 0 : Math.Max(obj.Type == ObjectType.Tile ? 1 : 0, size.SizeZ);
+            obj.SizeZ = (obj.Type == ObjectType.Trap && !obj.IsSolid) || (obj.Type == ObjectType.Tile && !obj.IsSolid) ? 0 : Math.Max(obj.Type is ObjectType.Tile or ObjectType.Trap ? 1 : 0, size.SizeZ);
             obj.SolidOffsetX = size.OffsetX;
             obj.SolidOffsetY = size.OffsetY;
         };

@@ -1641,6 +1641,8 @@ static void pick_map_cell(int cx, int cy, int givenActor, int givenUid)
             if (pickedItem)
             {
                 if (!next_to(controlled_actor(), cx, cy, 5)) { finish(word("WhatPlace"), word("OutOfRange"), NULL); break; } /* MapWindow::can_drop_or_move_obj: within 5 */
+                { int lpx, lpy, lpf; world_player_cell(&lpx, &lpy, &lpf);
+                  if (!world_sight_line_clear(lpx, lpy, cx, cy)) { finish(word("WhatPlace"), word("NotPossible"), NULL); break; } } /* ...and its lineTest: not through a wall (issues.odt 2026-12-19) */
                 char itemName[128]; snprintf(itemName, sizeof itemName, "%s", items_name(items_category(pickedItem), items_item_id(pickedItem)));
                 if (verb == 5 && drop_fly(pickedItem, pickedOwner, cx, cy, dropCount, itemName)) { dropCount = -1; break; } /* it flies there first (Nuvie's DropEffect) */
                 act_begin(); { int ok = verb == 5 && dropCount > 0 ? put_down_count(pickedItem, cx, cy, dropCount) : put_down(pickedItem, pickedOwner, cx, cy); act_end(itemName, ok, wordf("Drops", itemName, char_name(pickedOwner))); }
@@ -4561,10 +4563,16 @@ int u6_command(int type, cJSON *params, int whoCharacter, int activator, int tok
             int id = atoi(str(params, "ItemId")), actor = 0;
             if (whoCharacter >= 0 && whoCharacter != player_char()) { actor = world_actor_by_character(whoCharacter); if (actor < 0) actor = 0; }
             double fx, fy; world_actor_pixel(actor, &fx, &fy);
+            int self = !strncmp(str(params, "From"), "This object", 11) ? events_self_thing() : -1; /* from this object - a cannon (b852, as Windows) */
+            if (!strncmp(str(params, "From"), "This object", 11) && self <= 0) return -1;
+            if (self > 0) { int l, tp, w, d, z, h; world_thing_box(self, &l, &tp, &w, &d, &z, &h); fx = (l + w / 2.0) * 8; fy = (tp + d / 2.0) * 8; }
             int tx = (int)floor(formula("X") + 0.5), ty = (int)floor(formula("Y") + 0.5);
-            int dx = (tx > (int)floor(fx / world_tile_w())) - (tx < (int)floor(fx / world_tile_w())), dy = (ty > (int)floor(fy / world_tile_h())) - (ty < (int)floor(fy / world_tile_h()));
+            int bx = (int)floor(fx / world_tile_w()), by = (int)floor(fy / world_tile_h());
+            if (!strncmp(str(params, "Aim"), "The way", 7)) { int pf; world_player_cell(&bx, &by, &pf); } /* the way Ask For Direction chose: from the party */
+            int dx = (tx > bx) - (tx < bx), dy = (ty > by) - (ty < by);
             if (!dx && !dy) return -1;
-            traps_launch(id, fx, fy, dx, dy, world_actor_lift(actor), actor == 0 ? player_char() : whoCharacter);
+            if (self > 0) traps_launch_from_thing(id, self, dx, dy);
+            else traps_launch(id, fx, fy, dx, dy, world_actor_lift(actor), actor == 0 ? player_char() : whoCharacter);
             return 1;
         }
         case C_U6ShowMapView: /* Show Map View: the map drawn small from its tiles - a gem, a crystal ball; any key puts it away */

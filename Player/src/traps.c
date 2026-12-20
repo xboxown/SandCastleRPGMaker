@@ -32,7 +32,7 @@
 
 void game_log(const char *line);
 
-enum { OT_TILE = 1, OT_LIGHT = 4, OT_TRAP = 9, OT_EXPLOSIVE = 29, OT_PROJECTILE = 34 };
+enum { OT_TILE = 1, OT_LIGHT = 4, OT_AMMO = 5, OT_TRAP = 9, OT_EXPLOSIVE = 29, OT_PROJECTILE = 34 };
 enum { TK_GROUND, TK_SHOOTING, TK_EXPLOSIVE };
 enum { TR_DROP = 3, TR_USE = 2, TR_ENTER = 9, TR_STAY = 10, TR_EXIT = 11 };
 enum { A_POISONED = 1, A_ASLEEP = 2, A_PARALYZED = 4 };
@@ -128,7 +128,8 @@ static void end_flight(Flying *f, int victim)
     f->used = 0;
     if (victim >= 0)
     {
-        int damage = roll(num(p, "DamageMin", 2), num(p, "DamageMax", 8));
+        int damage = num(def, "Type", -1) == OT_AMMO && num(get(def, "Ammo"), "DamageBonus", 0) > 0 ? num(get(def, "Ammo"), "DamageBonus", 0) /* a cannonball: its own damage */
+            : roll(num(p, "DamageMin", 2), num(p, "DamageMax", 8));
         world_sound_at_point(num(p, "HitSoundResourceId", -1), f->x, f->y, f->lift);
         if (damage > 0) vitals_damage(world_actor_character(victim), damage, what);
         ailment_of(num(p, "Ailment", 0), world_actor_character(victim));
@@ -241,6 +242,13 @@ static void blast(double cx, double cy, int radius, int dmin, int dmax, const ch
 
 /* ---------------- Traps going off ---------------- */
 
+/* The way a trap shoots: Object Editor > Trap > It shoots toward (ShootDirection 0-7), else the placed copy's facing. */
+static int trap_way(int trap, cJSON *t)
+{
+    int d = num(t, "ShootDirection", -1);
+    return d >= 0 && d <= 7 ? d : world_thing_facing(trap) & 7;
+}
+
 static void fire_trap(int trap, cJSON *def, int victim)
 {
     cJSON *t = get(def, "Trap"), *projectile = object_def(num(t, "ProjectileObjectId", -1));
@@ -254,7 +262,7 @@ static void fire_trap(int trap, cJSON *def, int victim)
     int l, tp, w, d, z, h;
     world_thing_box(trap, &l, &tp, &w, &d, &z, &h);
     static const int DX[8] = { 0, 1, 1, 1, 0, -1, -1, -1 }, DY[8] = { -1, -1, 0, 1, 1, 1, 0, -1 };
-    int f = world_thing_facing(trap) & 7;
+    int f = trap_way(trap, t);
     launch(num(projectile, "Id", -1), (l + w / 2.0) * 8, (tp + d / 2.0) * 8, DX[f], DY[f], z + 1, -1, trap);
 }
 
@@ -303,7 +311,7 @@ static void shooting_traps(double ms)
         world_thing_box(trap, &l, &tp, &w, &d, &z, &h);
         double tx = l + w / 2.0, ty = tp + d / 2.0;
         static const int DX[8] = { 0, 1, 1, 1, 0, -1, -1, -1 }, DY[8] = { -1, -1, 0, 1, 1, 1, 0, -1 };
-        int f = world_thing_facing(trap) & 7;
+        int f = trap_way(trap, t);
         for (int a = 0; a < world_actor_count(); a++)
         {
             if (world_actor_gone(a) || vitals_dead(world_actor_character(a))) continue;
@@ -403,5 +411,11 @@ void traps_dropped(int uid, int category, int itemId)
 }
 
 void traps_launch(int objectId, double x, double y, double dx, double dy, int lift, int shooter) { launch(objectId, x, y, dx, dy, lift, shooter, 0); }
+void traps_launch_from_thing(int objectId, int uid, double dx, double dy) /* from a thing's middle: a cannon (Fire Missile from This object) */
+{
+    int l, tp, w, d, z, h;
+    world_thing_box(uid, &l, &tp, &w, &d, &z, &h);
+    launch(objectId, (l + w / 2.0) * 8, (tp + d / 2.0) * 8, dx, dy, z + 1, -1, uid);
+}
 
 void traps_reset(void) { memset(on, 0, sizeof on); memset(flying, 0, sizeof flying); rearmCount = 0; stayMs = 0; memset(burnAgain, 0, sizeof burnAgain); }

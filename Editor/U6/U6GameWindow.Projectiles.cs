@@ -125,7 +125,7 @@ public partial class U6GameWindow
         PlaySoundAt(t.TriggerSoundResourceId, trap);
         FireObjectEvent(trap, obj, BookTriggerConditionBased.ByEnter, victim is null ? null : MapCharacterOf(victim));
         var body = BodyOf(null, trap);
-        var (dx, dy) = FacingStep(trap.Facing);
+        var (dx, dy) = FacingStep(obj.Trap.ShootsToward(trap.Facing)); // (Object Editor > Trap > It shoots toward)
         Launch(projectile, (body.Left + body.Width / 2.0) * SpriteSizing.BaseUnit, (body.Top + body.Depth / 2.0) * SpriteSizing.BaseUnit, dx, dy, trap.Z + 1, trap);
     }
 
@@ -140,7 +140,7 @@ public partial class U6GameWindow
             if (_trapRearmMs.ContainsKey(trap) || (obj.Trap.OneShot && trap.TrapSprungRuntime)) continue;
             var body = BodyOf(null, trap);
             double tx = body.Left + body.Width / 2.0, ty = body.Top + body.Depth / 2.0;
-            var (dx, dy) = FacingStep(trap.Facing);
+            var (dx, dy) = FacingStep(obj.Trap.ShootsToward(trap.Facing)); // (Object Editor > Trap > It shoots toward)
             foreach (var who in AllLivingCharacters())
             {
                 var (px, py) = PixelOf(who);
@@ -272,7 +272,12 @@ public partial class U6GameWindow
     }
 
     /// <summary>The square the shooter stands on (a missile never stops on its own square's bars).</summary>
-    private (int X, int Y) CellOfShooter(Flying flying) => flying.Shooter is CharacterDefinition who && MapCharacterOf(who) is { } mc ? (mc.Placement.X, mc.Placement.Y) : (_playerX, _playerY);
+    private (int X, int Y) CellOfShooter(Flying flying) => flying.Shooter switch
+    {
+        CharacterDefinition who when MapCharacterOf(who) is { } mc => (mc.Placement.X, mc.Placement.Y),
+        ObjectInstance or PlacedItemInstance => (WhereIsThing(flying.Shooter).X, WhereIsThing(flying.Shooter).Y), // a trap, a cannon (Fire Missile from This object)
+        _ => (_playerX, _playerY)
+    };
 
     /// <summary>The flight is over: whoever it met is hurt (and maybe worse), it may explode, and it's gone.</summary>
     private void EndFlight(Flying flying, CharacterDefinition? victim)
@@ -309,6 +314,7 @@ public partial class U6GameWindow
         if (victim is not null)
         {
             int low = Math.Min(p.DamageMin, p.DamageMax), high = Math.Max(p.DamageMin, p.DamageMax);
+            if (flying.Def.Type == ObjectType.Ammo && flying.Def.Ammo.DamageBonus > 0) low = high = flying.Def.Ammo.DamageBonus; // ammo fired by Fire Missile (a cannonball): its own damage (the user, issues.odt 2026-12-19)
             int damage = high <= 0 ? 0 : low + Rng.Next(high - low + 1);
             PlaySoundAt(p.HitSoundResourceId, flying.Instance);
             if (damage > 0) Damage(victim, damage, $"a {flying.Def.Name.ToLowerInvariant()}");

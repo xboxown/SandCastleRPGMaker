@@ -95,4 +95,5 @@ void game_error(int number, const char *detail);
 /* Game.log (main.c). */
 void game_log(const char *line);
 
+int events_self_thing(void); /* the object whose own event runs now, or -1 */
 #endif

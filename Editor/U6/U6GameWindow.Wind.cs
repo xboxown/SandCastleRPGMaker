@@ -48,9 +48,21 @@ public partial class U6GameWindow
         double fromX = _playerPixelX, fromY = _playerPixelY;
         int lift = _playerZ;
         object? shooter = null;
-        if (who != WhoChoice.Player && CharacterFor(who) is { } mc) { fromX = mc.PixelX; fromY = mc.PixelY; lift = mc.Lift; shooter = mc.Placement; }
+        if (c.Get("From").StartsWith("This object"))
+        {
+            // From the object whose own event this is - a cannon, a statue: the shot can hit the player (the user, issues.odt 2026-12-19).
+            if (_firingOwner is not (ObjectInstance or PlacedItemInstance)) return false;
+            var body = BodyOf(_firingOwner as PlacedItemInstance, _firingOwner as ObjectInstance);
+            fromX = (body.Left + body.Width / 2.0) * SpriteSizing.BaseUnit;
+            fromY = (body.Top + body.Depth / 2.0) * SpriteSizing.BaseUnit;
+            lift = WhereIsThing(_firingOwner).Z + 1;
+            shooter = _firingOwner;
+        }
+        else if (who != WhoChoice.Player && CharacterFor(who) is { } mc) { fromX = mc.PixelX; fromY = mc.PixelY; lift = mc.Lift; shooter = mc.Placement; }
         int tx = (int)Math.Round(FormulaNumber(c, "X")), ty = (int)Math.Round(FormulaNumber(c, "Y"));
-        int dx = Math.Sign(tx - (int)Math.Floor(fromX / _tileWidth)), dy = Math.Sign(ty - (int)Math.Floor(fromY / _tileHeight));
+        // The way the player chose (Ask For Direction gives the square next to the party that way): that way from wherever it flies from.
+        bool asked = c.Get("Aim").StartsWith("The way");
+        int dx = asked ? Math.Sign(tx - _playerX) : Math.Sign(tx - (int)Math.Floor(fromX / _tileWidth)), dy = asked ? Math.Sign(ty - _playerY) : Math.Sign(ty - (int)Math.Floor(fromY / _tileHeight));
         if (dx == 0 && dy == 0) return false;
         Launch(missile, fromX, fromY, dx, dy, lift, shooter);
         return true;

@@ -851,6 +851,12 @@ public partial class U6GameWindow
         double visualTop = Math.Clamp(ghostTopLeft.Y, 0, Math.Max(0, GameCanvas.Height - _tileHeight));
         double visualWidth = session.NativeWidth, visualHeight = session.NativeHeight;
         var (newCellX, newCellY) = ComputeDropCell(visualLeft, visualTop, visualWidth, visualHeight);
+        // Not through a wall (Nuvie MapWindow::can_drop_or_move_obj's lineTest; the user, issues.odt 2026-12-19).
+        if (_player is not null && !SightLineClear(_playerX, _playerY, newCellX, newCellY))
+        {
+            Refuse(MousePointerKind.Blocked, W("NotPossible"));
+            return false;
+        }
 
         // Exult Game_object::drop: the same kind of stackable thing dropped on a stack joins it (up to 100).
         if (PayloadIdentity(origin) is (ReferencedItemCategory.Object, var stackId) && CanCombine(ObjectDef(stackId)))

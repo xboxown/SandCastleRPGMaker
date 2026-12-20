@@ -17,6 +17,9 @@ namespace SandcastleRpgMaker.Editor;
 public partial class U6GameWindow
 {
     private Path? _sightShade;
+    /// <summary>Under the walls of what isn't seen: the ground black, the wall drawn over it (just above the ground tiles, under
+    /// everything standing) - nothing of the room behind shows through a wall picture's clear parts (the user, issues.odt 2026-12-19).</summary>
+    private Path? _sightGroundShade;
     private (int X, int Y, long World, int Left, int Top, int Right, int Bottom)? _sightKey;
     private HashSet<(int, int)>? _sightBlockers;
     /// <summary>The squares walls, doors and windows stand on: never black - the dark is only what's inside them.</summary>
@@ -71,7 +74,7 @@ public partial class U6GameWindow
     {
         bool on = _systemSettings.Ultima6.LineOfSight && Hud.First(HudPieceKind.GameView) is not null && _player is not null && !_gameOver
                   && _cameraHold is null && _cameraFollow is null; // the camera elsewhere (Move Camera, Camera Follows): a cutscene - all seen (the user, 2026-11-25)
-        if (!on) { if (_sightShade is not null) _sightShade.Visibility = Visibility.Collapsed; return; }
+        if (!on) { if (_sightShade is not null) _sightShade.Visibility = Visibility.Collapsed; if (_sightGroundShade is not null) _sightGroundShade.Visibility = Visibility.Collapsed; return; }
         int left = (int)Math.Floor(_cameraX / _tileWidth) - 1, top = (int)Math.Floor(_cameraY / _tileHeight) - 1;
         int right = (int)Math.Ceiling((_cameraX + ViewportWidth) / _tileWidth) + 1, bottom = (int)Math.Ceiling((_cameraY + ViewportHeight) / _tileHeight) + 1;
         // Seen from whoever the view follows (Camera Follows someone else: from them - else the view would be all black).
@@ -105,6 +108,19 @@ public partial class U6GameWindow
         }
 
         var black = new GeometryGroup { FillRule = FillRule.Nonzero };
+        var under = new GeometryGroup { FillRule = FillRule.Nonzero };
+        foreach (var (wx, wy) in _sightWallCells)
+            if (wx >= left && wx <= right && wy >= top && wy <= bottom && !seen.Contains((wx, wy)))
+                under.Children.Add(new RectangleGeometry(new Rect(wx * _tileWidth, wy * _tileHeight, _tileWidth, _tileHeight)));
+        under.Freeze();
+        if (_sightGroundShade is null)
+        {
+            _sightGroundShade = new Path { Fill = Brushes.Black, IsHitTestVisible = false, SnapsToDevicePixels = true };
+            Panel.SetZIndex(_sightGroundShade, 2); // over the ground tiles (and a blood puddle, 1), under every thing and wall
+            GameCanvas.Children.Add(_sightGroundShade);
+        }
+        _sightGroundShade.Data = under;
+        _sightGroundShade.Visibility = Visibility.Visible;
         for (int y = top; y <= bottom; y++)
         {
             int runStart = -1;
@@ -142,6 +158,25 @@ public partial class U6GameWindow
             if (tile >= 0 && TilePropertiesOf(tile).TerrainLabel is { Length: > 0 } name) return name;
         }
         return null;
+    }
+
+    /// <summary>Nothing that stops sight (a wall, a closed door, Occludes, a mountain) on the squares between two squares - the ends
+    /// not counted. Drop and Move throw nothing through a wall (Nuvie MapWindow::can_drop_or_move_obj's lineTest). The squares are
+    /// stepped as Bresenham's line; the IIgs (verbs.s LineClear) and the C player (u6.c line_clear) do the same.</summary>
+    private bool SightLineClear(int x0, int y0, int x1, int y1)
+    {
+        var blockers = SightBlockers();
+        int dx = Math.Abs(x1 - x0), dy = -Math.Abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, err = dx + dy;
+        int x = x0, y = y0;
+        if (x0 == x1 && y0 == y1) return true;
+        while (true)
+        {
+            int e2 = 2 * err;
+            if (e2 >= dy) { err += dy; x += sx; }
+            if (e2 <= dx) { err += dx; y += sy; }
+            if (x == x1 && y == y1) return true;
+            if (BlocksSight(x, y, blockers)) return false;
+        }
     }
 
     /// <summary>Can the avatar see this square now (Look, a click: what's black is "nothing")?</summary>

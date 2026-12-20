@@ -84,7 +84,7 @@ public partial class U6GameWindow
                 animators?.Add(new SpriteAnimator(sprite, image, _resources,
                     obj.Type is ObjectType.Chair or ObjectType.Bed ? (obj.Furniture.Muted ? 0 : obj.Furniture.Volume / 100.0) : null)); // a chair's or bed's own mute / volume
             var withItems = WithSlotItems(image, sprite, instance, obj, animators); // its paperdoll's slots, on it (ObjectSlotPictures)
-            return WithQuantity(withItems, instance.Quantity, width, height);
+            return withItems; // a stack on the map: only its look - how many shows in the inventory (the user, issues.odt 2026-12-19)
         }
         if (obj is not null && !string.IsNullOrEmpty(obj.IconPath) && File.Exists(obj.IconPath) && LoadStaticFrame(obj.IconPath) is { } bitmap)
         {

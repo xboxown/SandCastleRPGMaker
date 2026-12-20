@@ -78,3 +78,6 @@
 - [Tutorial book](tutorial-book.md) — CommandList.docx tutorials become a PDF book later: end-user wording, WARNING + recovery for common mistakes
 - [Mega65 waiting](mega65-waiting.md) — environment ready 2026-12-09; do nothing until the green light; don't over-fit to xemu (real hardware)
 - [issues.odt #9](issues-odt-2026-12-14.md) — 2026-12-14 list (14 items, U6 Windows+IIgs only + global Draw tools); per-item progress; crash 2026-12-15
+- [Session 2026-12-20](session-2026-12-20.md) — CommandList b845-851 + VERSION-HISTORY done; issues.odt 12-19 b852 progress per item; then PS2 (U7 first, then U6, U8; keyboard + pad), then issues.odt's next items
+- [Object Kit (paused)](object-kit-idea.md) — parent glues children into one body; U6-U8; combined weight; children NEVER separable; after PS2 and everything else
+- [U6 Windows is the reference](u6-windows-reference.md) — every IIgs fix/feature also in Windows U6; Windows first, IIgs copies it

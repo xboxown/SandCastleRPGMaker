@@ -481,6 +481,12 @@ public class TrapSettings
     /// <summary>The Projectile object it shoots, the way the placed copy faces.</summary>
     public int ProjectileObjectId { get; set; } = -1;
     public TrapTrigger TriggeredBy { get; set; } = TrapTrigger.StepOn;
+    /// <summary>Which way it shoots: -1 the way each placed copy faces (Map Editor > Facing), else a SpriteDirection - North, East,
+    /// South, West (Ultima 5, 6 and 7), or any of the eight (Ultima 8). The user, issues.odt 2026-12-19.</summary>
+    public int ShootDirection { get; set; } = -1;
+
+    /// <summary>The way a placed copy of this trap shoots: its own setting, else the copy's facing.</summary>
+    public SpriteDirection ShootsToward(SpriteDirection placedFacing) => ShootDirection is >= 0 and <= 7 ? (SpriteDirection)ShootDirection : placedFacing;
     /// <summary>Line of fire: how far ahead it sees someone (Exult tiles, 8px).</summary>
     public int RangeTiles { get; set; } = 12;
     // ---- Explosive ----

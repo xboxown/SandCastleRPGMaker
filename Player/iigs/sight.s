@@ -389,11 +389,13 @@ DrawSight:
         tay
         jsr CellMarks
         and #$4000
-        bne .next
-        ldx CvI
+        beq .blk
+        lda #4                  ; a wall's square: the wall shows, the ground under it stays black - nothing of the room behind
+        bra .put                ; shows through the wall picture's clear parts (the user, issues.odt 2026-12-19; b852)
+.blk:   lda #1
+.put:   ldx CvI
         sep #$20
         .a8
-        lda #1
         sta CoverTab,x
         rep #$20
         .a16

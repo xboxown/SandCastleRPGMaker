@@ -458,8 +458,11 @@ HoursNow:
         adc Hour
         rts
 
-; EXT 60 FIRE sprite min max xvar yvar who (16 bytes): Fire Missile - the missile flies from who (the Avatar, a member, a
-; character) toward the square in xvar, yvar; whoever stands there is hurt (min..max) - as a trap's shot.
+; EXT 60 FIRE sprite min max xvar yvar who range from aim (20 bytes): Fire Missile, as Windows (U6GameWindow.Wind.cs):
+; the missile flies from who (the Avatar, a member, a character) - or from this object (from 1: ownev.s SelfRec, a cannon) -
+; straight one way, at most range squares: toward the square in xvar, yvar (aim 0: from where it starts; aim 1: from the
+; party - the way Ask For Direction chose). The first one in its path is hurt (min..max); a tile that Blocks Missiles or
+; something solid stops it (floor.s ShotLine, as a trap's shot - b852).
 XtFire:
         iny
         lda [TalkPtr],y
@@ -467,11 +470,11 @@ XtFire:
         iny
         iny
         lda [TalkPtr],y
-        sta FmMin
+        sta FzMin
         iny
         iny
         lda [TalkPtr],y
-        sta FmMax
+        sta FzMax
         iny
         iny
         lda [TalkPtr],y
@@ -487,53 +490,121 @@ XtFire:
         lda VarTab,x
         sta FmTo+2
         iny                     ; who: ReadWho reads the 4 bytes after Y
+        sty FmY
         jsr ReadWho
-        jsr WhoRec
+        ldy FmY
+        iny
+        iny
+        iny
+        iny
+        iny
+        lda [TalkPtr],y         ; range (squares)
+        sta FzK
+        iny
+        iny
+        lda [TalkPtr],y
+        and #$00FF
+        sta FmFrom
+        iny
+        lda [TalkPtr],y
+        and #$00FF
+        sta FmAim
+        lda FmFrom              ; from this object
+        beq .who
+        lda SelfRec+2
+        bne .self
+        brl .done
+.self:  sta ItemPtr+2
+        lda SelfRec
+        sta ItemPtr
+        lda [ItemPtr]
+        sta FmFrom0
+        ldy #2
+        lda [ItemPtr],y
+        sta FmFrom0+2
+        bra .start
+.who:   jsr WhoRec
         bcc .from
         lda #AvRec              ; no one there: from the Avatar
         sta WP
         lda MyBank
         sta WP+2
-.from:  lda WP
+.from:  lda [WP]
+        sta FmFrom0
+        ldy #2
+        lda [WP],y
+        sta FmFrom0+2
+.start: lda FmFrom0             ; the way: from the start, or from the party (aim 1)
+        ldx FmFrom0+2
+        ldy FmAim
+        beq .base
+        lda PX
+        ldx PY
+.base:  sta FmBX
+        stx FmBY
+        lda FmTo
+        sec
+        sbc FmBX
+        jsr FmSign
+        sta FzDX
+        lda FmTo+2
+        sec
+        sbc FmBY
+        jsr FmSign
+        sta FzDY
+        ora FzDX
+        bne .go
+        brl .done
+.go:    lda FmFrom0
+        sta FzEX
+        lda FmFrom0+2
+        sta FzEY
+        lda ItemPtr
+        sta FzSvL
+        lda ItemPtr+2
+        sta FzSvL+2
+        jsr ShotLine            ; (floor.s) FzWho, FzEX, FzEY
+        lda #0
+        rol a
+        sta FmHit
+        lda FzEX
+        sta FmTo
+        lda FzEY
+        sta FmTo+2
+        lda #FmFrom0
         sta AtkP
-        lda WP+2
-        sta AtkP+2
         lda #FmTo
         sta DefP
         lda MyBank
+        sta AtkP+2
         sta DefP+2
         jsr Fly                 ; (missile.s)
         lda #$FFFF
         sta MSprite
-        ldx FmTo
-        ldy FmTo+2
-        jsr ChrOnCell
-        bcc .done
-        lda FmMax
-        sec
-        sbc FmMin
-        inc a
-        jsr Random
-        clc
-        adc FmMin
-        sta Dmg
+        lda FmHit
         beq .done
-        jsr DefName
-        ldy #C_HP
-        lda [DefP],y
-        sec
-        sbc Dmg
-        sta [DefP],y
-        lda #9                  ; its own By Hit event (ownev.s)
-        jsr FireDef
-        jsr DefState            ; told: wounded, knocked out, killed (bodies.s)
-        bcc .alive
-        jsr Dies
-        bra .done
-.alive: jsr HpChanged
+        jsr HarmWho             ; (floor.s: FzMin..FzMax to FzWho - told, killed, as a trap's shot)
 .done:  jsr DrawView
-        lda #16
+        lda #20
         jmp Next
+
+; A = a difference: -1, 0 or 1.
+FmSign:
+        cmp #0
+        beq .z
+        bmi .m
+        lda #1
+        rts
+.m:     lda #$FFFF
+.z:     rts
+
+FmY:      .dw 0
+FmFrom:   .dw 0
+FmAim:    .dw 0
+FmFrom0:  .dw 0, 0
+FmBX:     .dw 0
+FmBY:     .dw 0
+FmHit:    .dw 0
 
 ; X, Y = a square: DefP = whoever stands there (the Avatar, a member, a living character) - carry set.
 ChrOnCell:

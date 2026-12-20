@@ -692,6 +692,9 @@ TrapLine:
         ldy FzT
         lda TrTab+16,y
         sta FzK
+; From FzEX, FzEY a step FzDX, FzDY at a time, FzK steps (ItemPtr kept in FzSvL): carry set and FzWho = the first one in a
+; 3-square band; FzEX, FzEY where the shot ends. Traps' shots and Fire Missile (cmds2.s XtFire, b852).
+ShotLine:
 .l:     lda FzK
         bne .step
         brl .stop
@@ -707,52 +710,40 @@ TrapLine:
         jsr WrapXY
         stx FzNX
         sty FzNY
-        cpx PX                  ; the one moved
-        bne .nav
-        cpy PY
-        bne .nav
-        lda #AvRec
-        sta FzWho
-        lda MyBank
-        sta FzWho+2
-        brl .got
-.nav:   jsr OccAt
+        stx FzWX                ; who stands there - or on either side: a 3-square band, as Windows' line of fire
+        sty FzWY                ; (U6GameWindow.Projectiles.cs: 2 units across of its middle; b852)
+        jsr TrapWhoAt
+        bcs .gotw
+        lda FzNX
+        clc
+        adc FzDY
+        tax
+        lda FzNY
+        clc
+        adc FzDX
+        tay
+        jsr WrapXY
+        stx FzWX
+        sty FzWY
+        jsr TrapWhoAt
+        bcs .gotw
+        lda FzNX
+        sec
+        sbc FzDY
+        tax
+        lda FzNY
+        sec
+        sbc FzDX
+        tay
+        jsr WrapXY
+        stx FzWX
+        sty FzWY
+        jsr TrapWhoAt
+        bcs .gotw
+        ldx FzNX
+        ldy FzNY
+        jsr OccAt
         sta FzOcc
-        and #4                  ; a member
-        beq .nm
-        ldx FzNX
-        ldy FzNY
-        jsr PartyAt             ; (party.s: ItemPtr = it)
-        bcc .nm
-        lda ItemPtr
-        sta FzWho
-        lda ItemPtr+2
-        sta FzWho+2
-        brl .got
-.nm:    lda FzOcc
-        and #2                  ; anyone else
-        beq .nc
-        lda WP
-        pha
-        lda WP+2
-        pha
-        ldx FzNX
-        ldy FzNY
-        jsr FindChrAt           ; (moves.s: WP = it)
-        bcc .nf
-        lda WP
-        sta FzWho
-        lda WP+2
-        sta FzWho+2
-        pla
-        sta WP+2
-        pla
-        sta WP
-        bra .got
-.nf:    pla
-        sta WP+2
-        pla
-        sta WP
 .nc:    lda FzOcc               ; something solid: it stops before it
         and #1
         bne .stop
@@ -763,8 +754,8 @@ TrapLine:
         beq .stop
         tay
         lda [FlagsPtr],y
-        and #3                  ; ground or water: on it goes
-        beq .stop
+        and #4                  ; a tile that Blocks Missiles stops it - nothing else does, as Windows (U6GameWindow.Projectiles.cs; b852:
+        bne .stop               ; the user's statue never shot over a forest square, which can't be walked on)
         lda FzNX
         sta FzEX
         lda FzNY
@@ -773,9 +764,9 @@ TrapLine:
 .stop:  jsr .back
         clc
         rts
-.got:   lda FzNX
+.gotw:  lda FzWX
         sta FzEX
-        lda FzNY
+        lda FzWY
         sta FzEY
         jsr .back
         sec
@@ -785,6 +776,64 @@ TrapLine:
         lda FzSvL+2
         sta ItemPtr+2
         rts
+
+; Carry set and FzWho = whoever stands at FzWX, FzWY (the Avatar, a member, anyone else).
+TrapWhoAt:
+        ldx FzWX
+        ldy FzWY
+        cpx PX
+        bne .nav
+        cpy PY
+        bne .nav
+        lda #AvRec
+        sta FzWho
+        lda MyBank
+        sta FzWho+2
+        sec
+        rts
+.nav:   jsr OccAt
+        sta FzOcc
+        and #4                  ; a member
+        beq .nm
+        ldx FzWX
+        ldy FzWY
+        jsr PartyAt             ; (party.s: ItemPtr = it)
+        bcc .nm
+        lda ItemPtr
+        sta FzWho
+        lda ItemPtr+2
+        sta FzWho+2
+        sec
+        rts
+.nm:    lda FzOcc
+        and #2                  ; anyone else
+        beq .no
+        lda WP
+        pha
+        lda WP+2
+        pha
+        ldx FzWX
+        ldy FzWY
+        jsr FindChrAt           ; (moves.s: WP = it)
+        bcc .nf
+        lda WP
+        sta FzWho
+        lda WP+2
+        sta FzWho+2
+        pla
+        sta WP+2
+        pla
+        sta WP
+        sec
+        rts
+.nf:    pla
+        sta WP+2
+        pla
+        sta WP
+.no:    clc
+        rts
+FzWX:     .dw 0
+FzWY:     .dw 0
 
 ; Each turn: shooting traps that fire at whoever stands in their line of fire (Trap > Triggered by: line of fire).
 TrapLines:

@@ -2784,6 +2784,22 @@ static int blocks_sight(int x, int y)
     return rules >= 0 && !walkable[i] && !water[i];
 }
 
+/* Nothing that stops sight on the squares between two squares, the ends not counted - Drop and Move throw nothing through a
+   wall (Nuvie MapWindow::can_drop_or_move_obj's lineTest; Windows U6GameWindow.U6Sight.cs SightLineClear, IIgs linetest.s). */
+int world_sight_line_clear(int x0, int y0, int x1, int y1)
+{
+    int dx = abs(x1 - x0), dy = -abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, err = dx + dy, x = x0, y = y0;
+    if (x0 == x1 && y0 == y1) return 1;
+    for (;;)
+    {
+        int e2 = 2 * err;
+        if (e2 >= dy) { err += dy; x += sx; }
+        if (e2 <= dx) { err += dx; y += sy; }
+        if (x == x1 && y == y1) return 1;
+        if (blocks_sight(x, y)) return 0;
+    }
+}
+
 static void sight_update(uint32_t ms)
 {
     int px, py, pf;
@@ -2853,25 +2869,38 @@ static void sight_update(uint32_t ms)
         }
 }
 
+/* A square black on the screen, inside the Game View. */
+static void sight_black_square(uint32_t *pixels, int x, int y)
+{
+    int x0 = viewX * frame_scale, y0 = viewY * frame_scale, x1 = (viewX + viewW) * frame_scale, y1 = (viewY + viewH) * frame_scale;
+    int sx = (int)floor(x * tileW - cameraX) * frame_scale, sy = (int)floor(y * tileH - cameraY) * frame_scale;
+    int ex = sx + tileW * frame_scale, ey = sy + tileH * frame_scale;
+    if (sx < x0) sx = x0;
+    if (sy < y0) sy = y0;
+    if (ex > x1) ex = x1;
+    if (ey > y1) ey = y1;
+    for (int j = sy; j < ey; j++) for (int i = sx; i < ex; i++) pixels[j * FRAME_W + i] = 0xFF000000u;
+}
+
 static void sight_draw(uint32_t *pixels, uint32_t ms)
 {
     sightOn = sight_wanted();
     if (!sightOn) return;
     sight_update(ms);
-    int x0 = viewX * frame_scale, y0 = viewY * frame_scale, x1 = (viewX + viewW) * frame_scale, y1 = (viewY + viewH) * frame_scale;
     for (int y = sightT; y <= sightB; y++)
         for (int x = sightL; x <= sightR; x++)
-        {
-            if (sightSeen[y - sightT][x - sightL] || sightWall[y - sightT][x - sightL]) continue;
-            /* this square's rectangle on the screen, inside the Game View */
-            int sx = (int)floor(x * tileW - cameraX) * frame_scale, sy = (int)floor(y * tileH - cameraY) * frame_scale;
-            int ex = sx + tileW * frame_scale, ey = sy + tileH * frame_scale;
-            if (sx < x0) sx = x0;
-            if (sy < y0) sy = y0;
-            if (ex > x1) ex = x1;
-            if (ey > y1) ey = y1;
-            for (int j = sy; j < ey; j++) for (int i = sx; i < ex; i++) pixels[j * FRAME_W + i] = 0xFF000000u;
-        }
+            if (!sightSeen[y - sightT][x - sightL] && !sightWall[y - sightT][x - sightL]) sight_black_square(pixels, x, y);
+}
+
+/* After the ground, before what stands on it: the walls of what isn't seen keep their ground black - the wall is drawn over it,
+   and nothing of the room behind shows through the wall picture's clear parts (issues.odt 2026-12-19; Windows _sightGroundShade,
+   IIgs CoverTab bit 2). */
+static void sight_wall_ground(uint32_t *pixels)
+{
+    if (!sightOn) return;
+    for (int y = sightT; y <= sightB; y++)
+        for (int x = sightL; x <= sightR; x++)
+            if (sightWall[y - sightT][x - sightL] && !sightSeen[y - sightT][x - sightL]) sight_black_square(pixels, x, y);
 }
 
 /* Can the avatar see this square now (Look, a click: what's black is "nothing")? */
@@ -3198,6 +3227,7 @@ static void draw_world_once(uint32_t *pixels, uint32_t ms)
                 blit_box(tile_picture_at(floors[1][y * mapW + x], x, y, ms), x * tileW - cx, y * tileH - cy, tileW, tileH);
                 if (overlay && overlay[y * mapW + x] >= 0) blit_box(tile_picture_at(overlay[y * mapW + x], x, y, ms), x * tileW - cx, y * tileH - cy, tileW, tileH); /* the overlay over it */
             }
+    if (u6View) sight_wall_ground(pixels);
 
     int count = 0;
     /* Upper floors' tiles, at their floor's height. */
@@ -3474,7 +3504,7 @@ static void draw_world_once(uint32_t *pixels, uint32_t ms)
         blitClip = drawn[i].clip; blitClipL = drawn[i].cl; blitClipT = drawn[i].ct; blitClipR = drawn[i].cr; blitClipB = drawn[i].cb;
         blit_box(drawn[i].picture, drawn[i].x, drawn[i].y, drawn[i].w, drawn[i].h);
         blitClip = 0;
-        if (u6Rules && drawn[i].thing) { Thing *st = thing_by_uid(drawn[i].thing); if (st && st->quantity > 1) world_draw_quantity(pixels, st->quantity, drawn[i].x, drawn[i].y, drawn[i].w, drawn[i].h, ms); } /* its number (U6QuantityDigits) */
+        /* (a stack on the map: only its look - how many shows in the inventory; issues.odt 2026-12-19) */
     }
     blitOpacity = 255; blitMirror = 0;
     blitShading = 0;

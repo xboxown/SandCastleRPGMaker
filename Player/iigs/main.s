@@ -1181,7 +1181,10 @@ DrawView:
         lda CoverTab,x
         and #$00FF
         beq .cl
-        brl .skip
+        and #4                  ; a wall's square out of sight: its ground black now, the wall drawn over it (sight.s, b852)
+        beq .sk2
+        jsr BlackCell
+.sk2:   brl .skip
 .cl:    lda CvX
         clc
         adc Col
@@ -1747,8 +1750,7 @@ DrawObjects:
         ldy #4
         lda [ItemPtr],y
         sta SprId
-        jsr DrawSprite
-        jsr QtyDrawMap          ; a stack: how many under it (qty.s)
+        jsr DrawSprite          ; (a stack on the map: only its look - how many shows in the inventory; b852)
 .n:     lda DoI
         clc
         adc #4
@@ -2003,8 +2005,8 @@ DrawSprite0:
         lda SW
         lsr a
         sta BPR
-        lsr a                   ; SX = CellX + 8 - width / 2
-        sta T0
+        sta T0                  ; SX = CellX + 8 - width / 2 (pixels: as Windows' bottom middle - it took width / 4, and
+                                ; every object stood 4 pixels right of its square: a strip beside a wall - b852)
         lda CellX
         clc
         adc #8
@@ -2721,6 +2723,7 @@ TryMove:
         .include "qty.s"
         .include "sit.s"
         .include "weights.s"    ; the HUD's Weights piece, Ultima 6's equipped limit (b847)
+        .include "linetest.s"   ; nothing dropped through a wall (b852)
         .include "eye.s"        ; Peer, Show Map View, Wizard Eye (b849)
         .include "cmds2.s"      ; Ask For Direction, Do Verb, Set Wind, Fire Missile (b850)
         .code1

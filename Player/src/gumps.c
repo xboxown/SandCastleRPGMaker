@@ -1249,6 +1249,7 @@ static int drop_on_map(void)
     world_actor_cell(0, &px, &py, &pf);
     if (u8_on() && !landingThrow && !world_reachable(x, y, world_actor_lift(0))) return try_throw(x, y); /* Ultima 8 (GameMapGump::DropItem): beyond reach it's thrown, if it can be */
     if (!world_reachable(x, y, world_actor_lift(0))) { gumps_refuse(P_BLOCKED, "You can't reach that from here."); return 0; }
+    if (u6_on() && !world_sight_line_clear(px, py, x, y)) { gumps_refuse(P_BLOCKED, "Not possible."); return 0; } /* Ultima 6: not through a wall (Nuvie's lineTest) */
     if (drag.fromMap && !world_thing_there(drag.uid)) return 0;
     /* a stack of the same stackable thing grows: what's under the pointer first (drag.cc drop_on_map: found->drop), else one on the cell it lands on */
     int stack = drag.category == CAT_OBJECT ? world_thing_at_cell(CAT_OBJECT, drag.itemId, x, y, drag.fromMap ? drag.uid : 0) : 0;

@@ -945,6 +945,8 @@ DropHere:
         ldy CurY
         jsr OccAt
         bne .nn
+        jsr LineClear           ; not through a wall (linetest.s - Nuvie's lineTest; b852)
+        bcs .nn
         jsr DropSplit           ; a part of a stack: a spare takes it, the rest stays carried
         jsr DropFly             ; it flies there first (missile.s; Nuvie's DropEffect - b845)
         lda DropRec             ; the open bag shut if it goes

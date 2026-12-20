@@ -627,7 +627,7 @@ public partial class MainWindow
                     {
                         if (keys.Count >= AppleIIgsLimits.MaxTiles) throw new InvalidOperationException($"More than {AppleIIgsLimits.MaxTiles} different tiles.");
                         var px = new uint[256];
-                        bool walkable = true, water = false, air = false;
+                        bool walkable = true, water = false, air = false, noMissiles = false;
                         var animParts = new List<(int Index, string Sprite)>();
                         int partIndex = 0;
                         foreach (var part in key.Length == 0 ? Array.Empty<string>() : key.Split('|'))
@@ -642,7 +642,7 @@ public partial class MainWindow
                                 for (int i = 0; i < 256; i++) if ((top[i] >> 24) >= 128) px[i] = top[i];
                             if (_tilePropertiesDatabase.ByTileKey.TryGetValue($"{sheet}:{local}", out var props))
                             {
-                                walkable = props.Walkable; water = props.IsWater; // the top tile's rules (the overlay over the ground, as Windows' RulesTile)
+                                walkable = props.Walkable; water = props.IsWater; noMissiles = props.BlocksMissiles; // the top tile's rules (the overlay over the ground, as Windows' RulesTile)
                                 if (props.AnimationSpriteName.Length > 0) animParts.Add((partIndex, props.AnimationSpriteName));
                             }
                         }
@@ -669,7 +669,7 @@ public partial class MainWindow
                                 frameTiles.Add(tilePixels.Count);
                                 tilePixels.Add(fpx);
                                 tileNames.Add("");
-                                flags.Add((byte)((walkable ? 1 : 0) | (water ? 2 : 0)));
+                                flags.Add((byte)((walkable ? 1 : 0) | (water ? 2 : 0) | (noMissiles ? 4 : 0)));
                             }
                             pack.AnimTiles.Add(frameTiles);
                         }
@@ -681,7 +681,7 @@ public partial class MainWindow
                             if (_tilePropertiesDatabase.ByTileKey.TryGetValue($"{part[..colon]}:{part[(colon + 1)..]}", out var named) && named.TerrainLabel.Length > 0) tileName = named.TerrainLabel;
                         }
                         tileNames.Insert(n, tileName);
-                        flags.Insert(n, (byte)((walkable ? 1 : 0) | (water ? 2 : 0)));
+                        flags.Insert(n, (byte)((walkable ? 1 : 0) | (water ? 2 : 0) | (noMissiles ? 4 : 0))); // bit 2: Blocks Missiles (floor.s TrapLine, b852)
                     }
             return n;
         }
@@ -1096,7 +1096,7 @@ public partial class MainWindow
                 if (def.Type == ObjectType.Trap)
                 {
                     // A trap: its facing in the icon's place (a shooting trap fires that way - floor.s).
-                    int facingCode = instance.Facing switch { SpriteDirection.North => 1, SpriteDirection.East => 2, SpriteDirection.West => 3, _ => 0 };
+                    int facingCode = def.Trap.ShootsToward(instance.Facing) switch { SpriteDirection.North => 1, SpriteDirection.East => 2, SpriteDirection.West => 3, _ => 0 }; // (Object Editor > Trap > It shoots toward)
                     objects.Add((instance.X, instance.Y, n, objFlags | bits, pack.NameOf(def.Name), other, facingCode, -1));
                     // ...and its real icon by its name (bed.s BoxLook puts it in when it is carried - issues.odt 2026-12-14: picked-up
                     // caltrops showed picture 0 to 3, a wall, in the grid)
@@ -1555,7 +1555,9 @@ public partial class MainWindow
             },
             ObjectIds = () => _objectDatabase.Objects.Select(o => (pack.Names.IndexOf(o.Name), o.Id)).Where(p => p.Item1 >= 0).ToList(),
             Projectile = id => int.TryParse(id, out int pid) && _objectDatabase.Objects.FirstOrDefault(o => o.Id == pid) is { } pd
-                ? (Math.Max(0, Math.Min(pd.Projectile.DamageMin, pd.Projectile.DamageMax)), Math.Max(0, Math.Max(pd.Projectile.DamageMin, pd.Projectile.DamageMax))) : null,
+                ? pd.Type == ObjectType.Ammo && pd.Ammo.DamageBonus > 0 ? (pd.Ammo.DamageBonus, pd.Ammo.DamageBonus) // ammo (a cannonball): its own damage, as Windows
+                : (Math.Max(0, Math.Min(pd.Projectile.DamageMin, pd.Projectile.DamageMax)), Math.Max(0, Math.Max(pd.Projectile.DamageMin, pd.Projectile.DamageMax))) : null,
+            ProjectileRange = id => int.TryParse(id, out int rid) && _objectDatabase.Objects.FirstOrDefault(o => o.Id == rid) is { } rd ? Math.Clamp((rd.Projectile.RangeTiles + 1) / 2, 1, 64) : 6,
             Picture = (group, name) =>
             {
                 var sp = _spriteDatabase.Groups.FirstOrDefault(g => g.Name == group)?.Sprites.FirstOrDefault(x => x.Name == name)
@@ -1891,7 +1893,7 @@ public partial class MainWindow
                         int value = e.Mode == VariableConditionMode.Boolean ? (bool.TryParse(e.Value, out bool b) && b ? 1 : 0) : int.TryParse(e.Value, out int n) ? n : 0;
                         conds.Add((VariableOf(v.Name), test, value, i > 0 && c.VariableConditions[i - 1].NextOperator == ConditionLogicOperator.Or));
                     }
-                pages.Add(new AppleIIgsTalk.EventPage(t.Trigger, t.Kind == 2 && t.Trigger is 1 or 2 or 3 or 4 or 5 or 9 or 10 or 11 or 12 or 14 or 15 or 16 ? -1 : item, t.Kind, conds, page.Commands,
+                pages.Add(new AppleIIgsTalk.EventPage(t.Trigger, t.Kind == 2 && t.Trigger is 1 or 2 or 3 or 4 or 5 or 9 or 10 or 11 or 12 or 14 or 15 or 16 or 22 ? -1 : item, t.Kind, conds, page.Commands,
                     more ? c : null, ownPages.IndexOf(page) + 1));
             }
             return pages;
@@ -2507,7 +2509,16 @@ public partial class MainWindow
                         b.Add(16); b.Add((byte)(rd.Kind switch { MovementKind.Sea => 1, MovementKind.Air => 2, _ => 0 }));
                         foreach (var set in new[] { rd.Idle, rd.Mounted, rd.Moving }) for (int k = 0; k < 4; k++) W(b, LinkSprite(set[k]));
                         W(b, rd.DeedObjectId >= 0 && talkEnv.Item("Object", rd.DeedObjectId.ToString()) is { } deedItem ? deedItem.Name : 0xFFFF);
-                        W(b, pack.NameOf(rd.NeedDeedText.Trim().Length > 0 ? rd.NeedDeedText.Trim() : "Thou dost not have the deed."));
+                        // The words without it: a Show Text of their own (a code - any length, paged with the text area's cursor, b852;
+                        // as a name they were cut at 40 letters: the user, issues.odt 2026-12-19 - "...I should ask").
+                        {
+                            var say = new EventCommand { Type = EventCommandType.ShowText };
+                            say.Parameters["Text"] = rd.NeedDeedText.Trim().Length > 0 ? rd.NeedDeedText.Trim() : "Thou dost not have the deed.";
+                            AppleIIgsTalk.CompileEvent(new() { new AppleIIgsTalk.EventPage(18, -1, 2, new(), new List<EventCommand> { say }) }, VariableOf, out var deedCode, out _,
+                                id => soundIndex.TryGetValue(id, out int dsn) ? dsn : -1, WorldIndex, WhereIs, talkEnv);
+                            W(b, pack.Codes.Count);
+                            pack.Codes.Add(deedCode);
+                        }
                         W(b, Snd(rd.BoardSoundResourceId)); W(b, Snd(rd.LeaveSoundResourceId));
                         break;
                     }

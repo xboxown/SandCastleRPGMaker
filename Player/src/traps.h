@@ -9,4 +9,5 @@ void traps_dropped(int uid, int category, int itemId);       /* put down on the 
 void traps_launch(int objectId, double x, double y, double dx, double dy, int lift, int shooter);
 void traps_reset(void);
 
+void traps_launch_from_thing(int objectId, int uid, double dx, double dy);
 #endif

@@ -1752,6 +1752,7 @@ static int thing_is_var(const Cmd *c) { return strncmp(param(c, "Thing"), "Var:"
 static Run *execRun; /* the run whose command is being done (execute) */
 static int thing_is_self(const Cmd *c) { return strcmp(param(c, "Thing"), "Self") == 0; }
 static int thing_self(void) { return execRun && execRun->ownerUid > 0 && world_thing_there(execRun->ownerUid) ? execRun->ownerUid : -1; }
+int events_self_thing(void) { return thing_self(); } /* this object: the one whose own event runs (Fire Missile from This object) */
 
 static int thing_of(const Cmd *c)
 {

@@ -421,6 +421,7 @@ public partial class U6GameWindow
             case HudVerb.Move when _hudPickedItem is not null:
                 if (_hudPickedItem is not { } picked) { SetHudFocus(HudFocus.Panel); break; }
                 if (!NextTo(_player, cx, cy, 5)) { FinishHudVerb(W("WhatPlace"), W("OutOfRange")); break; } // MapWindow::can_drop_or_move_obj: within 5
+                if (!SightLineClear(_playerX, _playerY, cx, cy)) { FinishHudVerb(W("WhatPlace"), W("NotPossible")); break; } // ...and its lineTest: not through a wall (the user, issues.odt 2026-12-19)
                 {
                     string itemName = HudItemName(picked.Item);
                     int count = _hudVerb == HudVerb.Drop ? Math.Clamp(_hudDropCount, 1, Math.Max(1, picked.Item.Quantity)) : Math.Max(1, picked.Item.Quantity); // (Move: the whole stack, as Nuvie)
