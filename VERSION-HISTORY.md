@@ -1,0 +1,465 @@
+# Sand Castle RPG Maker - version history
+
+Latest build: **851** (2026-12-15). 430 builds listed, newest first.
+
+Sand Castle RPG Maker is a game maker for classic top-down RPGs. You build the world in the editor and make the game work with event commands, no programming needed, then build it for Windows and a long list of other computers and consoles.
+
+## Game styles (modes)
+- **Ultima 7 style** - the first full engine: physics and stacking, paper dolls, schedules and work (baking, smithing, farming), spells, combat and combat music, day and night, vehicles, houses, wrap-around maps. Finished and tested on every platform.
+- **Ultima 8 style** - its own world, made from the Ultima 7 engine: the diamond view, jumping, climbing, real water, falls and lava, every key changeable, Ultima 8-only commands.
+- **Ultima 6 style** - the HUD Editor, keyword conversations, turn-based combat, the text area, the Spell Editor, your own languages, Peer and Wizard Eye, Weights, Ultima 6 beds, containers and food.
+- **Ultima 5 style** - started December 2026 on the Ultima 6 engine: templates for creation, levelling and shrines, each with a tutorial.
+
+## The editor
+- Map Editor with floors, roofs, caves, drawing tools, and an "On This Map" list; Tile Kit, Mountain Kit and Wall Kit (Wall Designer) for building land and houses quickly.
+- Object, Container, Spell, PaperDoll, HUD, Title, Leveling and Sprite editors; Video Library and Sound Mixer with Compose; the SID Composer for Commodore 64 music; the AI Artist (local picture generation).
+- Event commands as a real scripting language: variables, arrays, grids, loops, Select Case, Common Events, cutscenes (Cinema Mode), save and load by command, and hundreds of commands - each one documented with a tutorial in the Command List.
+
+## Platforms
+- **Windows** (the reference), **Linux** (Ubuntu .deb), **Mac** (Apple silicon, Intel and PowerPC), **AmigaOS 68k** (RTG), **Amiga Vampire** (SAGA, AMMX), **MorphOS**, **AmigaOS 4**, **PlayStation 2** and **PlayStation 3**.
+- **Apple IIgs** - Ultima 6 style games, with every Ultima 6 command working on the IIgs since build 851.
+- **Commodore 64** - Ultima 5 style games, using the 1581 disk drive as a second computer for schedules and lighting.
+- Optional CRT effect and "Fill the screen" settings.
+
+## December 2026
+
+- **Build 851** (2026-12-15) - Apple IIgs (Ultima 6): Run Event Here, Select Item, Change Tile - every Ultima 6 command now works on the IIgs
+- **Build 850** (2026-12-15) - Apple IIgs (Ultima 6): Control Self Switch, Ask For Direction, Do Verb, Set Wind, Fire Missile; Show Text fills in {variables}
+- **Build 849** (2026-12-15) - Apple IIgs (Ultima 6): Peer and Wizard Eye - spells, map objects, Show Map View (whole map / round the party) and the Wizard Eye command
+- **Build 848** (2026-12-15) - Map Editor automatic stacking on tables ("Cannot stack on it" otherwise); Peer and Wizard Eye as spells, map objects and commands (Windows + C player; the Apple IIgs next); tutorial in the Command List
+- **Build 847** (2026-12-15) - Every death shows the body, the HUD's Weights piece (E / I in stones) and Ultima 6's equipped limit (Strength)
+- **Build 846** (2026-12-15) - Containers' Locked / Magically Locked / Open pictures and magic locks, the sextant and clock in the text area (the IIgs readied a carried sextant and it vanished), tables block their whole solid box and are never climbed onto, picked-up traps show their own icon on the IIgs
+- **Build 845** (2026-12-15) - Books wait a screenful with the text area's cursor (no <more>; the IIgs cursor animates while words wait), Drop flies the thing to its spot (Nuvie DropEffect), Ultima 6 beds (no cover or slider: Rest; optional asleep-in-it picture), Map Editor Draw tools (Line/Rectangle/Circle paint again, right-drag erase, right-button shapes erase), Apple IIgs Check lists only what the real build leaves out, "This object" / "At this object's square" on every engine
+- **Build 844** (2026-12-10) - Apple IIgs (Ultima 6): a thing's own By Destroy Item event runs when it is smashed (a smashed mirror left in its place), and Attack on things works at all (it said 'Not possible' for every thing); tutorial: a mirror that shows you and can be smashed
+- **Build 843** (2026-12-10) - Ultima 6 (Windows, Apple IIgs, every platform): Look at a thing on the map beside you searches it, as Nuvie - a container or body spills what it holds ('Searching here, you find plate.'), anything else 'nothing'
+- **Build 842** (2026-12-10) - Editor: the Map Editor moves only the animated squares on the screen - typing no longer lags in every window (a map with 3366 animated water squares kept the editor at 70% of a processor)
+- **Build 841** (2026-12-10) - Ultima 6: HUD Editor body slots - while a two-handed weapon is held: show, hide, or another sprite (Windows, Apple IIgs, every platform); the Apple IIgs slow walk by the mountains at 20,60 fixed (a monster's path search)
+- **Build 840** (2026-12-09) - Ultima 6 (Windows, Apple IIgs, every platform): food the Nuvie way - Use eats one ('You eat the food.'), Rest's mealtime and Use both apply the food's Effects (poison, sleep, heal, a Common Event...), no Ultima 7 food left in Ultima 6 (no food count, no Nutrition, no 'No, thank thee.'); IIgs words that printed their ids fixed
+- **Build 839** (2026-12-09) - Ultima 6 (all platforms): while a long Show Text waits for a key, the text area's own cursor (HUD Editor > Text Area) shows at its bottom right
+- **Build 838** (2026-12-09) - Ultima 6 (all platforms): a stack moved onto its own kind joins it (Nuvie); the Apple IIgs's Show Text pause no longer stops combat and other messages; Windows' HUD words no longer read the font files' dates every frame
+- **Build 837** (2026-12-09) - Ultima 6: the Apple IIgs's long Show Text waits for a key after each screenful (as Windows and the C player); the Show Text window has no Dialog Frame, Window Position or Dim in Ultima 6 / 5 mode
+- **Build 836** (2026-12-09) - Tutorial (the Command List): animated tiles - how a tile's animation is linked to its tilesheet, used in tile kits, and the mistake of emptying the tilesheet (warning and how to get it back)
+- **Build 835** (2026-12-09) - Ultima 6 in the C player (every platform): things go where they are put - any free cell in a bag or the loose things, Move onto a bag puts it inside, Drop asks How many? for a stack - as Windows b834
+- **Build 834** (2026-12-09) - Ultima 6 (Windows + Apple IIgs): things go where they are put - any free cell in a bag or in the loose things, Move onto a loose bag puts it inside, Drop asks How many? for a stack (Nuvie), the IIgs checks two-handed weapons, ammo's and bags' own slots and weight as Windows
+- **Build 833** (2026-12-09) - Ultima 5 Commodore 64: SID sound - the SID Composer (a tracker, every SID control on knobs and switches, a composer you ask in your own words),.SID import, the C64's own SID player (maps' music, combat music, Play Sound / Play Music)
+- **Build 832** (2026-12-09) - Ultima 6 Apple IIgs: Move a weapon or armour onto a body slot readies it there (every body slot, empty too, is a place the grid's cursor stops, a bag open or not); ammo inside a carried bag is found for a shot (Windows FindAmmo)
+- **Build 831** (2026-12-09) - Ultima 5 Commodore 64: a game on more than one disk - the disk asked for and checked (Disk Swap screen's words); no AI Artist in C64 mode, the Sprite Composer and event commands' colours in the C64's 16
+- **Build 830** (2026-12-09) - Ultima 5 Commodore 64: 3D dungeons - seen from the party's eyes in flat colours, walls that stop everyone, Up ahead / Down back / Left and Right turn; the player's third part in the RAM under the I/O chips
+- **Build 829** (2026-12-09) - Ultima 5 Commodore 64: Cave zones always dark, a readied light lights the party (Nuvie's level 8), the 1581 sends twice as fast, the player's second part grows to 2944 bytes; the Mac player for b828
+- **Build 828** (2026-12-09) - C player catch-up part 3 (Ultima 5, every platform): turn by turn, whole-square steps, the clock by the turn, Command Keys, Ask For Direction, Run Event Here, Do Verb, wind and sails, Fire Missile, Show Map View, combat maps, 3D dungeons; Say In Text Area / HUD Panel / Play Animation Scene now run
+- **Build 827** (2026-12-08) - C player catch-up part 2 (Ultima 6, every platform): stack numbers that pulse, stacks up to Most in one stack, the Character Sprite, the carrying limit, chairs sat on, key events, ammo flying looks, Move onto a carried bag, lights held in a hand, riding vehicles
+- **Build 826** (2026-12-08) - Night: the sling fires its rocks (ammo with no Family is its name's), a light is held in a hand (Nuvie), the Map Editor's moving water under a shore, Ground under the overlay: the same as beside it, C64 mode's 16 colours and 16 x 16 pictures; the C player starts its catch-up: Ultima 6's tile system and 4 new commands
+- **Build 825** (2026-12-08) - Ultima 6 / Apple IIgs: the built-in quantity digits pulse (white, light grey, grey, light grey - a second round), on the map and in the HUD, Windows and Apple IIgs; the maker's own Quantity Digits stay as drawn
+- **Build 824** (2026-12-08) - Evening (Ultima 6, Apple IIgs): the crosshairs and the grid's cursor show, no inventory flicker, held arrows walk on, picked-up rocks join a stack, Move into another bag / to a member from the grid; Container Editor's Ultima 6 preview and its limit on Paste
+- **Build 823** (2026-12-08) - Ultima 5 Commodore 64: the 1581 as the game's second computer - it reads each map's schedules and lights itself, walks the people by their schedules and works out the night's light (Ultima 6's globes, exact); the C64 has a clock
+- **Build 822** (2026-12-08) - Ultima 5 Commodore 64 player: more event commands - Give / Remove Item, item conditions, Change HP / Stat, Wait, Calculate and formulas in If / While - in a second part of the player at $0800, sent by the 1581 at the start
+- **Build 821** (2026-12-08) - Ultima 5 Commodore 64 player: party members - Join / Leave Party in a talk, up to 5 with the Avatar, they follow, fight on their own in combat, get hurt, heal when camping, show in Ztats
+- **Build 820** (2026-12-08) - Ultima 5 Commodore 64 player: equipment - R readies weapons and armour, the Avatar starts with their Character Editor things (worn ones readied), blows do Exult's damage (strength, weapon, less armour) both ways
+- **Build 819** (2026-12-08) - Ultima 5 Commodore 64 player: H - hole up and camp (not in a fight, not with a foe near): the people take 8 turns, the party heals a third of its most hit points; text lines kept within the text area's 16 letters
+- **Build 818** (2026-12-08) - Ultima 6 Apple IIgs: chairs - walked onto, sat on facing the chair's way (the Sit pose), as Windows and Nuvie
+- **Build 817** (2026-12-08) - Ultima 6 Apple IIgs: stacks - rocks, arrows, lockpicks keep how many they are, a tiny number under them on the map and in the grid, a shot takes one, saves keep them
+- **Build 816** (2026-12-08) - Ultima 6 / 5 tile kits: no black under an overlay kit's see-through corners - painting fills the ground under them (the kit's ground, else the neighbours'); Draw > Fill the ground under the overlay for maps already painted
+- **Build 815** (2026-12-08) - The Character Sprite HUD piece and the HUD Panel command (Windows, Apple IIgs); IIgs: the crosshairs show, carried things animate, a still rock no longer plays another sprite's frames, keys' then-run events (Option + 1-9), the carrying limit
+- **Build 814** (2026-12-08) - (Windows, Ultima 6 / 5): animated things in the HUD, numbers under stacks, Ultima 6 ammo, chairs sat on, the HUD's cells the carrying limit, key events' activator, Ultima 7 parts hidden
+- **Build 813** (2026-12-08) - Ultima 5 Commodore 64 player: combat - hostile monsters chase, the combat map with its monsters, A to attack, the monsters strike, Victory! / Escaped! / thou art dead; the cursor keys walk
+- **Build 812** (2026-12-05) - Ultima 6 / 5 tiles: animated ground tiles in the Ultima 6 engine - the ground, the overlay, every tile kit that uses them; in step or each its own pace; water and cliff tutorials
+- **Build 811** (2026-12-05) - Ultima 6 / 5 tiles: sight (as it is / blocks / never), stops missiles, slow ground (Ultima 5 minutes, Ultima 6 half speed); variants picked by place
+- **Build 810** (2026-12-05) - Ultima 6 / 5 tiles: cliffs as edges - ground heights, a Cliff kit painting high ground, walking up to a cliff's edge but never over it, ramps and stairs; the cliff guide
+- **Build 809** (2026-12-04) - Ultima 6 / 5 tiles: the overlay - tiles lying over the ground, its see-through pixels showing it; overlay tile kits; Draw > Paint on the overlay; the overlay's walking rules
+- **Build 808** (2026-12-04) - Staircase Designer hidden in Ultima 6 and Ultima 6 Apple IIgs too (as Ultima 5); answers written
+- **Build 807** (2026-12-04) - Ultima 5 Commodore 64 player: Get (G and a way) - things picked up, taken for good; the pack; Ztats (Z) - the name, the numbers, what is carried
+- **Build 806** (2026-12-04) - On Equip / On Unequip and Say In Text Area on the Apple IIgs; the IIgs's verb cursor is the chosen Crosshairs; keys' "then run" Common Events; Command Keys in Ultima 6 too; Set HUD Piece Picture to a character's look
+- **Build 805** (2026-12-03) - Ultima 5 Commodore 64: every map of the game, loaded from the disk while playing by the 1581's resident code; square events (stepped on, E / K); Change Map - towns entered and left
+- **Build 804** (2026-12-03) - Ultima 5 Commodore 64 player: talking (T and a way) - the characters' Talk run on the C64: Say, Ask (YOU SAY:, 4 letters), Jump, Set / If Variable, More
+- **Build 803** (2026-12-03) - Ultima 5 Commodore 64 player: the map's people as hardware sprites, wandering a square on their turns; nobody walks through anybody
+- **Build 802** (2026-12-03) - Ultima 5 Commodore 64 player: the text area (Ultima 5's scroll) with the Avatar's name, North / South / East / West and Blocked! - our own 3 x 5 multicolour font
+- **Build 801** (2026-12-03) - Ultima 5 Commodore 64 player: the map in multicolour bitmap mode, the 11 x 11 view, the Avatar as a sprite, walking with blocking - proven in VICE
+- **Build 800** (2026-12-03) - Ultima 5 Commodore 64: our own 6502 assembler, D81 writer (hidden + scrambled), the boot screen, and the 1581 marriage - proven in VICE
+- **Build 799** (2026-12-03) - Ultima 5 Commodore 64 mode: new project style, the C64's 16-colour palette in the Sprite Editor (other colours refused or turned into the nearest), maps up to 128 x 128, Tools > Commodore 64 Check
+- **Build 798** (2026-12-03) - Ultima 5 3D dungeons: talking close up - the view darkened, the one talking drawn big in the middle
+- **Build 797** (2026-12-03) - Tools > Restore Template: bring a mode's templates into any project, piece by piece - only what is missing; Reset one piece to the template's own
+- **Build 796** (2026-12-03) - Command List: the Ultima 5 mode overview page - where everything is
+- **Build 795** (2026-12-03) - Character trigger By Strike (it lands a blow) for the Ultima 6 engine's modes; tutorials: Ultima 5's monsters, a Shadowlord, guards and crimes - made with the editor
+- **Build 794** (2026-12-03) - Ultima 5: music by place - a map's and a zone's music in Map Ambient Sounds and the zone's sound
+- **Build 793** (2026-12-03) - Ultima 5: the wind and ships with sails, Set Wind and Fire Missile commands, the frigate's cannons (Fire, F) - vehicles as Ultima 5
+- **Build 792** (2026-12-03) - Ultima 5 template: Push (P), Yell (Y), View (V); Move Object to a spot worked out in play and only if free; new command Show Map View; a moongate tutorial
+- **Build 791** (2026-12-03) - Object Editor: no Ultima 7 / 8 vehicle part on Ultima 6, Ultima 6 Apple IIgs and Ultima 5 objects
+- **Build 790** (2026-12-03) - Ultima 5 template: the eight reagents, a spellbook of Ultima 5's 48 spells (circles, words, reagents) and the Ultima 5 spell system - with a tutorial
+- **Build 789** (2026-12-03) - Ultima 5 templates: the title (a HUD) and the gypsy's character creation (Scene commands), leveling (Leveling Editor) and shrines (a Common Event) - tutorials for each, and the combat map's rules
+- **Build 788** (2026-12-03) - Ultima 5: the clock moves by the turn - minutes a turn per map (1 in towns and dungeons, 2 outside), so schedules, hunger and healing follow the turns
+- **Build 787** (2026-12-03) - Ultima 5: Say In Text Area - words into the text area with no waiting for Enter; the template's commands use it; a small tutorial for each new Ultima 5 command in the Command List
+- **Build 786** (2026-12-03) - Ultima 5 template: Enter (E), Klimb (K), Hole up (H) as Common Events; new commands Run Event Here and Do Verb; a new page trigger By Run Event Here
+- **Build 785** (2026-12-03) - Ultima 5: a step is a whole square - a blocked square is no step, no more sliding into walls
+- **Build 784** (2026-12-03) - Ultima 5 3D dungeons: first-person dungeon levels, walls on the squares' sides (48 wall slots), Mode > Dungeon Walls with a preview, the Dungeon Wall command
+- **Build 783** (2026-12-03) - Ultima 5: Ztats panel on Z, a party of 10, food eaten as time passes
+- **Build 782** (2026-12-03) - Ultima 5 combat maps as Ultima 5: the combat map holds the encounter; a fight to the death or an escape off the edge; the foe chases and catches you again
+- **Build 781** (2026-12-03) - Ultima 5 combat kit: combat maps (Maps tab), start squares (Mode > Combat Starts), per map and per zone; fights move there and back
+- **Build 780** (2026-12-03) - Ultima 5 mode: one pose and one direction; Solid Size (Ultima 5) flat X / Y; Ultima 5 starter HUD; no Mountain Kits, Staircase Designer, Video Library, Animation Scenes
+- **Build 779** (2026-12-03) - Ultima 5 template: Search, Look, Get, Jimmy as Common Events on S / L / G / J in every new Ultima 5 project; Ask For Direction finds the thing there
+- **Build 778** (2026-12-02) - Ultima 5 / 6: Ask For Direction command; Command List recipes for Search, Look, Get, Push, Jimmy, Klimb, Enter, Hole up, Yell, Ztats
+- **Build 777** (2026-12-02) - Ultima 5 mode: Command Keys - a key runs a Common Event (System Settings > Ultima 5 Command Keys)
+- **Build 776** (2026-12-02) - Ultima 5 mode, items 4-5: one square a step, turn by turn; one look (Idle, south); no mouse
+- **Build 775** (2026-12-02) - Ultima 5 mode, item 14: talk with Show Text, no portraits (yes / no questions are replies)
+- **Build 774** (2026-12-02) - Ultima 5 mode begins: New Project > Ultima 5 / Ultima 5 Apple IIgs, on the Ultima 6 engine; no Wall Kit
+- **Build 773** (2026-12-02) - Doors: Make vertical copy (Object Editor), and the Apple IIgs's open door from its hinge as an option
+- **Build 772** (2026-12-02) - Tile Kits (Tools menu) and Mode > Tile Plot: shores, roads, cliffs painted with automatic edges - Ultima 6, 7 and 8
+- **Build 771** (2026-12-02) - Ultima 6 mode: Animation Scenes (Tools menu) and Play Animation Scene - Windows and IIgs
+- **Build 770** (2026-12-02) - Ultima 6 mode: Enter Cave command and the Map Editor's cave mouth markers (red ? / orange ! / gold) - Windows and IIgs
+- **Build 769** (2026-12-02) - Apple IIgs speed: redraws 78-107 ms -> 45-65 ms (near lists, sight and dark first, sight table, far data segment); walking at Windows' 4.5 squares a second
+- **Build 768** (2026-12-02) - Apple IIgs: Walking keeps its own speed; Walking while an arrow is held, Idle the moment it is let go, each look from its first frame - as Windows
+- **Build 767** (2026-12-02) - Apple IIgs: Walking plays its own animation; faster redraws (sight cache, one lookup per cell, unrolled tiles)
+- **Build 766** (2026-12-02) - Ultima 6 mode: vehicles as objects (Land / Ocean / Flight, four facings per look, deed) - Windows and IIgs
+- **Build 765** (2026-12-01) - Ultima 6 mode: the arrow and the crosshairs only, no direction pointers
+- **Build 764** (2026-12-01) - Ultima 6 mode: one font, InGameFont, for everything
+- **Build 763** (2026-12-01) - Ultima 6 mode: no Wall Designer, the Wall Kit only
+- **Build 762** (2026-12-01) - Apple IIgs: Forbid Controls (combat, keys), windows/shutters/glass, faster walking, animations go on while walking
+- **Build 761** (2026-12-01) - Apple IIgs: characters' Idle and Walking animations
+- **Build 760** (2026-12-01) - Apple IIgs: the 29 game conditions on the Apple IIgs
+- **Build 759** (2026-12-01) - Apple IIgs: fixed the start-up crash/wrong colours on a real IIgs; words drawn letters only
+- **Build 758** (2026-12-01) - Apple IIgs: powder kegs - lit fuses, blasts, struck kegs, dousing
+- **Build 757** (2026-12-01) - Frame Guides: Joined Monsters sprites and Mountain Kits (stay open, show the sprites/tiles, red while empty, frame lock)
+- **Build 756** (2026-12-01) - Apple IIgs: page conditions - text variables, stats, complex groups, completed/distance/joined
+- **Build 755** (2026-12-01) - Apple IIgs list items 48-49 checked: Get Game Data complete; map triggers note corrected
+- **Build 754** (2026-12-01) - Apple IIgs: Custom spell effects; Mac player fetched for b752
+- **Build 753** (2026-12-01) - Apple IIgs: Set Variable Multiply/Divide/Modulo, Change Weather strength formula
+- **Build 752** (2026-12-01) - Apple IIgs: shops in another currency, money shown on Look; fix ops in the second code segment (music, weather, haggle, vehicles)
+- **Build 751** (2026-12-01) - Apple IIgs: Always pages run again when their conditions turn true; Mac player fetched for b750
+- **Build 750** (2026-12-01) - Apple IIgs: pouring between liquid containers, milking words and sounds
+- **Build 749** (2026-12-01) - Mountain Kit: Tools > Mountain Kits and Mode > Mountain Plot (ground tiles by 8 neighbours, 3 levels, cave mouths, auto-fill)
+- **Build 748** (2026-12-01) - Re-checked: a join takes 3 seconds and breaks if one is killed (Windows, C, Apple IIgs); IIgs Sniff And Lead waits for the Avatar in its Sniffing look as Windows
+- **Build 747** (2026-12-01) - Apple IIgs: Call Character's sound and words, a pet attacking a thing; Mac player fetched for b746
+- **Build 746** (2026-12-01) - Part 2: the Ultima 6 title made as a HUD - several HUDs (default + others), hover looks, Title Menu Action, no-default-HUD check (Windows, C player, Apple IIgs); Mac player fetched for b745
+- **Build 745** (2026-12-01) - Part 1: IIgs sprites, scene pictures and the text cursor animate, the InGameFont on the IIgs, nothing seen on black squares, joining rules; Sprite Editor paste/reorder/text tool, formula colours, scene word placement
+
+## November 2026
+
+- **Build 744** (2026-11-26) - Apple IIgs: factions at war with each other - their people fight on sight; Change Faction Relationship between any two factions
+- **Build 743** (2026-11-26) - Apple IIgs: Give Item to someone other than the Avatar, Teleport someone other than the Avatar
+- **Build 742** (2026-11-26) - Ultima 6: a fight is turn based, as Nuvie - whenever a fight is on, one step is a turn, everyone by their Dexterity (Windows, every platform, the IIgs)
+- **Build 741** (2026-11-26) - Apple IIgs: Attack between two characters - the attacker goes after its target, the one struck fights back
+- **Build 740** (2026-11-26) - Apple IIgs: real path finding - walking round walls for Walk To Location, pets, schedules and foes
+- **Build 739** (2026-11-26) - Apple IIgs: HUD power - custom panels from the disk (HUDP.n), live HUD pieces, Labels and the 7 HUD commands
+- **Build 738** (2026-11-26) - Ultima 6: HUD power - custom panels with their own keys, Labels, and 7 commands (show / hide / move / picture / words of any HUD piece, open / close panels, panel keys on / off) - Windows and every platform
+- **Build 737** (2026-11-26) - Ultima 6 mode has no paperdolls at all - the editor and the game (Windows, the C player; the IIgs never had them); Ultima 7 and 8 untouched
+- **Build 736** (2026-11-26) - Apple IIgs: the Ultima 6 tab's scenes and character making; [COLOR] and Conversation Style colours fixed
+- **Build 735** (2026-11-26) - Apple IIgs: Conversation Style - listed answers, keyword colours, the portrait's place, the words in a box
+- **Build 734** (2026-11-26) - Apple IIgs: Change HUD Frame and Change Portrait
+- **Build 733** (2026-11-26) - Apple IIgs: the keys can change - Set Key, Ask For Key, Get Key Name, Reset Keys, System Settings' keys, KEYS.DAT
+- **Build 732** (2026-11-25) - Apple IIgs: Debug Log, Pause Here and Show Error write LOG.TXT and say "Log error generated."
+- **Build 731** (2026-11-25) - Ultima 6 books: Change Book Content as the notepad's words, [COLOR=...] colours in the text area, on Windows, every platform and the IIgs
+- **Build 730** (2026-11-25) - Allow Saving, Open Save/Load Screen, Return To Title on the IIgs; Ultima 6's save messages in the text area
+- **Build 729** (2026-11-25) - Light Source on the IIgs; Ultima 6 projects lose Ultima 7's lighting settings
+- **Build 728** (2026-11-25) - Apple IIgs player: Stop Sound
+- **Build 727** (2026-11-25) - Apple IIgs player: Reset Stat
+- **Build 726** (2026-11-25) - Ultima 6: no languages built in - make your own with event commands
+- **Build 725** (2026-11-25) - Ultima 6: the Spell Editor - spell systems (Ultima 6 spellbook, Savage Empire fetish, events only); Learn / Cast Spell on the IIgs
+- **Build 724** (2026-11-25) - Apple IIgs player: Combine Items and By Combine Item
+- **Build 723** (2026-11-25) - Apple IIgs player: Find Thing, Thing Info, things from a variable
+- **Build 722** (2026-11-25) - Apple IIgs player: Find / Delete Objects In Area, Hurt In Area
+- **Build 721** (2026-11-25) - Apple IIgs player: Set Container Contents
+- **Build 720** (2026-11-25) - Apple IIgs player: Count Items, Items Inside, Item Charges, Get Equipped Item; asm816 branch check fix
+- **Build 719** (2026-11-25) - Apple IIgs player: Create / Delete / Move Object, Delete Object Self, Change Object Look
+- **Build 718** (2026-11-25) - Apple IIgs player: Resurrect / Heal Fully
+- **Build 717** (2026-11-25) - Apple IIgs player: Change Name and Change Look; broken-things table fix
+- **Build 716** (2026-11-25) - Ubuntu player rebuilt for b715
+- **Build 715** (2026-11-25) - Ultima 6: Move Camera / Camera Follows is a cutscene - full light, all seen (Windows, IIgs, C); Ubuntu player rebuilt by you
+- **Build 714** (2026-11-25) - Apple IIgs player: Move Camera and Camera Follows
+- **Build 713** (2026-11-25) - C player: Ultima 6 darkness as Windows (b712); players rebuilt
+- **Build 712** (2026-11-25) - Ultima 6 darkness (Nuvie's original lighting) on Windows and the IIgs; Change Day/Night on the IIgs
+- **Build 711** (2026-11-25) - Apple IIgs player: Fade Screen and Flash Screen
+- **Build 710** (2026-11-25) - Apple IIgs player: Shake Screen and Earthquake
+- **Build 709** (2026-11-25) - Apple IIgs player: beds and bedrolls, Sleep On Bed
+- **Build 708** (2026-11-25) - Apple IIgs player: Change Behavior
+- **Build 707** (2026-11-25) - Apple IIgs player: Follow Character
+- **Build 706** (2026-11-25) - Apple IIgs player: Take From Container
+- **Build 705** (2026-11-25) - Apple IIgs player: Picklock Door
+- **Build 704** (2026-11-25) - Apple IIgs player: Play Animation
+- **Build 703** (2026-11-25) - Apple IIgs player: breaking things - Attack Object, Attack on objects
+- **Build 702** (2026-11-25) - Apple IIgs player: Play Pose
+- **Build 701** (2026-11-25) - Apple IIgs player: Equip Item / Unequip Item; talk op 48 EXT
+- **Build 700** (2026-11-25) - Apple IIgs player: liquid containers - fill, drink, douse, pour out
+- **Build 699** (2026-11-24) - Apple IIgs player: travel things - sextant, clock, map, keychain
+- **Build 698** (2026-11-24) - Apple IIgs player: pets - Call Character, Order On A Target, Sniff And Lead
+- **Build 697** (2026-11-24) - Apple IIgs player: currencies and Exchange Currency
+- **Build 696** (2026-11-24) - Apple IIgs player: factions - Change Faction, Change Faction Relationship
+- **Build 695** (2026-11-24) - Apple IIgs player: characters' "Always" pages run when their map is come to
+- **Build 694** (2026-11-24) - Apple IIgs player: what events have characters do - Walk To Location, Turn To Face, Pickup Item, Drop Item, Open Door, Sit, Stand, Attack, Change Pose (Sleeping)
+- **Build 693** (2026-11-24) - Apple IIgs player: weapons drawn in the hand
+- **Build 692** (2026-11-24) - Apple IIgs player: room in the data bank for the rest (text slots 128 -> 96, grid cells 2048 -> 1024; saves version 8)
+- **Build 691** (2026-11-24) - Apple IIgs player: damage types (immune / half / adjusted) and getting back up after dying
+- **Build 690** (2026-11-24) - Apple IIgs player: magic worn or held - rings, amulets, magic armour and weapons (defense, reach, light, strength / dexterity / intelligence)
+- **Build 689** (2026-11-24) - Apple IIgs player: monsters that join - slimes splitting when hit, their joined look
+- **Build 688** (2026-11-24) - Apple IIgs player: hearing - sounds from things on the map are quieter the further away they are
+- **Build 687** (2026-11-24) - Apple IIgs player: Cinema Mode / End Cinema Mode and Allow / Forbid Controls (the player's control)
+- **Build 686** (2026-11-24) - Apple IIgs player: explosive and shooting traps
+- **Build 685** (2026-11-24) - Wall kits: each straight has its other face (a room's bottom and right walls); the rectangle faces every edge in; the pencil asks, or works it out from the nearest closed room
+- **Build 684** (2026-11-24) - Apple IIgs player: a second code segment (room for the rest - the first was 63 KB of 64)
+- **Build 683** (2026-11-24) - Apple IIgs player: doors that move (opening animations), double doors, doors that open by themselves, doors not opened by hand
+- **Build 682** (2026-11-24) - Apple IIgs player: cold and hot zones (worn warmth and cooling, hurt from 50); the Avatar named right in solo mode; players rebuilt for b681
+- **Build 681** (2026-11-24) - Ultima 6 mode: no hunger, starving or NPC meals (food heals at Rest); no status outlines round characters
+- **Build 680** (2026-11-24) - Apple IIgs player: sleepers drawn asleep and sitters sitting (Ultima 6's schedules); combat modes kept by name (fixes b674's clash with the schedule word)
+- **Build 679** (2026-11-24) - Apple IIgs player: levers, switches and buttons work what they're linked to (doors and portcullises, lights, other levers); players rebuilt for b677
+- **Build 678** (2026-11-24) - Ultima 6 projects: Ultima 7's own commands taken out of the command list (barks, attack modes, training, feign / withstand death, Changeling, curses, enchantments)
+- **Build 677** (2026-11-24) - Ultima 6 mode: death as Ultima 6 / Savage Empire / Martian Dreams - the body in its sleeping look, blood under it (one locked Blood sprite); no Ultima 7 bleeding
+- **Build 676** (2026-11-24) - Apple IIgs: Show Bark left out - Ultima 6 / Savage Empire have no barks
+- **Build 675** (2026-11-24) - Apple IIgs player: tiles' step events, ground traps, fires that burn, lights that burn down
+- **Build 674** (2026-11-24) - Apple IIgs player: solo mode (1-9, 0 party mode) and the members' combat modes (Command members moved in turn in combat)
+- **Build 673** (2026-11-24) - Apple IIgs player: maps that wrap around, characters stepping aside, sea and air characters, the carry limit (2 x Strength)
+- **Build 672** (2026-11-24) - Sprite generator A: the Sprite Composer - characters from a skeleton and parts, every pose in every direction, Ultima 6 / 7 / 8 libraries in versions
+- **Build 671** (2026-11-24) - Sprite generator B: the AI Artist - sprites drawn from words by Stable Diffusion on this PC's graphics card
+- **Build 670** (2026-11-24) - Cast Spell's caster and target reach a Common Event cast as a spell: Who The spell's caster / The spell's target, variables SpellCaster / SpellTarget
+- **Build 669** (2026-11-24) - PERMISSIONS 4: Find Thing, Thing Info and From a variable - bodies and things made during play in commands
+- **Build 668** (2026-11-24) - PERMISSIONS 3: formulas coloured as typed (variables blue, arrays green, an unknown spell red); Cast Spell runs a Common Event of that name
+- **Build 667** (2026-11-24) - PERMISSIONS 1 + 2: Advance IF item pickers list only what fits; the Event executed picker (kind, who / what, its pages)
+- **Build 666** (2026-11-24) - Quick Wall Plot: wall kits (straights, corners, T-joins, cross, ends) drawn with the mouse
+- **Build 665** (2026-11-24) - Armour into its slot, no dousing through walls, a followed character's candle, upper-floor blood and bodies, paperdolls close for events (U7), AmigaOS 4 crash, Cave darkness, Ultima 7 four directions, command search
+- **Build 664** (2026-11-24) - Apple IIgs player: spawn points (eggs) - monsters, music, sounds, common events, missiles, teleports, weather, buttons
+- **Build 663** (2026-11-20) - Camera Follows no longer goes dark (lighting judged where the view is), Show Bark speaks a language, Pick on Map sharp with a map list and typed X / Y
+- **Build 662** (2026-11-19) - Apple IIgs player: knocked out at 0 hit points (dead below -Strength / 3), mending, getting up; dead bodies holding what they carried
+- **Build 661** (2026-11-19) - Apple IIgs player: the HUD's date-and-wind words, compass and sun-and-moons dials, custom buttons; a rest that never ended fixed
+- **Build 660** (2026-11-19) - Apple IIgs player: wands, scrolls and potions (their effects, charges, used-up looks, empty bottles), weapons with charges; a lights scan that ran thousands of records fixed
+- **Build 659** (2026-11-19) - Apple IIgs player: plants, tools, crafting stations, musical instruments, and the work schedules (bakers, smiths, tailors, alchemists craft; farmers, miners harvest and sow)
+- **Build 658** (2026-11-19) - Apple IIgs player: texts, arrays and grids - variables hold numbers or texts, formulas with texts / lists / grids / the game's functions, Text Operation, Get Game Data, Swap, Input Text / Number, every array and grid command, For Each
+- **Build 657** (2026-11-19) - Apple IIgs player: Ultima 6 leveling (earned levels, shrines, Rise A Level, leveling events, rest dreams), Scene Text / Scene Choice, words with {formulas}
+- **Build 656** (2026-11-19) - Apple IIgs player: code and data in their own segments (room for the rest), Rest as Windows (others near, who guards, mealtime, healing once every 12 hours)
+- **Build 655** (2026-11-19) - Apple IIgs: houses built into the game, vehicles (drive, turn, deeds, sounds, Drive / Stop / Speed / Travel Vehicle), Apple IIgs Colour Preview and colour-loss notes
+- **Build 654** (2026-11-19) - Apple IIgs player: weather (rain, snow, hail, storms with lightning and thunder, cloud shadows, overcast, rain sound, Change Weather, dark Caves)
+- **Build 653** (2026-11-19) - Apple IIgs player: music (map ambient by time of day and zone, combat music, talk music, Play / Fade / Stop Music, Set Volume, Resume Map Music)
+- **Build 652** (2026-11-19) - Apple IIgs player: haggling in shops (Serpent Isle's rules)
+- **Build 651** (2026-11-19) - Apple IIgs player: characters' and objects' own events, Use an item on something, Show Bark
+- **Build 650** (2026-11-19) - Apple IIgs player: formulas and the script commands (Calculate, While, Repeat, Select Case, Wait Until, Call Common Event, Advance IF)
+- **Build 649** (2026-11-19) - Apple IIgs player: every spell effect (teleport, mark/recall, summon, clone, create item/field, locks, lights, telekinesis, charm, fear, resurrect, time stop...)
+- **Build 648** (2026-11-19) - Apple IIgs player: shooting and throwing (missiles, ammo, thrown weapons, monsters that shoot)
+- **Build 647** (2026-11-19) - Apple IIgs player: line of sight (what the Avatar can't see is black)
+- **Build 646** (2026-11-19) - Apple IIgs player: ailments (poison, sleep, paralysis, charm, curse, invisibility, protection) and hunger
+- **Build 645** (2026-11-18) - Apple IIgs player: each party member's own things and gear (Move gives to a member)
+- **Build 644** (2026-11-18) - Apple IIgs player: no more flicker (the view drawn off the screen, then copied) and the arrow pointer
+- **Build 643** (2026-11-18) - Apple IIgs player: the mouse (look, double click, cursors, command buttons, the title menu)
+- **Build 642** (2026-11-18) - Apple IIgs player: the title menu (Introduction, Create New Character, Acknowledgments, Journey Onward)
+- **Build 641** (2026-11-18) - Apple IIgs: the world's look - night and light, animated tiles, roofs, upper floors
+- **Build 640** (2026-11-18) - Apple IIgs player: reading books and signs, money, shops
+- **Build 639** (2026-11-18) - Apple IIgs player: magic (Cast with a readied spellbook, Ultima 6's checks, targets, effects)
+- **Build 638** (2026-11-18) - Apple IIgs player: wearing weapons and armour (body slots, ready / put away, combat from what is worn)
+- **Build 637** (2026-11-18) - Apple IIgs player: keys and lockpicks (Use a key or lockpick on a door or chest)
+- **Build 636** (2026-11-18) - Apple IIgs player: more event and talk commands (items, HP, stats, wait, teleport, characters, time, doors, pictures, game)
+- **Build 635** (2026-11-18) - Apple IIgs player: map events' triggers and pages (Enter, Stay, Exit, Use, Always, items) with variable conditions
+- **Build 634** (2026-11-18) - Apple IIgs player: the party (Join / Leave Party, members follow, fight, travel; 0-9 member view)
+- **Build 633** (2026-11-18) - Apple IIgs player: stats that change (live portrait-view stats, levels from experience, Rest)
+- **Build 632** (2026-11-18) - Apple IIgs player: the clock and the characters' schedules (stand, wander, sleep, pace, loiter)
+- **Build 631** (2026-11-18) - Apple IIgs player: combat (Attack, combat mode, foes chase and strike, Ultima 6's dice, death, experience)
+- **Build 630** (2026-11-18) - Apple IIgs player: save and load (Ctrl+S, Ctrl+R; SAVE.DAT) and the quit question
+- **Build 629** (2026-11-18) - Apple IIgs: more maps (each its own file MAP.n, loaded when the game goes there), map events stepped on, Change Map
+- **Build 628** (2026-11-18) - Apple IIgs player: Move (M) and containers (Use spills a chest, a bag opens in the grid, Tab between map and grid); Disk Swap words {0} = disk number, {$} = its name
+- **Build 627** (2026-11-18) - Apple IIgs player: sounds (Play Sound in talks) and the Disk Swap screen for files on other floppies
+- **Build 626** (2026-11-18) - Apple IIgs: build as a ProDOS or HFS hard disk or as named 800K floppies; Disk Swap screen in the HUD Editor
+- **Build 625** (2026-11-18) - Apple IIgs player: the panel's inventory / portrait views (*)
+- **Build 624** (2026-11-18) - Apple IIgs player: the inventory grid, Get into it, Drop
+- **Build 623** (2026-11-18) - Apple IIgs player: Look, Get, Use (doors), Talk with Ultima 6's cursor
+- **Build 622** (2026-11-18) - Apple IIgs player: talk (portrait, keywords, you say:, replies, variables)
+- **Build 621** (2026-11-18) - Apple IIgs player: the HUD (background, Game View place and size, name, prompt)
+- **Build 620** (2026-11-18) - Apple IIgs player: objects and characters on the map, solid ones and characters stop the Avatar
+- **Build 619** (2026-11-18) - Apple IIgs test: KEGS config copy gets whole paths
+- **Build 618** (2026-11-18) - Ultima 6 Apple IIgs mode: editor limits, Convert Audio, Apple IIgs Check, .2mg disk images, 65816 player v1 (own assembler + simulator)
+- **Build 617** (2026-11-17) - Magic weapons and armor: Object Editor Magic section + 8 Equipment commands (U6/U7/U8, Windows + C player)
+- **Build 616** (2026-11-17) - Amiga Vampire: CRT effect made while doubling (real 400-line scanlines, as Windows)
+- **Build 615** (2026-11-17) - Amiga Vampire: drawn at 320 x 200 and doubled onto SAGA's 640 x 400 (was 8-9 fps drawing 640 x 400); fonts for 320 x 200
+- **Build 614** (2026-11-17) - Amiga Vampire: compiled as 68060 code - gcc's -m68080 A-line instructions crashed the V4 Firebird at once (guru 8000000A)
+- **Build 613** (2026-11-17) - AmigaOS 4.1 port: OS4 player (PowerPC, SDL2 built in) and AmigaOS 4.x on in the Build dialog
+- **Build 612** (2026-11-17) - Amiga Vampire: hand hidden by its picture only (no off-screen parking), so the system's pointer has nothing to restore
+- **Build 611** (2026-11-17) - Amiga Vampire: SAGA's hardware pointer (the core's hand over the game) hidden while the game is active
+- **Build 610** (2026-11-17) - Checkpoint - builds 560-610 (ports): PS2 (ISO with ESR, max 8 GB, controller; U6 needs USB keyboard/mouse), PS3 (.pkg, PSL1GHT, SPU CRT), Ubuntu.deb, Amiga Vampire (SAGA/AMMX), U6 and U8 engines in the C player, CRT effect and Fill the screen, U6 debug notes, Book/Container editors' U6 parts
+- **Build 559** (2026-11-07) - All engines: Light Source command (light / put out / switch / burn out / make fresh / set or read minutes left / read lit, burnt out - this object or a thing on the map, placed or carried); Paperdoll... > Open this object's own paperdoll; By Burnt Out now runs for carried lights too, with the object's paperdoll at hand
+- **Build 558** (2026-11-07) - All engines: a paperdoll slot can show what it holds on its object in the world (Show on the object, X/Y on the object's picture, steps for several, a look per item there, Place it on the object... picker); each item clickable on its own (click names it, double click uses it), the object stays one object; changes in the paperdoll show at once
+- **Build 557** (2026-11-06) - Ultima 6 only: Conversation Style command - answers typed / picked from a list (arrows, 1-9, click) / either; keywords coloured or not, any colour; portrait in the HUD, in the words' box or none; words in the text area or a box of their own (place, size, colour, picture, font, colour); back to Ultima 6's; kept in saves
+- **Build 556** (2026-11-06) - Ultima 6 only: a line before Scene Type Text / a text-area Scene Choice counts as read - the next Show Text comes straight after the typing (it waited for an unseen extra Enter)
+- **Build 555** (2026-11-06) - Ultima 6 only: one cross - while a verb waits the mouse moves the map cursor's crosshairs (no second pointer), centred on its square; Look at someone shows their portrait in the panel till the next action
+- **Build 554** (2026-11-06) - Ultima 6 only: Show Text's words take {Variable}; a conversation stays one conversation (portrait, music) while its event asks for typing or a choice between its Show Texts
+- **Build 553** (2026-11-06) - Ultima 6 only: the map cursor is the crosshairs sprite (arrows move it, Enter picks); Shift+8 is * too, and a click on the member's name or portrait switches portrait / inventory
+- **Build 552** (2026-11-06) - Ultima 6 only: party size 0-9 (more: 9), enforced by Join Party; verbose lines in the text area, food lines hidden unless Ultima 7 food; System Settings: no Body Container, Combat, Save/Load, Slider, Weapon in hand tabs; Ultima 6's mouse pointers (arrow, crosshairs, eight direction arrows); Conversations = the keywords' colour; Sounds without windows/paperdolls; Title Screen = Ultima 6's menu, no paperdoll
+- **Build 551** (2026-11-06) - Ultima 6 only: food is for camping (no hunger, no starving, no healing by the hour; Rest's mealtime feeds and the fed heal) unless System Settings > Ultima 6 inherits Ultima 7's food (then the Health tab's Hunger shows); no volume - gone from the Object, Container and Book editors, containers never full
+- **Build 550** (2026-11-06) - Ultima 6 only: four directions and five poses (Idle, Walking, Sleeping, Unconscious, Body) in the Character Editor; no attack poses - a hit plays the Hit Spark sprite group's spark; no weapon hand point in the Sprite Editor; damage not from a blow told with its cause (Andrew lightly damaged by poison); errors and the Quit question in the text area - all words editable
+- **Build 549** (2026-11-06) - Ultima 6 only: Look on bare ground names its tile (Tile Properties > Name) - with L and with a click; unnamed or unseen: nothing
+- **Build 547** (2026-11-06) - Ultima 6 only: character making commands - Scene Type Text, Scene Pick Picture, Set Gender, Scene Distribute Points (points from a formula/global variable, stats by name or built-in kind); a long speech waits for a key a screenful at a time; the text area's cursor can be a sprite (HUD Editor), one frame blinks
+- **Build 546** (2026-11-06) - Ultima 6 only: Change Portrait (Ultima 6 tab > Party): someone's Face changes in play, kept in saves; Back to its own
+- **Build 544** (2026-11-06) - A new drawn frame suggests its sprite's frame size (a tileset's tiles match), else 16x16 in Ultima 6 projects; an Ultima 6 project opening with a non-16 tile grid is told the map's grid is its tileset's frame size
+- **Build 541** (2026-11-06) - Ultima 6 only: Tools > Leveling Editor - leveling systems of the maker's own (level table + events made of commands: when someone earns a level, after Rest, called by Run Leveling Event), one in use; templates Ultima 6 shrines and Savage Empire / Martian Dreams dreams; Rise A Level, Run Leveling Event; Scene Choice asks in the text area with no scene
+- **Build 540** (2026-11-06) - Ultima 6 only: no upper floors or roofs; what the avatar can't see is black; bags open in the panel, books read in the text area, bodies searched; HUD command buttons do Rest/Cast/Combat; cutscenes (Begin Scene, Scene Picture, Scene Text, Scene Wait For Key, Scene Choice, Scene Remove, End Scene) and the title menu's Introduction / Create New Character scenes
+- **Build 539** (2026-11-06) - Ultima 6 only: Text area notes - rules change or remove any of the engine's own notes (a spell's "Light on Andrew." and the rest), * for any words, {1} {2} put back; a switch for notes no rule fits
+- **Build 538** (2026-11-06) - Ultima 6 only: Cast (spellbook in hand, the book in the panel, typed syllables, Ultima 6's checks), solo mode moves the member, combat modes and each Command member's own turn, Ultima 6's title menu in place of the paperdoll title and Save/Load screen; Command List Guide 34
+- **Build 537** (2026-11-06) - Ultima 6 only: the mouse as Ultima 6 (click looks, double click talks/uses from the next square, chests searched), Ultima 6 levels (shrine or dream), Rest; Ultima 7 leveling locked off
+- **Build 532** (2026-11-05) - The close button's "At its own size" right under its sprite in the Character Editor; first in the paperdoll layout
+- **Build 529** (2026-11-05) - (U6-6): combat turn by turn on the combat key, every blow told; Change HUD Frame (Ultima 6 projects)
+- **Build 528** (2026-11-05) - (U6-5): conversations as Ultima 6 - portrait, typed keywords (Ultima 6 projects)
+- **Build 527** (2026-11-05) - (U6-4): Ultima 6's keys and verbs, the inventory panel, members (Ultima 6 projects)
+- **Build 526** (2026-11-05) - (U6-3): the HUD in play (Ultima 6 engine)
+- **Build 525** (2026-11-05) - (U6-2): the HUD Editor in place of the PaperDoll Editor (Ultima 6 projects); System Settings > Ultima 6
+- **Build 524** (2026-11-05) - (U6-1): project Style Ultima 6; the Ultima 6 engine starts as a copy of Ultima 7's
+- **Build 523** (2026-11-05) - Ultima 8 talk: portrait while talking (System Settings > Ultima 8 > Conversations: None by default, Beside the words, In a corner), a Face with frames plays as a talking head; each character's bark colour and font on the Character Editor's Talk tab (the main character's colours the answers); the Talk pose while speaking; still a bark, never pauses. Fixed: a U8 speaker on the screen was taken as out of sight (the U7 camera test), so its lines were dropped. Command List Guide 33 with 3 pictures
+- **Build 522** (2026-11-05) - Ultima 7 engine: a command naming the main character by its own number (Turn To Face, Walk To Location...) finds them, as the Ultima 8 engine does since b521
+- **Build 521** (2026-11-05) - Crusader in Ultima 8 on request: Control Character / Return Control (any character, lock), Tab / Home switch between party members, party size limit (System Settings > Ultima 8) with Party is full words (Verbose), party climbs after the main character, rolls / side-steps / kneeling, the crosshair (locked Crosshair sprite group with its guide), Attack and Next Target keys; saves keep who is controlled; a character named by number is found while controlled; Command List Guide 32 with 6 pictures
+- **Build 520** (2026-11-05) - Pets, in both Ultima 7 and Ultima 8 on request: Call Character (a whistle or a bell: comes from off the screen, follows without joining), Order On A Target (the player clicks: attack, fetch, go to), Sniff And Lead (to where an object lies, its owner, or a character, waiting when the player falls behind); Command List Guide 31 with 8 pictures
+- **Build 487** (2026-11-03) - Baseline of the Oct 29-30 work (stand points, doll links, disk progress, U8 reach and movement, editor diamond view) before the Ultima 8 keys
+
+## October 2026
+
+- **Build 480** (2026-10-27) - Opening or starting another project closes the one open first (no data mixed between projects)
+- **Build 479** (2026-10-27) - (U8-8): Ultima 8 magic - schools, foci with charges, the Cast pose, no pause
+- **Build 478** (2026-10-27) - (U8-7): Ultima 8 conversations - words over the speaker's head, answers over the Avatar, no pause
+- **Build 477** (2026-10-27) - (U8-6): Ultima 8 paperdoll stats; System Settings > Ultima 8
+- **Build 476** (2026-10-27) - (U8-5): Ultima 8 combat - swing, kick, block; Pentagram's to-hit, damage, block and armour
+- **Build 475** (2026-10-27) - (U8-4): Ultima 8 movement - screen-relative 8 directions, right-mouse walking, running, jumping, climbing, falling
+- **Build 474** (2026-10-27) - (U8-3): Ultima 8 engine - no window pauses the game (paperdoll, inventory, containers, stats, PaperDoll Editor windows, books)
+- **Build 473** (2026-10-27) - (U8-2): the Ultima 8 view - the map drawn in Ultima 8's diamond projection (Pentagram ItemSorter)
+- **Build 472** (2026-10-27) - (U8-1): project Style Ultima 7 / Ultima 8; the Ultima 8 engine starts as a copy of Ultima 7's
+- **Build 471** (2026-10-27) - A chair's back goes the moment its sitter stands up (it hung on while the chair was dragged)
+- **Build 470** (2026-10-27) - Chairs always under their sitter; an optional chair back per facing drawn over them
+- **Build 469** (2026-10-27) - The chair's seat preview draws with the game's depth (sitting facing north)
+- **Build 468** (2026-10-27) - How many? - the quantity slider when a stack changes hands (Exult drag.cc)
+- **Build 467** (2026-10-27) - "Stays where it's put" - keeps its height like a hung thing, but can be picked up
+- **Build 466** (2026-10-27) - Shop command (talk tree, goods, buying back, Serpent Isle haggle on the slider); C slider from System Settings
+- **Build 465** (2026-10-27) - Resurrect any character - the main character too
+- **Build 464** (2026-10-27) - Eggs - everything Exult's eggs do (objs/egg.cc)
+- **Build 463** (2026-10-27) - Fix sprite pictures lost on save; editor speed and memory on big maps
+- **Build 462** (2026-10-27) - Undo / Redo in the Map Editor and in container contents
+- **Build 461** (2026-10-27) - Serpent Isle paperdolls - what's worn drawn on the body
+- **Build 460** (2026-10-27) - Spawn mode - spawn points (Ultima VII's monster eggs)
+- **Build 459** (2026-10-27) - Format Painter (objects, characters, inventory paperdoll, stats paperdoll, PaperDoll designs)
+- **Build 458** (2026-10-27) - Sprite Editor folders - identities, counts, cut/copy/paste/rename/delete; Expand sprite browser
+- **Build 457** (2026-10-27) - Facing of things inside containers (right-click in the contents), carried facing in C
+- **Build 456** (2026-10-27) - A ground tile can have a tile under it (see-through tiles)
+- **Build 455** (2026-10-27) - Chairs facing north or west drawn over their sitter (Exult's order)
+- **Build 454** (2026-10-27) - Non-human characters - no paperdoll, can't be given things, death drops
+- **Build 453** (2026-10-27) - Spells Destroy Field, Common Event, Levitate, Translate; languages
+- **Build 452** (2026-10-27) - Level curves per character (Character Editor > Level, graph colour), Earthquake command
+- **Build 451** (2026-10-27) - Sprite previews in the Sprite Editor list, Object Editor and Houses/Vehicles lists; stats in columns (custom stats green, side by side)
+- **Build 450** (2026-10-27) - Stationary characters, Teleport to a map/floor, palette pick for day/night, autosave, Cave zones
+- **Build 449** (2026-10-27) - Sounds heard from where they are (Exult's sound distance), all platforms
+- **Build 448** (2026-10-27) - Amiga/MorphOS port bugs (A/B) and walkers through 8px doorways
+- **Build 447** (2026-10-27) - Floors are apart in combat - characters only see, fight and hear enemies on their own floor
+- **Build 446** (2026-10-22) - Party members sit when the main character sits; Amiga pointer hidden with a 16x16 blank sprite
+- **Build 445** (2026-10-22) - C player - Windows-like pause/keys/Escape, missing commands, Amiga speed, pointer and mouse lock
+- **Build 444** (2026-10-22) - MorphOS build of the player; Build > MorphOS makes the game drawer
+- **Build 443** (2026-10-22) - Build > Amiga 68k makes the whole game drawer
+- **Build 442** (2026-10-22) - C player - things on a tall table under the floor above stay visible
+- **Build 441** (2026-10-22) - C player - upper-floor paint order, NPCs breaking doors down
+- **Build 440** (2026-10-22) - C player - maps that wrap around
+- **Build 439** (2026-10-22) - C player - the engine's own sprite mouse pointer
+- **Build 438** (2026-10-22) - C player - move aside / swap places, sea and air characters
+- **Build 437** (2026-10-22) - C player - tiles, traps, fires, projectiles, status outlines, bleeding
+- **Build 436** (2026-10-22) - C player meals, inns, waiters, When rules, zones, house doors
+- **Build 435** (2026-10-22) - C player work schedules - Bake, Sew, Blacksmith, Lab, Farm, Miner
+- **Build 434** (2026-10-22) - C player By Combine Item, display names
+- **Build 433** (2026-10-22) - C player Input Number/Text, Select Item, gumps pause the game, Ctrl+Q
+- **Build 432** (2026-10-22) - C player paperdoll buttons and the stats paperdoll
+- **Build 431** (2026-10-22) - C player reading books, Change Book Content / Settings
+- **Build 430** (2026-10-22) - C player Play Video and the title's intro video
+- **Build 429** (2026-10-21) - Windows engine - each world keeps its own events' fired pages on Change Map
+- **Build 428** (2026-10-21) - C player Change Map and worlds
+- **Build 427** (2026-10-21) - C player vehicles - drive, turn, autopilot, flying
+- **Build 426** (2026-10-21) - C player plants, tools, crafting stations, sleeping, liquids
+- **Build 425** (2026-10-21) - C player mechanisms - keys, lockpicks, keychains, windows, levers, stairs, ladders, sextant, map, clock, instruments
+- **Build 424** (2026-10-21) - C player magic - spells, spellbook, potions, food, useable objects
+- **Build 423** (2026-10-21) - Player: Return To Title (a fresh game from game.sdbx, the Title Screen over it) and New Game during play (a fresh game) - one rebuild shared with loading a save
+- **Build 422** (2026-10-21) - Player: loading - the game built anew from a save (every module reset, the world built from the save's data, then the clock, the player's exact spot, script data, vitals, combat mode, game conditions, weather and fired pages put back; the dead lie in their bodies with their belongings); Load button, double-click a save, Continue on the title (the newest save; greyed with none); bed covers not saved (made again); the Save/Load screen usable after death
+- **Build 421** (2026-10-21) - Player: saving - the Save/Load screen (S; save slots, save list, screenshot, details, Save / Load / Delete, typing the name, write-over and delete asked first, the Saved paperdoll, errors), saves beside the game in Saves/, the whole game written back: map things and their states, containers' contents, characters' places and belongings, paperdolls, tiles, the player's spot, clock, fired pages, script data, vitals, combat mode, weather, game conditions; saving refused while an event runs
+- **Build 420** (2026-10-21) - Player: the Title Screen - fills a black view before play (the game waits behind it), its music, New Game starts the game, Continue greyed with no save, Quit asks with the Quit prompt; disabled paperdoll parts drawn greyed (45%); --notitle for testing
+- **Build 419** (2026-10-21) - Player: PaperDoll Editor paperdolls - objects' own (state on each copy, travels with it), forms (Open Paperdoll: modal, wait, answer variable, fresh), the error box (Show Error waits for it); every part kind and form control (buttons, switches, lids, slots and item areas with drag in/out and combining, sliders, displays, text, text boxes with typing, check boxes, radio buttons, drop-downs, list boxes, progress bars), part events per copy, Paperdoll command, paperdoll script commands; typed letters on SDL and Amiga (keymap)
+- **Build 418** (2026-10-21) - Player (Amiga 68k): Paula through audio.device is the default sound; AHI only with "ahi"; the Vampire build will have its own
+- **Build 417** (2026-10-21) - Player (Amiga): the sound route chosen by argument or a file beside the game - paula (audio.device only), ahi (AHI only), else AHI then Paula; Game.log notes the archive read before the sound task starts; BeginIO declared
+- **Build 416** (2026-10-21) - Player: Game.log notes each start-up step (sound and what it plays through, events, characters, running); nosound (argument, or a file called nosound beside the game) starts without sound
+- **Build 415** (2026-10-21) - Player (Amiga freeze): sound task stack 16 KB -> 128 KB, game stack 64 KB -> 256 KB; Game.log notes the first frame and the 100th
+- **Build 414** (2026-10-21) - Player (Amiga freeze): the sound task at the game's own priority, stepping aside when behind (at priority 10 it froze the whole Amiga); sounds decrypted a block at a time as they play instead of whole first (a 9.5 MB MP3 took minutes on a 68060); table-driven AES-256 replaces tiny-AES (many times faster); checked byte for byte against whole-file decryption
+- **Build 413** (2026-10-21) - Player: inventory windows and the mouse - one pipeline (drag after 2 px, identify after the 500 ms double-click window, double-click uses), character paperdolls (body, slots, weight, labels, exit button), backpack list, container windows (art, contents at their spots, Exult row layout), drag and drop between map, windows, slots and characters (closest free slot, add rules, containers under the drop point, stacks on the map, closed containers on a cell, exact drop spot), reach/weight/volume checks, I opens the inventory, Escape closes the top window; each placed copy of a container keeps its own contents
+- **Build 412** (2026-10-21) - Player: Change Stat (temporary changes wear off), Reset Stat, Train, Exchange Currency, Grid From Map / Grid To Map, Pause Here, Allow Saving, Allow Controls, Quit Game, Game Over, Show Error
+- **Build 411** (2026-10-21) - Player: Attack Object and things in combat - blows at objects and containers (hit points, defense, no effect/no damage), breaking (destroyed sound, By Destroy Item, window glass broken in place, glass shards, a container's contents fall out), owned things a crime before witnesses, combat-mode double-click on things, explosives (fuse by double-click, struck kegs, blast damage, chain reactions)
+- **Build 410** (2026-10-21) - Attack, Change Faction, Change Faction Relationship; each extra placement of a character is its own copy
+- **Build 409** (2026-10-21) - Player: vitals - health (Hits/Strength), hourly mending and food, hunger, poison and ailments with timers, tile effects, knock-outs and mending, death with a body holding the belongings, the main character's death, hit outline / red flash, spoken lines (Verbose); Change HP, Kill Character, Change Food Level, Modify Ailments, Change State, heal fully
+- **Build 408** (2026-10-21) - Player: Open Door (keys, keyrings), Picklock Door (Dexterity vs lock, lockpicks break), Pick Item From Container, Equip / Unequip Equipment (stow in bag or drop), Play Animation (on someone or a spot, waited or not)
+- **Build 407** (2026-10-21) - Player: Join Party (followers), Follow, Change Schedule for hours, Place Character (remove / bring on), Turn To Face, Change Name, Change Look, Set Attack Mode, heal fully, Play Pose, Create/Delete/Move Object, Change Object Look, Set Door State, Count Items, Set Container Contents, Change Tile
+- **Build 406** (2026-10-21) - Player game data encrypted as the Windows game's: game.sdbx, sprites.sdbx, pictures.sdbx, sounds.sdbx (ProjectContainer AES-256, project id key; SRPK archives decrypted per file on demand); player decrypts with SHA-256 + tiny-AES-c (AES-256-CBC); world commands groundwork (place/remove characters, change look, move object, door state, change tile)
+- **Build 405** (2026-10-21) - Player: screen commands - Fade Screen, Flash Screen, Shake Screen, Show/Erase Picture, Move Camera (eased, back to the player), Camera Follows
+- **Build 404** (2026-10-21) - Player: game conditions (Advance IF, Complex Game Condition, Until Condition Met) and the game's history (events and pages run, used, lit, put out, burnt out, equip/unequip, sounds played/stopped, last command result)
+- **Build 403** (2026-10-21) - Player: Map Editor container contents (OwnContents) kept; full SettleAll gravity (elevating, surfaces, put underneath, floors, fixed pieces) at the start and whenever things are taken or put down, the player falls too
+- **Build 402** (2026-10-21) - Player: lights burn down by the clock and are spent (look, sound, By Stay), lit state carried with a light, lit lights in party hands lift the dark
+- **Build 401** (2026-10-21) - Player: weather - rain, snow, hail, storms (lightning, thunder), cloud shadows, rain sound, hourly changes, hidden under roofs, overcast darkening the sky, Change Weather
+- **Build 400** (2026-10-21) - Player: sound - mixer, Play/Stop Sound, Play/Stop/Fade Music, Set Volume, Resume Map Music, map ambient by time of day, sprite frame sounds, door/light sounds; SDL audio and Amiga AHI / Paula (audio.device) sound task; the world's time stands still while a box is up; sounds in the game pack
+- **Build 399** (2026-10-21) - Player: chairs and beds (seats per facing, Sit/Sleep schedules, walk-up-and-sit, covers, sitters drawn over), double-click use (talk, doors, lights, chairs, beds, covers), object event pages per placed copy, Sit/Stand/Sleep On Bed commands, thing barks
+- **Build 398** (2026-10-21) - Player: NPC schedules, characters held by their event till it ends, Change Behavior
+- **Build 397** (2026-10-21) - Player: the game clock (Exult ticks, System Settings start hour and time rate), Set Time, Wait in game minutes/hours, hour()/minute()/day(); day and night lighting (dawn/dusk/night colours, lit lights lift the dark), Change Day/Night, Apply Palette Color; barks drawn
+- **Build 396** (2026-10-20) - Player: the script language - formulas (ScriptExpression), texts, arrays, grids, data commands, loops, Select Case, Wait Until, Common Events with Return, self switches, Get Game Data, Remove Item, game functions
+- **Build 395** (2026-10-20) - Player: items - what characters carry (slots, hands, backpack/pouch, weight 2 x STR, stacking, containers with contents), Pickup Item, Drop Item, Give Item (party helps, at their feet), Show Bark, item triggers (By Pickup/Drop, Having/Not Having, Equip/UnEquip); walkers open closed unlocked doors and close them behind; open doors drawn at their offset
+- **Build 394** (2026-10-20) - Player: events and dialog boxes - map events (enter/stay/exit), talking (double-click), Always pages, page conditions and cycles, Show Text with pages/replies/pinned/Stop Conversation, switches, variables, branches, labels, Wait, Cinema Mode, Teleport, Change Pose, Walk To (Floor) Location with Exult A*; Nine Slice frames in the pack; Build dialog: separate Amiga Vampire build
+- **Build 381** (2026-10-20) - Sound Mixer Compose - the mix becomes a new internal sound (named, in the Sound list, embedded at the next Save) and the mixer is cleared; Preview Mix; per-sound Starts after
+- **Build 380** (2026-10-19) - Reagents with amounts (4 garlic, 2 spider silk); circles of your own after Exult's nine (name, level needed; deletable)
+- **Build 379** (2026-10-19) - Land, sea and air characters - sea creatures swim only on Water tiles; fliers fly at floor 10 in the open (out of melee reach), under ceilings indoors, in through doors, fall when knocked out; shots and spell missiles rise to a flier
+- **Build 378** (2026-10-19) - Mages cast in combat (heal when badly hurt, harmful or summoning spells at the foe)
+- **Build 377** (2026-10-19) - Spells - missiles, reach (everyone/foes/friends), animation; Teleport, Mark, Recall, Summon, Create Item/Field, Magic Unlock/Lock, Douse/Ignite, Reveal/Destroy Traps, Telekinesis, Charm, Fear, Dance, Resurrect, Clone, Reveal, Time Stop, Tremor, Locate; spell kills give experience
+- **Build 376** (2026-10-19) - Exult-style spellbook (pages by circle, icons, casts left, bookmark, page corners), who can read it (Can cast magic + book's list), Cast Spell from a spellbook's own paperdoll
+- **Build 375** (2026-10-19) - Workers keep in-between work (thread, dough) in the workshop and do later steps first
+- **Build 374** (2026-10-19) - Real work schedules - Bake, Sew, Blacksmith, Lab work stations by recipe (fetch ingredients and tools, hands rules, deliver, tidy up); Farm and Miner harvest and sow; Lab reads between brews; Plant seed/soil sowing
+- **Build 373** (2026-10-19) - Belongs to on each placed copy (Map Editor right-click), carried with the item; theft uses it
+- **Build 372** (2026-10-19) - Paperdoll > Turn the object into another object works from any object's own events
+- **Build 371** (2026-10-19) - Fires that burn while lit (Light Source), solid only while lit; pouring between liquid containers and from a liquid on its own
+- **Build 370** (2026-10-19) - Stats paperdolls pause the game like every gump; clearer 'Starts the game in the party' checkbox
+- **Build 369** (2026-10-19) - Experience for kills, level curve editor (System Settings > Levels), per-character Level Lock
+- **Build 368** (2026-10-19) - Map ambient silenced when the Title Screen (or its intro video) opens
+- **Build 367** (2026-10-19) - Title re-centres after maximize/restore; no map ambient on the Title Screen
+- **Build 366** (2026-10-19) - Title Screen paperdoll is fixed in place and opens without the paperdoll-open sound
+- **Build 365** (2026-10-19) - Replies under the main character (Exult) - System Settings > Conversations
+- **Build 364** (2026-10-19) - Wall Designer - wall sets (a wall with a window, a doorway): pieces glued once (any objects at their own spot and lift, west-east and north-south), a Wall object built from a set, placed as one wall in the Map Editor (right-click > Runs), split into its real pieces in play (the wall a wall, the window a window, the door a door), pieces keep their designed height
+- **Build 363** (2026-10-19) - An NPC sitting on after a Sit event (its event over) no longer stops saving
+- **Build 362** (2026-10-19) - Game errors - numbered errors with editable words (System Settings > Errors), an error paperdoll (%errnum, %errdescrp, %errdetail), disk full / read-only / missing told apart, damaged and too-new saves, Show Error command, plain numbered box for errors before the game can draw, error 900 for bugs during play
+- **Build 361** (2026-10-19) - Dragging a modal paperdoll (a prompt) no longer drops it under its own blocker (it froze: no buttons, no close, no moving)
+- **Build 360** (2026-10-18) - Too Heavy for containers (Container Editor > Behavior) - can't be picked up or moved, only opened where it stands
+- **Build 359** (2026-10-18) - Worlds in play - Change Map has a World choice; going to another world (its Start Position or a picked spot) takes the party there, remembers the world left as it was, carries worlds in saves; a new game starts in the starting world
+- **Build 358** (2026-10-18) - Maps tab - a project's worlds (one map = one world): add (name and size asked), click to edit, right-click rename / resize (what a smaller size cuts off listed first) / make starting world / delete (asked); the toolbar's tile size and map boxes, New / Save / Load Map gone
+- **Build 357** (2026-10-18) - A party member carrying out an event's command isn't pulled back by following (Peter, In Party from the start, walked to the player instead of the pumpkin); bodies with no width or depth are in the area grid; measuring trace of scripted characters
+- **Build 356** (2026-10-18) - Path searches go their full length again - b354's limit (40x the straight way) cut off the way out of a house to its door, so Pickup Item walked in circles
+- **Build 355** (2026-10-18) - I and Z open the next party member's inventory / stats (Exult ActionInventory / ActionStats); party members on the map take dropped items (Exult Actor::drop); Words / Formula switch for Show Bark, Set Part Text, Change Name
+- **Build 354** (2026-10-18) - Speed - frames decoded once (FrameCache) on one animation clock, definitions by id, world bodies kept by area, walls by screen area, doors restack locally, ground in chunks, only near things on the canvas, Exult's dormant NPCs, game work every drawn frame; Stress map (4367 things, 128 NPCs): 7 -> 60 fps
+- **Build 353** (2026-10-18) - Shipping - only the.msrp inside the game's.exe, the.sdbx media in <game>_Data beside it (size + fingerprint checked: married to that game); System Settings > Game Window (window size or 100% full screen); a built game has no testing bar
+- **Build 352** (2026-10-18) - Title Screen - a PaperDoll Editor paperdoll before the game (intro video, music), New Game / Continue / Load Game / Quit parts, Return To Title and New Game start fresh games; Quit prompt and Ctrl+Q; System Settings > Title Screen, Game > Test the Title Screen
+- **Build 351** (2026-10-18) - Screen, time, sound and game script commands - fades, flashes, camera, pictures, set time, change map, music fades and volumes, save/load by slot, allow/forbid saving and controls, game over, return to title, quit, learn/cast spell; Play Music can loop
+- **Build 350** (2026-10-18) - Character and object script commands - party, schedule, place/remove, face, follow, name, look, attack mode, heal/resurrect, bark; create/delete/move/re-skin things, doors, count items, container contents; the party follows the main character
+- **Build 349** (2026-10-18) - Paperdoll script commands - close, show/hide, look, text, value, enable, move parts; lists from arrays; items in slots; move paperdoll
+- **Build 348** (2026-10-18) - Script commands - formulas, text variables, arrays, grids, While/Repeat/For Each/Break/Next, Select Case, Wait Until, Common Events, Debug Log, Pause Here; the 7 greyed-out commands
+- **Build 347** (2026-10-18) - A character asleep on its Sleep schedule can't be talked to (Exult Actor::activate)
+- **Build 346** (2026-10-18) - Combat music - danger, battle, run away, escaped, victory, battle over (Exult), near death and death; ambient silent in battle; dead: double-click body for Save/Load, no Save button
+- **Build 345** (2026-10-18) - Dead, the Save/Load screen can be clicked; dying ends combat mode
+- **Build 344** (2026-10-18) - Upper-floor tiles catch clicks - nothing under a floor is identified or used through it
+- **Build 343** (2026-10-18) - Blows always land on the motionless - knocked out, asleep, paralyzed, sleeping in bed
+- **Build 342** (2026-10-18) - The player can finish off a knocked-out foe with a weapon
+- **Build 341** (2026-10-18) - PaperDoll Editor form controls, prompt paperdolls, Open Paperdoll, fixed sounds, ambient sounds
+- **Build 340** (2026-10-18) - Lockpick/Keychain groups red; non-empty object folders purple and undeletable; Load shows Pressed first
+- **Build 339** (2026-10-17) - Save/Load screen stays open after saving, as Exult
+- **Build 338** (2026-10-17) - Save/Load screen says why on the paperdoll; closes after saving
+- **Build 337** (2026-10-17) - Save slots - Save name part becomes an Exult-style numbered save slot
+- **Build 336** (2026-10-17) - In-game Save/Load as a PaperDoll Editor paperdoll
+- **Build 335** (2026-10-17) - Video Library + Play Video command
+- **Build 334** (2026-10-17) - Walk To Floor Location gets down/up stairs
+- **Build 333** (2026-10-17) - Walk To Floor Location command (floor + cell; walks up/down stairs)
+- **Build 332** (2026-10-17) - Inventory/custom-slot id counters never reuse an existing id after load
+- **Build 208** (2026-10-02) - Characters on the map
+- **Build 207** (2026-10-01) - Game > Build...: standalone game executable
+- **Build 206** (2026-10-01) - Fix unpacked file names growing on every load
+- **Build 205** (2026-10-01) - Stop leaked animations that exhausted sound
+- **Build 204** (2026-10-01) - Open Sound diagnostics in Game Test
+- **Build 203** (2026-10-01) - Fix sound dropdowns overwriting each other
+- **Build 202** (2026-10-01) - Book reading modal like Exult, no black border; paperdoll Open Sound
+- **Build 201** (2026-10-01) - Container auto-placement continues the row
+- **Build 200** (2026-10-01) - Exult's container item placement
+- **Build 199** (2026-10-01) - Containers only go in their Location slot or a hand
+- **Build 198** (2026-10-01) - Pixel-precise paperdolls and containers
+- **Build 197** (2026-10-01) - Exult gump pause: open gumps freeze the game world
+- **Build 196** (2026-10-01) - Exult's real reach rule
+- **Build 195** (2026-10-01) - Pointer sound/animation come from the sprite itself
+- **Build 194** (2026-10-01) - Pointer follows the mouse while dragging; per-pointer sounds
+- **Build 193** (2026-10-01) - Sprite editor: Transparency Fill tool
+- **Build 192** (2026-10-01) - Exult-style engine mouse pointers + System Settings
+- **Build 191** (2026-10-01) - Exult draw order for things standing on things
+- **Build 190** (2026-10-01) - Movable solid box + explained blocks
+- **Build 189** (2026-10-01) - Visual Exult-style solid size editor
+
+## Before October 2026
+
+- **Builds 1-187** - the first versions of the editor and engine, before this history was kept.
