@@ -151,6 +151,8 @@ void world_thing_box(int uid, int *l, int *tp, int *w, int *d, int *z, int *h);
 int world_thing_solid(int uid);
 int world_thing_kind(int uid);
 int world_things_in(int l, int tp, int w, int d, int *out, int max);
+void world_floor_things_ready(void);
+int world_floor_things_in(int l, int tp, int w, int d, int *out, int max); /* only tile objects, traps and lights */
 void world_actor_foot(int actor, int *l, int *tp, int *w, int *d, int *lift, int *h);
 const char *world_blocked(int l, int tp, int w, int d, int zFrom, int zTo, const int *uids, int nu, const int *actors, int na);
 void world_shift_thing(int uid, int dx, int dy, int dz);

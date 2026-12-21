@@ -61,7 +61,7 @@ const Picture *font_file_glyph(const char *font, int n)
     unsigned char *rgba = stbi_load_from_memory(file, (int)size, &w, &h, &c, 4);
     free(file);
     if (!rgba) return NULL;
-    Picture *p = (Picture *)malloc(sizeof(Picture));
+    Picture *p = (Picture *)calloc(1, sizeof(Picture));
     p->width = w; p->height = h;
     p->pixels = (uint32_t *)malloc((size_t)w * (size_t)h * 4);
     p->shaded = NULL; p->shadeGen = 0; p->runs = NULL; p->runAt = NULL; p->partial = 0; p->fleeting = 0; p->opaque = 0;
@@ -190,7 +190,7 @@ const Picture *frame_picture(const Frame *frame)
     unsigned char *rgba = stbi_load_from_memory(file, (int)size, &w, &h, &n, 4);
     free(file);
     if (!rgba) return NULL;
-    Picture *p = (Picture *)malloc(sizeof(Picture));
+    Picture *p = (Picture *)calloc(1, sizeof(Picture));
     p->width = w;
     p->height = h;
     p->pixels = (uint32_t *)malloc((size_t)w * (size_t)h * 4);
@@ -247,7 +247,7 @@ Picture *picture_from_file(const char *path)
     unsigned char *rgba = stbi_load_from_memory(file, (int)size, &w, &h, &n, 4);
     free(file);
     if (!rgba) return NULL;
-    Picture *p = (Picture *)malloc(sizeof(Picture));
+    Picture *p = (Picture *)calloc(1, sizeof(Picture));
     p->width = w; p->height = h;
     p->pixels = (uint32_t *)malloc((size_t)w * (size_t)h * 4);
     p->shaded = NULL; p->shadeGen = 0; p->runs = NULL; p->runAt = NULL; p->partial = 0; p->fleeting = 0; p->opaque = 1;
@@ -256,7 +256,14 @@ Picture *picture_from_file(const char *path)
     return p;
 }
 
-void picture_free(Picture *p) { if (p) { free(p->pixels); free(p->shaded); free(p->runs); free(p->runAt); free(p); } }
+#include "gpuworld.h"
+void picture_free(Picture *p)
+{
+#ifdef GPU_WORLD
+    if (p && p->gpu) platform_gpu_forget(p);
+#endif
+    if (p) { free(p->pixels); free(p->shaded); free(p->runs); free(p->runAt); free(p); }
+}
 
 /* SpriteAnimator's frame sounds for a window's pictures (paperdolls, inventories): a frame with a sound plays it each time it comes round. */
 #include "sound.h"

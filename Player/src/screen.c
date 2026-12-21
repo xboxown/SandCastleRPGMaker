@@ -101,6 +101,7 @@ static void cover(uint32_t *pixels, uint32_t rgb, double opacity)
     uint32_t k = (uint32_t)(255 - a), r = ((rgb >> 16) & 255) * (uint32_t)a, g = ((rgb >> 8) & 255) * (uint32_t)a, b = (rgb & 255) * (uint32_t)a;
     for (int i = 0; i < FRAME_PIXELS; i++)
     {
+        OVER_GPU(pixels[i], rgb, a)
         uint32_t c = pixels[i];
         pixels[i] = 0xFF000000u | (div255(((c >> 16) & 255) * k + r) << 16) | (div255(((c >> 8) & 255) * k + g) << 8) | div255((c & 255) * k + b);
     }
@@ -131,6 +132,7 @@ void screen_draw(uint32_t *pixels, uint32_t now)
                     for (int bx = 0; bx < frame_scale; bx++)
                     {
                         uint32_t *d = &pixels[(sy * frame_scale + by) * FRAME_W + sx * frame_scale + bx];
+                        OVER_GPU(*d, c, a)
                         *d = 0xFF000000u | (div255(((*d >> 16) & 255) * k + ((c >> 16) & 255) * a) << 16) | (div255(((*d >> 8) & 255) * k + ((c >> 8) & 255) * a) << 8) | div255((*d & 255) * k + (c & 255) * a);
                     }
             }
@@ -144,6 +146,9 @@ void screen_draw(uint32_t *pixels, uint32_t now)
 void screen_shake_apply(uint32_t *pixels)
 {
     if (!shakeX && !shakeY) return;
+#ifdef GPU_WORLD
+    if (overGpu) { platform_gpu_shift(shakeX, shakeY); return; } /* the chip draws it all moved */
+#endif
     static uint32_t *copy;
     if (!copy) copy = (uint32_t *)malloc(sizeof(uint32_t) * FRAME_PIXELS);
     if (!copy) return;

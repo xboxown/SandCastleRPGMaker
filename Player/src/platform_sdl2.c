@@ -6,6 +6,7 @@
 #include "platform.h"
 #include "u6.h" /* the controller: Cross is Enter on Ultima 6's menu */
 #include "crt.h"
+#include "gpuworld.h"
 #include <errno.h>
 #include <stdlib.h>
 #include <stdio.h>
@@ -26,6 +27,7 @@ static char error_text[256];
 #endif
 #ifdef PLATFORM_CONSOLE
 static void ps2_controller_open(void);
+static int keyboardInUse;
 static int ps2_controller_poll(PlatformEvent *event);
 static int ps2_controller_event(const SDL_Event *e, PlatformEvent *event);
 #endif
@@ -243,6 +245,9 @@ int platform_poll(PlatformEvent *event)
         {
             case SDL_QUIT: event->type = EV_QUIT; return 1;
             case SDL_KEYDOWN:
+#ifdef PLATFORM_CONSOLE
+                keyboardInUse = 1;
+#endif
                 event->type = EV_KEY_DOWN; event->key = key_of(e.key.keysym.sym);
                 if (e.key.keysym.sym == SDLK_q && (e.key.keysym.mod & KMOD_CTRL)) event->key = KEY_CTRL_Q; /* Ctrl+Q: the Quit prompt */
                 key_event_names(event, &e.key); /* a held key's repeats come too, marked (only Ultima 6's cursor uses them; main.c drops the rest) */
@@ -266,8 +271,188 @@ int platform_poll(PlatformEvent *event)
     return 0;
 }
 
+#ifdef GPU_WORLD
+/* ---------------- The world drawn by the graphics chip (gpuworld.h) ---------------- */
+#include "pictures.h"
+int overGpu;
+typedef struct GpuBlit { Picture *p; short x, y, dw, dh, i0, i1, j0, j1; unsigned char opacity, mirror; } GpuBlit;
+static GpuBlit *gpuList; static int gpuCount, gpuCap, gpuDrawing, gpuShiftX, gpuShiftY;
+static uint32_t gpuBlack = 0xFF000000u, gpuFrame = 1;
+static Picture **gpuKept; static int gpuKeptCount, gpuKeptCap; static long gpuBytes; /* the pictures with a texture */
+#define GPU_BYTES_MOST (2600L * 1024) /* the textures' memory: the longest unseen go first */
+/* The PS2's chip: its own colour order, and "solid" is 128 */
+#ifdef PLATFORM_PS2
+#define GPU_FORMAT SDL_PIXELFORMAT_ABGR8888
+#define GPU_FULL 128
+static inline uint32_t gpu_px(uint32_t c) { return (((c >> 24) + 1) >> 1) << 24 | (c & 0xFF00u) | (c >> 16 & 0xFFu) | (c & 0xFFu) << 16; }
+#else
+#define GPU_FORMAT SDL_PIXELFORMAT_ARGB8888
+#define GPU_FULL 255
+static inline uint32_t gpu_px(uint32_t c) { return c; }
+#endif
+
+int platform_gpu_ok(void) { return renderer != NULL && !crtOn && frame_scale == 1; }
+void platform_gpu_begin(uint32_t black) { gpuCount = 0; gpuBlack = black; gpuDrawing = 1; if (++gpuFrame == 0) gpuFrame = 1; }
+static unsigned char layerRows[FRAME_H]; static int layerWhole = 1; /* the picture's rows with something on them, as last shown; unknown: all (the processor drew it) */
+void platform_gpu_clear(uint32_t *pixels)
+{
+    if (layerWhole) memset(pixels, 0, sizeof(uint32_t) * FRAME_PIXELS);
+    else for (int y = 0; y < FRAME_H; y++) if (layerRows[y]) memset(pixels + (size_t)y * FRAME_W, 0, sizeof(uint32_t) * FRAME_W);
+    layerWhole = 1; /* (till it's looked at again: gpu_present) */
+}
+void platform_gpu_off(void) { gpuDrawing = 0; gpuCount = 0; layerWhole = 1; }
+void platform_gpu_shift(int x, int y) { gpuShiftX = x; gpuShiftY = y; }
+
+static void gpu_let_go(int k) /* the k-th kept picture's texture */
+{
+    Picture *p = gpuKept[k];
+    SDL_DestroyTexture((SDL_Texture *)p->gpu); p->gpu = NULL;
+    gpuBytes -= (long)p->width * p->height * 4;
+    gpuKept[k] = gpuKept[--gpuKeptCount];
+}
+void platform_gpu_forget(Picture *p)
+{
+    for (int i = 0; i < gpuCount; i++) if (gpuList[i].p == p) gpuList[i].p = NULL;
+    for (int k = 0; k < gpuKeptCount; k++) if (gpuKept[k] == p) { gpu_let_go(k); return; }
+}
+
+void platform_gpu_draw(Picture *p, uint32_t gen, uint32_t (*shade)(uint32_t), int x, int y, int dw, int dh, int i0, int i1, int j0, int j1, int opacity, int mirror)
+{
+    if (i0 >= i1 || j0 >= j1) return;
+    if (!p->gpu)
+    {
+        long bytes = (long)p->width * p->height * 4;
+        while (gpuBytes + bytes > GPU_BYTES_MOST && gpuKeptCount)
+        {
+            int old = 0;
+            for (int k = 1; k < gpuKeptCount; k++) if (gpuFrame - gpuKept[k]->gpuUsed > gpuFrame - gpuKept[old]->gpuUsed) old = k;
+            if (gpuKept[old]->gpuUsed == gpuFrame) break; /* all of them in this very frame: past the limit then */
+            gpu_let_go(old);
+        }
+        if (gpuKeptCount == gpuKeptCap)
+        {
+            Picture **more = (Picture **)realloc(gpuKept, sizeof(Picture *) * (size_t)(gpuKeptCap ? gpuKeptCap * 2 : 256));
+            if (!more) return;
+            gpuKept = more; gpuKeptCap = gpuKeptCap ? gpuKeptCap * 2 : 256;
+        }
+        SDL_Texture *t = SDL_CreateTexture(renderer, GPU_FORMAT, SDL_TEXTUREACCESS_STREAMING, p->width, p->height);
+        if (!t) return;
+        SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND);
+        SDL_SetTextureColorMod(t, GPU_FULL, GPU_FULL, GPU_FULL); SDL_SetTextureAlphaMod(t, GPU_FULL);
+        p->gpu = t; p->gpuGen = gen + 1; /* (not made yet) */
+        gpuKept[gpuKeptCount++] = p; gpuBytes += bytes;
+    }
+    if (p->gpuGen != gen)
+    {
+        void *to; int pitch;
+        if (SDL_LockTexture((SDL_Texture *)p->gpu, NULL, &to, &pitch) != 0) return;
+        for (int r = 0; r < p->height; r++)
+        {
+            const uint32_t *in = p->pixels + (size_t)r * (size_t)p->width;
+            uint32_t *out = (uint32_t *)((uint8_t *)to + (size_t)r * (size_t)pitch);
+            for (int c = 0; c < p->width; c++) out[c] = gpu_px(gen ? shade(in[c]) : in[c]);
+        }
+        SDL_UnlockTexture((SDL_Texture *)p->gpu);
+        p->gpuGen = gen;
+    }
+    p->gpuUsed = gpuFrame;
+    if (gpuCount == gpuCap)
+    {
+        GpuBlit *more = (GpuBlit *)realloc(gpuList, sizeof(GpuBlit) * (size_t)(gpuCap ? gpuCap * 2 : 512));
+        if (!more) return;
+        gpuList = more; gpuCap = gpuCap ? gpuCap * 2 : 512;
+    }
+    gpuList[gpuCount++] = (GpuBlit){ p, (short)x, (short)y, (short)dw, (short)dh, (short)i0, (short)i1, (short)j0, (short)j1, (unsigned char)opacity, (unsigned char)mirror };
+}
+
+/* The list drawn, then the layer over it. */
+double platformPresentMs[3]; /* testing: the list, the layer, and waiting for the TV (main.c prints them) */
+static void gpu_present(const uint32_t *pixels)
+{
+    double t0 = platform_ms_precise(), t1, t2;
+    static SDL_Texture *layer; static unsigned char shown[FRAME_H]; /* the texture's rows with something on them */
+    SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+    SDL_RenderClear(renderer);
+    SDL_Rect all = { 0, 0, FRAME_W, FRAME_H };
+    SDL_RenderSetClipRect(renderer, &all);
+    if ((gpuBlack & 0xFFFFFFu) != 0)
+    {
+#ifdef PLATFORM_PS2
+        SDL_SetRenderDrawColor(renderer, (gpuBlack >> 16) & 255, (gpuBlack >> 8) & 255, gpuBlack & 255, 128); /* (solid is 128) */
+#else
+        SDL_SetRenderDrawColor(renderer, (gpuBlack >> 16) & 255, (gpuBlack >> 8) & 255, gpuBlack & 255, 255);
+#endif
+        SDL_RenderFillRect(renderer, &all);
+    }
+    for (int i = 0; i < gpuCount; i++)
+    {
+        const GpuBlit *b = &gpuList[i];
+        if (!b->p || !b->p->gpu) continue;
+        SDL_Texture *t = (SDL_Texture *)b->p->gpu;
+        int pw = b->p->width, ph = b->p->height, whole = b->i0 == 0 && b->i1 == b->dw && b->j0 == 0 && b->j1 == b->dh;
+        SDL_Rect to = { b->x + b->i0 + gpuShiftX, b->y + b->j0 + gpuShiftY, b->i1 - b->i0, b->j1 - b->j0 }, from = { 0, 0, pw, ph };
+        if (!whole)
+        {
+            if (b->dw == pw && b->dh == ph) { from.x = b->mirror ? pw - b->i1 : b->i0; from.y = b->j0; from.w = to.w; from.h = to.h; }
+            else { to.x = b->x + gpuShiftX; to.y = b->y + gpuShiftY; to.w = b->dw; to.h = b->dh; /* a stretched one: whole, the screen's edge cuts it */
+                   if (b->i0 > 0 || b->j0 > 0 || b->i1 < b->dw || b->j1 < b->dh)
+                   { SDL_Rect cut = { b->x + b->i0 + gpuShiftX, b->y + b->j0 + gpuShiftY, b->i1 - b->i0, b->j1 - b->j0 };
+                     int edge = (b->i0 == 0 || b->x + b->i0 <= 0) && (b->j0 == 0 || b->y + b->j0 <= 0) && (b->i1 == b->dw || b->x + b->i1 >= FRAME_W) && (b->j1 == b->dh || b->y + b->j1 >= FRAME_H);
+                     if (!edge) { SDL_RenderSetClipRect(renderer, &cut); SDL_RenderCopy(renderer, t, &from, &to); SDL_RenderSetClipRect(renderer, &all); continue; } } }
+        }
+        if (b->opacity != 255) SDL_SetTextureAlphaMod(t, (Uint8)(b->opacity * GPU_FULL / 255));
+        if (b->mirror) SDL_RenderCopyEx(renderer, t, &from, &to, 0, NULL, SDL_FLIP_HORIZONTAL); else SDL_RenderCopy(renderer, t, &from, &to);
+        if (b->opacity != 255) SDL_SetTextureAlphaMod(t, GPU_FULL);
+    }
+    t1 = platform_ms_precise();
+    if (!layer)
+    {
+        layer = SDL_CreateTexture(renderer, GPU_FORMAT, SDL_TEXTUREACCESS_STREAMING, FRAME_W, FRAME_H);
+        if (layer) { SDL_SetTextureBlendMode(layer, SDL_BLENDMODE_BLEND); SDL_SetTextureColorMod(layer, GPU_FULL, GPU_FULL, GPU_FULL); SDL_SetTextureAlphaMod(layer, GPU_FULL); memset(shown, 1, sizeof shown); }
+    }
+    if (layer)
+    {
+        /* only the rows with something on them (or that had) are sent over */
+        unsigned char *now = layerRows; int any = 0, change = 0;
+        for (int y = 0; y < FRAME_H; y++)
+        {
+            const uint64_t *in = (const uint64_t *)(pixels + (size_t)y * FRAME_W); /* (pixels: calloc'd, 8-byte aligned; a row is an even number of them) */
+            int k = 0; while (k < FRAME_W / 2 && !in[k]) k++;
+            now[y] = k < FRAME_W / 2; any |= now[y]; change |= now[y] | shown[y];
+        }
+        layerWhole = 0;
+        void *to; int pitch;
+        if (change && SDL_LockTexture(layer, NULL, &to, &pitch) == 0)
+        {
+            for (int y = 0; y < FRAME_H; y++)
+            {
+                uint32_t *out = (uint32_t *)((uint8_t *)to + (size_t)y * (size_t)pitch);
+                if (now[y]) { const uint32_t *in = pixels + (size_t)y * FRAME_W; for (int x = 0; x < FRAME_W; x++) { uint32_t c = in[x]; out[x] = c ? gpu_px(c) : 0; } }
+                else if (shown[y]) memset(out, 0, sizeof(uint32_t) * FRAME_W);
+                shown[y] = now[y];
+            }
+            SDL_UnlockTexture(layer);
+        }
+        SDL_Rect at = { gpuShiftX, gpuShiftY, FRAME_W, FRAME_H };
+        if (any) SDL_RenderCopy(renderer, layer, NULL, &at);
+    }
+    SDL_RenderSetClipRect(renderer, NULL);
+    gpuShiftX = gpuShiftY = 0;
+#ifdef GPU_WORLD_TEST
+    void gpu_test_shown(SDL_Renderer *r); gpu_test_shown(renderer);
+#endif
+    SDL_RenderFlush(renderer);
+    t2 = platform_ms_precise();
+    SDL_RenderPresent(renderer);
+    platformPresentMs[0] += t1 - t0; platformPresentMs[1] += t2 - t1; platformPresentMs[2] += platform_ms_precise() - t2;
+}
+#endif
+
 void platform_present(const uint32_t *pixels)
 {
+#ifdef GPU_WORLD
+    if (gpuDrawing) { gpu_present(pixels); return; }
+#endif
 #ifdef PLATFORM_PS2
     if (crtOn) /* the CRT effect on a copy (the game's own picture is drawn over again, not afresh, by some screens) */
     {
@@ -491,6 +676,75 @@ static const struct { unsigned bit; enum PlatformKey key; } BUTTON_KEYS[] = {
     { PAD_L2, KEY_PAGEUP }, { PAD_R2, KEY_PAGEDOWN }, { PAD_L3, KEY_SPACE }, { PAD_R3, KEY_TAB },
 };
 
+/* A real keyboard's key was the last thing pressed (not the controller): typing needs no on-screen keyboard then (dolls.c) */
+int platform_keyboard_in_use(void) { return keyboardInUse; }
+
+#ifdef PLATFORM_PS2
+/* ---------------- The PS2's USB keyboard and mouse, as SDL gives them elsewhere (platform_ps2.c reads them) ---------------- */
+static enum PlatformKey key_of(SDL_Keycode k);
+static void key_name(SDL_Keycode k, char *out);
+int ps2_keyboard_read(int *code, int *down);
+int ps2_mouse_read(int *dx, int *dy, unsigned *buttons);
+static unsigned kbMods; static int kbCaps, kbHeld; static uint32_t kbRepeatAt; /* kbMods: one bit for each of USB's 224..231 */
+
+static int kb_char(int code) /* what the key types (a US keyboard); 0: nothing */
+{
+    int shift = (kbMods & 0x22) != 0;
+    if (kbMods & 0x55) return 0; /* Ctrl or Alt held */
+    if (code >= 4 && code <= 29) return (shift != kbCaps ? 'A' : 'a') + code - 4;
+    if (code >= 30 && code <= 39) return (shift ? "!@#$%^&*()" : "1234567890")[code - 30];
+    if (code == 44) return ' ';
+    if (code >= 45 && code <= 56 && code != 50) return (shift ? "_+{}|~:\"~<>?" : "-=[]\\#;'`,./")[code - 45];
+    if (code >= 84 && code <= 87) return "/*-+"[code - 84];
+    if (code >= 89 && code <= 98) return "1234567890"[code - 89];
+    return code == 99 ? '.' : 0;
+}
+static void kb_push(int code, int down, int repeat)
+{
+    PlatformEvent e; memset(&e, 0, sizeof e);
+    SDL_Keycode sym = SDL_GetKeyFromScancode((SDL_Scancode)code);
+    e.type = down ? EV_KEY_DOWN : EV_KEY_UP; e.key = key_of(sym); key_name(sym, e.keyName);
+    e.keyMods = (kbMods & 0x11 ? KEYMOD_CTRL : 0) | (kbMods & 0x22 ? KEYMOD_SHIFT : 0) | (kbMods & 0x44 ? KEYMOD_ALT : 0);
+    e.keyRepeat = repeat;
+    if (down && sym == SDLK_q && (e.keyMods & KEYMOD_CTRL)) e.key = KEY_CTRL_Q;
+    push(e);
+    int ch = down ? kb_char(code) : 0;
+    if (ch) { memset(&e, 0, sizeof e); e.type = EV_TEXT; e.ch = ch; push(e); }
+}
+static void ps2_keyboard_poll(void)
+{
+    int code, down;
+    for (int n = 0; n < 8 && ps2_keyboard_read(&code, &down); n++)
+    {
+        if (code < 4 || code > 231) continue; /* (1-3: the keyboard's own errors) */
+        keyboardInUse = 1;
+        if (code >= 224) { if (down) kbMods |= 1u << (code - 224); else kbMods &= ~(1u << (code - 224)); }
+        else if (down) { if (code == 57) kbCaps = !kbCaps; kbHeld = code; kbRepeatAt = SDL_GetTicks() + 400; }
+        else if (code == kbHeld) kbHeld = 0;
+        kb_push(code, down, 0);
+    }
+    if (kbHeld && (int32_t)(SDL_GetTicks() - kbRepeatAt) >= 0) { kbRepeatAt = SDL_GetTicks() + 70; kb_push(kbHeld, 1, 1); } /* held down: it repeats */
+}
+static void ps2_mouse_poll(void)
+{
+    static unsigned was;
+    int dx, dy; unsigned buttons;
+    if (!ps2_mouse_read(&dx, &dy, &buttons)) return;
+    if (dx || dy)
+    {
+        int ox = (int)pointerX, oy = (int)pointerY;
+        pointerX += dx * 0.5; pointerY += dy * 0.5; /* the screen is 320 across */
+        if (pointerX < 0) pointerX = 0;
+        if (pointerY < 0) pointerY = 0;
+        if (pointerX > SCREEN_W - 1) pointerX = SCREEN_W - 1;
+        if (pointerY > SCREEN_H - 1) pointerY = SCREEN_H - 1;
+        if ((int)pointerX != ox || (int)pointerY != oy) push(at_pointer(EV_MOUSE_MOVE, 0));
+    }
+    for (int b = 1; b <= 2; b++) if ((buttons ^ was) & (unsigned)b) push(at_pointer(buttons & (unsigned)b ? EV_MOUSE_DOWN : EV_MOUSE_UP, b));
+    was = buttons;
+}
+#endif
+
 static int l1Held, l1Sped; /* L1 held; and used to speed the pointer up meanwhile (then it isn't Z when let go) */
 
 /* The controller read once more: what changed since, queued as the game's own presses and clicks. */
@@ -501,6 +755,7 @@ static void ps2_controller_read(void)
     if (!console_pad_read(&buttons, &lx, &ly, &rx, &ry)) return;
     unsigned changed = buttons ^ held;
     held = buttons;
+    if (changed & buttons) keyboardInUse = 0; /* back on the controller */
 #ifdef PS2_DIAG_SHOTS
     { static int lastRX = 128, lastRY = 128;
       if (changed || abs(rx - lastRX) > 40 || abs(ry - lastRY) > 40) { printf("Game: Pad: buttons %04X, left %d,%d right %d,%d\n", buttons, lx, ly, rx, ry); lastRX = rx; lastRY = ry; } }
@@ -540,7 +795,12 @@ static int ps2_controller_event(const SDL_Event *e, PlatformEvent *event) { (voi
    first (to land it exactly), quickly once it's been held a moment (across the screen in about a second); L1 held: faster still. */
 static int ps2_controller_poll(PlatformEvent *event)
 {
-    if (queueAt >= queued) { queueAt = queued = 0; ps2_controller_read(); } /* read again only once all it gave is taken */
+    if (queueAt >= queued) {
+        queueAt = queued = 0; ps2_controller_read(); /* read again only once all it gave is taken */
+#ifdef PLATFORM_PS2
+        { static unsigned turn; if (++turn & 1) ps2_keyboard_poll(); else ps2_mouse_poll(); } /* (each asks the I/O processor: one a frame) */
+#endif
+    }
     if (queueAt < queued) { *event = queue[queueAt++]; if (queueAt == queued) queueAt = queued = 0; return 1; }
     uint32_t now = SDL_GetTicks();
     double seconds = (now - lastMove) / 1000.0;

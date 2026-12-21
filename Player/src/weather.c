@@ -8,6 +8,7 @@
  * and go by itself, hour by hour. It stops while the game is paused.
  */
 #include "blend.h"
+#include "pictures.h"
 #include "weather.h"
 #include "events.h"
 #include "lighting.h"
@@ -25,7 +26,7 @@ enum { W_CLEAR, W_RAIN, W_SNOW, W_HAIL, W_STORM };
 #define MAX_CLOUDS 20
 
 typedef struct Particle { double x, y, vx, vy, phase; } Particle;
-typedef struct Cloud { double x, y, w, h; unsigned char *mask; int mw, mh; } Cloud; /* mask: its shadow's alpha a pixel (made once for its size) */
+typedef struct Cloud { double x, y, w, h; unsigned char *mask; int mw, mh; Picture *pic; uint32_t picShadow; } Cloud; /* mask: its shadow's alpha a pixel (made once for its size) */
 
 static int kind, intensity = 50, clouds, cloudCover = 40, wind = 2, changes, changeChance, rainSound = -1, thunderSound = -1;
 static int mapKind;
@@ -183,6 +184,22 @@ void weather_draw_clouds(uint32_t *pixels)
                 }
         }
         int ox = (int)floor(c->x - left), oy = (int)floor(c->y - top);
+#ifdef GPU_WORLD
+        if (overGpu)
+        {
+            /* the shadow as a picture of its own, laid on by the chip */
+            if (c->pic && (c->pic->width != w || c->pic->height != h || c->picShadow != shadow)) { picture_free(c->pic); c->pic = NULL; }
+            if (!c->pic && (c->pic = (Picture *)calloc(1, sizeof(Picture))) != NULL)
+            {
+                c->pic->width = w; c->pic->height = h; c->pic->fleeting = 1; c->picShadow = shadow;
+                c->pic->pixels = (uint32_t *)malloc(sizeof(uint32_t) * (size_t)w * (size_t)h);
+                if (!c->pic->pixels) { picture_free(c->pic); c->pic = NULL; }
+                else for (int k = 0; k < w * h; k++) c->pic->pixels[k] = (uint32_t)c->mask[k] << 24 | shadow;
+            }
+            if (c->pic) platform_gpu_draw(c->pic, 0, NULL, ox, oy, w, h, ox < 0 ? -ox : 0, ox + w > SCREEN_W ? SCREEN_W - ox : w, oy < 0 ? -oy : 0, oy + h > SCREEN_H ? SCREEN_H - oy : h, 255, 0);
+            continue;
+        }
+#endif
         int x0 = ox < 0 ? -ox : 0, x1 = ox + w > SCREEN_W ? SCREEN_W - ox : w;
         int y0 = oy < 0 ? -oy : 0, y1 = oy + h > SCREEN_H ? SCREEN_H - oy : h;
         for (int y = y0; y < y1; y++)
@@ -227,9 +244,10 @@ void weather_draw(uint32_t *pixels)
             /* a streak along its fall, 1 pixel wide */
             double len = 0.025, x2 = p->x + p->vx * len, y2 = p->y + p->vy * len;
             int steps = (int)fmax(fabs(x2 - p->x), fabs(y2 - p->y)) + 1;
+            float fx = (float)p->x, fy = (float)p->y, ax = (float)(x2 - p->x) / (float)steps, ay = (float)(y2 - p->y) / (float)steps; /* (floats: a PS2 has no doubles) */
             for (int k = 0; k <= steps; k++)
             {
-                int x = (int)(p->x + (x2 - p->x) * k / steps), y = (int)(p->y + (y2 - p->y) * k / steps);
+                int x = (int)(fx + ax * (float)k), y = (int)(fy + ay * (float)k);
                 if (x >= 0 && y >= 0 && x < SCREEN_W && y < SCREEN_H) blend_block(pixels, x, y, 0xA8B8D8, 170);
             }
         }

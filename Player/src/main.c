@@ -43,6 +43,7 @@
 #include "conditions.h"
 #include "items.h"
 #include "pack.h"
+#include "gpuworld.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -53,7 +54,25 @@
 double sc_strtod(const char *text, char **end);
 
 static uint32_t *pixels; /* FRAME_W x FRAME_H, once the display is open */
-void main_take_screenshot(void) { save_take_screenshot(pixels); }
+static uint32_t shownWorldMs; /* the world's time as last drawn */
+/* The view as a save keeps it. With the world drawn by the graphics chip (gpuworld.h) the picture holds only what's over it: painted
+   whole by the processor, this once. */
+static void take_screenshot(void)
+{
+#ifdef GPU_WORLD
+    if (overGpu)
+    {
+        void world_gpu_never(int on);
+        world_gpu_never(1);
+        world_draw(pixels, shownWorldMs);
+        weather_draw_clouds(pixels); weather_draw(pixels); world_draw_barks(pixels);
+        gumps_draw(pixels, platform_ticks());
+        world_gpu_never(0);
+    }
+#endif
+    save_take_screenshot(pixels);
+}
+void main_take_screenshot(void) { take_screenshot(); }
 /* A window over the last frame, shown now (the save / load progress, between its steps). */
 void main_show_now(void)
 {
@@ -160,7 +179,7 @@ static void scripted_presses(const char *presses, double t, double *done)
         else if (*what == '@') { const char *semi = strchr(what, ';'); if (semi && !u6_mouse_down(atoi(what + 1), atoi(semi + 1))) { gumps_mouse_down(atoi(what + 1), atoi(semi + 1)); gumps_mouse_up(atoi(what + 1), atoi(semi + 1)); } } /* @x;y: a click there (Ultima 6's HUD first) */
         else if (*what == 'k') { void dolls_vk_test(void); dolls_vk_test(); } /* k: the on-screen keyboard for slot 1 (testing) */
         else if (*what == 'L') { const char *t = what + 1; size_t n = strcspn(t, ","); for (size_t q = 0; q < n; q++) if (!prompt_key(0, t[q])) dolls_key(0, t[q]); } /* Lname: letters typed */
-        else if (*what == 'F') { save_take_screenshot(pixels); dolls_open_save_screen(); } /* F: S pressed (the Save/Load screen) */
+        else if (*what == 'F') { take_screenshot(); dolls_open_save_screen(); } /* F: S pressed (the Save/Load screen) */
         else if (*what == 'A') combat_attack(0, world_actor_by_character(atoi(what + 1))); /* A7: attack the character with id 7 */
         else if (*what == 'G') { int uid = world_thing_by_instance(atoi(what + 1)); uint32_t t0 = platform_ticks(); int ok = uid ? world_reachable_thing(uid) : -1; char line[96]; snprintf(line, sizeof line, "DBG reach %d: %d (%u ms)", atoi(what + 1), ok, (unsigned)(platform_ticks() - t0)); note(line); } /* G1107: can the player reach placed thing 1107 */
         else if (*what == 'H') { int actor = world_actor_by_character(atoi(what + 1)); double ax, ay, ox, oy; world_actor_pixel(actor, &ax, &ay); world_camera_origin(&ox, &oy); int sx = (int)(ax - ox), sy = (int)(ay - oy - 4); char line[96]; snprintf(line, sizeof line, "DBG click char %d at screen (%d,%d) hits actor %d", atoi(what + 1), sx, sy, world_actor_at(sx, sy)); note(line); gumps_mouse_down(sx, sy); gumps_mouse_up(sx, sy); } /* H4: a click on character 4's middle */
@@ -265,6 +284,12 @@ static void timing_frame_done(void)
         static const char *SUBN[SUB_PARTS] = { "walk", "schedules", "weather", "vitals", "u8", "combat", "magic", "mechanisms", "vehicles", "work", "traps", "eggs", "bleeding", "moved" };
         int m = snprintf(line, sizeof line, "Timing: update -");
         for (int i = 0; i < SUB_PARTS && m < (int)sizeof line; i++) { int t10 = (int)(subMs[i] * 10 / timingFrames + 0.5); if (t10) m += snprintf(line + m, sizeof line - m, " %s %d.%d", SUBN[i], t10 / 10, t10 % 10); subMs[i] = 0; }
+#ifdef GPU_WORLD
+        { extern double platformPresentMs[3]; if (m < (int)sizeof line) snprintf(line + m, sizeof line - m, " | present: list %d layer %d show %d (tenths)", (int)(platformPresentMs[0] * 10 / timingFrames), (int)(platformPresentMs[1] * 10 / timingFrames), (int)(platformPresentMs[2] * 10 / timingFrames)); memset(platformPresentMs, 0, sizeof platformPresentMs);
+          note(line);
+          extern double worldDrawMs[6]; int w[6]; for (int i = 0; i < 6; i++) { w[i] = (int)(worldDrawMs[i] * 10 / timingFrames); worldDrawMs[i] = 0; }
+          snprintf(line, sizeof line, "Timing: world (tenths) - ground %d floors %d things %d people %d order %d pictures %d", w[0], w[1], w[2], w[3], w[4], w[5]); }
+#endif
         note(line);
     }
     for (int i = 0; i < TIMING_PARTS; i++) timingMs[i] = 0;
@@ -664,7 +689,7 @@ int main(int argc, char **argv)
                     uint32_t at = platform_ticks();
                     if (actor == 0 || (uid && world_body_of(world_actor_character(0)) == uid))
                     {
-                        if (at - lastDeadClick < 400) { save_take_screenshot(pixels); dolls_open_save_screen(); lastDeadClick = 0; }
+                        if (at - lastDeadClick < 400) { take_screenshot(); dolls_open_save_screen(); lastDeadClick = 0; }
                         else lastDeadClick = at;
                     }
                 }
@@ -696,7 +721,7 @@ int main(int argc, char **argv)
                     case KEY_DOWN: held[3] = down ? ++order : 0; break;
                     case KEY_ESCAPE: if (down) gumps_close_top(); break; /* Escape closes the topmost window only - it never quits (Ctrl+Q asks) */
                     case KEY_S: /* Exult: S for the Save/Load screen (the view as it is now is its screenshot) */
-                        if (down && !dolls_title_open() && !dolls_modal_open()) { save_take_screenshot(pixels); dolls_open_save_screen(); }
+                        if (down && !dolls_title_open() && !dolls_modal_open()) { take_screenshot(); dolls_open_save_screen(); }
                         break;
                     case KEY_I: if (down && !events_cinema() && !events_keys_forbidden()) gumps_next_inventory(); break; /* Exult: I for the party's inventories, one after another */
                     case KEY_Z: if (down && !events_cinema() && !events_keys_forbidden()) gumps_next_stats(); break; /* Exult: Z for their stats */
@@ -831,9 +856,13 @@ int main(int argc, char **argv)
         }
         if (!title) gumps_update(seconds * 1000); /* the windows themselves go on while the game waits (dragging, their animations) */
         mechanisms_frame(seconds * 1000); /* the sleep fade runs while the world waits */
-        if (gumps_save_screen_wanted() && !dolls_title_open()) { save_take_screenshot(pixels); dolls_open_save_screen(); } /* the paperdoll's disk */
+        if (gumps_save_screen_wanted() && !dolls_title_open()) { take_screenshot(); dolls_open_save_screen(); } /* the paperdoll's disk */
         if (!paused && !frozen) worldMs += (uint32_t)(seconds * 1000); /* the world's own time: still while a box is up (Exult: paused) */
         timing(2);
+        shownWorldMs = worldMs;
+#ifdef GPU_WORLD
+        if (title) { overGpu = 0; platform_gpu_off(); }
+#endif
         if (title) memset(pixels, 0, sizeof(uint32_t) * FRAME_PIXELS); /* the world isn't seen behind the title */
         else
         {

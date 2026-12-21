@@ -2326,6 +2326,8 @@ static char *vk_text(size_t *size)
 static void vk_open(int textbox)
 {
 #if defined(PLATFORM_PS2) || defined(PLATFORM_PS3)
+    int platform_keyboard_in_use(void);
+    if (platform_keyboard_in_use()) return; /* a real keyboard: typed on it, as on a PC */
     vkTextbox = textbox;
     size_t size;
     char *t = vk_text(&size);
@@ -2336,7 +2338,14 @@ static void vk_open(int textbox)
     (void)textbox;
 #endif
 }
-int dolls_vk_open(void) { return vkOpen; }
+int dolls_vk_open(void)
+{
+#if defined(PLATFORM_PS2) || defined(PLATFORM_PS3)
+    int platform_keyboard_in_use(void);
+    if (vkOpen && platform_keyboard_in_use()) vkOpen = 0; /* a key pressed on a real one: the on-screen one goes, the name typed so far stays */
+#endif
+    return vkOpen;
+}
 /* Testing: slot 1 of the Save/Load screen picked, and the keyboard opened for it. */
 void dolls_vk_test(void) { DollWin *w = save_window(NULL); if (w) { pick_slot(w->save, 1); vk_open(0); } }
 

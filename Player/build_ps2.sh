@@ -19,7 +19,7 @@ mkdir -p $OUT/obj
 # The same player as every other machine; platform_sdl2.c with the PS2's own start-up, disc, memory card and controller (platform_ps2.c).
 FLAGS="-include src/ps2_files.h -DPLATFORM_PS2 -D_EE -G0 -std=gnu99 -g -Wall -Wno-unused-function -Wno-format-truncation -Wno-unused-variable -Wno-unused-but-set-variable -Wno-misleading-indentation $EXTRA \
   -I$PS2SDK/ee/include -I$PS2SDK/common/include -I$PS2SDK/ports/include -I$PS2SDK/ports/include/SDL2 -I$PS2DEV/gsKit/include"
-SRC="src/main.c src/world.c src/pictures.c src/font.c src/dialog.c src/events.c src/items.c src/script.c src/lighting.c src/schedules.c src/use.c src/sound.c src/weather.c src/conditions.c src/screen.c src/vitals.c src/combat.c src/errors.c src/gumps.c src/dolls.c src/save.c src/magic.c src/mechanisms.c src/vehicles.c src/video.c src/books.c src/prompt.c src/work.c src/traps.c src/eggs.c src/shop.c src/slider.c src/u6.c src/u8.c src/platform_video_none.c src/pack.c src/jsonarena.c src/deflate.c src/inflate.c src/jsonstream.c src/numbers.c src/crt.c src/platform_sdl2.c src/platform_ps2.c third_party/cJSON.c"
+SRC="src/main.c src/world.c src/pictures.c src/font.c src/dialog.c src/events.c src/items.c src/script.c src/lighting.c src/schedules.c src/use.c src/sound.c src/weather.c src/conditions.c src/screen.c src/vitals.c src/combat.c src/errors.c src/gumps.c src/dolls.c src/save.c src/magic.c src/mechanisms.c src/vehicles.c src/video.c src/books.c src/prompt.c src/work.c src/traps.c src/eggs.c src/shop.c src/slider.c src/u6.c src/u8.c src/platform_video_none.c src/pack.c src/jsonarena.c src/deflate.c src/inflate.c src/jsonstream.c src/numbers.c src/crt.c src/platform_sdl2.c src/platform_ps2.c src/ps2_usbd_irx.c third_party/cJSON.c"
 # Each file compiled at the same time as the others (one per processor).
 compile() {
   f=$1; o=$OUT/obj/$(basename "$f" .c).o
@@ -35,7 +35,7 @@ printf '%s\n' $SRC | xargs -P "$(nproc)" -I{} bash -c 'compile {}'
 OBJS=""
 for f in $SRC; do OBJS="$OBJS $OUT/obj/$(basename "$f" .c).o"; done
 # malloc / calloc / realloc / memset wrapped (platform_ps2.c): running out of the PS2's 32 MB is told, never a silent crash.
-$GCC -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=memset -T$PS2SDK/ee/startup/linkfile -L$PS2SDK/ee/lib -L$PS2SDK/ports/lib -L$PS2DEV/gsKit/lib -o $OUT/GAME_dbg.ELF $OBJS \
+$GCC -Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=memset,--wrap=gsKit_init_global_custom -T$PS2SDK/ee/startup/linkfile -L$PS2SDK/ee/lib -L$PS2SDK/ports/lib -L$PS2DEV/gsKit/lib -o $OUT/GAME_dbg.ELF $OBJS \
   -lSDL2main -lSDL2 -lm -lpatches -lgskit -ldmakit -lps2_drivers -lpad -laudsrv -lcdvd -lmc -lkbd -lmouse -lpoweroff -lfileXio -lpatches -ldebug
 # GAME_dbg.ELF keeps the names (mips64r5900el-ps2-elf-addr2line -f -e GAME_dbg.ELF <address from PCSX2's log>); GAME.ELF is it stripped.
 mips64r5900el-ps2-elf-strip -o $OUT/GAME.ELF $OUT/GAME_dbg.ELF

@@ -2068,7 +2068,9 @@ static cJSON *get_object_item(const cJSON * const object, const char * const nam
     }
     else
     {
-        while ((current_element != NULL) && (case_insensitive_strcmp((const unsigned char*)name, (const unsigned char*)(current_element->string)) != 0))
+        /* Sandcastle: the first letters compared here first (| 0x20: whatever their case) - nearly every key fails on it */
+        const unsigned char first = (unsigned char)(name[0] | 0x20);
+        while ((current_element != NULL) && (current_element->string == NULL || (unsigned char)(current_element->string[0] | 0x20) != first || case_insensitive_strcmp((const unsigned char*)name, (const unsigned char*)(current_element->string)) != 0))
         {
             current_element = current_element->next;
         }

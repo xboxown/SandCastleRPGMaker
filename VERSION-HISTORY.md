@@ -1,6 +1,6 @@
 # Sand Castle RPG Maker - version history
 
-Latest build: **851** (2026-12-15). 430 builds listed, newest first.
+Latest build: **854** (2026-12-20). 433 builds listed, newest first.
 
 Sand Castle RPG Maker is a game maker for classic top-down RPGs. You build the world in the editor and make the game work with event commands, no programming needed, then build it for Windows and a long list of other computers and consoles.
 
@@ -16,13 +16,16 @@ Sand Castle RPG Maker is a game maker for classic top-down RPGs. You build the w
 - Event commands as a real scripting language: variables, arrays, grids, loops, Select Case, Common Events, cutscenes (Cinema Mode), save and load by command, and hundreds of commands - each one documented with a tutorial in the Command List.
 
 ## Platforms
-- **Windows** (the reference), **Linux** (Ubuntu .deb), **Mac** (Apple silicon, Intel and PowerPC), **AmigaOS 68k** (RTG), **Amiga Vampire** (SAGA, AMMX), **MorphOS**, **AmigaOS 4**, **PlayStation 2** and **PlayStation 3**.
+- **Windows** (the reference), **Linux** (Ubuntu .deb), **Mac** (Apple silicon, Intel and PowerPC), **AmigaOS 68k** (RTG), **Amiga Vampire** (SAGA, AMMX), **MorphOS**, **AmigaOS 4**, **PlayStation 2** ✅ (Ultima 7 style, played on the real console) and **PlayStation 3**.
 - **Apple IIgs** - Ultima 6 style games, with every Ultima 6 command working on the IIgs since build 851.
 - **Commodore 64** - Ultima 5 style games, using the 1581 disk drive as a second computer for schedules and lighting.
 - Optional CRT effect and "Fill the screen" settings.
 
 ## December 2026
 
+- **Build 854** (2026-12-20) - PlayStation 2: about four to five times faster (6-8 frames a second to 26-43, measured on the real console) - the PS2's graphics chip draws the world now; USB keyboard and mouse, through a hub or switch too; a crash screen with the Amiga's flashing red frame and the Commodore 64's cursor. Quicker walking and path finding on every platform
+- **Build 853** (2026-12-20) - PlayStation 2: saving and loading work on the real console; saves are compressed (5.2 MB down to about 110 KB) on every platform but Windows and the Apple IIgs; games load in less memory
+- **Build 852** (2026-12-20) - Ultima 6: a cannon fires from itself and the way you chose, traps can be solid and shoot a set direction, dropping through walls refused, and File > Make a Copy for Windows / Apple IIgs
 - **Build 851** (2026-12-15) - Apple IIgs (Ultima 6): Run Event Here, Select Item, Change Tile - every Ultima 6 command now works on the IIgs
 - **Build 850** (2026-12-15) - Apple IIgs (Ultima 6): Control Self Switch, Ask For Direction, Do Verb, Set Wind, Fire Missile; Show Text fills in {variables}
 - **Build 849** (2026-12-15) - Apple IIgs (Ultima 6): Peer and Wizard Eye - spells, map objects, Show Map View (whole map / round the party) and the Wizard Eye command

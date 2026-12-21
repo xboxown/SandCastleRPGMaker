@@ -25,6 +25,7 @@
 #undef fopen /* the real one, here */
 
 static char dataRoot[64] = "cdrom0:\\DATA";
+static int keyboardThere, mouseThere; /* their drivers loaded */
 
 /* Drivers loaded, the data's place found (the disc - or, testing from a USB stick / host:, the folder the ELF is in). */
 void ps2_boot(int argc, char **argv, char *folder, int folderSize)
@@ -47,7 +48,8 @@ void ps2_boot(int argc, char **argv, char *folder, int folderSize)
     int keys = init_keyboard_driver(true);        /* a USB keyboard - Ultima 6 projects need one */
     int mice = init_mouse_driver(true);           /* a USB mouse */
     int sound = init_audio_driver();
-    printf("Game: Drivers: controller %d, keyboard %d, mouse %d, sound %d (1 or 0: loaded)\n", pads, keys, mice, sound);
+    keyboardThere = keys >= 0; mouseThere = mice >= 0;
+    printf("Game: Drivers: controller %d, keyboard %d, mouse %d, sound %d (0 or 1: loaded, below 0: not)\n", pads, keys, mice, sound);
     const char *boot = argc > 0 && argv[0] ? argv[0] : "";
     if (strncmp(boot, "cdrom0:", 7) != 0 && boot[0])
     {
@@ -324,6 +326,53 @@ int ps2_pad_read(unsigned *buttons, int *lx, int *ly, int *rx, int *ry)
     return 1;
 }
 
+/* ---------------- A USB keyboard and mouse ----------------
+   Read here, as the controller is: SDL's PS2 port has neither (their drivers loaded, nothing ever read them). */
+#include <libkbd.h>
+#include <libmouse.h>
+#ifndef PS2KBD_READMODE_RAW
+#define PS2KBD_READMODE_RAW 2
+#define PS2KBD_NONBLOCKING 0
+#endif
+/* The next key pressed or let go: its USB code (the same numbers as SDL's scancodes). 0: none waiting. */
+int ps2_keyboard_read(int *code, int *down)
+{
+    static int ready;
+    if (!keyboardThere) return 0;
+    if (!ready)
+    {
+        ready = 1;
+        PS2KbdSetReadmode(PS2KBD_READMODE_RAW); PS2KbdSetBlockingMode(PS2KBD_NONBLOCKING); PS2KbdFlushBuffer();
+        printf("Game: Keyboard: being read\n");
+    }
+    PS2KbdRawKey k; memset(&k, 0, sizeof k);
+    PS2KbdReadRaw(&k);
+    if (k.state != 0xF0 && k.state != 0xF1) return 0;
+    *code = k.key; *down = k.state == 0xF1;
+    { static int told; if (!told) { told = 1; printf("Game: Keyboard: first key %d\n", k.key); } }
+    return 1;
+}
+/* How far the mouse moved since the last time, and its buttons held (1 left, 2 right). 0: no mouse plugged in. */
+int ps2_mouse_read(int *dx, int *dy, unsigned *buttons)
+{
+    static int ready, there; static unsigned askedAt;
+    if (!mouseThere) return 0;
+    if (!ready) { ready = 1; PS2MouseSetReadMode(0 /* how far it moved */); }
+    unsigned now = pad_ms();
+    if (!askedAt || (!there && now - askedAt > 2000)) /* one plugged in later is found too */
+    {
+        askedAt = now;
+        int was = there; there = PS2MouseEnum() > 0;
+        if (there && !was) printf("Game: Mouse: found\n");
+    }
+    if (!there) return 0;
+    static PS2MouseData m __attribute__((aligned(64)));
+    memset(&m, 0, sizeof m);
+    PS2MouseRead(&m);
+    *dx = m.x; *dy = m.y; *buttons = m.buttons & 3u;
+    return 1;
+}
+
 /* Microseconds since start-up (the EE's bus-clock timer). */
 #include <timer.h>
 unsigned long ps2_micros(void) { return (unsigned long)(GetTimerSystemTime() / (kBUSCLK / 1000000)); }
@@ -336,6 +385,9 @@ unsigned long ps2_micros(void) { return (unsigned long)(GetTimerSystemTime() / (
 /* What the game has taken from the heap so far, in KB (with the program itself, 32 MB in all). */
 long ps2_memory_used_kb(void) { struct mallinfo m = mallinfo(); return (long)(m.uordblks / 1024); }
 static int ranOut; /* memory ran out at some point: what a stop then says */
+
+/* A character's whole square in one colour (BGR): the screen is 80 x 28 of them, scr_putchar's place in pixels */
+static void solid_char(int x, int y, u32 colour) { scr_setbgcolor(colour); scr_putchar(x * 8, y * 8, colour, ' '); scr_setbgcolor(0x401000); }
 
 /* The game can't go on: the reason on the TV (PS2SDK's text screen), and it waits there - never a black screen. */
 void ps2_stop_screen(const char *heading, const char *text)
@@ -359,7 +411,34 @@ void ps2_stop_screen(const char *heading, const char *text)
         if (*line == '\n') line++;
     }
     scr_printf("\n\n  Switch the PlayStation 2 off, or press its Reset button.\n");
-    for (;;) SleepThread();
+    /* The Amiga's Guru Meditation, on this blue: a red frame round the whole screen, on and off - and the C64's cursor, a solid
+       square, blinking under the last line (the user's own idea, 2026-12-20). */
+    audsrv_stop_audio(); /* (else its last moment plays over and over) */
+    scr_setCursor(0);
+    int cx = 2, cy = scr_getY() + 1;
+    if (cy > 24) cy = 24;
+    for (unsigned tick = 0; ; tick++)
+    {
+        int red = (tick / 4) % 2 == 0, square = (tick / 2) % 2 == 0; /* the frame every 0.7 s, the cursor every third of one (20 of the C64's 60ths) */
+        if (tick % 4 == 0)
+        {
+            const u32 c = red ? 0x0000FF : 0x401000;
+            for (int x = 0; x < 80; x++) { solid_char(x, 0, c); solid_char(x, 1, c); solid_char(x, 26, c); solid_char(x, 27, c); } /* (two thick: some TVs hide the very edge) */
+            for (int y = 2; y < 26; y++) { solid_char(0, y, c); solid_char(1, y, c); solid_char(78, y, c); solid_char(79, y, c); }
+        }
+        if (tick % 2 == 0) solid_char(cx, cy, square ? 0xFFFFFF : 0x401000);
+        unsigned long from = ps2_micros();
+        while (ps2_micros() - from < 167000ul) { }
+    }
+}
+
+/* SDL has gsKit set aside 2 x (2 MB + 256 KB) for each frame's drawing commands; a frame of ours needs ~100 KB (gsKit sends off what
+   it has and goes on, should the room run out). 4 MB of the PS2's 32 back (b854). */
+struct gsGlobal *__real_gsKit_init_global_custom(int oneshot, int persistent);
+struct gsGlobal *__wrap_gsKit_init_global_custom(int oneshot, int persistent)
+{
+    (void)oneshot; (void)persistent;
+    return __real_gsKit_init_global_custom(320 * 1024, 32 * 1024);
 }
 
 void *__real_malloc(size_t n); void *__real_calloc(size_t n, size_t size); void *__real_realloc(void *p, size_t n); void *__real_memset(void *d, int c, size_t n);

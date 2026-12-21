@@ -32,6 +32,7 @@
 #include "magic.h"
 #include "platform.h"
 #include "pictures.h"
+#include "blend.h"
 #include "u6.h"
 #include "../third_party/cJSON.h"
 #include <math.h>
@@ -1354,6 +1355,7 @@ static void draw_sleep(uint32_t *p)
     if (a <= 0) return;
     for (int i = 0; i < FRAME_PIXELS; i++)
     {
+        OVER_GPU(p[i], 0, a)
         uint32_t c = p[i];
         uint32_t r = ((c >> 16) & 255) * (255 - (uint32_t)a) / 255, g = ((c >> 8) & 255) * (255 - (uint32_t)a) / 255, b = (c & 255) * (255 - (uint32_t)a) / 255;
         p[i] = 0xFF000000u | (r << 16) | (g << 8) | b;

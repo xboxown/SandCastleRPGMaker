@@ -22,3 +22,7 @@ report yet; Mac Apple silicon passes GitHub CI.
 
 2026-11-26: the user confirmed Ultima 6 works on AmigaOS 4. The user now HAS the PS2 ethernet adapter - PS2 testing
 can start (the user drives it; PS2 port fixes come from their reports).
+
+2026-12-20 (b854): PLAYSTATION 2 ✅ - the user, on the real console with Ultima 7 (Darkness): "perfect in all directions...the smoothness,
+the mouse, the keyboard". Saving and loading confirmed too. Ultima 6 and Ultima 8 have NOT been run on the real PS2 yet (they still
+draw with the processor there, not the graphics chip).

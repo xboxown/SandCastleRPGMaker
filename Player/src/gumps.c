@@ -330,6 +330,7 @@ static void fill(uint32_t *pixels, int x, int y, int w, int h, uint32_t c)
         for (int i = x0; i < x1; i++)
         {
             uint32_t *d = &pixels[j * FRAME_W + i];
+            OVER_GPU(*d, c, a)
             uint32_t r = div255(((c >> 16) & 255) * a + ((*d >> 16) & 255) * (255 - a)), gg = div255(((c >> 8) & 255) * a + ((*d >> 8) & 255) * (255 - a)), b = div255((c & 255) * a + (*d & 255) * (255 - a));
             *d = 0xFF000000u | (r << 16) | (gg << 8) | b;
         }

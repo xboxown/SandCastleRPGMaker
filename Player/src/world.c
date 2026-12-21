@@ -218,8 +218,21 @@ static const char *str(cJSON *o, const char *k) { const char *s = cJSON_GetStrin
 static const Sprite *link_of(cJSON *o) { return o ? sprite_find(str(o, "SpriteGroup"), str(o, "SpriteName")) : NULL; }
 
 /* An Ultima 6 project (its manifest's Style): the U6 engine's own rules here (u6.c has its HUD). */
-static int is_u6(void) { const char *st = str(get(get(gameJson, "Project"), "Manifest"), "Style"); return !strcmp(st, "Ultima6") || !strcmp(st, "Ultima5"); } /* (Ultima 5: on this engine) */
-static int is_u5(void) { return !strcmp(str(get(get(gameJson, "Project"), "Manifest"), "Style"), "Ultima5"); }
+/* The game's style, looked up once per game: thing_box asks for every thing, for every character, every frame - the names
+   searched for in the tree each time were half of a PS2 frame (b854). */
+static int style_now(void)
+{
+    static const cJSON *of; static int style;
+    if (of != gameJson || !gameJson)
+    {
+        const char *st = str(get(get(gameJson, "Project"), "Manifest"), "Style");
+        style = !strcmp(st, "Ultima5") ? 5 : !strcmp(st, "Ultima6") ? 6 : !strcmp(st, "Ultima8") ? 8 : 7;
+        of = gameJson;
+    }
+    return style;
+}
+static int is_u6(void) { int s = style_now(); return s == 6 || s == 5; } /* (Ultima 5: on this engine) */
+static int is_u5(void) { return style_now() == 5; }
 
 /* A square stops missiles (Tile Properties > Stops arrows, bolts and spells - T5). */
 int world_blocks_missiles(int x, int y)
@@ -280,7 +293,7 @@ static int cliff_between(int fx, int fy, int tx, int ty)
 static int u8View;                  /* the Ultima 8 view is on (an Ultima 8 project) */
 static int sheetTileW, sheetTileH;  /* a tile on its sheet: the diamond drawn (a map cell is sheetTileH x sheetTileH) */
 static double u8OriginX;            /* the map's height in map pixels: its west corner at 0 */
-static int is_u8(void) { return !strcmp(str(get(get(gameJson, "Project"), "Manifest"), "Style"), "Ultima8"); }
+static int is_u8(void) { return style_now() == 8; }
 static inline double u8_sx(double mx, double my) { return mx - my + u8OriginX; }
 static inline double u8_sy(double mx, double my) { return (mx + my) / 2; }
 int world_u8(void) { return u8View; }
@@ -298,7 +311,7 @@ static void four_directions_u7(const Sprite **dirs)
 {
     dirs[1] = dirs[0]; dirs[3] = dirs[2]; dirs[5] = dirs[4]; dirs[7] = dirs[6];
 }
-static int is_u8_style(void) { return !strcmp(str(get(get(gameJson, "Project"), "Manifest"), "Style"), "Ultima8"); }
+static int is_u8_style(void) { return style_now() == 8; }
 static int dir_of(const char *name) { for (int i = 0; i < 8; i++) if (strcmp(DIR_NAMES[i], name) == 0) return i; return DIR_S; }
 
 static const ObjectDef *def_of(int id) { for (int i = 0; i < defCount; i++) if (defs[i].id == id) return &defs[i]; return NULL; }
@@ -422,7 +435,7 @@ static const Sprite *look_of(const Thing *t)
 static void thing_box(const Thing *t, Body *b)
 {
     b->table = is_u6() && t->def && t->def->type == T_TABLE; /* Ultima 6: a table stops walkers however low (b846) */
-    b->left = t->x * unitsX + (int)floor((unitsX - t->sizeX) / 2.0) + t->offX + t->solidOffX; /* FootprintAt */
+    b->left = t->x * unitsX + ((unitsX - t->sizeX) >> 1) + t->offX + t->solidOffX; /* FootprintAt: half, rounded down (whole numbers: doubles are slow on a PS2) */
     b->top = (t->y + 1) * unitsY - t->sizeY + t->offY + t->solidOffY;
     b->width = t->sizeX; b->depth = t->sizeY;
     b->z = t->z; b->height = t->sizeZ;
@@ -554,12 +567,53 @@ static int base_lift(int floor) { return (floor - 1) * LIFTS_PER_FLOOR; }
 
 static int overlaps(const Body *b, int l, int t, int w, int d) { return b->left < l + w && l < b->left + b->width && b->top < t + d && t < b->top + b->depth; }
 
+/* The boxes over a footprint, in their order in bodies[]. The upper floors' painted tiles are nearly all of them (14,000 on a
+   30 x 50 map with its storeys) and lie in a grid - floor, row, column: only the ones under the footprint are looked at, found by
+   their row (slabRow: where each floor's row starts), where every step of every path looked at all of them (b854). */
+static int *slabRow; /* [(floor - 2) * mapH + row]: the first slab of it in bodies[]; one more at the end */
+typedef struct BodyScan { int l, t, w, d, i, stage, f, y, y1, end; } BodyScan;
+static BodyScan bodies_over(int l, int t, int w, int d) { return (BodyScan){ l, t, w, d, 0, slabRow ? 0 : 2, 0, 0, 0, 0 }; }
+static int next_body(BodyScan *s) /* -1: no more */
+{
+    for (;;)
+    {
+        if (s->stage == 1)
+        {
+            while (s->i < s->end)
+            {
+                const Body *b = &bodies[s->i];
+                if (b->left >= s->l + s->w) break;
+                int k = s->i++;
+                if (overlaps(b, s->l, s->t, s->w, s->d)) return k;
+            }
+            /* the next row under it, or the next floor */
+            if (++s->y > s->y1)
+            {
+                if (++s->f > MAX_FLOORS) { s->stage = 2; s->i = slabEnd; continue; }
+                s->y = s->t < 0 ? 0 : s->t / unitsY; s->y1 = (s->t + s->d - 1) / unitsY;
+                if (s->y1 >= mapH) s->y1 = mapH - 1;
+                if (s->y > s->y1 || s->t + s->d <= 0) { s->y = s->y1; s->i = s->end = 0; continue; }
+            }
+            int lo = slabRow[(s->f - 2) * mapH + s->y], hi = slabRow[(s->f - 2) * mapH + s->y + 1];
+            s->end = hi;
+            while (lo < hi) { int m = (lo + hi) / 2; if (bodies[m].left + unitsX <= s->l) lo = m + 1; else hi = m; } /* the first that reaches the footprint */
+            s->i = lo;
+            continue;
+        }
+        int stop = s->stage == 0 ? slabStart : bodyCount;
+        while (s->i < stop) { int k = s->i++; if (overlaps(&bodies[k], s->l, s->t, s->w, s->d)) return k; }
+        if (s->stage == 2) return -1;
+        s->stage = 1; s->f = 1; s->y = s->y1 = 0; s->i = s->end = 0;
+    }
+}
+#define BODIES_OVER(i, l, t, w, d) for (BodyScan scan_##i = bodies_over(l, t, w, d), *on_##i = &scan_##i; on_##i; on_##i = NULL) for (int i; (i = next_body(on_##i)) >= 0; )
+
 /* The lift something standing on the footprint stands at: on the highest solid under it that starts below the next floor's slab. */
 static int standing_lift(int l, int t, int w, int d, int floor)
 {
     int ceilingFrom = base_lift(floor) + LIFTS_PER_FLOOR - 1, best = 0;
-    for (int i = 0; i < bodyCount; i++)
-        if (overlaps(&bodies[i], l, t, w, d) && bodies[i].z < ceilingFrom && bodies[i].z + bodies[i].height > best) best = bodies[i].z + bodies[i].height;
+    BODIES_OVER(i, l, t, w, d)
+        if (bodies[i].z < ceilingFrom && bodies[i].z + bodies[i].height > best) best = bodies[i].z + bodies[i].height;
     return best;
 }
 
@@ -669,7 +723,7 @@ static int try_step(int l, int t, int w, int d, int lift, int height)
     int ns = 0;
     if (stepWindowOn && l >= stepWindowL && t >= stepWindowT && l + w <= stepWindowR && t + d <= stepWindowB)
     { for (int k = 0; k < stepWindowN && ns < 2048; k++) if (overlaps(&bodies[stepWindow[k]], l, t, w, d)) solids[ns++] = &bodies[stepWindow[k]]; }
-    else for (int i = 0; i < bodyCount && ns < 2048; i++) if (overlaps(&bodies[i], l, t, w, d)) solids[ns++] = &bodies[i];
+    else { BODIES_OVER(i, l, t, w, d) { if (ns >= 2048) break; solids[ns++] = &bodies[i]; } }
     int highest = -1;
     for (int y = t; y < t + d; y++)
         for (int x = l; x < l + w; x++)
@@ -1059,9 +1113,13 @@ int world_build(cJSON *root)
     }
     /* Upper floors' painted tiles: slabs one lift thick under their floor's height (BuildFloorSlabs). */
     slabStart = bodyCount;
+    free(slabRow);
+    slabRow = (int *)malloc(sizeof(int) * (size_t)((MAX_FLOORS - 1) * mapH + 1)); /* (no memory: every box looked at, as before) */
     for (int f = 2; f <= MAX_FLOORS; f++)
-        if (floors[f])
-            for (int y = 0; y < mapH; y++)
+        for (int y = 0; y < mapH; y++)
+        {
+            if (slabRow) slabRow[(f - 2) * mapH + y] = bodyCount;
+            if (floors[f])
                 for (int x = 0; x < mapW; x++)
                     if (floors[f][y * mapW + x] >= 0)
                     {
@@ -1069,8 +1127,9 @@ int world_build(cJSON *root)
                         b->left = x * unitsX; b->top = y * unitsY; b->width = unitsX; b->depth = unitsY;
                         b->z = base_lift(f) - 1; b->height = 1;
                     }
-
+        }
     slabEnd = bodyCount;
+    if (slabRow) slabRow[(MAX_FLOORS - 1) * mapH] = bodyCount;
     /* The main player (the character marked as the test player) at the Start Position; the others where they're placed. */
     cJSON *characters = get(get(project, "Characters"), "Characters"), *poses = get(project, "Poses"), *ch;
     cJSON_ArrayForEach(ch, characters)
@@ -1914,6 +1973,10 @@ static int picture_runs(const Picture *p)
 }
 
 /* A picture fitted (keeping its shape, centred, nearest pixel) into a box at (x, y). */
+#ifdef GPU_WORLD
+static int gpuWorld, gpuNever; /* the world being drawn goes to the graphics chip (gpuworld.h); not this time (a screenshot) */
+void world_gpu_never(int on) { gpuNever = on; }
+#endif
 static void blit_box(const Picture *p, int x, int y, int bw, int bh)
 {
     if (!p || p->width <= 0 || p->height <= 0) return;
@@ -1937,6 +2000,9 @@ static void blit_box(const Picture *p, int x, int y, int bw, int bh)
         if (j1 > cb) j1 = cb;
     }
     if (i0 >= i1 || j0 >= j1) return;
+#ifdef GPU_WORLD
+    if (gpuWorld) { platform_gpu_draw((Picture *)p, blitShading && shadeOn ? shadeGen : 0, shade_px, ox, oy, dw, dh, i0, i1, j0, j1, blitOpacity, blitMirror); return; }
+#endif
     int same = dw == p->width && dh == p->height;
     const uint32_t *src = blitShading && shadeOn ? shaded_pixels(p) : p->pixels;
     if (same && p->opaque && !blitMirror && blitOpacity >= 255)
@@ -2098,6 +2164,7 @@ typedef struct Drawn
     int place, hasHot, attachTo; double hotX, hotY;
 } Drawn;
 
+typedef struct DrawnBox { int xl, xr, yf, yn, zt, at; } DrawnBox; /* what the ordering compares, by itself (draw_world_once); at: whose, in drawn[] */
 static int by_key(const void *a, const void *b)
 {
     const Drawn *p = (const Drawn *)a, *q = (const Drawn *)b;
@@ -2239,6 +2306,36 @@ static void frame_sound(int key, const Sprite *s, uint32_t ms, double cx, double
     if (changed && s->frames[f].sound >= 0 && world_hearing_at(cx, cy, &v, &b)) sound_play_at(s->frames[f].sound, v, b); /* from where it's drawn */
 }
 static int seated_draw_order(int count);
+/* drawn[] in the order it's drawn: by_key's, but the keys sorted as whole numbers and each entry moved once, not carried through the
+   whole sort (200 bytes each; the PS2 compares doubles in software) */
+typedef struct DrawnKey { int64_t key; int order, at; } DrawnKey;
+static int by_whole_key(const void *a, const void *b)
+{
+    const DrawnKey *p = (const DrawnKey *)a, *q = (const DrawnKey *)b;
+    if (p->key != q->key) return p->key < q->key ? -1 : 1;
+    return p->order < q->order ? -1 : p->order > q->order ? 1 : 0;
+}
+static void sort_drawn(int count)
+{
+    static DrawnKey *keys; static Drawn *other; static int cap;
+    if (cap < drawnCap)
+    {
+        free(keys); free(other); cap = drawnCap;
+        keys = (DrawnKey *)malloc(sizeof(DrawnKey) * (size_t)cap); other = (Drawn *)malloc(sizeof(Drawn) * (size_t)cap);
+        if (!keys || !other) { free(keys); free(other); keys = NULL; other = NULL; cap = 0; }
+    }
+    if (!cap) { qsort(drawn, (size_t)count, sizeof(Drawn), by_key); return; }
+    for (int i = 0; i < count; i++)
+    {
+        union { double d; int64_t n; } k; k.d = drawn[i].key + 0.0; /* (+ 0.0: never minus nought) */
+        keys[i].key = k.n < 0 ? (int64_t)((uint64_t)k.n ^ 0x7FFFFFFFFFFFFFFFull) : k.n; /* a double's bits, as a whole number, sort as it does */
+        keys[i].order = drawn[i].order; keys[i].at = i;
+    }
+    qsort(keys, (size_t)count, sizeof(DrawnKey), by_whole_key);
+    for (int i = 0; i < count; i++) other[i] = drawn[keys[i].at];
+    Drawn *was = drawn; drawn = other; other = was; /* (the same size: cap follows drawnCap) */
+    cap = drawnCap;
+}
 static uint32_t lastMs;
 
 static Drawn *add_drawn(int floorBand, double depth, const Picture *pic, int x, int y, int w, int h, int *count)
@@ -2273,13 +2370,13 @@ static int ceiling_over_player(void)
 {
     int l, t, ceiling = 1 << 30;
     player_foot(player.px, player.py, &l, &t);
-    for (int i = 0; i < bodyCount; i++)
-        if (overlaps(&bodies[i], l, t, player.sizeX, player.sizeY) && bodies[i].z >= player.lift + player.sizeZ && bodies[i].z < ceiling) ceiling = bodies[i].z;
+    BODIES_OVER(i, l, t, player.sizeX, player.sizeY)
+        if (bodies[i].z >= player.lift + player.sizeZ && bodies[i].z < ceiling) ceiling = bodies[i].z;
     /* IsFloorSlabAt: a painted upper floor's slab, or a Floor tile up there (one lift thick, just under its floor's height) */
     ceilingIsFloor = 0;
-    for (int i = 0; i < bodyCount && ceiling < (1 << 30); i++)
-        if (bodies[i].z == ceiling && overlaps(&bodies[i], l, t, player.sizeX, player.sizeY)
-            && ((i >= slabStart && i < slabEnd) || (bodies[i].height == 1 && (bodies[i].z + 1) % LIFTS_PER_FLOOR == 0 && bodies[i].z + 1 >= base_lift(2)))) ceilingIsFloor = 1;
+    if (ceiling < (1 << 30)) BODIES_OVER(k, l, t, player.sizeX, player.sizeY)
+        if (bodies[k].z == ceiling
+            && ((k >= slabStart && k < slabEnd) || (bodies[k].height == 1 && (bodies[k].z + 1) % LIFTS_PER_FLOOR == 0 && bodies[k].z + 1 >= base_lift(2)))) ceilingIsFloor = 1;
     return ceiling;
 }
 
@@ -2920,6 +3017,12 @@ static void world_draw_inner(uint32_t *pixels, uint32_t ms)
     int ax0 = 0, ax1 = 0, ay0 = 0, ay1 = 0; double shiftX = 0, shiftY = 0;
     if (wraps && w > SCREEN_W) { if (cx < 0) { ax1 = (int)-cx; shiftX = w; } else if (cx + SCREEN_W > w) { ax0 = (int)(w - cx); ax1 = SCREEN_W; shiftX = -w; } }
     if (wraps && h > SCREEN_H) { if (cy < 0) { ay1 = (int)-cy; shiftY = h; } else if (cy + SCREEN_H > h) { ay0 = (int)(h - cy); ay1 = SCREEN_H; shiftY = -h; } }
+#ifdef GPU_WORLD
+    int across0 = ax1 <= ax0 && ay1 <= ay0;
+    overGpu = across0 && !u6View && !u8View && !gpuNever && platform_gpu_ok();
+    if (overGpu) { gpuWorld = 1; draw_world_once(pixels, ms); return; }
+    platform_gpu_off();
+#endif
     if (ax1 <= ax0 && ay1 <= ay0) { draw_world_once(pixels, ms); return; }
     static uint32_t *across; /* the gaps, drawn first (the world's own drawing last: what's clicked and outlined is its) */
     if (!across) across = (uint32_t *)malloc(sizeof(uint32_t) * FRAME_PIXELS);
@@ -3202,8 +3305,17 @@ static void u8_cells_seen(double camX, double camY, int *x0, int *y0, int *x1, i
     *y0 = (int)floor((b0 - a1) / 2 / tileH) - 1; *y1 = (int)floor((b1 - a0) / 2 / tileH) + 1;
 }
 
+#ifdef GPU_WORLD
+double worldDrawMs[6]; static double worldMark; /* testing: the ground, the floors above, things, people, their order, the pictures (main.c prints them) */
+#define WORLD_MARK(k) { double t_ = platform_ms_precise(); worldDrawMs[k] += t_ - worldMark; worldMark = t_; }
+#else
+#define WORLD_MARK(k)
+#endif
 static void draw_world_once(uint32_t *pixels, uint32_t ms)
 {
+#ifdef GPU_WORLD
+    worldMark = platform_ms_precise();
+#endif
     screen = pixels;
     uint32_t black = world_shade_colour(0xFF000000u);
     blitShading = 1;
@@ -3211,6 +3323,10 @@ static void draw_world_once(uint32_t *pixels, uint32_t ms)
     double camX = cx, camY = cy;
     if (u8View) cx = cy = 0; /* Ultima 8: everything laid out on the map first, then placed in the diamond view (u8_place) */
     u6Rules = u6View; drawCameraX = cx;
+#ifdef GPU_WORLD
+    if (gpuWorld) { platform_gpu_begin(black); platform_gpu_clear(pixels); } /* the layer over the chip's world: nothing on it yet */
+    else
+#endif
     if (u6View) /* Ultima 6: only the Game View is seen - only it is cleared (the HUD covers the rest) */
         for (int j = viewY * frame_scale; j < (viewY + viewH) * frame_scale && j < FRAME_H; j++)
             for (int i = viewX * frame_scale; i < (viewX + viewW) * frame_scale && i < FRAME_W; i++) pixels[j * FRAME_W + i] = black;
@@ -3233,6 +3349,7 @@ static void draw_world_once(uint32_t *pixels, uint32_t ms)
             }
     if (u6View) sight_wall_ground(pixels);
 
+    WORLD_MARK(0)
     int count = 0;
     /* Upper floors' tiles, at their floor's height. */
     for (int f = 2; f <= MAX_FLOORS; f++)
@@ -3250,6 +3367,7 @@ static void draw_world_once(uint32_t *pixels, uint32_t ms)
                 if (d) { d->slab = 1; d->sl = x * unitsX; d->sr = (x + 1) * unitsX - 1; d->sf = y * unitsY; d->sn = (y + 1) * unitsY - 1; }
             }
     }
+    WORLD_MARK(1)
     /* Things: bottom-centred on their cell, in a box rounded up to 8 pixels, up and left by their lift. */
     for (int i = 0; i < thingCount; i++)
     {
@@ -3363,6 +3481,7 @@ static void draw_world_once(uint32_t *pixels, uint32_t ms)
             }
         }
         if (t->def && t->def->type == T_VEHICLE && t->open) continue; /* boarded: you are it */
+        if (!u8View && (left - cx + qw < 0 || top - cy + qh < 0 || left - cx > SCREEN_W || top - cy > SCREEN_H)) continue; /* off the screen (add_drawn's rule), before its depth is worked out */
         int flat = t->def && (t->def->type == T_TRAP || (t->def->type == T_TILE && !t->def->solid));
         Drawn *d = add_drawn(floor_of(t->z) - 1, (t->x + t->y + 1) * 100.0 + t->z - (flat ? 1000 : 0), pic, left - cx, top - cy, qw, qh, &count);
         if (!d) continue;
@@ -3379,6 +3498,7 @@ static void draw_world_once(uint32_t *pixels, uint32_t ms)
         if (t->def && t->def->type == T_TILE && (t->def->solid || t->def->floorTile) && t->z >= base_lift(2) && t->z == base_lift(floor_of(t->z)))
         { d->slab = 1; d->sl = b.left; d->sr = b.left + b.width - 1; d->sf = b.top; d->sn = b.top + b.depth - 1; } /* a tile object that is part of an upper floor */
     }
+    WORLD_MARK(2)
     /* Blood: puddles on the ground, under everything standing there. */
     for (int i = 0; i < puddleCount; i++)
     {
@@ -3441,17 +3561,38 @@ static void draw_world_once(uint32_t *pixels, uint32_t ms)
             w->hotX = w->x - (left - cx); w->hotY = w->y - (top - cy);
         }
     }
+    WORLD_MARK(3)
     /* Whatever rests on something is drawn after it (Exult: greater in z). */
+    /* (Everything against everything: only what's compared, close together in memory - the PS2's cache is 8 KB, all of drawn[] is 40
+       - and only for what stands higher than something's top; b854) */
+    static DrawnBox *boxes; static int *wallAt, boxCap;
+    if (boxCap < drawnCap)
+    {
+        boxCap = drawnCap; free(boxes); free(wallAt);
+        boxes = (DrawnBox *)malloc(sizeof(DrawnBox) * (size_t)boxCap); wallAt = (int *)malloc(sizeof(int) * (size_t)boxCap);
+        if (!boxes || !wallAt) { free(boxes); free(wallAt); boxes = NULL; wallAt = NULL; boxCap = 0; count = 0; }
+    }
+    int boxCount = 0, lowestTop = 1 << 30, walls = 0, topSlab = -1, slabs = 0;
+    for (int i = 0; i < count; i++)
+    {
+        const Drawn *d = &drawn[i];
+        if (d->wall) wallAt[walls++] = i;
+        if (d->slab && d->band > topSlab) topSlab = d->band;
+        if (!d->hasBox) continue;
+        boxes[boxCount++] = (DrawnBox){ d->xl, d->xr, d->yf, d->yn, d->zt, i };
+        if (d->zt < lowestTop) lowestTop = d->zt;
+    }
     for (int pass = 0; pass < 2; pass++)
         for (int i = 0; i < count; i++)
         {
             Drawn *d = &drawn[i];
-            if (!d->hasBox || d->wall) continue;
-            for (int j = 0; j < count; j++)
+            if (!d->hasBox || d->wall || lowestTop + 1 > d->zb) continue;
+            const int xl = d->xl, xr = d->xr, yf = d->yf, yn = d->yn, zb = d->zb;
+            for (int k = 0; k < boxCount; k++)
             {
-                const Drawn *u = &drawn[j];
-                if (j == i || !u->hasBox || u->zt + 1 > d->zb || u->xr < d->xl || d->xr < u->xl || u->yn < d->yf || d->yn < u->yf) continue;
-                if (u->key + 0.5 > d->key) d->key = u->key + 0.5;
+                const DrawnBox *u = &boxes[k];
+                if (u->zt + 1 > zb || u->xr < xl || xr < u->xl || u->yn < yf || yn < u->yf || u->at == i) continue;
+                if (drawn[u->at].key + 0.5 > d->key) d->key = drawn[u->at].key + 0.5;
             }
         }
     /* Walls, doors and windows: whatever is near them is drawn before or after them as Exult decides (OrderAmongWalls); hung on a wall: over it. */
@@ -3460,10 +3601,10 @@ static void draw_world_once(uint32_t *pixels, uint32_t ms)
         Drawn *d = &drawn[i];
         if (!d->hasBox || d->wall) continue;
         double lowest = 1e30, key = d->key;
-        for (int j = 0; j < count; j++)
+        for (int k = 0; k < walls; k++)
         {
-            const Drawn *w = &drawn[j];
-            if (!w->wall) continue;
+            const Drawn *w = &drawn[wallAt[k]];
+            if (d->x >= w->x + w->w || w->x >= d->x + d->w || d->y >= w->y + w->h || w->y >= d->y + d->h) continue; /* their pictures don't meet: no order between them */
             if (d->hangs)
             {
                 if (!(d->x >= w->x + w->w || w->x >= d->x + d->w || d->y >= w->y + w->h || w->y >= d->y + d->h) && w->key + 0.25 > key) key = w->key + 0.25;
@@ -3477,14 +3618,18 @@ static void draw_world_once(uint32_t *pixels, uint32_t ms)
     }
     /* UpperFloorOrder: an upper floor's tiles are a thin slab - something on a lower floor wholly in front of them (south or east, not under)
        is nearer the viewer and drawn over them (objs.cc compare); what is under or behind them stays covered. */
+    for (int i = 0; i < count; i++) if (drawn[i].slab) { const Drawn *s = &drawn[i]; boxes[slabs++] = (DrawnBox){ s->x, s->x + s->w, s->y, s->y + s->h, s->band, i }; }
+    for (int i = 0; i < hiddenSlabCount; i++) if (hiddenSlabs[i].band > topSlab) topSlab = hiddenSlabs[i].band;
     for (int i = 0; i < count; i++)
     {
         Drawn *d = &drawn[i];
-        if (!d->hasBox || d->slab) continue;
+        if (!d->hasBox || d->slab || d->band >= topSlab) continue;
         int liftTo = -1;
-        for (int j = 0; j < count; j++)
+        for (int j = 0; j < slabs; j++)
         {
-            const Drawn *s = &drawn[j];
+            const DrawnBox *at = &boxes[j]; /* where its picture is */
+            if (at->zt <= d->band || d->x >= at->xr || at->xl >= d->x + d->w || d->y >= at->yn || at->yf >= d->y + d->h) continue;
+            const Drawn *s = &drawn[at->at];
             if (!s->slab || s->band <= d->band || d->x >= s->x + s->w || s->x >= d->x + d->w || d->y >= s->y + s->h || s->y >= d->y + d->h) continue;
             int south = d->yf > s->sn, east = d->xl > s->sr, north = d->yn < s->sf, west = d->xr < s->sl;
             if ((south || east) && !north && !west) { if (s->band > liftTo) liftTo = s->band; }
@@ -3501,7 +3646,8 @@ static void draw_world_once(uint32_t *pixels, uint32_t ms)
     }
     count = seated_draw_order(count);
     if (u8View) count = u8_place(count, camX, camY); /* Ultima 8: into the diamond view, on the screen */
-    qsort(drawn, (size_t)count, sizeof(Drawn), by_key);
+    WORLD_MARK(4)
+    sort_drawn(count);
     for (int i = 0; i < count; i++)
     {
         blitOpacity = drawn[i].opacity ? drawn[i].opacity : 255; blitMirror = drawn[i].mirror;
@@ -3512,6 +3658,10 @@ static void draw_world_once(uint32_t *pixels, uint32_t ms)
     }
     blitOpacity = 255; blitMirror = 0;
     blitShading = 0;
+    WORLD_MARK(5)
+#ifdef GPU_WORLD
+    gpuWorld = 0;
+#endif
     draw_status_outlines(pixels);
     drawnCount = count;
     lastMs = ms;
@@ -3678,7 +3828,7 @@ static int free_bands(int l, int t, int w, int d, int *lows, int *highs, int max
 {
     static const Body *solids[2048];
     int ns = 0, n = 0, cursor = 0;
-    for (int i = 0; i < bodyCount && ns < 2048; i++) if (overlaps(&bodies[i], l, t, w, d) && bodies[i].height > 0) solids[ns++] = &bodies[i];
+    { BODIES_OVER(i, l, t, w, d) { if (ns >= 2048) break; if (bodies[i].height > 0) solids[ns++] = &bodies[i]; } }
     for (int i = 1; i < ns; i++) for (int k = i; k > 0 && solids[k]->z < solids[k - 1]->z; k--) { const Body *x = solids[k]; solids[k] = solids[k - 1]; solids[k - 1] = x; }
     for (int i = 0; i < ns; i++)
     {
@@ -3697,7 +3847,7 @@ static int sea_step(const Actor *a, int l, int t, int lift)
         for (int x = l; x < l + a->sizeX; x++) if (!water[(y / unitsY) * mapW + x / unitsX]) return -1;
     static const Body *solids[1024];
     int ns = 0;
-    for (int i = 0; i < bodyCount && ns < 1024; i++) if (overlaps(&bodies[i], l, t, a->sizeX, a->sizeY)) solids[ns++] = &bodies[i];
+    { BODIES_OVER(i, l, t, a->sizeX, a->sizeY) { if (ns >= 1024) break; solids[ns++] = &bodies[i]; } }
     return is_clear(solids, ns, lift, a->sizeZ) ? lift : -1;
 }
 
@@ -3761,7 +3911,7 @@ void world_levitation_update(double ms)
         foot_at(a, a->px, a->py, &l, &t);
         static const Body *under[1024];
         int n = 0;
-        for (int k = 0; k < bodyCount && n < 1024; k++) if (k != a->body && overlaps(&bodies[k], l, t, a->sizeX, a->sizeY)) under[n++] = &bodies[k];
+        BODIES_OVER(k, l, t, a->sizeX, a->sizeY) { if (n >= 1024) break; if (k != a->body) under[n++] = &bodies[k]; }
         int ground = floor_below(under, n, a->lift);
         if (i > 0) { world_walk_cancel(i); a->movement = a->groundMovement; }
         if (ground < a->lift) a->lift = ground;
@@ -3801,7 +3951,7 @@ static void fall_if_grounded(int actor)
     foot_at(a, a->px, a->py, &l, &t);
     static const Body *under[1024];
     int n = 0;
-    for (int i = 0; i < bodyCount && n < 1024; i++) if (i != a->body && overlaps(&bodies[i], l, t, a->sizeX, a->sizeY)) under[n++] = &bodies[i];
+    BODIES_OVER(i, l, t, a->sizeX, a->sizeY) { if (n >= 1024) break; if (i != a->body) under[n++] = &bodies[i]; }
     int ground = floor_below(under, n, a->lift);
     if (ground >= a->lift) return;
     world_walk_cancel(actor);
@@ -3921,6 +4071,34 @@ static void make_spots(void)
         }
 }
 
+/* The open nodes, the least score first and of equals the first made - the one a look through all of them found, without the look (b854) */
+typedef struct OpenEntry { int score, node; } OpenEntry;
+static int open_before(OpenEntry a, OpenEntry b) { return a.score < b.score || (a.score == b.score && a.node < b.node); }
+static OpenEntry *openHeap; static int openCount, openCap;
+static void open_push(int score, int node)
+{
+    if (openCount == openCap) { openCap = openCap ? openCap * 2 : 1024; openHeap = (OpenEntry *)realloc(openHeap, sizeof(OpenEntry) * (size_t)openCap); }
+    OpenEntry e = { score, node };
+    int i = openCount++;
+    while (i > 0 && open_before(e, openHeap[(i - 1) / 2])) { openHeap[i] = openHeap[(i - 1) / 2]; i = (i - 1) / 2; }
+    openHeap[i] = e;
+}
+static OpenEntry open_pop(void)
+{
+    OpenEntry top = openHeap[0], last = openHeap[--openCount];
+    int i = 0;
+    for (;;)
+    {
+        int c = i * 2 + 1;
+        if (c >= openCount) break;
+        if (c + 1 < openCount && open_before(openHeap[c + 1], openHeap[c])) c++;
+        if (!open_before(openHeap[c], last)) break;
+        openHeap[i] = openHeap[c]; i = c;
+    }
+    openHeap[i] = last;
+    return top;
+}
+
 static int find_path_core(Actor *a, int gx, int gy, int goalFloor, int allowPartial, int besideOnly, int *pathX, int *pathY, signed char *offX, signed char *offY, int max)
 {
     if (!spotCount) make_spots();
@@ -3949,12 +4127,16 @@ static int find_path_core(Actor *a, int gx, int gy, int goalFloor, int allowPart
     nodes[count] = (Node){ sx, sy, startF, a->lift, 0, -1, 1, a->px, a->py };
     index[KEY(sx, sy, startF)] = count++;
     int nearest = 0, nearestH = H(nodes[0]), found = -1, expansions = 0;
+    openCount = 0; open_push(nodes[0].cost + H(nodes[0]), 0);
     while (expansions++ < 6000)
     {
         /* the open node with the least cost + estimate */
-        int best = -1, bestScore = 1 << 30;
-        for (int i = 0; i < count; i++)
-            if (nodes[i].open) { int s = nodes[i].cost + H(nodes[i]); if (s < bestScore) { bestScore = s; best = i; } }
+        int best = -1;
+        while (openCount > 0 && best < 0)
+        {
+            OpenEntry e = open_pop();
+            if (nodes[e.node].open && nodes[e.node].cost + H(nodes[e.node]) == e.score) best = e.node; /* (else reached a shorter way since: that one's in too) */
+        }
         if (best < 0) break;
         Node cur = nodes[best];
         nodes[best].open = 0;
@@ -4005,6 +4187,7 @@ static int find_path_core(Actor *a, int gx, int gy, int goalFloor, int allowPart
                 index[k] = count++;
             }
             nodes[index[k]] = (Node){ nx, ny, nf, lift, cost, best, 1, cell_cx(nx) + spotOx, cell_cy(ny) + spotOy };
+            open_push(cost + H(nodes[index[k]]), index[k]);
         }
     }
     int end = found >= 0 ? found : allowPartial && nearest != 0 ? nearest : -1, length = -1;
@@ -4444,7 +4627,10 @@ void world_walks_update(double seconds)
 
 static Thing *thing_by_uid(int uid)
 {
-    for (int i = 0; i < thingCount; i++) if (things[i].uid == uid && !things[i].gone) return &things[i];
+    static int lastAt[1024]; /* where each was found last: most calls ask again about the same ones */
+    int k = uid & 1023, at = lastAt[k];
+    if (at < thingCount && things[at].uid == uid && !things[at].gone) return &things[at];
+    for (int i = 0; i < thingCount; i++) if (things[i].uid == uid && !things[i].gone) { lastAt[k] = i; return &things[i]; }
     return NULL;
 }
 
@@ -5399,7 +5585,7 @@ static void settle_all_things(void)
     player_foot(player.px, player.py, &l, &tp);
     const Body *here[512];
     int hn = 0;
-    for (int i = 0; i < bodyCount && hn < 512; i++) if (overlaps(&bodies[i], l, tp, player.sizeX, player.sizeY)) here[hn++] = &bodies[i];
+    { BODIES_OVER(i, l, tp, player.sizeX, player.sizeY) { if (hn >= 512) break; here[hn++] = &bodies[i]; } }
     int below = floor_below(here, hn, player.lift);
     if (below < player.lift && player.levitateMs <= 0) player.lift = below; /* floating (Levitate): nothing pulls them down till it ends */
 }
@@ -6533,7 +6719,7 @@ void world_reset(void)
     puddleCount = 0; bleedingCount = 0;
     free(defs); defs = NULL; defCount = 0;
     free(things); things = NULL; thingCount = 0;
-    free(bodies); bodies = NULL; bodyCount = 0;
+    free(bodies); bodies = NULL; bodyCount = 0; free(slabRow); slabRow = NULL;
     memset(&player, 0, sizeof player);
     free(npcs); npcs = NULL; npcCount = 0;
     nextUid = 1; thingCap = bodyCap = slabStart = slabEnd = 0;
@@ -6668,7 +6854,7 @@ void world_actor_place_lift(int actor, int x, int y, int lift)
     foot_at(a, a->px, a->py, &l, &t);
     const Body *here[512];
     int n = 0;
-    for (int i = 0; i < bodyCount && n < 512; i++) if (overlaps(&bodies[i], l, t, a->sizeX, a->sizeY) && (actor == 0 || i != a->body)) here[n++] = &bodies[i];
+    { BODIES_OVER(i, l, t, a->sizeX, a->sizeY) { if (n >= 512) break; if (actor == 0 || i != a->body) here[n++] = &bodies[i]; } }
     a->lift = floor_below(here, n, lift + 1);
     if (a->body >= 0) bodies[a->body].z = a->lift;
     if (actor == 0) world_update(0, 0, 0); /* the camera follows by its dead zone (GameTestWindow.UpdateCamera), not centred */
@@ -6728,6 +6914,48 @@ int world_thing_solid(int uid) { Thing *t = thing_by_uid(uid); return t && t->bo
 int world_thing_kind(int uid) { Thing *t = thing_by_uid(uid); return t && t->def ? t->def->type : -1; }
 
 /* Every thing on the map now whose box overlaps this area (uids). */
+/* The things underfoot that do something to who stands on them, or may (traps.c floor_kind): tile objects, traps, lights - looked for
+   round every character every frame, so the rest are passed over before their boxes are worked out */
+typedef struct FloorThing { int l, t, r, b, uid; } FloorThing;
+static FloorThing *floorThings; static int floorThingCount, floorThingCap;
+void world_floor_things_ready(void) /* once a frame, before the characters are gone through: where they all are, close together in memory */
+{
+    floorThingCount = 0;
+    for (int i = 0; i < thingCount; i++)
+    {
+        const Thing *t = &things[i];
+        if (t->gone || !t->def || (t->def->type != T_TILE && t->def->type != T_TRAP && t->def->type != T_LIGHT)) continue;
+        if (t->def->type == T_TILE && t->body >= 0 && bodies[t->body].width > 0) continue; /* (world_thing_solid: only what's walked on) */
+        if (floorThingCount == floorThingCap)
+        {
+            FloorThing *more = (FloorThing *)realloc(floorThings, sizeof(FloorThing) * (size_t)(floorThingCap ? floorThingCap * 2 : 128));
+            if (!more) return;
+            floorThings = more; floorThingCap = floorThingCap ? floorThingCap * 2 : 128;
+        }
+        Body b;
+        thing_box(t, &b);
+        if (t->bodyN > 1 && t->body >= 0) /* (or on its first body: the box round both, looked at closer by who asks) */
+        {
+            const Body *o = &bodies[t->body];
+            int r = b.left + b.width > o->left + o->width ? b.left + b.width : o->left + o->width, e = b.top + b.depth > o->top + o->depth ? b.top + b.depth : o->top + o->depth;
+            if (o->left < b.left) b.left = o->left;
+            if (o->top < b.top) b.top = o->top;
+            b.width = r - b.left; b.depth = e - b.top;
+        }
+        floorThings[floorThingCount++] = (FloorThing){ b.left, b.top, b.left + b.width, b.top + b.depth, t->uid };
+    }
+}
+int world_floor_things_in(int l, int tp, int w, int d, int *out, int max)
+{
+    int n = 0;
+    for (int i = 0; i < floorThingCount && n < max; i++)
+    {
+        const FloorThing *f = &floorThings[i];
+        if (f->l < l + w && l < f->r && f->t < tp + d && tp < f->b) out[n++] = f->uid;
+    }
+    return n;
+}
+
 int world_things_in(int l, int tp, int w, int d, int *out, int max)
 {
     int n = 0;
@@ -6865,8 +7093,8 @@ static int actor_under_roof(const Actor *a)
 {
     int l, t;
     foot_at(a, a->px, a->py, &l, &t);
-    for (int i = 0; i < bodyCount; i++)
-        if (overlaps(&bodies[i], l, t, a->sizeX, a->sizeY) && bodies[i].z >= a->lift + 4) return 1;
+    BODIES_OVER(i, l, t, a->sizeX, a->sizeY)
+        if (bodies[i].z >= a->lift + 4) return 1;
     return 0;
 }
 
@@ -7493,7 +7721,7 @@ static void u8_gravity(void)
         int l, t; foot_at(ac, ac->px, ac->py, &l, &t);
         static const Body *under[1024];
         int n = 0;
-        for (int i = 0; i < bodyCount && n < 1024; i++) if (i != ac->body && overlaps(&bodies[i], l, t, ac->sizeX, ac->sizeY)) under[n++] = &bodies[i];
+        { BODIES_OVER(i, l, t, ac->sizeX, ac->sizeY) { if (n >= 1024) break; if (i != ac->body) under[n++] = &bodies[i]; } }
         int ground = floor_below(under, n, ac->lift);
         if (ground >= ac->lift) continue;
         int from = ac->lift;

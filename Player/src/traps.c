@@ -334,6 +334,7 @@ static void floor_objects(double ms)
     stayMs += ms;
     int stay = stayMs >= 1000;
     if (stay) stayMs = 0;
+    world_floor_things_ready();
     for (int a = 0; a < world_actor_count() && a < 256; a++)
     {
         On *o = &on[a];
@@ -341,7 +342,7 @@ static void floor_objects(double ms)
         if (world_actor_gone(a) || vitals_dead(world_actor_character(a)) || (a == 0 && world_seated(0))) { o->count = 0; continue; }
         int l, t, w, d, lift, h, near[64];
         world_actor_foot(a, &l, &t, &w, &d, &lift, &h);
-        int n = world_things_in(l, t, w, d, near, 64);
+        int n = world_floor_things_in(l, t, w, d, near, 64);
         On now = { { 0 }, 0 };
         for (int i = 0; i < n && now.count < 8; i++)
         {

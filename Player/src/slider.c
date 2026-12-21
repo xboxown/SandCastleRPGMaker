@@ -11,6 +11,7 @@
  */
 #include "slider.h"
 #include "pictures.h"
+#include "blend.h"
 #include "font.h"
 #include "platform.h"
 #include "sound.h"
@@ -63,6 +64,7 @@ static void blend(int x, int y, uint32_t c)
         {
             uint32_t *d = &px[(y * frame_scale + by) * FRAME_W + x * frame_scale + bx];
             if (a == 255) { *d = c; continue; }
+            OVER_GPU(*d, c, a)
             uint32_t r = (((c >> 16) & 255) * a + ((*d >> 16) & 255) * (255 - a)) / 255, g = (((c >> 8) & 255) * a + ((*d >> 8) & 255) * (255 - a)) / 255, b = ((c & 255) * a + (*d & 255) * (255 - a)) / 255;
             *d = 0xFF000000u | (r << 16) | (g << 8) | b;
         }

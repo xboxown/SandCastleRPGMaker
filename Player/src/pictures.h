@@ -18,6 +18,9 @@ typedef struct Picture
     /* world.c's fast drawing (made when first drawn): each row's runs of pixels that show - x0, x1 pairs, row j's from
        runs[runAt[j] * 2] to runs[runAt[j + 1] * 2] - and whether any pixel is only partly see-through (then blended) */
     uint16_t *runs; int *runAt; int partial;
+#if defined(PLATFORM_PS2) || defined(GPU_WORLD_TEST)
+    void *gpu; uint32_t gpuGen, gpuUsed; /* its texture (gpuworld.h), the light it was made under, the frame it was last drawn */
+#endif
     int fleeting;     /* drawn once and gone (a window's canvas, made each frame): never given runs */
 } Picture;
 
