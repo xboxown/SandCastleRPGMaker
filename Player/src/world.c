@@ -14,6 +14,8 @@
  *  - The camera: a dead zone in the middle, following where the player is
  *    drawn, held inside the map.
  */
+#include "jsonarena.h"
+#include "jsonstream.h"
 #include "blend.h"
 #include "gumps.h"
 #include "lighting.h"
@@ -753,12 +755,14 @@ int world_load(const char *folder)
     char path[1100];
     snprintf(path, sizeof path, "%s/game.sdbx", folder);
     game_log("World: sprites read.");
-    char *text = (char *)pack_read(path, NULL);
-    if (!text) { snprintf(error_text, sizeof error_text, "Couldn't read %s (missing, damaged, or not this game's).", path); return 0; }
-    game_log("World: game.sdbx read.");
-    cJSON *root = cJSON_Parse(text);
-    game_log("World: game.sdbx parsed.");
-    free(text);
+    /* read straight into its tree, a piece at a time (jsonstream.c): never the file and its text whole in memory */
+    json_arena_begin();
+    int damaged = 0;
+    cJSON *root = json_stream_parse_file(path, &damaged);
+    json_arena_end(root);
+    if (!root && !damaged) { snprintf(error_text, sizeof error_text, "Couldn't read %s (missing, damaged, or not this game's).", path); return 0; }
+    { extern long saveGuessBytes; if (!saveGuessBytes) saveGuessBytes = 5L << 20; } /* (save.c's progress: the first save's guess) */
+    { char line[96]; snprintf(line, sizeof line, "World: game.sdbx read (%ld KB in blocks).", json_arena_bytes() / 1024); game_log(line); }
     if (!root) { snprintf(error_text, sizeof error_text, "game.sdbx is damaged."); return 0; }
     return world_build(root);
 }

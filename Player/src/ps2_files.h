@@ -8,5 +8,10 @@ FILE *ps2_fopen(const char *path, const char *mode);
 void ps2_boot(int argc, char **argv, char *folder, int folderSize);
 const char *ps2_saves_folder(void);
 #define fopen ps2_fopen
+int ps2_remove(const char *path);
+int ps2_rename(const char *from, const char *to);
+void ps2_card_quiet(const char *path); /* the controller's port closed before the memory card is used (platform_ps2.c) */
+#define remove ps2_remove
+#define rename ps2_rename
 #endif
 #endif

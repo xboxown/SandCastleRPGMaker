@@ -25,6 +25,11 @@ void pack_stream_close(PackStream *stream);
 unsigned char *pack_encrypt(const unsigned char *plain, long length, long *size);
 /* The same written to a file as it comes: open with the plain length to come, put it all, close (1: written). */
 #include <stdio.h>
+/* A container read as it comes, decrypted 4 KB at a time (never the whole of it in memory) */
+typedef struct PackReader PackReader;
+PackReader *pack_reader_open(const char *path);
+long pack_reader_read(PackReader *r, void *dst, long n); /* 0: the end; -1: damaged */
+void pack_reader_close(PackReader *r);
 typedef struct PackWriter PackWriter;
 PackWriter *pack_writer_open(FILE *f, long plainLength);
 void pack_writer_put(PackWriter *w, const void *data, long n);

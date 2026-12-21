@@ -16,6 +16,7 @@ int save_list(SaveInfo *out, int max);               /* newest first */
 int save_write(const char *name, int slot, const char *overwrite, char *error, size_t errorSize);
 int save_delete(const char *folder);
 char *save_read(const char *folder, char *error, size_t errorSize);
+const char *save_game_path(const char *folder, char *out, size_t size); /* the save's game.sav (read with jsonstream.c) */
 const char *save_screenshot_path(const char *folder, char *out, size_t size);
 
 cJSON *save_capture(void);

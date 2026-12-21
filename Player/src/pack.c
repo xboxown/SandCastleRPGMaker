@@ -482,6 +482,72 @@ void pack_stream_close(PackStream *s)
     free(s->raw); free(s);
 }
 
+/* ---------------- Reading a container as it comes (b853) ----------------
+   pack_read holds the whole file and then its whole decrypted copy: game.sdbx or a save twice over (10 MB for a middling
+   game) - on the PS2's 32 MB, New Game and loading a save during play didn't fit. This decrypts 4 KB at a time. */
+struct PackReader { FILE *f; uint32_t dk[4 * (NR + 1)]; unsigned char before[16]; unsigned char cipher[4096], plain[4096]; long cipherLeft; int at, have; int last; int bad; };
+
+PackReader *pack_reader_open(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f) return NULL;
+    unsigned char head[48];
+    if (fread(head, 1, 48, f) != 48 || memcmp(head, "SRPG", 4) || le32(head + 4) != 1 || le32(head + 24) != 16) { fclose(f); return NULL; }
+    uint32_t cipherLength = le32(head + 44);
+    if (cipherLength == 0 || cipherLength % 16) { fclose(f); return NULL; }
+    PackReader *r = (PackReader *)calloc(1, sizeof *r);
+    if (!r) { fclose(f); return NULL; }
+    if (!haveProjectId) { memcpy(projectId, head + 8, 16); haveProjectId = 1; } /* the game's id: saves are encrypted with it */
+    char text[80];
+    strcpy(text, "SandcastleRpgMaker.ProjectKey.v1:");
+    guid_text(head + 8, text + strlen(text));
+    unsigned char key[32];
+    sha256((const unsigned char *)text, strlen(text), key);
+    aes_keys(key, r->dk);
+    memcpy(r->before, head + 28, 16);
+    r->f = f; r->cipherLeft = (long)cipherLength;
+    return r;
+}
+
+/* The next plain bytes (up to n); 0 at the end, -1 if it's damaged (the wrong key, cut short). */
+long pack_reader_read(PackReader *r, void *dst, long n)
+{
+    if (!r || r->bad) return -1;
+    unsigned char *out = (unsigned char *)dst;
+    long done = 0;
+    while (done < n)
+    {
+        if (r->at == r->have)
+        {
+            if (r->cipherLeft == 0) break;
+            long take = r->cipherLeft < (long)sizeof r->cipher ? r->cipherLeft : (long)sizeof r->cipher;
+            if ((long)fread(r->cipher, 1, (size_t)take, r->f) != take) { r->bad = 1; return -1; }
+            r->cipherLeft -= take;
+            for (long b = 0; b < take / 16; b++)
+            {
+                aes_decrypt_block(r->dk, r->cipher + b * 16, r->plain + b * 16);
+                for (int i = 0; i < 16; i++) r->plain[b * 16 + i] ^= r->before[i];
+                memcpy(r->before, r->cipher + b * 16, 16);
+            }
+            r->at = 0; r->have = (int)take;
+            if (r->cipherLeft == 0)
+            {
+                /* the last block: its PKCS7 padding off */
+                unsigned pad = r->plain[take - 1];
+                if (pad < 1 || pad > 16 || pad > (unsigned)take) { r->bad = 1; return -1; }
+                for (unsigned i = 0; i < pad; i++) if (r->plain[take - 1 - i] != pad) { r->bad = 1; return -1; }
+                r->have -= (int)pad;
+            }
+        }
+        long k = r->have - r->at < n - done ? r->have - r->at : n - done;
+        memcpy(out + done, r->plain + r->at, (size_t)k);
+        r->at += (int)k; done += k;
+    }
+    return done;
+}
+
+void pack_reader_close(PackReader *r) { if (r) { fclose(r->f); free(r); } }
+
 /* ---------------- Writing: a save, encrypted as the game's own files are ---------------- */
 
 /* The same, written to a file as it comes (b576: a save never held whole in memory - on the PS2 the whole of it, and an

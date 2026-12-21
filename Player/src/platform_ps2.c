@@ -21,6 +21,7 @@
 #include <ps2_keyboard_driver.h>
 #include <ps2_mouse_driver.h>
 #include <ps2_audio_driver.h>
+#include <libmc.h>
 #undef fopen /* the real one, here */
 
 static char dataRoot[64] = "cdrom0:\\DATA";
@@ -33,7 +34,15 @@ void ps2_boot(int argc, char **argv, char *folder, int folderSize)
        disc reader - a real PS2 stopped on a purple screen (b567). */
     sbv_patch_enable_lmb();
     sbv_patch_disable_prefix_check();
-    init_ps2_filesystem_driver();                 /* disc, memory card, USB storage */
+    /* The drivers one by one - not init_ps2_filesystem_driver(), which also starts MX4SIO (an SD card in memory card slot 2):
+       its card-detection thread polls the memory cards' bus for ever ("MX4SIO: Trying to init card", every second or two,
+       and deinit_mx4sio_driver can't stop it) - time and bus taken from the memory cards for nothing. */
+    init_poweroff_driver();
+    init_fileXio_driver();
+    int cards = init_memcard_driver(true);        /* the memory cards (sio2man, mcman, mcserv) */
+    int usb = init_usb_driver(true);              /* USB storage (bdm, FAT) */
+    int disc = init_cdfs_driver();                /* the disc */
+    printf("Game: Storage drivers: memory card %d, USB %d, disc %d (0 or 1: loaded)\n", cards, usb, disc);
     int pads = init_joystick_driver(true);        /* the controller (padman) */
     int keys = init_keyboard_driver(true);        /* a USB keyboard - Ultima 6 projects need one */
     int mice = init_mouse_driver(true);           /* a USB mouse */
@@ -72,14 +81,22 @@ static void short_name(const char *name, char *out, int size)
    "FMCB DETECTED." (error 113) - a damaged FMCB card can leave the console unable to start homebrew. */
 /* A file there: opened for reading (stat() on the memory card says yes even for folders that aren't there). */
 static int exists(const char *path) { FILE *f = fopen(path, "rb"); if (f) fclose(f); return f != NULL; }
+void ps2_card_quiet(const char *path);
+unsigned long ps2_micros(void);
 int ps2_fmcb_on_card(void)
 {
+    /* the card looked at once for a whole save (a save writes several files: 11 reads each time was slow), again after 5 s */
+    static int known = -1; static unsigned long knownAt;
+    unsigned long now = ps2_micros();
+    if (known >= 0 && now - knownAt < 5000000ul) return known;
+    ps2_card_quiet("mc0:");
+    knownAt = now; known = 0;
     static const char *SIGNS[] = { "mc0:/SYS-CONF/FREEMCB.CNF", "mc0:/SYS-CONF/FMCB_CFG.ELF", "mc0:/SYS-CONF/USBD.IRX",
                                    "mc0:/BEXEC-SYSTEM/osdmain.elf", "mc0:/BAEXEC-SYSTEM/osdmain.elf", "mc0:/BIEXEC-SYSTEM/osdmain.elf",
                                    "mc0:/BCEXEC-SYSTEM/osdmain.elf", "mc0:/BEEXEC-SYSTEM/osdmain.elf", "mc0:/BOOT/BOOT.ELF",
                                    "mc0:/FORTUNA/icon.icn", "mc0:/OPENTUNA/icon.icn" };
     for (size_t i = 0; i < sizeof SIGNS / sizeof SIGNS[0]; i++)
-        if (exists(SIGNS[i])) { printf("Game: Memory card: Free McBoot found (%s) - not written to\n", SIGNS[i]); return 1; }
+        if (exists(SIGNS[i])) { printf("Game: Memory card: Free McBoot found (%s) - not written to\n", SIGNS[i]); return known = 1; }
     return 0;
 }
 /* A path the game may write: on the card in slot 1, and that card not Free McBoot's. */
@@ -91,9 +108,11 @@ int ps2_may_write(const char *path)
 }
 
 /* fopen for the player on the PS2: a file of the game's data -> its place on the disc; anything else (the memory card) as it is. */
+void ps2_card_quiet(const char *path);
 FILE *ps2_fopen(const char *path, const char *mode)
 {
     if (!strncmp(path, "mc1:", 4)) return NULL; /* slot 2: never seen */
+    ps2_card_quiet(path);
     if (strpbrk(mode, "wa+") && !ps2_may_write(path)) return NULL;
     if (strncmp(path, dataRoot, strlen(dataRoot)) == 0)
     {
@@ -106,6 +125,32 @@ FILE *ps2_fopen(const char *path, const char *mode)
         return fopen(real, mode);
     }
     return fopen(path, mode);
+}
+
+/* remove / rename on the PS2 (ps2_files.h): the controller quiet first for the memory card */
+#undef remove
+#undef rename
+int ps2_remove(const char *path) { ps2_card_quiet(path); return remove(path); }
+int ps2_rename(const char *from, const char *to)
+{
+    ps2_card_quiet(from);
+    if (rename(from, to) == 0) return 0;
+    /* the memory card's rename takes the new NAME only, in the same folder (mcman: "game.sav", not "mc0:/SANDCAST/save_1/game.sav")
+       - with the whole path it refused and the save said "couldn't be written" (b853, real PS2) */
+    const char *leaf = strrchr(to, '/');
+    if (!strncmp(from, "mc0:", 4) && leaf)
+    {
+        /* the C library's rename isn't there for the memory card (with the whole path or the name only - b853): the memory card
+           library's own (libmc: mcRename, the new name only, in the same folder) */
+        static int mcReady;
+        if (!mcReady) mcReady = mcInit(MC_TYPE_XMC) == 0 ? 1 : -1;
+        int result = -99;
+        if (mcReady > 0 && mcRename(0, 0, from + 4, leaf + 1) == 0) { mcSync(0, NULL, &result); if (result == 0) return 0; }
+        printf("Game: card: rename %s -> %s failed (libmc %d, ready %d)\n", from, to, result, mcReady);
+        return -1;
+    }
+    printf("Game: card: rename %s -> %s failed\n", from, to);
+    return -1;
 }
 
 /* The saves: on the memory card in slot 1, in the game's own folder. */
@@ -215,8 +260,22 @@ void platform_audio_unlock(void)
 #include <libpad.h>
 #include <timer.h>
 static char padArea[256] __attribute__((aligned(64)));
-static int padOpened;
+static int padOpened, padReopenNow; /* padReopenNow: closed for the memory card - opened again at once, not after a second */
 static unsigned padAskedAt; /* when the sticks were last asked for (ms), 0 never */
+
+/* The memory card and the controller share the PS2's SIO2 bus. With the controller's port open, its driver (freepad, on
+   the I/O processor) keeps sending on that bus by itself, and a memory card read or write in the middle of it never
+   finished: "freepad: DMA Busy" over and over, the game frozen on the Save screen, its sound repeating (b853, real PS2).
+   So the port is closed before the game touches the memory card, and opened again at the next controller read - card
+   work is all done inside one frame (the Save screen's list, a save, a load), between two reads. */
+void ps2_card_quiet(const char *path)
+{
+    if (!path || strncmp(path, "mc", 2) != 0) return;
+    if (!padOpened) return;
+    padPortClose(0, 0);
+    padOpened = 0;
+    padReopenNow = 1;
+}
 
 static unsigned pad_ms(void) { unsigned t = (unsigned)(GetTimerSystemTime() / (kBUSCLK / 1000)); return t ? t : 1; }
 
@@ -229,11 +288,13 @@ int ps2_pad_read(unsigned *buttons, int *lx, int *ly, int *rx, int *ry)
     {
         static unsigned lastTry;
         unsigned now = pad_ms();
-        if (lastTry && now - lastTry < 1000) return 0;
+        if (lastTry && now - lastTry < 1000 && !padReopenNow) return 0;
         lastTry = now;
         if (padPortOpen(0, 0, padArea) == 0) return 0;
         padOpened = 1;
-        printf("Game: Controller: port 1 opened\n");
+        if (!padReopenNow) printf("Game: Controller: port 1 opened\n");
+        padReopenNow = 0;
+        padAskedAt = 0; /* the sticks asked on again (a port opened anew starts digital) */
     }
     /* STABLE, or FINDCTP1 (read fine, the controller's modes not asked yet - PS2SDK's own pad sample reads in both); never
        while it's being found or changing mode (FINDPAD, EXECCMD, ERROR). b578: b.ok is NOT a "the read is good" flag - it's

@@ -364,8 +364,13 @@ static Value call(const Node *n)
     if (strcmp(f, "chance") == 0) { need(n, 1); return value_number(random_unit() * 100 < N(0) ? 1 : 0); }
     if (strcmp(f, "min") == 0 || strcmp(f, "max") == 0 || strcmp(f, "sum") == 0 || strcmp(f, "average") == 0)
     {
-        static double nums[100000];
-        int k = numbers_of(a, count, nums, 100000);
+#ifdef PLATFORM_PS2
+#define MOST_NUMS 8192 /* the PS2's 32 MB: 800 KB of numbers waiting for a min/max of 100,000 was too much */
+#else
+#define MOST_NUMS 100000
+#endif
+        static double nums[MOST_NUMS];
+        int k = numbers_of(a, count, nums, MOST_NUMS);
         double r = 0;
         if (f[1] == 'i') { r = k ? nums[0] : 0; for (int i = 1; i < k; i++) if (nums[i] < r) r = nums[i]; }
         else if (f[1] == 'a') { r = k ? nums[0] : 0; for (int i = 1; i < k; i++) if (nums[i] > r) r = nums[i]; }

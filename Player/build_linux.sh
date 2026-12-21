@@ -9,7 +9,7 @@ ROOT=/srv/noble
 rm -rf $ROOT/build/player && mkdir -p $ROOT/build/player
 cp -r src third_party $ROOT/build/player/
 SRC=""
-for f in main world pictures font dialog events items script lighting schedules use sound weather conditions screen vitals combat errors gumps dolls save magic mechanisms vehicles video books prompt work traps eggs shop slider u6 u8 platform_video_none pack numbers crt platform_sdl2; do SRC="$SRC src/$f.c"; done
+for f in main world pictures font dialog events items script lighting schedules use sound weather conditions screen vitals combat errors gumps dolls save magic mechanisms vehicles video books prompt work traps eggs shop slider u6 u8 platform_video_none pack jsonarena deflate inflate jsonstream numbers crt platform_sdl2; do SRC="$SRC src/$f.c"; done
 chroot $ROOT bash -c "cd /build/player && gcc -std=gnu99 -O2 -DSANDCASTLE_INSTALLED -DFRAME_HIRES -Wall -Wno-unused-function -Wno-format-truncation \
   -Wno-unused-variable -Wno-unused-but-set-variable -Wno-misleading-indentation \$(pkg-config --cflags sdl2) -o Game $SRC third_party/cJSON.c \
   \$(pkg-config --libs sdl2) -lm -Wl,--as-needed && strip Game"

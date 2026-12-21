@@ -407,8 +407,19 @@ void platform_audio_unlock(void) { if (audioDevice) SDL_UnlockAudioDevice(audioD
 #include <sys/stat.h>
 #include <unistd.h>
 int ps2_may_write(const char *path); /* platform_ps2.c: slot 1 only, never a Free McBoot card */
-int platform_make_dir(const char *path) { if (!ps2_may_write(path)) return 0; return mkdir(path, 0777) == 0 || errno == EEXIST; }
-int platform_remove_dir(const char *path) { if (!ps2_may_write(path)) return 0; return rmdir(path) == 0; }
+#include <dirent.h>
+/* A folder there already: the memory card answers mkdir with ENOENT (mcman's -4, "exists"), not EEXIST - the save said
+   "mc0:/SANDCAST couldn't be made" with the folder right there (b853, real PS2). So: made, or it opens. */
+int platform_make_dir(const char *path)
+{
+    if (!ps2_may_write(path)) return 0;
+    ps2_card_quiet(path);
+    if (mkdir(path, 0777) == 0 || errno == EEXIST) return 1;
+    DIR *d = opendir(path);
+    if (d) closedir(d);
+    return d != NULL;
+}
+int platform_remove_dir(const char *path) { if (!ps2_may_write(path)) return 0; ps2_card_quiet(path); return rmdir(path) == 0; }
 #elif defined(_WIN32)
 #include <direct.h>
 int platform_make_dir(const char *path) { return _mkdir(path) == 0 || errno == EEXIST; }

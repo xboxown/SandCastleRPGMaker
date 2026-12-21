@@ -206,6 +206,8 @@ static unsigned char* cJSON_strdup(const unsigned char* string, const internal_h
     return copy;
 }
 
+CJSON_PUBLIC(void) cJSON_KeepRealloc(void) { global_hooks.reallocate = realloc; } /* Sandcastle: hooks whose allocations outside a parse are malloc's (src/jsonarena.c) */
+
 CJSON_PUBLIC(void) cJSON_InitHooks(cJSON_Hooks* hooks)
 {
     if (hooks == NULL)
@@ -1460,7 +1462,9 @@ static cJSON_bool parse_packed_ints(cJSON * const item, parse_buffer * const inp
     size_t start = input_buffer->offset, capacity = 1024, count = 0;
     int *values = NULL;
     if (cannot_access_at_index(input_buffer, 0) || buffer_at_offset(input_buffer)[0] != '[') return false;
-    values = (int *)input_buffer->hooks.allocate(capacity * sizeof(int));
+    /* the growing list in malloc's own memory (a parse's blocks keep every piece handed out: src/jsonarena.c); only the
+       finished list is the hooks' */
+    values = (int *)malloc(capacity * sizeof(int));
     if (values == NULL) return false;
     input_buffer->offset++;
     buffer_skip_whitespace(input_buffer);
@@ -1483,10 +1487,8 @@ static cJSON_bool parse_packed_ints(cJSON * const item, parse_buffer * const inp
         if (cannot_access_at_index(input_buffer, 0)) goto not_packed;
         if (count == capacity)
         {
-            int *bigger = (int *)input_buffer->hooks.allocate(capacity * 2 * sizeof(int));
+            int *bigger = (int *)realloc(values, capacity * 2 * sizeof(int));
             if (bigger == NULL) goto not_packed;
-            memcpy(bigger, values, capacity * sizeof(int));
-            input_buffer->hooks.deallocate(values);
             values = bigger;
             capacity *= 2;
         }
@@ -1499,14 +1501,16 @@ done:
     input_buffer->offset++; /* past the ] */
     if (count == 0)
     {
-        input_buffer->hooks.deallocate(values);
+        free(values);
         item->type = cJSON_Array;
         return true;
     }
-    if (count < capacity)
     {
-        int *exact = (int *)input_buffer->hooks.allocate(count * sizeof(int)); /* no room wasted */
-        if (exact != NULL) { memcpy(exact, values, count * sizeof(int)); input_buffer->hooks.deallocate(values); values = exact; }
+        int *exact = (int *)input_buffer->hooks.allocate(count * sizeof(int)); /* no room wasted; the hooks' */
+        if (exact == NULL) { free(values); return false; }
+        memcpy(exact, values, count * sizeof(int));
+        free(values);
+        values = exact;
     }
     item->type = cJSON_Array | cJSON_PackedInts;
     item->child = NULL;
@@ -1514,7 +1518,7 @@ done:
     item->valueint = (int)count;
     return true;
 not_packed:
-    input_buffer->hooks.deallocate(values);
+    free(values);
     input_buffer->offset = start;
     return false;
 }
@@ -1700,20 +1704,33 @@ typedef struct KeyNode { struct KeyNode *next; char *text; } KeyNode;
 #define KEY_BUCKETS 2048
 static KeyNode *keyBuckets[KEY_BUCKETS];
 
-static char *intern_key(char *key, const internal_hooks * const hooks)
+/* Sandcastle: the one shared copy of a key (malloc'd for good, never freed); NULL: no memory */
+CJSON_PUBLIC(char *) cJSON_SharedKey(const char *key)
 {
     unsigned hash = 2166136261u;
     const unsigned char *p;
     KeyNode *node;
+    size_t length = strlen(key);
     for (p = (const unsigned char *)key; *p; p++) hash = (hash ^ *p) * 16777619u;
     for (node = keyBuckets[hash % KEY_BUCKETS]; node != NULL; node = node->next)
-        if (strcmp(node->text, key) == 0) { hooks->deallocate(key); return node->text; }
-    node = (KeyNode *)hooks->allocate(sizeof(KeyNode));
-    if (node == NULL) return NULL; /* the caller keeps its own copy */
-    node->text = key;
+        if (strcmp(node->text, key) == 0) return node->text;
+    /* a new key: in malloc's memory, not the hooks' - a parse's own memory goes back with its tree (src/jsonarena.c) and the
+       table outlives every tree */
+    node = (KeyNode *)malloc(sizeof(KeyNode) + length + 1);
+    if (node == NULL) return NULL;
+    node->text = (char *)(node + 1);
+    memcpy(node->text, key, length + 1);
     node->next = keyBuckets[hash % KEY_BUCKETS];
     keyBuckets[hash % KEY_BUCKETS] = node;
-    return key;
+    return node->text;
+}
+
+static char *intern_key(char *key, const internal_hooks * const hooks)
+{
+    char *shared = cJSON_SharedKey(key);
+    if (shared == NULL) return NULL; /* the caller keeps its own copy */
+    hooks->deallocate(key);
+    return shared;
 }
 
 /* Build an object from the text. */
@@ -1721,6 +1738,7 @@ static cJSON_bool parse_object(cJSON * const item, parse_buffer * const input_bu
 {
     cJSON *head = NULL; /* linked list head */
     cJSON *current_item = NULL;
+    int keyOwn = 0; /* the key couldn't be shared: the item keeps (and frees) its own */
 
     if (input_buffer->depth >= CJSON_NESTING_LIMIT)
     {
@@ -1790,6 +1808,11 @@ static cJSON_bool parse_object(cJSON * const item, parse_buffer * const input_bu
         /* swap valuestring and string, because we parsed the name */
         current_item->string = current_item->valuestring;
         current_item->valuestring = NULL;
+        {
+            /* Sandcastle: the key kept once - straight away, while it's the last thing allocated (src/jsonarena.c takes it back) */
+            char *shared = intern_key(current_item->string, &input_buffer->hooks);
+            if (shared != NULL) current_item->string = shared; else keyOwn = 1;
+        }
 
         if (cannot_access_at_index(input_buffer, 0) || (buffer_at_offset(input_buffer)[0] != ':'))
         {
@@ -1803,10 +1826,8 @@ static cJSON_bool parse_object(cJSON * const item, parse_buffer * const input_bu
         {
             goto fail; /* failed to parse value */
         }
-        {
-            char *shared = intern_key(current_item->string, &input_buffer->hooks); /* Sandcastle: the key kept once */
-            if (shared != NULL) { current_item->string = shared; current_item->type |= cJSON_StringIsConst; }
-        }
+        if (!keyOwn) current_item->type |= cJSON_StringIsConst; /* (parse_value set the type afresh) */
+        keyOwn = 0;
         buffer_skip_whitespace(input_buffer);
     }
     while (can_access_at_index(input_buffer, 0) && (buffer_at_offset(input_buffer)[0] == ','));

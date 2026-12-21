@@ -4,6 +4,11 @@
  * Amiga 68k). It reads the game from the folder "<program>_Data" beside it,
  * or the folder given on the command line.
  */
+#include "jsonarena.h"
+#if defined(PLATFORM_PS2) && !defined(FREE_BEFORE_LOAD)
+#define FREE_BEFORE_LOAD /* the game in play freed before another is read (32 MB: both don't fit) - testable elsewhere with -DFREE_BEFORE_LOAD */
+#endif
+#include "jsonstream.h"
 #include "platform.h"
 #include "crt.h"
 #include "world.h"
@@ -109,6 +114,7 @@ static void scripted_presses(const char *presses, double t, double *done)
         else if (*what == 'W') { char name[64]; snprintf(name, sizeof name, "%.*s", (int)strcspn(what + 1, ","), what + 1); events_set_variable(name, 1); } /* Wname: a switch on */
         else if (*what == 'C') { const char *semi = strchr(what, ';'); if (semi) use_at(atoi(what + 1), atoi(semi + 1)); } /* C160;100: a double-click there */
         else if (*what == 'K') combat_toggle_mode(); /* K: C pressed (combat mode) */
+        else if (*what == '$') { char err[200]; int ok = save_write("Test", 1, NULL, err, sizeof err); char line[260]; snprintf(line, sizeof line, "DBG save: %s %s", ok ? "saved" : "FAILED", err); note(line); } /* $: a save into slot 1 (testing) */
         else if (*what == 'y') { SaveInfo list[8]; if (save_list(list, 8) > 0) { dolls_request_load(list[0].folder, list[0].name); note("DBG loading the newest save"); } } /* y: the newest save loaded (testing) */
         else if (*what == '%') { for (int a = 1; a < world_actor_count(); a++) { int x, y, f; double px, py; world_actor_cell(a, &x, &y, &f); world_actor_pixel(a, &px, &py); char line[128]; snprintf(line, sizeof line, "DBG actor %d (character %d): pixel %.1f,%.1f cell %d,%d floor %d", a, world_actor_character(a), px, py, x, y, f); note(line); } } /* %: every character's exact spot (testing) */
         else if (*what == 'q') { int x = atoi(what + 1), y = 0, id = -1; const char *comma = strchr(what, ' '); comma = strchr(what, '/'); const char *semi = strchr(what, ';'); if (comma) y = atoi(comma + 1); if (semi) id = atoi(semi + 1); int uid = world_thing_at_cell(4, id, x, y, 0); char line[96]; snprintf(line, sizeof line, "DBG qty: floor %d/%d %d, carried %d", x, y, uid ? world_thing_quantity(uid) : 0, items_count_any(world_actor_character(0), 4, id)); note(line); } /* q11/7;80: the stack of object 80 on cell 11,7, and how many of it the player carries */
@@ -233,6 +239,10 @@ static void timing(int part)
 #endif
     double t = platform_ms_precise(); timingMs[part] += t - timingMark; timingMark = t;
 }
+/* testing: the update part split (Timing line's "update": world moves, schedules, combat...) - printed with it */
+#define SUB_PARTS 14
+static double subMs[SUB_PARTS], subMark;
+static void sub_mark(int part) { double t = platform_ms_precise(); if (part >= 0) subMs[part] += t - subMark; subMark = t; }
 static void timing_frame_done(void)
 {
 #ifdef SANDCASTLE_NETLOG
@@ -251,6 +261,12 @@ static void timing_frame_done(void)
     world_draw_stats(&things, &drawnNow);
     if (n < (int)sizeof line) snprintf(line + n, sizeof line - n, " (%d things, %d drawn)", things, drawnNow);
     note(line);
+    {
+        static const char *SUBN[SUB_PARTS] = { "walk", "schedules", "weather", "vitals", "u8", "combat", "magic", "mechanisms", "vehicles", "work", "traps", "eggs", "bleeding", "moved" };
+        int m = snprintf(line, sizeof line, "Timing: update -");
+        for (int i = 0; i < SUB_PARTS && m < (int)sizeof line; i++) { int t10 = (int)(subMs[i] * 10 / timingFrames + 0.5); if (t10) m += snprintf(line + m, sizeof line - m, " %s %d.%d", SUBN[i], t10 / 10, t10 % 10); subMs[i] = 0; }
+        note(line);
+    }
     for (int i = 0; i < TIMING_PARTS; i++) timingMs[i] = 0;
     timingFrames = 0;
     timingFrom = timingMark;
@@ -263,19 +279,38 @@ void dolls_request_load(const char *folder, const char *name) { snprintf(loadFol
 /* LoadGame: the game built anew from a save, as a new game is built from the project, then what was only in play put back
    (the clock, the main character's exact spot, variables, hunger and ailments, fired events, weather). The last game is let go. */
 static int rebuild(cJSON *root, cJSON *runtime);
+static cJSON *letGoOf;
+#ifdef FREE_BEFORE_LOAD
+static void let_go_now(void);
+#endif
 static int title_with_intro(void);
 
+static int new_game(int toTitle);
 static int load_game(const char *folder, const char *name)
 {
-    char error[300];
-    char *text = save_read(folder, error, sizeof error);
-    if (!text) { game_error(108, ""); return 0; }
-    cJSON *root = cJSON_Parse(text);
-    free(text);
-    cJSON *runtime = cJSON_GetObjectItem(root, "Runtime");
-    if (!root || !runtime || !cJSON_GetObjectItem(root, "Project")) { cJSON_Delete(root); game_error(108, ""); return 0; }
-    cJSON *format = cJSON_GetObjectItem(runtime, "Format");
-    if (cJSON_IsNumber(format) && format->valueint > SAVE_FORMAT) { cJSON_Delete(root); game_error(109, ""); return 0; }
+    char path[1300];
+    save_game_path(folder, path, sizeof path);
+    PackReader *probe = pack_reader_open(path); /* there, and the game's own */
+    if (!probe) { game_error(108, ""); return 0; }
+    pack_reader_close(probe);
+#ifdef FREE_BEFORE_LOAD
+    let_go_now(); /* (the PS2: the game in play freed first - both don't fit) */
+#endif
+    json_arena_begin();
+    cJSON *root = json_stream_parse_file(path, NULL); /* a piece at a time (jsonstream.c) */
+    json_arena_end(root);
+    cJSON *runtime = cJSON_GetObjectItem(root, "Runtime"), *format = cJSON_GetObjectItem(runtime, "Format");
+    int problem = !root || !runtime || !cJSON_GetObjectItem(root, "Project") ? 108 : cJSON_IsNumber(format) && format->valueint > SAVE_FORMAT ? 109 : 0;
+    if (problem)
+    {
+        cJSON_Delete(root); json_arena_release(root);
+        game_error(problem, "");
+#ifdef FREE_BEFORE_LOAD
+        return new_game(1); /* the game in play is gone already: back to the title */
+#else
+        return 0;
+#endif
+    }
     int ok = rebuild(root, runtime);
     if (ok > 0) { char line[160]; snprintf(line, sizeof line, "Loaded \"%s\".", name); note(line); }
     return ok;
@@ -287,10 +322,13 @@ static int new_game(int toTitle)
 {
     char path[1100];
     snprintf(path, sizeof path, "%s/game.sdbx", gameFolder);
-    char *text = (char *)pack_read(path, NULL);
-    cJSON *root = text ? cJSON_Parse(text) : NULL;
-    free(text);
-    if (!root) { game_error(303, "game.sdbx"); return 0; }
+#ifdef FREE_BEFORE_LOAD
+    if (!letGoOf && world_json()) let_go_now(); /* (the PS2: the game in play freed first - both don't fit) */
+#endif
+    json_arena_begin();
+    cJSON *root = json_stream_parse_file(path, NULL); /* a piece at a time (jsonstream.c) */
+    json_arena_end(root);
+    if (!root) { game_error(303, "game.sdbx"); return letGoOf ? -1 : 0; }
     int ok = rebuild(root, NULL);
     if (ok > 0) { note(toTitle ? "Back to the Title Screen." : "A new game."); if (toTitle) title_with_intro(); }
     return ok;
@@ -393,10 +431,9 @@ static int title_with_intro(void)
 }
 
 /* The last game let go of; the game built from root (a save's: then runtime puts back what was only in play). -1: it can't go on. */
-static int rebuild(cJSON *root, cJSON *runtime)
+static cJSON *letGoOf; /* the game already let go of (its tree freed) before the next one was read: let_go_now */
+static void let_go(void)
 {
-    cJSON *old = (cJSON *)world_json();
-    /* the last game, let go of */
     video_stop();
     prompt_reset();
     work_reset();
@@ -404,10 +441,29 @@ static int rebuild(cJSON *root, cJSON *runtime)
     sound_stop_all();
     gumps_reset(); dolls_reset(); dialog_reset(); screen_reset(); magic_reset(); mechanisms_reset(); vehicles_reset(); slider_reset();
     events_reset(); items_reset(); script_reset(); world_reset();
+}
+#ifdef FREE_BEFORE_LOAD
+/* The game let go of and its tree freed BEFORE the next is read: on the PS2's 32 MB the game in play and a save's whole game
+   don't both fit (b853: loading a save said "damaged" - out of memory). Nothing draws or runs between this and rebuild. */
+static void let_go_now(void)
+{
+    cJSON *old = (cJSON *)world_json();
+    let_go();
+    letGoOf = old;
+    cJSON_Delete(old);
+    json_arena_release(old);
+}
+#endif
+static int rebuild(cJSON *root, cJSON *runtime)
+{
+    cJSON *old = letGoOf ? NULL : (cJSON *)world_json();
+    /* the last game, let go of */
+    if (!letGoOf) let_go();
+    letGoOf = NULL;
     /* the worlds left behind (a save's, or none: a new game) */
     save_set_world_states(runtime && cJSON_GetObjectItem(runtime, "WorldStates") ? cJSON_Duplicate(cJSON_GetObjectItem(runtime, "WorldStates"), 1) : NULL);
     /* the saved one */
-    if (!world_build(root)) { note("The saved game couldn't be built."); cJSON_Delete(root); return -1; }
+    if (!world_build(root)) { note("The saved game couldn't be built."); cJSON_Delete(root); json_arena_release(root); return -1; }
     u6_load(); /* Ultima 6: its HUD read again from the game just built (the old one is gone) */
     u8_load(); /* Ultima 8: its keys (u8.c) */
     events_load();
@@ -438,13 +494,14 @@ static int rebuild(cJSON *root, cJSON *runtime)
         if (uid >= 0) items_park(uid, items_body_from_json(cJSON_GetObjectItem(it, "OwnContents")));
     }
     events_player_moved();
-    cJSON_Delete(old);
+    if (old) { cJSON_Delete(old); json_arena_release(old); } /* its blocks back (jsonarena.c) */
     return 1;
 }
 
 int main(int argc, char **argv)
 {
     char folder[1024] = "Game_Data";
+    json_arena_install(); /* the game's data parsed into big blocks (jsonarena.c) */
 #ifdef PLATFORM_PS2
     ps2_boot(argc, argv, folder, sizeof folder); /* the PS2's drivers; the data on the disc (platform_ps2.c) */
     argc = 1;
@@ -531,12 +588,14 @@ int main(int argc, char **argv)
         platform_message("Game", text);
         return 1;
     }
+    note("Window: the screen opened.");
     pixels = (uint32_t *)calloc((size_t)FRAME_PIXELS, sizeof(uint32_t));
     if (!pixels) { platform_message("Game", "There isn't enough memory for the picture."); return 1; }
     world_screen_opened(); /* the screen's size known now (Fill the screen may have widened it): the camera's view the same */
     { char line[96]; snprintf(line, sizeof line, "Screen: %d x %d game pixels, drawn %d x %d.", SCREEN_W, SCREEN_H, FRAME_W, FRAME_H); note(line); }
     note("Window open. Starting.");
     save_init(folder); /* the saves: beside the game */
+    note("Saves ready.");
 #ifdef SANDCASTLE_INSTALLED
     { char saves[1100]; if (platform_installed_saves(saves, sizeof saves)) save_use_folder(saves); } /* installed (Ubuntu, Mac): in the player's own folder */
 #endif
@@ -754,20 +813,21 @@ int main(int argc, char **argv)
             if (vitals_game_over() || vitals_incapacitated(world_actor_character(0))) dx = dy = 0; /* dead, knocked out, asleep, paralyzed */
             if (vehicles_drive(dx, dy, seconds)) dx = dy = 0; /* at a vehicle's controls: the keys drive it */
             if (u6_solo_step(dx, dy)) dx = dy = 0; /* Ultima 6 solo mode: the member moves, the avatar stands */
-            world_update(dx, dy, seconds);
-            schedules_update(seconds * 1000);
-            weather_update(seconds * 1000);
-            vitals_update(seconds * 1000);
-            u8_update(seconds * 1000); /* Ultima 8: platforms, a flip, a recharge, view events (u8.c) */
-            combat_update(seconds * 1000);
-            magic_update(seconds * 1000);
-            mechanisms_update(seconds * 1000);
-            vehicles_update(seconds * 1000);
-            work_update(seconds * 1000);
-            traps_update(seconds * 1000);
-            eggs_update(seconds * 1000); /* spawn points and the other eggs */
-            world_update_bleeding(seconds * 1000);
-            events_player_moved();
+            sub_mark(-1);
+            world_update(dx, dy, seconds); sub_mark(0);
+            schedules_update(seconds * 1000); sub_mark(1);
+            weather_update(seconds * 1000); sub_mark(2);
+            vitals_update(seconds * 1000); sub_mark(3);
+            u8_update(seconds * 1000); sub_mark(4); /* Ultima 8: platforms, a flip, a recharge, view events (u8.c) */
+            combat_update(seconds * 1000); sub_mark(5);
+            magic_update(seconds * 1000); sub_mark(6);
+            mechanisms_update(seconds * 1000); sub_mark(7);
+            vehicles_update(seconds * 1000); sub_mark(8);
+            work_update(seconds * 1000); sub_mark(9);
+            traps_update(seconds * 1000); sub_mark(10);
+            eggs_update(seconds * 1000); sub_mark(11); /* spawn points and the other eggs */
+            world_update_bleeding(seconds * 1000); sub_mark(12);
+            events_player_moved(); sub_mark(13);
         }
         if (!title) gumps_update(seconds * 1000); /* the windows themselves go on while the game waits (dragging, their animations) */
         mechanisms_frame(seconds * 1000); /* the sleep fade runs while the world waits */

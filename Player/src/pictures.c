@@ -30,8 +30,16 @@ char *read_whole_file(const char *path, long *length)
     fseek(f, 0, SEEK_END);
     long n = ftell(f);
     fseek(f, 0, SEEK_SET);
-    char *data = (char *)malloc((size_t)n + 1);
-    if (data && fread(data, 1, (size_t)n, f) != (size_t)n) { free(data); data = NULL; }
+    char *data = n >= 0 ? (char *)malloc((size_t)n + 1) : NULL;
+    /* in pieces, short reads taken as they come: over the network (the PS2's host:) one big read can return part of it */
+    long got = 0;
+    while (data && got < n)
+    {
+        size_t want = (size_t)(n - got) < 262144 ? (size_t)(n - got) : 262144, r = fread(data + got, 1, want, f);
+        if (r == 0) break;
+        got += (long)r;
+    }
+    if (data && got != n) { printf("Game: %s: read %ld of %ld bytes\n", path, got, n); free(data); data = NULL; }
     fclose(f);
     if (data) { data[n] = 0; if (length) *length = n; }
     return data;

@@ -40,7 +40,7 @@ if ! clang -arch arm64 -mmacosx-version-min=11.0 -o $OUT/archtest $OUT/archtest.
 fi
 rm -f $OUT/archtest $OUT/archtest.c
 SRC=""
-for f in main world pictures font dialog events items script lighting schedules use sound weather conditions screen vitals combat errors gumps dolls save magic mechanisms vehicles video books prompt work traps eggs shop slider u6 u8 platform_video_none pack numbers crt platform_sdl2; do SRC="$SRC src/$f.c"; done
+for f in main world pictures font dialog events items script lighting schedules use sound weather conditions screen vitals combat errors gumps dolls save magic mechanisms vehicles video books prompt work traps eggs shop slider u6 u8 platform_video_none pack jsonarena deflate inflate jsonstream numbers crt platform_sdl2; do SRC="$SRC src/$f.c"; done
 echo "Compiling ($ARCHS)..."
 clang $ARCHS -mmacosx-version-min=$MIN_MAC -std=gnu99 -O2 -DSANDCASTLE_INSTALLED -DFRAME_HIRES \
   -Wno-unused-function -Wno-format-truncation -Wno-unused-variable -Wno-unused-but-set-variable -Wno-misleading-indentation \

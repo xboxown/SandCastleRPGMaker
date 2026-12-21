@@ -25,6 +25,7 @@
 #include "weather.h"
 #include "conditions.h"
 #include "pack.h"
+#include "deflate.h"
 #include "platform.h"
 #include "../third_party/cJSON.h"
 #include <stdio.h>
@@ -302,8 +303,32 @@ static cJSON *capture_light_inner(void)
 }
 
 /* The text as cJSON_PrintUnformatted makes it, a piece at a time: counted (w NULL), or encrypted into the file. */
-typedef struct Sink { PackWriter *w; FILE *plain; long count; char buf[4096]; int n; } Sink;
-static void sink_flush(Sink *s) { if (s->w && s->n) pack_writer_put(s->w, s->buf, s->n); if (s->plain && s->n) fwrite(s->buf, 1, (size_t)s->n, s->plain); s->count += s->n; s->n = 0; }
+/* The save's text as it's made: counted, compressed (z), written (w), or as plain text (plain: testing) */
+typedef struct Sink { PackWriter *w; Deflater *z; FILE *plain; long count; char buf[4096]; int n; double progressFrom, progressTo; long progressOf; } Sink;
+void dolls_disk_report(double fraction);
+long saveGuessBytes; /* how long a save's text is likely to be: the game's own data (world.c), then the last save's */
+static void sink_progress(Sink *s)
+{
+    /* the progress paperdoll moved along as the text is made - at most every tenth of a second (each showing waits for the TV) */
+    static uint32_t shownAt;
+    if (s->progressTo <= s->progressFrom || s->progressOf <= 0) return;
+    uint32_t now = platform_ticks();
+    if (now - shownAt < 100) return;
+    shownAt = now;
+    double f = (double)s->count / (double)s->progressOf; if (f > 1) f = 1;
+    dolls_disk_report(s->progressFrom + (s->progressTo - s->progressFrom) * f);
+}
+static void sink_flush(Sink *s)
+{
+    if (s->z && s->n) deflate_put(s->z, s->buf, s->n);
+    else if (s->w && s->n) pack_writer_put(s->w, s->buf, s->n);
+    if (s->plain && s->n) fwrite(s->buf, 1, (size_t)s->n, s->plain);
+    s->count += s->n; s->n = 0;
+    sink_progress(s);
+}
+/* the compressed bytes: counted (the first time through), or into the encrypted file */
+static void z_count(void *ctx, const unsigned char *data, long n) { (void)data; *(long *)ctx += n; }
+static void z_write(void *ctx, const unsigned char *data, long n) { pack_writer_put((PackWriter *)ctx, data, n); }
 static void sink_put(Sink *s, const char *p, size_t n)
 {
     while (n)
@@ -395,17 +420,25 @@ int save_write(const char *name, int slot, const char *overwrite, char *error, s
     }
     if (!platform_make_dir(folder)) { snprintf(error, errorSize, "%s couldn't be made", folder); cJSON_Delete(index); return 0; }
     cJSON *root = capture_light();
-    /* the text counted first (the file's header says how long it is), then written - encrypted as it goes */
+    /* The text made twice: first counted and compressed only to measure it (the file's header says how long it is), then
+       compressed again into the file, encrypted as it goes. Compressed (b853): the whole game as text was 5 MB - more than a
+       PS2 memory card has free ("the disk is full"); compressed it's ~100 KB. The file's text: "SCZ1", the plain length,
+       then the deflate stream (save_read knows both kinds). */
     Sink *sink = (Sink *)calloc(1, sizeof(Sink));
-    if (!sink) { cJSON_Delete(root); snprintf(error, errorSize, "not enough memory"); cJSON_Delete(index); return 0; }
+    long packedLength = 0;
+    if (sink) sink->z = deflate_open(z_count, &packedLength);
+    if (!sink || !sink->z) { free(sink); cJSON_Delete(root); snprintf(error, errorSize, "not enough memory"); cJSON_Delete(index); return 0; }
+    sink->progressFrom = 0.15; sink->progressTo = 0.5; sink->progressOf = saveGuessBytes;
     emit(sink, root); sink_flush(sink);
     long plainLength = sink->count;
+    deflate_close(sink->z);
+    saveGuessBytes = plainLength;
     /* written beside, then put in place: a failed write never spoils the save that was there */
     char path[1300], temp[1300];
     path_in(path, sizeof path, folder, "game.sav");
     path_in(temp, sizeof temp, folder, "game.sav.saving");
     FILE *f = fopen(temp, "wb");
-    PackWriter *w = f ? pack_writer_open(f, plainLength) : NULL;
+    PackWriter *w = f ? pack_writer_open(f, 8 + packedLength) : NULL;
     if (f && !w)
     {
         fclose(f); remove(temp); free(sink); cJSON_Delete(root);
@@ -415,8 +448,12 @@ int save_write(const char *name, int slot, const char *overwrite, char *error, s
     if (w)
     {
         memset(sink, 0, sizeof *sink); sink->w = w;
-        emit(sink, root); sink_flush(sink);
-        ok = pack_writer_close(w) && sink->count == plainLength;
+        unsigned char head[8] = { 'S', 'C', 'Z', '1', (unsigned char)plainLength, (unsigned char)(plainLength >> 8), (unsigned char)(plainLength >> 16), (unsigned char)(plainLength >> 24) };
+        pack_writer_put(w, head, 8);
+        sink->z = deflate_open(z_write, w);
+        sink->progressFrom = 0.5; sink->progressTo = 0.97; sink->progressOf = plainLength;
+        if (sink->z) { emit(sink, root); sink_flush(sink); deflate_close(sink->z); }
+        ok = sink->z && pack_writer_close(w) && sink->count == plainLength;
     }
     free(sink);
     cJSON_Delete(root);
@@ -505,10 +542,22 @@ char *save_read(const char *folder, char *error, size_t errorSize)
     path_in(path, sizeof path, folder, "game.sav");
     long n;
     char *text = (char *)pack_read(path, &n);
+    if (text && n >= 8 && !memcmp(text, "SCZ1", 4))
+    {
+        /* compressed (save_write): inflated with stb_image's own inflate */
+        long plain = (long)((unsigned char)text[4] | (unsigned char)text[5] << 8 | (unsigned char)text[6] << 16 | (unsigned long)(unsigned char)text[7] << 24);
+        char *out = plain > 0 ? (char *)malloc((size_t)plain + 1) : NULL;
+        int stbi_zlib_decode_noheader_buffer(char *obuffer, int olen, const char *ibuffer, int ilen);
+        int got = out ? stbi_zlib_decode_noheader_buffer(out, (int)plain, text + 8, (int)(n - 8)) : -1;
+        free(text);
+        if (got != plain) { free(out); text = NULL; }
+        else { out[plain] = 0; text = out; }
+    }
     if (!text) snprintf(error, errorSize, "the saved game is damaged and can't be loaded");
     return text;
 }
 
 const char *save_screenshot_path(const char *folder, char *out, size_t size) { path_in(out, size, folder, "shot.png"); return out; }
+const char *save_game_path(const char *folder, char *out, size_t size) { path_in(out, size, folder, "game.sav"); return out; }
 
 const char *save_folder(void) { return savesFolder; }
