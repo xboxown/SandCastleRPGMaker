@@ -86,13 +86,11 @@ xgive:  jsr fetch16
         jsr fetch16
         jsr fetch16
         pla
-        ldx ncarry
-        cpx #MAXCARRY
-        bcs .d
-        sta carry,x
-        lda #0
-        sta rdy,x
-        inc ncarry
+        jsr gain
+        bcc .d
+        lda #<mfull
+        ldy #>mfull
+        jsr say
 .d:     clc
         rts
 
@@ -119,19 +117,6 @@ xtake:  jsr fetch16
 .d:     clc
         rts
 
-; thing X out of the pack (the ones after it move up; X kept)
-dropat: stx xi
-.s:     inx
-        cpx ncarry
-        bcs .e
-        lda carry,x
-        sta carry-1,x
-        lda rdy,x
-        sta rdy-1,x
-        jmp .s
-.e:     dec ncarry
-        ldx xi
-        rts
 
 ; HP who, u8 op (0 add 1 subtract 2 set), i16 amount, u8 can kill - the Avatar's (others: not on the Commodore 64)
 xhp:    jsr fetch16
@@ -176,7 +161,7 @@ xstat:  jsr fetch16
         sta xkill               ; hit points: as Change HP, not killing
         jsr hpchange
         jmp .d
-.o:     cmp #8
+.o:     cmp #10
         bcs .d
         jsr statp
         jsr applyop

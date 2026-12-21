@@ -92,6 +92,10 @@ public sealed class AppleIIgsTalk
         public Func<int, int, int, List<(int Map, int Tile)>>? TileChange;
         /// <summary>The Commodore 64: a world command's changes, worked out by the packer (their numbers in its table - EXT 66; null: can't be there).</summary>
         public Func<EventCommand, List<int>?>? C64World;
+        /// <summary>The Commodore 64: how much gold a Give / Remove Item gives (it is money); null: another thing.</summary>
+        public Func<EventCommand, int?>? C64Money;
+        /// <summary>The Commodore 64: this event runs where the haggling is loaded (a Command Key's) - its shops ask a fixed price.</summary>
+        public bool NoHaggle;
         /// <summary>A sprite (group, name) -> its picture's sprite number.</summary>
         public Func<string, string, int>? Picture;
         /// <summary>Play Pose (ext.s): (who - a character id, Player or Activator; the pose; its facing or "") -> its frames (sprite, ticks of 60); null: it has no such pose.</summary>
@@ -428,7 +432,7 @@ public sealed class AppleIIgsTalk
                 SayLine(ShopTexts.Fill(item.PriceLine.Length > 0 ? item.PriceLine : t.PriceLine, name, item.Price, money));
                 int yes = -1, no = -1, haggle = -1;
                 var answers = new List<(string, Action<int>)> { ("yes", h => yes = h), ("no", h => no = h) };
-                if (shop.Haggle) answers.Add((Key(t.HaggleChoice), h => haggle = h));
+                if (shop.Haggle && Extra?.NoHaggle != true) answers.Add((Key(t.HaggleChoice), h => haggle = h));
                 AskOp(answers);
                 Fill(yes, Here);
                 B(Pay); W(item.Price); int poor = Hole();
@@ -830,6 +834,11 @@ public sealed class AppleIIgsTalk
             {
                 if (Extra.C64World(cmd) is not { } changes) Unsupported.Add($"{cmd.Type} (a thing or a square not known when the disk is made)");
                 else if (changes.Count > 0) { B(Ext); B(66); B(Math.Min(changes.Count, 60)); foreach (int n in changes.Take(60)) B(n); }
+                continue;
+            }
+            if (cmd.Type is EventCommandType.GiveItem or EventCommandType.RemoveItem && Extra?.C64Money?.Invoke(cmd) is int gold)
+            {
+                B(StatOp); W(0xFFFF); W(0xFFFF); B(8); B(cmd.Type == EventCommandType.GiveItem ? 0 : 1); W(Math.Clamp(gold, 0, 32767));
                 continue;
             }
             switch (cmd.Type)
@@ -1535,7 +1544,7 @@ public sealed class AppleIIgsTalk
                 case EventCommandType.ChangeFoodLevel:
                 {
                     if (!WhoCode(cmd.Get("Who"), out int m, out int x)) { Unsupported.Add("Change Food Level (someone not on a map)"); break; }
-                    B(StatOp); W(m); W(x); B(17); B(cmd.Get("Operation") switch { "Subtract" => 1, "Set" => 2, _ => 0 }); W(Math.Clamp(Number(cmd.Get("Value")), 0, 31));
+                    B(StatOp); W(m); W(x); B(Extra?.C64World is not null ? 9 : 17); B(cmd.Get("Operation") switch { "Subtract" => 1, "Set" => 2, _ => 0 }); W(Math.Clamp(Number(cmd.Get("Value")), 0, 31));
                     break;
                 }
                 case EventCommandType.GameOver: B(GameOp); B(0); break;

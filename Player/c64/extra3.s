@@ -11,8 +11,6 @@
 
 SCRIPT  = $6d00                 ; a key's event (512 bytes at most)
 BUF     = $6f00                 ; words being put together
-D2TICK  = $d01a
-D2WHO   = $d01d
 D2WORLD = $d017                 ; extra2.s: the world commands (op kk)
 D2EVAL  = $d011                 ; extra2.s: a formula at pc -> xr (xrt: a text)
 
@@ -22,12 +20,6 @@ D2EVAL  = $d011                 ; extra2.s: a formula at pc -> xr (xrt: a text)
         jmp tybit               ; variable A: its byte in vtext (Y), its bit (A)
         jmp nameptr             ; name A: its 16 letters at src
         jmp runat               ; the pages of square nx, ny for trigger A (main.s Get: 8)
-        ldx #<D2TICK            ; +15: a turn of the lasting spells (main.s aturn)
-        bne tk
-        nop
-        ldx #<D2WHO             ; +20: person who (main.s movepeople)
-tk:     ldy #>D2TICK
-        jmp dbank
 
 x3op:   cmp #38
         bne .n
@@ -38,6 +30,27 @@ x3op:   cmp #38
         beq world
         cmp #20
         beq world
+        cmp #25                 ; PAY, SELL, PAYV (main.s)
+        bne .p1
+        jsr wpay
+        clc
+        rts
+.p1:    cmp #26
+        bne .p2
+        jsr wsell
+        clc
+        rts
+.p2:    cmp #32
+        bne .p3
+        jsr wpayv
+        clc
+        rts
+.p3:
+        cmp #31                 ; HAGGLE (haggle.s, from the disk)
+        bne .nh
+        lda #$f9
+        jmp x3key
+.nh:
         cmp #48
         bne .no
         jsr fetch
@@ -569,7 +582,8 @@ verb:   jsr fetch
         sta lastok
         clc
         rts
-.rest:  jmp holeup
+.rest:  lda #$f7
+        jmp x3key
 .att:   jmp attackkey
 .talk:  jmp talkkey
 .get:   jmp getkey

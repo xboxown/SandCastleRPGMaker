@@ -30,6 +30,10 @@ public partial class MainWindow
             if (i < 0) { if (itemNames.Count >= 200) return 0; itemNames.Add((name, kind, power)); i = itemNames.Count - 1; }
             return i;
         }
+        _c64UseEvent.Clear();
+        foreach (var ud in _objectDatabase.Objects.Where(d => Commodore64Takeable(d) && d.Type is not (ObjectType.Weapon or ObjectType.Armor or ObjectType.Money or ObjectType.Spellbook or ObjectType.Lockpick or ObjectType.LightSource)
+                     && d.EventPages.Any(p => p.Conditions.TriggerConditionBased == BookTriggerConditionBased.ByUseItem && p.Conditions.TriggerItemReference is null)).Take(16))
+            _c64UseEvent[ud.Id] = (byte)(0xB0 + _c64UseEvent.Count);
         foreach (var way in new[] { "North", "East", "South", "West" }) ItemNumber(way, 0, 0); // (Ask For Direction's direction is a word: together)
         ScriptExpression.C64Text = text => ItemNumber(text, 0, 0); // a text in a formula: its number among the names
         // SID songs (the SID Composer's): a map's own music (Edit > Map Ambient Sounds: the first that is one) goes with the map; every
@@ -97,6 +101,9 @@ public partial class MainWindow
         }
         (int, int)? Who(string id) => personAt.TryGetValue(id, out var pa) ? pa : null;
         Func<int, int, int, int, (string, uint[]?, bool, bool, string?)?>? tileLook = null; // a square with another tile painted
+        env.ItemName = (cat, id) => DollLook.ItemName(new ItemReference { Category = cat, ItemId = id }, _objectDatabase, _bookDatabase, _containerDatabase);
+        env.C64Money = cmd => cmd.Get("Category") is "" or "Object" && int.TryParse(cmd.Get("ItemId"), out int mid) && _objectDatabase.Objects.FirstOrDefault(o => o.Id == mid) is { Type: ObjectType.Money }
+            ? int.TryParse(cmd.Get("Quantity"), out int q) ? Math.Max(1, q) : 1 : null;
         env.C64World = cmd =>
         {
             var made = new List<int>();
@@ -262,7 +269,9 @@ public partial class MainWindow
                     var def = it.Category == ReferencedItemCategory.Object ? _objectDatabase.Objects.FirstOrDefault(d => d.Id == it.ItemId) : null;
                     var (ik, ip) = def is null ? (0, 0) : C64Kind(def);
                     string name = DollLook.ItemName(new ItemReference { Category = it.Category, ItemId = it.ItemId }, _objectDatabase, _bookDatabase, _containerDatabase);
-                    for (int n = 0; n < Math.Clamp(it.Quantity, 1, 5); n++) m.Inside.Add((x, y, name, ik, ip));
+                    int times = Math.Clamp(it.Quantity, 1, 5);
+                    if (def is not null) (name, ik, ip, times) = C64Heap(def, it.Quantity);
+                    for (int n = 0; n < times; n++) m.Inside.Add((x, y, name, ik, ip));
                 }
             }
             foreach (var ((bx, by), on) in itemsAt)
@@ -273,13 +282,13 @@ public partial class MainWindow
             foreach (var o in world.Objects.Concat(put).Where(o => o.ContainerInstanceId < 0))
                 if (_objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId) is { } td && (Takeable(td) || put.Contains(o) || plan.Deleted.Contains(o)))
                 {
-                    var (tk, tp) = C64Kind(td);
+                    var (tname, tk, tp, _) = C64Heap(td, o.Quantity);
                     int tn = m.Things.Count;
                     thingNumber[o] = (curWorld, tn);
                     if (put.Contains(o)) m.Hidden.Add(tn);
                     if (!Takeable(td)) m.Fixtures.Add(tn);
                     if (!Takeable(td) || put.Contains(o)) bare[tn] = o; // its square without it: whatever else stands there
-                    m.Things.Add((o.X, o.Y, td.Name, tk, tp));
+                    m.Things.Add((o.X, o.Y, tname, tk, tp));
                 }
             m.BareOf = n => bare.TryGetValue(n, out var bo) ? Build(bo.X, bo.Y, true, without: bo) : null;
             // The people (not the main character): their Idle look facing south; their Talk.
@@ -383,11 +392,25 @@ public partial class MainWindow
             if (world.CombatStarts.FirstOrDefault(cs => !cs.Foe) is { } start) { m.CombatStartX = start.X; m.CombatStartY = start.Y; }
             maps.Add(m);
         }
-        curWorld = -1;
+        curWorld = -1; env.NoHaggle = true;
         var keys = Commodore64Keys(cmds => { AppleIIgsTalk.Compile(cmds, Variable, out var code, sound: SoundNumber, world: WorldIndex, who: Who, env: env); return code; });
         // The magic (System Settings' spell system: the spellbook and its words): C hands over its code, part by part (magic1-4.s), and its pages.
         var spells = Commodore64Spells();
         ulong known = 0;
+        // The player's own keys the 1581 hands over (Z, R, H - unless the maker has them), a thing carried used (its own event), haggling.
+        byte[] Own(string part) => File.Exists(Path.Combine(C64RuntimeFolder, part + ".bin")) ? File.ReadAllBytes(Path.Combine(C64RuntimeFolder, part + ".bin")) : throw new InvalidOperationException($"The player's part {part}.bin (Runtimes\\C64) is missing - reinstall the editor.");
+        foreach (var (k, at, part) in new[] { ('Z', 0xF6, "ztats"), ('H', 0xF7, "camp"), ('R', 0xF8, "ready"), ('\0', 0xF5, "useitem"), ('\0', 0xF9, "haggle") })
+        {
+            var bytes = Own(part);
+            if (k != '\0' && keys.All(x => x.Item1 != (byte)k)) keys.Add(((byte)k, Commodore64Pack.CodePart, bytes));
+            keys.Add(((byte)at, Commodore64Pack.CodePart, bytes));
+        }
+        foreach (var (id, useKey) in _c64UseEvent)
+        {
+            var pages = _objectDatabase.Objects.First(o => o.Id == id).EventPages.Where(p => p.Conditions.TriggerConditionBased == BookTriggerConditionBased.ByUseItem && p.Conditions.TriggerItemReference is null);
+            AppleIIgsTalk.Compile(pages.First().Commands, Variable, out var useCode, sound: SoundNumber, world: WorldIndex, who: Who, env: env);
+            keys.Add((useKey, "", useCode));
+        }
         for (int i = 0; i < spells.Count; i++) if (spells[i].Known) known |= 1UL << i;
         if (spells.Count > 0) keys.AddRange(Commodore64Magic(spells.Select(s => s.Spell).ToList(), ItemNumber, keys.Any(k => k.Item1 == (byte)'C'),
             id => { if (_systemSettings.CommonEvents.FirstOrDefault(c => c.Id == id) is not { Commands.Count: > 0 } ce) return null; AppleIIgsTalk.Compile(ce.Commands, Variable, out var code, sound: SoundNumber, world: WorldIndex, who: Who, env: env); return code; }));
@@ -397,7 +420,7 @@ public partial class MainWindow
         int Stat(BuiltInStatKind kind) => player is not null && _statDatabase.Stats.FirstOrDefault(st => st.Kind == kind) is { } sd && player.StatValues.TryGetValue(sd.Id, out var v) && int.TryParse(v, out int n) ? n : 0;
         int hits = Stat(BuiltInStatKind.Hits);
         var stats = new[] { hits, hits, Stat(BuiltInStatKind.Strength), Stat(BuiltInStatKind.Dexterity), Stat(BuiltInStatKind.Intelligence),
-            Math.Max(1, Stat(BuiltInStatKind.Level)), Stat(BuiltInStatKind.Exp), Stat(BuiltInStatKind.Mana) };
+            Math.Max(1, Stat(BuiltInStatKind.Level)), Stat(BuiltInStatKind.Exp), Stat(BuiltInStatKind.Mana), 0, player?.Survival.StartingFood ?? 24 };
         // The Avatar's starting things (Character Editor > Inventory): weapons and armour worn or held start readied.
         var startItems = new List<(string, int, int, bool)>();
         if (player is not null)
@@ -407,13 +430,15 @@ public partial class MainWindow
                 if (_objectDatabase.Objects.FirstOrDefault(d => d.Id == it.ItemId) is { } def)
                 {
                     var (k, p) = C64Kind(def);
-                    startItems.Add((def.Name, k, p, worn.Contains(it.InstanceId)));
+                    if (k == 6) { stats[8] = Math.Min(60000, stats[8] + Math.Max(1, it.Quantity)); continue; } // its gold
+                    for (int n = 0; n < Math.Clamp(it.Quantity, 1, 8); n++) startItems.Add((def.Name, k, p, n == 0 && worn.Contains(it.InstanceId)));
                 }
         }
         var data = Commodore64Pack.PackGame(maps, 0, AvatarPictures().FirstOrDefault(), player?.Name ?? "Avatar", disk, key, stats, startItems, extra, itemNames,
             _systemSettings.Clock.StartHour, Commodore64Pack.LightSteps(_systemSettings.DayNight), extra2,
             n => { var more = new D81Disk(Commodore64Build.DiskFileName(_currentProjectName ?? "GAME") + " " + n, "D" + n); _c64MoreDisks.Add(more); return more; },
-            n => _systemSettings.Ultima6.Hud.DiskSwap.Message.Replace("{0}", n.ToString()).Replace("{$}", _systemSettings.Ultima6.Hud.DiskSwap.NameOf(n, _currentProjectName ?? "Disk")), extra3: extra3, extra4: extra4, commandKeys: keys, movesThings: Commodore64Uses(EventCommandType.MoveObject), bankSongs: bankIds.Select(id => SongOf(id)!.Compile()).ToList(), changes: changes, knownSpells: known);
+            n => _systemSettings.Ultima6.Hud.DiskSwap.Message.Replace("{0}", n.ToString()).Replace("{$}", _systemSettings.Ultima6.Hud.DiskSwap.NameOf(n, _currentProjectName ?? "Disk")), extra3: extra3, extra4: extra4, commandKeys: keys, movesThings: Commodore64Uses(EventCommandType.MoveObject), bankSongs: bankIds.Select(id => SongOf(id)!.Compile()).ToList(), changes: changes, knownSpells: known,
+            hunger: player?.Survival is { CanGetHungry: true } sv ? (sv.FoodUsedPerHourMax, sv.HungryAtOrBelow, sv.StarvingChancePercent, sv.StarvingDamage) : default);
         return Commodore64Pack.GamePrg(playerPrg, data);
     }
 
@@ -489,7 +514,7 @@ public partial class MainWindow
     /// <summary>A page's trigger on the C64 (0: not there): a map event's, or (owner) a thing's own - By Use Item is U or O and its way, By
     /// Pickup Item G. A thing that can be picked up is gone from its square then: only its By Pickup Item pages are packed.</summary>
     private static int Commodore64Trigger(BookEventConditions c, bool owner, bool takeable) => takeable
-        ? c.TriggerConditionBased == BookTriggerConditionBased.ByPickupItem ? 8 : 0
+        ? c.TriggerConditionBased == BookTriggerConditionBased.ByPickupItem ? 8 : 0 // (its By Use Item page: once carried - U and Return, useitem.s)
         : c.TriggerConditionBased switch
         {
             BookTriggerConditionBased.ByEnter => 1, BookTriggerConditionBased.ByExit => 3,
@@ -537,8 +562,9 @@ public partial class MainWindow
         byte[]? Part(int n) { string p = Path.Combine(C64RuntimeFolder, $"magic{n}.bin"); return File.Exists(p) ? File.ReadAllBytes(p) : null; }
         if (Enumerable.Range(1, 4).Any(n => Part(n) is null)) throw new InvalidOperationException("The magic's parts (Runtimes\\C64\\magic1-4.bin) are missing - reinstall the editor.");
         const string code = Commodore64Pack.CodePart;
-        if (!cTaken) parts.Add(((byte)'C', code, Part(1)!));
-        parts.Add((0xF1, code, Part(1)!)); parts.Add((0xF2, code, Part(2)!)); parts.Add((0xF3, code, Part(3)!)); parts.Add((0xF4, code, Part(4)!));
+        var cast = Part(1)!;
+        if (!cTaken) parts.Add(((byte)'C', code, cast));
+        parts.Add((0xF1, code, cast)); parts.Add((0xF2, code, Part(2)!)); parts.Add((0xF3, code, Part(3)!)); parts.Add((0xF4, code, Part(4)!));
         // The index: 5 bits a letter of its words (In Lor: I L), then a page of 6 records of 40 bytes (magic1.s).
         var index = new byte[256]; index[0] = (byte)spells.Count;
         var eventAt = new Dictionary<int, byte>();
@@ -663,7 +689,7 @@ public partial class MainWindow
                     {
                         Look(page.Commands, $"the object \"{od.Name}\"");
                         bool takeable = Commodore64Takeable(od);
-                        if (Commodore64Trigger(page.Conditions, true, takeable) == 0) left.Add($"\"{od.Name}\": {(page.Conditions.TriggerItemReference is not null ? "an item used on it" : page.Conditions.TriggerConditionBased)}{(takeable ? " (it can be picked up: only By Pickup Item)" : "")}");
+                        if (Commodore64Trigger(page.Conditions, true, takeable) == 0 && !(takeable && page.Conditions.TriggerConditionBased == BookTriggerConditionBased.ByUseItem && page.Conditions.TriggerItemReference is null)) left.Add($"\"{od.Name}\": {(page.Conditions.TriggerItemReference is not null ? "an item used on it" : page.Conditions.TriggerConditionBased)}{(takeable ? " (it can be picked up: only By Pickup Item, By Use Item)" : "")}");
                     }
             foreach (int id in w.Items.Where(i => i.Category == ReferencedItemCategory.Container).Select(i => i.ItemId).Distinct())
                 if (_containerDatabase.Containers.FirstOrDefault(c => c.Id == id) is { } box)
@@ -695,10 +721,24 @@ public partial class MainWindow
             ? Commodore64Limits.NearestIndex((byte)(v >> 16), (byte)(v >> 8), (byte)v) : fallback;
     }
 
+    /// <summary>Things carried with a By Use Item event of their own: their event's place among the magic's and keys' parts ($A0 on).</summary>
+    private readonly Dictionary<int, byte> _c64UseEvent = new();
+
+    /// <summary>So many of a thing, as the C64 names it: money as one heap ("25 gold": kind 6 its worth, 7 its worth / 10).</summary>
+    private (string Name, int Kind, int Power, int Times) C64Heap(WorldObject def, int many)
+    {
+        many = Math.Max(1, many);
+        var (k, p) = C64Kind(def);
+        if (def.Type != ObjectType.Money || k != 6) return (def.Name, k, p, Math.Min(many, 5));
+        return many <= 255 ? (many == 1 ? def.Name : $"{many} {def.Name}", 6, many, 1) : ($"{many / 10 * 10} {def.Name}", 7, Math.Min(255, many / 10), 1);
+    }
+
     /// <summary>A thing on the C64: 1 a weapon (its damage), 2 armour (its points), else 0 - as the Ultima 6 engine reads them
     /// (U6GameWindow.Weapons.cs: Weapon.Damage, Armor.ArmorPoints).</summary>
-    private static (int Kind, int Power) C64Kind(WorldObject def) => def.Type switch
+    private (int Kind, int Power) C64Kind(WorldObject def) => _c64UseEvent.TryGetValue(def.Id, out byte useKey) ? (10, useKey) : def.Type switch // 10: its own By Use Item event (useitem.s)
     {
+        ObjectType.Money => (6, 1),
+        ObjectType.Food when !def.Food.IsLiquid => (8, Math.Clamp(def.Food.Nutrition, 1, 31)), // eaten (U and Return; at a camp)
         ObjectType.Weapon => (1, Math.Clamp(def.Weapon.Damage, 1, 120)),
         ObjectType.Armor => (2, Math.Clamp(def.Armor.ArmorPoints, 1, 120)),
         ObjectType.Spellbook => (5, 1), // readied (R): Cast (C) reads it - magic1.s

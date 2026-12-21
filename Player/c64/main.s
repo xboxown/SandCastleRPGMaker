@@ -5,7 +5,7 @@
 ; and I J K L); a blocked square: the border flashes. Build: Player/build_c64.sh
 
 DATA    = $3800
-flags   = DATA+199              ; each tile's flags (256; right after the header - Commodore64Pack.cs)
+flags   = DATA+203              ; each tile's flags (256; right after the header - Commodore64Pack.cs)
 EXTRA   = $0334                 ; extra.s: the event commands past main.s's own, the light, dungeons, disks, the SID player ($0334-$0F7F)
 X4      = $b900                 ; extra4.s: doors, the last event commands (the map area ends there)
 X3      = $6800                 ; extra3.s: Command Keys, the later event commands (after the looks are copied)
@@ -17,6 +17,7 @@ tstop   = $6cf4
 tphase  = $6cf5
 hitlim  = $6cf6
 known   = $6cf7
+restw   = $6cff                 ; hours till a camp heals again
 lastok  = $6cf0                 ; the last command succeeded (formulas' op 36)
 vtext   = $c4f0                 ; a bit a variable: it holds a text (variables 0-119 at vars)
 shade   = $0f80                 ; the light of the 11 x 11 squares in view (0-4), from the 1581 (cop.s LIGHT) - after extra.s
@@ -133,6 +134,8 @@ main:   ldx #$ff                ; (a command that took over from an event left i
         txs
 .key:   jsr GETIN
         beq .key
+        cmp #$a0                ; (from $A0 on: the disk parts' own numbers, not keys)
+        bcs .key
         jsr X3+3                ; a Command Key: its Common Event
         bcs main
         ldx #0
@@ -151,10 +154,7 @@ main:   ldx #$ff                ; (a command that took over from an event left i
 .nt:    cmp #'G'                ; Get
         bne .ng
         jmp getkey
-.ng:    cmp #'Z'                ; Ztats
-        bne .nz
-        jmp ztats
-.nz:    cmp #'A'                ; Attack
+.ng:    cmp #'A'                ; Attack
         bne .na
         jmp attackkey
 .na:    cmp #' '                ; Space: pass a turn
@@ -164,13 +164,7 @@ main:   ldx #$ff                ; (a command that took over from an event left i
         jsr say
         jsr aturn
         jmp main
-.np:    cmp #'R'                ; Ready weapons and armour
-        bne .nr
-        jmp readykey
-.nr:    cmp #'H'                ; Hole up and camp
-        bne .nh
-        jmp holeup
-.nh:    cmp #'E'                ; Enter, Klimb: the square's Run Event Here pages
+.np:    cmp #'E'                ; Enter, Klimb: the square's Run Event Here pages
         beq .run
         cmp #'K'
         bne .nk
@@ -949,7 +943,7 @@ movepeople:
         lda pex,x
         cmp #255
         beq .next               ; gone (killed)
-        jsr X3+20               ; asleep, afraid, or it can't see the Avatar (extra2.s d2who)
+        jsr d2who               ; asleep, afraid, or it can't see the Avatar
         bcs .next
         ldx who
         lda peflag,x
@@ -1512,7 +1506,12 @@ asktalk:
         jmp runtalk
 
 ; the player types a word on the bottom line (letters, Return ends, DEL takes one back): wbuf (lower case ASCII), wlen
-typeword:
+typeline:                       ; (figures only)
+        lda #$30
+        bne tyany
+typeword:                       ; (letters only)
+        lda #'A'
+tyany:  sta tylow
         lda #0
         sta wlen
         lda #<mblank
@@ -1537,16 +1536,27 @@ typeword:
         jsr putchar
         jmp .key
 .letter:
-        cmp #'A'
+        cmp tylow
         bcc .key
         cmp #'Z'+1
         bcs .key
+        cmp #'9'+1              ; figures, or letters (lower case, as the keywords)
+        bcs .al
+        ldx wlen
+        cpx #5
+        bcs .key
+        sta wbuf,x
+        bcc .put
+.al:    ldx tylow
+        cpx #'A'
+        bne .key
         ldx wlen
         cpx #12
         beq .key
         ora #$20                ; lower case, as the keywords
         sta wbuf,x
         and #$1f                ; its screen code (A = 1)
+.put:
         pha
         txa
         clc
@@ -1698,6 +1708,7 @@ llen:     .byte 0
 tleft:    .word 0
 slen:     .word 0
 wbuf:     .fill 17
+tylow:    .byte 0
 lbuf:     .fill 17
 ; ---- the maps: each loaded from the disk by the 1581's code (marry.s serves it) ----
 MAPAREA = $7000
@@ -2207,17 +2218,13 @@ gets:   sta thing
         beq .n
         jsr istaken
         bne .n
-        lda ncarry
-        cmp #MAXCARRY
+        ldy #3                  ; into the pack
+        lda (tp),y
+        jsr gain
         bcs .full
         jsr takenbit            ; taken from now on
         ora taken,x
         sta taken,x
-        ldy #3                  ; into the pack
-        lda (tp),y
-        ldx ncarry
-        sta carry,x
-        inc ncarry
         lda thing
         cmp MAPAREA+12
         bcs .in
@@ -2270,174 +2277,6 @@ sayname:
         jmp say
 
 ; Ztats: the name, the numbers, what is carried
-ztats:  lda #<DATA+18
-        ldy #>(DATA+18)
-        jsr say16
-        lda hour                ; the time: hour:minute
-        sta num
-        lda #0
-        sta num+1
-        ldx #<mtime
-        ldy #>mtime
-        jsr statlabel
-        jsr putnum
-        ldx llen
-        lda #':'
-        sta lbuf,x
-        inx
-        lda minute
-        cmp #10
-        bcs .t2
-        lda #'0'
-        sta lbuf,x
-        inx
-.t2:    stx llen
-        lda minute
-        sta num
-        lda #0
-        sta num+1
-        jsr putnum
-        jsr statsay
-        lda #0                  ; HP hits/most
-        ldx #<mhp
-        ldy #>mhp
-        jsr saystat2
-        lda #2*2
-        ldx #<mstr
-        ldy #>mstr
-        jsr saystat
-        lda #3*2
-        ldx #<mdex
-        ldy #>mdex
-        jsr saystat
-        lda #4*2
-        ldx #<mint
-        ldy #>mint
-        jsr saystat
-        lda #5*2
-        ldx #<mlvl
-        ldy #>mlvl
-        jsr saystat
-        lda #6*2
-        ldx #<mexp
-        ldy #>mexp
-        jsr saystat
-        lda #7*2
-        ldx #<mmp
-        ldy #>mmp
-        jsr saystat
-        jsr findweapon          ; the weapon readied (or bare hands), all the armour readied
-        bcc .hands
-        ldx rj
-        lda carry,x
-        pha
-        lda #<mweapon
-        ldy #>mweapon
-        jsr say
-        pla
-        jsr sayname
-        jmp .arm
-.hands: lda #<mhands
-        ldy #>mhands
-        jsr say
-.arm:   jsr armourtotal
-        sta num
-        lda #0
-        sta num+1
-        ldx #<marmour
-        ldy #>marmour
-        jsr statlabel
-        jsr putnum
-        jsr statsay
-        lda ncarry
-        bne .some
-        lda #<mnone
-        ldy #>mnone
-        jsr say
-        jmp zparty
-.some:  lda #<mcarries
-        ldy #>mcarries
-        jsr say
-        lda #0
-        sta thing
-.c:     ldx thing
-        lda carry,x
-        jsr sayname
-        inc thing
-        lda thing
-        cmp ncarry
-        bne .c
-        jmp zparty
-
-; 16 screen codes at A/Y said as a line
-say16:  sta src
-        sty src+1
-        ldy #15
-.c:     lda (src),y
-        sta lbuf,y
-        dey
-        bpl .c
-        lda #0
-        sta lbuf+16
-        lda #<lbuf
-        ldy #>lbuf
-        jmp say
-
-; "label value": A = the number's offset in the Avatar's numbers (DATA+45), X/Y = the label (screen codes, 0 at the end)
-saystat:
-        jsr statlabel
-        jsr statnum
-        jmp statsay
-; "HP hits/most"
-saystat2:
-        jsr statlabel
-        jsr statnum
-        lda #'/'
-        ldx llen
-        sta lbuf,x
-        inc llen
-        lda #2
-        sta soff
-        jsr statnum2
-        jmp statsay
-statlabel:
-        sta soff
-        stx src
-        sty src+1
-        ldy #0
-.l:     lda (src),y
-        beq .d
-        sta lbuf,y
-        iny
-        bne .l
-.d:     sty llen
-        rts
-statnum:
-        lda soff
-statnum2:
-        lda DATA+45
-        clc
-        adc soff
-        sta src
-        lda DATA+46
-        adc #0
-        sta src+1
-        ldy #0
-        lda (src),y
-        sta num
-        iny
-        lda (src),y
-        sta num+1
-        jmp putnum
-statsay:
-        ldx llen
-        lda #0
-        sta lbuf,x
-        lda #0
-        sta llen
-        lda #<lbuf
-        ldy #>lbuf
-        jmp say
 
 ; the number num (16 bits) in decimal at lbuf+llen
 putnum: lda #0
@@ -2481,24 +2320,6 @@ mnothing2: .scr "nothing there."
           .byte 0
 mfull:    .scr "pack is full."
           .byte 0
-mnone:    .scr "carries nothing."
-          .byte 0
-mcarries: .scr "carries:"
-          .byte 0
-mhp:      .scr "hp "
-          .byte 0
-mstr:     .scr "str "
-          .byte 0
-mdex:     .scr "dex "
-          .byte 0
-mint:     .scr "int "
-          .byte 0
-mlvl:     .scr "level "
-          .byte 0
-mexp:     .scr "exp "
-          .byte 0
-mmp:      .scr "mana "
-          .byte 0
 thing:    .byte 0
 gotany:   .byte 0
 gend:     .byte 0
@@ -2512,8 +2333,9 @@ nlead:    .byte 0
 
 ; a turn has passed: the people take theirs; in a fight the monsters strike; out of one, a hostile one next to you starts it
 aturn:  jsr clocktick
-        jsr X3+15               ; the spells' turn (carry: time stands still)
+        jsr d2tick              ; the spells' turn, hunger (carry: time stands still)
         bcs .still
+        jsr hungry
         jsr movepeople
         lda incombat
         beq .d0
@@ -3008,96 +2830,6 @@ setcam: lda px
 camx:   .byte 0
 camy:   .byte 0
 
-; ---- H: hole up and camp, as Ultima 5 - not in a fight, not with a foe near; the party rests and heals (a third of the most
-; hit points, and one), the people take their turns meanwhile ----
-holeup: lda #<mholeup
-        ldy #>mholeup
-        jsr say
-        lda incombat
-        beq .nf
-        lda #<mnotnow
-        ldy #>mnotnow
-        jsr say
-        jmp main
-.nf:    ldx #0                  ; a hostile one within 4 squares: no
-.f:     cpx npeople
-        beq .rest
-        lda pex,x
-        cmp #255
-        beq .n
-        lda peflag,x
-        and #2
-        beq .n
-        lda pex,x
-        sec
-        sbc px
-        clc
-        adc #4
-        cmp #9
-        bcs .n
-        lda pey,x
-        sec
-        sbc py
-        clc
-        adc #4
-        cmp #9
-        bcs .n
-        lda #<mfoesnear
-        ldy #>mfoesnear
-        jsr say
-        jmp main
-.n:     inx
-        bne .f
-.rest:  lda #<mcamping
-        ldy #>mcamping
-        jsr say
-        lda #8                  ; the hours pass: the people go on (8 turns)
-        sta rmax
-.t:     jsr movepeople
-        dec rmax
-        bne .t
-        jsr drawview
-        jsr drawpeople
-        lda DATA+45             ; heal: hits + most / 3 + 1, at most the most
-        sta src
-        lda DATA+46
-        sta src+1
-        ldy #2
-        lda (src),y             ; most (low byte; hit points stay under 256 on the C64)
-        jsr div3
-        clc
-        adc #1
-        ldy #0
-        clc
-        adc (src),y
-        bcs .full
-        ldy #2
-        cmp (src),y
-        bcc .set
-.full:  ldy #2
-        lda (src),y
-.set:   ldy #0
-        sta (src),y
-        lda #0
-        iny
-        sta (src),y
-        jsr healparty
-        lda #<mrested
-        ldy #>mrested
-        jsr say
-        jmp main
-
-mholeup:   .scr "hole up & camp"
-           .byte 0
-mnotnow:   .scr "not now!"
-           .byte 0
-mfoesnear: .scr "foes are near!"
-           .byte 0
-mcamping:  .scr "camping..."
-           .byte 0
-mrested:   .scr "party rested."
-           .byte 0
-
 ; ---- equipment (Ultima 5's Ready): each thing carried has its readied bit (rdy); a weapon (one at a time) and armour ----
 ; the Avatar's starting things (DATA+49 how many, DATA+50 them: the name, 1 readied)
 startgear:
@@ -3167,6 +2899,327 @@ findweapon:
         bne .l
 .no:    clc
         rts
+
+; a thing named A for the Avatar: into the pack (carry set: full) - money (kinds 6, 7: x 10) to the gold
+gain:   pha
+        jsr iteminfo
+        lda ikind
+        cmp #6
+        beq .m
+        cmp #7
+        beq .m10
+        ldx ncarry
+        cpx #MAXCARRY
+        pla
+        bcs .x
+        sta carry,x
+        lda #0
+        sta rdy,x
+        inc ncarry
+.x:     rts
+.m10:   ldx #10
+        bne .g
+.m:     ldx #1
+.g:     pla
+.a:     ldy #16                 ; the gold: the Avatar's number 8
+        jsr avatarstat
+        clc
+        adc ipow
+        sta (src),y
+        iny
+        lda (src),y
+        adc #0
+        sta (src),y
+        dex
+        bne .a
+        clc
+        rts
+
+; ---- (moved here from extra2.s: b867) ----
+; PAYV u16 variable, u16 else / PAY u16 price, u16 else: from the gold, or the else place
+wpayv:  jsr fetch16
+        lda tmp
+        asl
+        tax
+        lda vars,x
+        sta m_x
+        lda vars+1,x
+        sta m_y
+        jmp wpaid
+wpay:   jsr fetch16
+        lda tmp
+        sta m_x
+        lda tmp+1
+        sta m_y
+wpaid:  jsr fetch16
+        lda tmp
+        sta m_t
+        lda tmp+1
+        sta m_h
+        ldy #16
+        jsr avatarstat
+        sec
+        sbc m_x
+        tax
+        iny
+        lda (src),y
+        sbc m_y
+        bcc welse
+        sta (src),y
+        dey
+        txa
+        sta (src),y
+        rts
+welse:  lda m_t
+        sta tmp
+        lda m_h
+        sta tmp+1
+        jmp goto
+; SELL u16 name, u16 price, u16 else: one not readied
+wsell:  jsr fetch16
+        lda tmp
+        sta m_n
+        jsr fetch16
+        lda tmp
+        sta m_x
+        lda tmp+1
+        sta m_y
+        jsr fetch16
+        lda tmp
+        sta m_t
+        lda tmp+1
+        sta m_h
+        ldx #0
+.l:     cpx ncarry
+        bcs welse
+        lda carry,x
+        cmp m_n
+        bne .n
+        lda rdy,x
+        beq .got
+.n:     inx
+        bne .l
+.got:   jsr dropat
+        ldy #16
+        jsr avatarstat
+        clc
+        adc m_x
+        sta (src),y
+        iny
+        lda (src),y
+        adc m_y
+        sta (src),y
+        rts
+
+; ---- the lasting spells (magic1-3.s): the light by the clock, the others a half second a turn walking, more in a fight ----
+d2tick: lda tlight
+        sec
+        sbc mpt
+        bcs .l
+        lda #0
+.l:     sta tlight
+        inc tphase
+        lda tphase
+        and #1
+        ldx incombat
+        beq .w
+        clc
+        adc #1
+.w:     sta m_n
+        ldx #2
+.t:     lda tprot,x
+        sec
+        sbc m_n
+        bcs .s
+        lda #0
+.s:     sta tprot,x
+        dex
+        bpl .t
+        lda tprot
+        bne .p
+        lda #128
+        sta hitlim
+.p:     ldx #0                  ; who sleeps wakes (one turn in 12), who is afraid or charmed gets over it (one in 50)
+.f:     cpx npeople
+        bcs .d
+        jsr random
+        cmp #5
+        bcs .n1
+        lda peflag,x
+        and #16+32
+        beq .n1
+        lda peflag,x
+        asl                     ; (64, it was a foe: 128)
+        bpl .n0
+        lda peflag,x
+        and #255-16-32-64
+        ora #2
+        bne .st
+.n0:    lda peflag,x
+        and #255-16-32
+        jmp .st
+.n1:    cmp #0
+        lda rnd
+        cmp #21
+        bcs .n
+        lda peflag,x
+        and #255-8
+.st:    sta peflag,x
+.n:     inx
+        bne .f
+.d:     lda hour                ; an hour later: food used up (0 .. DATA+199 of it), a camp heals sooner again
+        cmp wh0
+        beq .m
+        sta wh0
+        lda restw
+        beq .nr
+        dec restw
+.nr:    lda DATA+199
+        beq .m
+        clc
+        adc #1
+        jsr randomupto
+        sta m_n
+        ldy #18
+        jsr avatarstat
+        sec
+        sbc m_n
+        bcs .fd
+        lda #0
+.fd:    sta (src),y
+.m:     lda DATA+199            ; hungry (at or below DATA+200): said now and then; at 0 it hurts (DATA+201 in 100 a turn, DATA+202 points)
+        beq .ts
+        ldy #18
+        jsr avatarstat
+        cmp DATA+200
+        beq .hu
+        bcs .ts
+.hu:    cmp #0
+        bne .say
+        lda #100
+        jsr randomupto
+        cmp DATA+201
+        bcs .say
+        lda #3
+        bne .set
+.say:   lda #8
+        jsr randomupto
+        cmp #0
+        bne .ts
+        ldy #18
+        jsr avatarstat
+        cmp #1
+        lda #1
+        bcs .set
+        lda #2
+.set:   sta hungf
+.ts:    lda tstop
+        cmp #1                  ; carry set: time stands still
+        rts
+
+wh0:    .byte 255
+d2who:  ldx who
+        lda peflag,x
+        and #8
+        bne .no
+        lda peflag,x
+        and #2
+        beq .a
+        lda tinvis
+        bne .no
+.a:     lda peflag,x
+        and #16
+        beq .yes
+        jsr chaseway            ; afraid: the other way
+        tya
+        eor #2
+        ldx who
+        sta pway,x
+.yes:   clc
+        rts
+.no:    sec
+        rts
+m_n:     .byte 0
+m_t:     .byte 0
+m_h:     .byte 0
+m_x:     .byte 0
+m_y:     .byte 0
+
+; thing X out of the pack (the ones after it move up; X kept)
+dropat: stx dropx
+.s:     inx
+        cpx ncarry
+        bcs .e
+        lda carry,x
+        sta carry-1,x
+        lda rdy,x
+        sta rdy-1,x
+        jmp .s
+.e:     dec ncarry
+        ldx dropx
+        rts
+dropx:  .byte 0
+
+; after a turn: hungry, starving (extra2.s d2tick: hungf)
+hungry: lda hungf
+        beq .x
+        ldx #0
+        stx hungf
+        ldx #<mhungry
+        ldy #>mhungry
+        cmp #1
+        beq .s
+        ldx #<mstarve
+        ldy #>mstarve
+        cmp #3
+        bcc .s
+        txa
+        jsr say
+        lda DATA+202
+        sta tmp
+        jmp hurtavatar
+.s:     txa
+        jmp say
+.x:     rts
+mhungry:  .scr "hungry!"
+          .byte 0
+mstarve:  .scr "starving!"
+          .byte 0
+hungf:    .byte 0
+
+; a number typed (figures, DEL, Return): num, llen how many figures
+typenum:
+        jsr typeline
+        lda #0
+        sta num
+        sta num+1
+        ldx #0
+.d:     cpx wlen
+        beq .x
+        lda num                 ; x 10 + the figure
+        sta tmp
+        lda num+1
+        sta tmp+1
+        ldy #9
+.t:     lda num
+        clc
+        adc tmp
+        sta num
+        lda num+1
+        adc tmp+1
+        sta num+1
+        dey
+        bne .t
+        lda wbuf,x
+        and #15
+        clc
+        adc num
+        sta num
+        bcc .n
+        inc num+1
+.n:     inx
+        bne .d
+.x:     rts
 
 ; the damage of the Avatar's weapon: A (bare hands 1, as the Windows engine)
 weaponpow:
@@ -3239,107 +3292,6 @@ blow:   jsr div3
 .d:     lda bd
         rts
 
-; R: each weapon and armour carried in turn - Y readies it (or puts it away), N or Space the next, another key: done
-readykey:
-        lda #<mready
-        ldy #>mready
-        jsr say
-        lda #0
-        sta thing
-        sta gotany
-.i:     lda thing
-        cmp ncarry
-        bcc .i2
-        jmp .end
-.i2:    tax
-        lda carry,x
-        jsr iteminfo
-        lda ikind
-        bne .i3
-        jmp .next
-.i3:    inc gotany
-        ldx thing
-        lda carry,x
-        jsr sayname
-        ldx thing
-        lda rdy,x
-        beq .ask
-        lda #<munready
-        ldy #>munready
-        jmp .q
-.ask:   lda #<maskready
-        ldy #>maskready
-.q:     jsr say
-.k:     jsr GETIN
-        beq .k
-        cmp #'N'
-        beq .next
-        cmp #' '
-        beq .next
-        cmp #'Y'
-        bne .done
-        ldx thing
-        lda rdy,x
-        eor #1
-        sta rdy,x
-        beq .off
-        lda ikind               ; a weapon readied: the one in hand before is put away
-        cmp #1
-        bne .on
-        lda #0
-        sta rj
-.w:     lda rj
-        cmp ncarry
-        beq .on
-        cmp thing
-        beq .wn
-        tax
-        lda rdy,x
-        beq .wn
-        lda carry,x
-        jsr iteminfo
-        lda ikind
-        cmp #1
-        bne .wn
-        ldx rj
-        lda #0
-        sta rdy,x
-.wn:    inc rj
-        jmp .w
-.on:    lda #<mreadied
-        ldy #>mreadied
-        jsr say
-        jmp .next
-.off:   lda #<mputaway
-        ldy #>mputaway
-        jsr say
-.next:  inc thing
-        jmp .i
-.end:   lda gotany
-        bne .done
-        lda #<mnoready
-        ldy #>mnoready
-        jsr say
-.done:  jmp main
-
-mready:    .scr "ready-"
-           .byte 0
-maskready: .scr "ready it? y/n"
-           .byte 0
-munready:  .scr "put away? y/n"
-           .byte 0
-mreadied:  .scr "readied."
-           .byte 0
-mputaway:  .scr "put away."
-           .byte 0
-mnoready:  .scr "none to ready."
-           .byte 0
-mweapon:   .scr "weapon:"
-           .byte 0
-mhands:    .scr "weapon: hands"
-           .byte 0
-marmour:   .scr "armour "
-           .byte 0
 mnoeffect: .scr "no effect!"
            .byte 0
 mholds:    .scr "armour holds!"
@@ -3759,75 +3711,6 @@ strikeally:
         jmp .m
 
 ; Hole up: the living ones heal as the Avatar (most / 3 + 1, at most the most)
-healparty:
-        ldx #0
-.m:     cpx nparty
-        beq .d
-        lda pthp,x
-        beq .n
-        stx pm
-        lda ptmax,x
-        jsr div3
-        clc
-        adc #1
-        ldx pm
-        clc
-        adc pthp,x
-        bcs .f
-        cmp ptmax,x
-        bcc .s
-.f:     lda ptmax,x
-.s:     sta pthp,x
-.n:     inx
-        bne .m
-.d:     rts
-
-; Ztats after the Avatar: each one of the party - the name, HP hits/most (or dead), STR
-zparty: ldx #0
-.m:     cpx nparty
-        bne .one
-        jmp main
-.one:   stx pm
-        lda ptname,x
-        jsr sayname
-        ldx pm
-        lda pthp,x
-        bne .alive
-        lda #<mdead
-        ldy #>mdead
-        jsr say
-        jmp .n
-.alive: sta num
-        lda #0
-        sta num+1
-        ldx #<mhp
-        ldy #>mhp
-        jsr statlabel
-        jsr putnum
-        lda #'/'
-        ldx llen
-        sta lbuf,x
-        inc llen
-        ldx pm
-        lda ptmax,x
-        sta num
-        lda #0
-        sta num+1
-        jsr putnum
-        jsr statsay
-        ldx pm
-        lda ptstr,x
-        sta num
-        lda #0
-        sta num+1
-        ldx #<mstr
-        ldy #>mstr
-        jsr statlabel
-        jsr putnum
-        jsr statsay
-.n:     ldx pm
-        inx
-        jmp .m
 
 mjoins:   .scr "joins the party."
           .byte 0
@@ -3836,8 +3719,6 @@ mleaves:  .scr "leaves us."
 mpfull:   .scr "party is full."
           .byte 0
 mallyhit: .scr "is hit!"
-          .byte 0
-mdead:    .scr "dead"
           .byte 0
 nparty:   .byte 0
 ptname:   .fill MAXPARTY
@@ -3859,8 +3740,6 @@ tgx:      .byte 0
 tgy:      .byte 0
 tmp2:     .byte 0
 
-mtime:    .scr "time "
-          .byte 0
 hour:     .byte 6
 minute:   .byte 0
 mday:     .word 0
@@ -4039,7 +3918,7 @@ xloose: sta xdir
 NLOOSE = 10
 svlo:   .byte <px, <curmap, <hour, <ncarry, <nparty, <npeople, <dfac, <xnosave, <tlight, 0
 svhi:   .byte >px, >curmap, >hour, >ncarry, >nparty, >npeople, >dfac, >xnosave, >tlight, 0
-svlen:  .byte 2, 1, 4, 1, MAXPARTY*8+1, 1, 1, 1, 14, 16
+svlen:  .byte 2, 1, 4, 1, MAXPARTY*8+1, 1, 1, 1, 15, 20
 
 xmsav:  .scr "saving..."
         .byte 0

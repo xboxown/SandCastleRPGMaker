@@ -168,7 +168,8 @@ usekey: lda #0
         jsr sayx
         jsr askway
         bcc .w
-        jmp main
+        lda #$f5                ; no way: a thing carried (useitem.s)
+        jmp x3key
 .w:     jsr ahead
         jsr sqat
         bcs .nf
