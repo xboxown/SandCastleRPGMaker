@@ -263,7 +263,17 @@ static void fire_trap(int trap, cJSON *def, int victim)
     world_thing_box(trap, &l, &tp, &w, &d, &z, &h);
     static const int DX[8] = { 0, 1, 1, 1, 0, -1, -1, -1 }, DY[8] = { -1, -1, 0, 1, 1, 1, 0, -1 };
     int f = trap_way(trap, t);
-    launch(num(projectile, "Id", -1), (l + w / 2.0) * 8, (tp + d / 2.0) * 8, DX[f], DY[f], z + 1, -1, trap);
+    double fromX = l + w / 2.0, fromY = tp + d / 2.0;
+    if (victim >= 0 && (!DX[f] || !DY[f]))
+    {
+        /* a wide one (a 2 x 2 statue) shoots along the row of whoever set it off, not between its rows - past them (b857) */
+        double vx, vy;
+        world_actor_pixel(victim, &vx, &vy);
+        double sideX = world_wrap_dx(vx - fromX * 8) / 8, sideY = world_wrap_dy(vy - fromY * 8) / 8, mostX = w > 2 ? w / 2.0 : 0, mostY = d > 2 ? d / 2.0 : 0;
+        if (!DX[f]) fromX += sideX < -mostX ? -mostX : sideX > mostX ? mostX : sideX;
+        else fromY += sideY < -mostY ? -mostY : sideY > mostY ? mostY : sideY;
+    }
+    launch(num(projectile, "Id", -1), fromX * 8, fromY * 8, DX[f], DY[f], z + 1, -1, trap);
 }
 
 static void trigger(int trap, cJSON *def, int victim)

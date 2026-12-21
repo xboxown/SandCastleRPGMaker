@@ -725,6 +725,9 @@ int main(int argc, char **argv)
                 }
                 /* Ultima 6's keys (u6.c): every key not Ultima 6's is swallowed - Escape and F11 still reach the engine below */
                 if (u6_on() && !dolls_title_open() && !events_cinema() && !vitals_game_over() && u6_key(&e)) continue;
+                if (u6_on() && down && vitals_game_over() && !dolls_title_open() && !events_cinema() && !dolls_modal_open() && !dolls_window_count()
+                    && e.key != KEY_LEFT && e.key != KEY_RIGHT && e.key != KEY_UP && e.key != KEY_DOWN && e.key != KEY_ESCAPE && e.key != KEY_F11 && e.key != KEY_CTRL_Q)
+                { dolls_open_save_screen(); continue; } /* Ultima 6, dead: any key brings the menu, as Windows (b857) */
                 switch (e.key)
                 {
                     case KEY_LEFT: held[0] = down ? ++order : 0; break;

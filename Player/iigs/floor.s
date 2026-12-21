@@ -677,7 +677,18 @@ TrapLine:
         cmp #4
         bcc .fc
         lda #0
-.fc:    and #3
+.fc:    pha                     ; its own way for every copy (Trap > It shoots toward: flags 4 + 8 x the way) - from the game, not
+        ldy FzT                 ; from the copy: a game saved before it was changed obeys too (b857)
+        lda TrTab+8,y
+        bit #4
+        beq .cp
+        lsr a
+        lsr a
+        lsr a
+        plx
+        bra .way
+.cp:    pla
+.way:   and #3
         asl a
         tax
         lda TrDX,x
@@ -695,6 +706,7 @@ TrapLine:
 ; From FzEX, FzEY a step FzDX, FzDY at a time, FzK steps (ItemPtr kept in FzSvL): carry set and FzWho = the first one in a
 ; 3-square band; FzEX, FzEY where the shot ends. Traps' shots and Fire Missile (cmds2.s XtFire, b852).
 ShotLine:
+        jsr ShotOwn
 .l:     lda FzK
         bne .step
         brl .stop
@@ -713,7 +725,13 @@ ShotLine:
         stx FzWX                ; who stands there - or on either side: a 3-square band, as Windows' line of fire
         sty FzWY                ; (U6GameWindow.Projectiles.cs: 2 units across of its middle; b852)
         jsr TrapWhoAt
-        bcs .gotw
+        bcc .b1
+        brl .gotw
+.b1:    lda FzDX
+        clc
+        adc FzDY
+        jsr ShotBand
+        bcc .b2
         lda FzNX
         clc
         adc FzDY
@@ -727,6 +745,13 @@ ShotLine:
         sty FzWY
         jsr TrapWhoAt
         bcs .gotw
+.b2:    lda #0
+        sec
+        sbc FzDX
+        sec
+        sbc FzDY
+        jsr ShotBand
+        bcc .b3
         lda FzNX
         sec
         sbc FzDY
@@ -740,6 +765,8 @@ ShotLine:
         sty FzWY
         jsr TrapWhoAt
         bcs .gotw
+.b3:    jsr ShotMine            ; its own body never stops it (the user's 2 x 2 statue shot south only - b857)
+        bcs .pass
         ldx FzNX
         ldy FzNY
         jsr OccAt
@@ -756,7 +783,7 @@ ShotLine:
         lda [FlagsPtr],y
         and #4                  ; a tile that Blocks Missiles stops it - nothing else does, as Windows (U6GameWindow.Projectiles.cs; b852:
         bne .stop               ; the user's statue never shot over a forest square, which can't be walked on)
-        lda FzNX
+.pass:  lda FzNX
         sta FzEX
         lda FzNY
         sta FzEY
@@ -776,6 +803,98 @@ ShotLine:
         lda FzSvL+2
         sta ItemPtr+2
         rts
+
+; The shot's own thing (ItemPtr, if it sets off from where that stands): the squares it covers, and the band it watches - a 3-square
+; one, or its own two rows if it is two wide (Windows: 2 units each side of its middle).
+ShotOwn:
+        stz FzOwn
+        lda #1
+        sta FzLo
+        sta FzHi
+        lda [ItemPtr]
+        cmp FzEX
+        bne .o
+        ldy #2
+        lda [ItemPtr],y
+        cmp FzEY
+        bne .o
+        jsr FpFind              ; (bed.s)
+        inc FzOwn
+        lda FzEX
+        clc
+        adc FpX0
+        sta FzBX0
+        lda FzEX
+        clc
+        adc FpX1
+        sta FzBX1
+        lda FzEY
+        clc
+        adc FpY0
+        sta FzBY0
+        lda FzEY
+        clc
+        adc FpY1
+        sta FzBY1
+        ldx #0
+        lda FzDX
+        beq .v
+        ldx #4
+.v:     lda FpX0,x
+        sta FzT2
+        lda FpX1,x
+        sec
+        sbc FzT2
+        cmp #1
+        bne .o
+        lda FzT2
+        sta FzLo
+        lda FpX1,x
+        sta FzHi
+.o:     rts
+; Carry set if the square A (1 or -1) beside the line is in the band
+ShotBand:
+        bmi .lo
+        lda FzHi
+        bra .t
+.lo:    lda FzLo
+.t:     beq .no
+        sec
+        rts
+.no:    clc
+        rts
+; Carry set if FzNX, FzNY is one of its own squares
+ShotMine:
+        lda FzOwn
+        beq .no
+        lda FzNX
+        sec
+        sbc FzBX0
+        bmi .no
+        lda FzBX1
+        sec
+        sbc FzNX
+        bmi .no
+        lda FzNY
+        sec
+        sbc FzBY0
+        bmi .no
+        lda FzBY1
+        sec
+        sbc FzNY
+        bmi .no
+        sec
+        rts
+.no:    clc
+        rts
+FzOwn:    .dw 0
+FzLo:     .dw 0
+FzHi:     .dw 0
+FzT2:     .dw 0
+FzBX0:    .dw 0
+FzBX1:    .dw 0
+FzBY0:    .dw 0
+FzBY1:    .dw 0
 
 ; Carry set and FzWho = whoever stands at FzWX, FzWY (the Avatar, a member, anyone else).
 TrapWhoAt:

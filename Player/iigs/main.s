@@ -386,6 +386,11 @@ MainLoop:
 .disp:
         lda Mode
         bne .modes
+        lda AvDead              ; dead, and an event that went on after it (a cannon's page) took the key wait away: still a key ->
+        beq .live               ; the title menu (b857)
+        jsr DeadKey
+        brl MainLoop
+.live:
         brl .walk
 .modes: cmp #4
         bne .m5

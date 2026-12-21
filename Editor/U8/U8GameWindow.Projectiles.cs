@@ -126,7 +126,17 @@ public partial class U8GameWindow
         FireObjectEvent(trap, obj, BookTriggerConditionBased.ByEnter, victim is null ? null : MapCharacterOf(victim));
         var body = BodyOf(null, trap);
         var (dx, dy) = FacingStep(obj.Trap.ShootsToward(trap.Facing)); // (Object Editor > Trap > It shoots toward)
-        Launch(projectile, (body.Left + body.Width / 2.0) * SpriteSizing.BaseUnit, (body.Top + body.Depth / 2.0) * SpriteSizing.BaseUnit, dx, dy, trap.Z + 1, trap);
+        double fromX = body.Left + body.Width / 2.0, fromY = body.Top + body.Depth / 2.0;
+        if (victim is not null && (dx == 0 || dy == 0))
+        {
+            // A wide one (a 2 x 2 statue) shoots along the row of whoever set it off, not between its rows - past them (b857).
+            var (vx, vy) = PixelOf(victim);
+            var (ax, ay) = NearestImage(fromX * SpriteSizing.BaseUnit, fromY * SpriteSizing.BaseUnit, vx, vy);
+            double spareX = body.Width > 2 ? body.Width / 2.0 : 0, spareY = body.Depth > 2 ? body.Depth / 2.0 : 0;
+            if (dx == 0) fromX += Math.Clamp(ax / SpriteSizing.BaseUnit - fromX, -spareX, spareX);
+            else fromY += Math.Clamp(ay / SpriteSizing.BaseUnit - fromY, -spareY, spareY);
+        }
+        Launch(projectile, fromX * SpriteSizing.BaseUnit, fromY * SpriteSizing.BaseUnit, dx, dy, trap.Z + 1, trap);
     }
 
     /// <summary>Shooting traps set off by someone in their line of fire (checked a few times a second).</summary>

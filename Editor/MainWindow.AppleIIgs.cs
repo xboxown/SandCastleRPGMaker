@@ -2782,7 +2782,7 @@ public partial class MainWindow
                 if (t.Kind == TrapKind.Shooting && t.ProjectileObjectId >= 0 && _objectDatabase.Objects.FirstOrDefault(p => p.Id == t.ProjectileObjectId) is { } projectile)
                     missile = SpriteOf(ObjectLooks.SpriteFor(projectile, new ObjectState(false, false, false, false, 1, SpriteDirection.South), _spriteDatabase)?.Frames.FirstOrDefault()?.FilePath ?? projectile.IconPath) is int ms and >= 0 ? ms : 0xFFFF;
                 pack.Traps.Add(new[] { n, Math.Max(0, Math.Min(t.DamageMin, t.DamageMax)), Math.Max(0, Math.Max(t.DamageMin, t.DamageMax)), ail,
-                    (t.Hidden ? 1 : 0) | (t.OneShot ? 2 : 0), t.OneShot ? 0 : (int)Math.Ceiling(Math.Max(0, t.RearmSeconds) * 2), sound,
+                    (t.Hidden ? 1 : 0) | (t.OneShot ? 2 : 0) | (t.ShootDirection is >= 0 and <= 7 ? 4 | 8 * ((SpriteDirection)t.ShootDirection switch { SpriteDirection.North => 1, SpriteDirection.East => 2, SpriteDirection.West => 3, _ => 0 }) : 0), t.OneShot ? 0 : (int)Math.Ceiling(Math.Max(0, t.RearmSeconds) * 2), sound,
                     kind, reach, missile, t.Kind == TrapKind.Shooting && t.TriggeredBy != TrapTrigger.StepOn ? 1 : 0, t.Kind == TrapKind.Explosive && t.RemovedAfterExplosion ? 1 : 0 });
             }
             if (o.Type == ObjectType.LightSource && (o.Light.BurnMinutes > 0 || o.Light.BurnsWhenLit) && pack.Lights.All(l => l.Name != n))

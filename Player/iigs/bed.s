@@ -519,7 +519,10 @@ OccMark:
         ldy #2
         lda [ItemPtr],y
         sta FpY
-        stz FpX0
+        jsr FpFind
+        bra OccMk2
+; FpX0, FpX1, FpY0, FpY1: the squares the thing at ItemPtr covers, around where it stands
+FpFind: stz FpX0
         stz FpX1
         stz FpY0
         stz FpY1
@@ -528,7 +531,7 @@ OccMark:
         ldx #0
         ldy FpCount
 .f:     cpy #0
-        beq .go
+        beq .o
         cmp FpTab,x
         beq .hit
         pha
@@ -547,6 +550,8 @@ OccMark:
         sta FpY0
         lda FpTab+8,x
         sta FpY1
+.o:     rts
+OccMk2:
 .go:    lda FpY0
         sta FpDy
 .row:   lda FpX0
