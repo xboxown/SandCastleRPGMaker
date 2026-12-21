@@ -105,6 +105,8 @@
         bne .min
         pla
         sta mpt
+        jsr d2tick              ; the hour's food, hunger, poison and lasting spells, as every hour on Windows
+        jsr hungry
         lda restw
         beq .r
         dec restw

@@ -640,18 +640,19 @@ public partial class MainWindow
         MagicEffectKind.Poison => (0xF2, 9), MagicEffectKind.CurePoison => (0xF2, 10),
         MagicEffectKind.Light => (0xF3, 1), MagicEffectKind.TimeStop => (0xF3, 2), MagicEffectKind.MagicUnlock => (0xF3, 3), MagicEffectKind.MagicLock => (0xF3, 4),
         MagicEffectKind.Teleport => (0xF3, 5), MagicEffectKind.CreateItem => (0xF3, 6), MagicEffectKind.Locate => (0xF3, 7), MagicEffectKind.Tremor => (0xF3, 8), MagicEffectKind.Peer => (0xF3, 9),
-        MagicEffectKind.CommonEvent => (0xF3, 10), MagicEffectKind.RestoreMana => (0xF3, 11), _ => (0, 0)
+        MagicEffectKind.CommonEvent => (0xF3, 10), MagicEffectKind.RestoreMana => (0xF3, 11),
+        MagicEffectKind.Resurrect => (0xDE, 1), MagicEffectKind.RevealInvisible => (0xDE, 2), MagicEffectKind.Clone => (0xDE, 3), _ => (0, 0)
     };
 
     private List<(byte Key, string Name, byte[] Code)> Commodore64Magic(List<SpellDefinition> spells, Func<string, int, int, int> itemNumber, bool cTaken, Func<int, byte[]?> common)
     {
         var parts = new List<(byte, string, byte[])>();
         byte[]? Part(int n) { string p = Path.Combine(C64RuntimeFolder, $"magic{n}.bin"); return File.Exists(p) ? File.ReadAllBytes(p) : null; }
-        if (Enumerable.Range(1, 4).Any(n => Part(n) is null)) throw new InvalidOperationException("The magic's parts (Runtimes\\C64\\magic1-4.bin) are missing - reinstall the editor.");
+        if (Enumerable.Range(1, 5).Any(n => Part(n) is null)) throw new InvalidOperationException("The magic's parts (Runtimes\\C64\\magic1-5.bin) are missing - reinstall the editor.");
         const string code = Commodore64Pack.CodePart;
         var cast = Part(1)!;
         if (!cTaken) parts.Add(((byte)'C', code, cast));
-        parts.Add((0xF1, code, cast)); parts.Add((0xF2, code, Part(2)!)); parts.Add((0xF3, code, Part(3)!)); parts.Add((0xF4, code, Part(4)!));
+        parts.Add((0xF1, code, cast)); parts.Add((0xF2, code, Part(2)!)); parts.Add((0xF3, code, Part(3)!)); parts.Add((0xF4, code, Part(4)!)); parts.Add((0xDE, code, Part(5)!));
         // The index: 5 bits a letter of its words (In Lor: I L), then a page of 6 records of 40 bytes (magic1.s).
         var index = new byte[256]; index[0] = (byte)spells.Count;
         var eventAt = new Dictionary<int, byte>();
@@ -798,7 +799,7 @@ public partial class MainWindow
             else if (common is not null) Look(common.Commands, $"Command Key {ck.Key} ({ck.Name})");
         }
         var noEffect = Commodore64Spells().Where(s => s.Spell.Effects.Any(e => Commodore64Effect(e.Kind).Part == 0)).Select(s => s.Spell.Name).ToList();
-        if (noEffect.Count > 0) yield return $"Note: these spells have an effect the Commodore 64 doesn't do yet (summon, clone, fields, resurrect, the wizard eye...): {string.Join(", ", noEffect)}.";
+        if (noEffect.Count > 0) yield return $"Note: these spells have an effect the Commodore 64 doesn't do yet (summon, fields, the wizard eye...): {string.Join(", ", noEffect)}.";
         if (worked.Count > 0) yield return $"Note: the Commodore 64 needs typed numbers there (no formula or variable; an object, not a container or a book) - left out: {string.Join("; ", worked.Take(6))}{(worked.Count > 6 ? $" and {worked.Count - 6} more" : "")}.";
         if (left.Count > 0) yield return $"Note: things' event pages with a trigger the Commodore 64 hasn't - they don't run there: {string.Join("; ", left.Take(6))}{(left.Count > 6 ? $" and {left.Count - 6} more" : "")}.";
         foreach (var (name, at) in missing)
