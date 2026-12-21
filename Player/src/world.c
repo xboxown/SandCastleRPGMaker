@@ -256,10 +256,12 @@ static void cell_rules(cJSON *byKey, int i)
 {
     int ground = floors[1] ? floors[1][i] : -1;
     int rules = overlay && overlay[i] >= 0 ? overlay[i] : ground;
-    walkable[i] = 1; water[i] = 0; liquid[i] = 0; underTile[i] = -1;
+    walkable[i] = 1; water[i] = 0; liquid[i] = 0; if (underTile) underTile[i] = -1;
     if (sightRule) { sightRule[i] = 0; noMissiles[i] = 0; slowGround[i] = 0; rampTile[i] = 0; }
     cJSON *g = tile_props(byKey, ground);
-    if (g && num(g, "UnderTileIndex", -1) >= 0) underTile[i] = (ground / 100000) * 100000 + num(g, "UnderTileIndex", -1);
+    if (g && num(g, "UnderTileIndex", -1) >= 0 && !underTile && (underTile = (int *)malloc(sizeof(int) * (size_t)(mapW * mapH))) != NULL)
+        for (int k = 0; k < mapW * mapH; k++) underTile[k] = -1; /* (made for the first that has one: most maps have none) */
+    if (g && num(g, "UnderTileIndex", -1) >= 0 && underTile) underTile[i] = (ground / 100000) * 100000 + num(g, "UnderTileIndex", -1);
     cJSON *props = tile_props(byKey, rules);
     if (rules < 0 || !props) return;
     if (!flag(props, "Walkable")) walkable[i] = 0;
@@ -980,6 +982,7 @@ int world_build(cJSON *root)
             for (; i < packedCount && i < mapW * mapH; i++) overlay[i] = packed[i];
             if (!packed) cJSON_ArrayForEach(e, get(layer, "TileIndices")) if (i < mapW * mapH) overlay[i++] = e->valueint;
             for (; i < mapW * mapH; i++) overlay[i] = -1;
+            cJSON_ForgetPackedInts(get(layer, "TileIndices")); /* (as below) */
             continue;
         }
         first = 0;
@@ -991,12 +994,13 @@ int world_build(cJSON *root)
         for (; i < packedCount && i < mapW * mapH; i++) floors[floor][i] = packed[i];
         if (!packed) cJSON_ArrayForEach(e, get(layer, "TileIndices")) if (i < mapW * mapH) floors[floor][i++] = e->valueint;
         for (; i < mapW * mapH; i++) floors[floor][i] = -1;
+        cJSON_ForgetPackedInts(get(layer, "TileIndices")); /* the map plays from floors[]; world_save writes them back (1 MB for 512 x 512, held twice) */
     }
     /* The ground's walkable cells (Tile Properties). */
     walkable = (unsigned char *)malloc((size_t)(mapW * mapH));
     water = (unsigned char *)calloc((size_t)(mapW * mapH), 1);
     free(liquid); liquid = (unsigned char *)calloc((size_t)(mapW * mapH), 1);
-    underTile = (int *)malloc(sizeof(int) * (size_t)(mapW * mapH));
+    free(underTile); underTile = NULL; /* (cell_rules) */
     cJSON *byKey = get(get(project, "TileProperties"), "ByTileKey");
     free(sightRule); free(noMissiles); free(slowGround); free(rampTile); free(heights);
     sightRule = (unsigned char *)calloc((size_t)(mapW * mapH), 1);
@@ -1026,7 +1030,10 @@ int world_build(cJSON *root)
     cJSON *objects = get(map, "Objects"), *items = get(map, "Items"), *o;
     int capacity = cJSON_GetArraySize(objects) + cJSON_GetArraySize(items) + 1;
     thingCap = capacity + 64;
-    bodyCap = capacity + 64 + mapW * mapH * MAX_FLOORS + cJSON_GetArraySize(get(map, "Characters"));
+    /* a box for each tile painted on an upper floor - counted, not room for all nine floors full (66 MB for a 512 x 512 map, b856) */
+    int slabsPainted = 0, peopleMost = cJSON_GetArraySize(get(map, "Characters")) + cJSON_GetArraySize(get(get(project, "Characters"), "Characters")) + 64;
+    for (int f = 2; f <= MAX_FLOORS; f++) if (floors[f]) for (int i = 0; i < mapW * mapH; i++) slabsPainted += floors[f][i] >= 0;
+    bodyCap = capacity + 64 + slabsPainted + peopleMost;
     game_log("World: floors and tile properties built.");
     things = (Thing *)calloc((size_t)thingCap, sizeof(Thing));
     bodies = (Body *)calloc((size_t)bodyCap, sizeof(Body));
@@ -1112,6 +1119,7 @@ int world_build(cJSON *root)
         add_thing_body(t);
     }
     /* Upper floors' painted tiles: slabs one lift thick under their floor's height (BuildFloorSlabs). */
+    ensure_bodies(slabsPainted + peopleMost); /* (stairs took a box a step) */
     slabStart = bodyCount;
     free(slabRow);
     slabRow = (int *)malloc(sizeof(int) * (size_t)((MAX_FLOORS - 1) * mapH + 1)); /* (no memory: every box looked at, as before) */
@@ -2980,6 +2988,9 @@ static void sight_black_square(uint32_t *pixels, int x, int y)
     if (sy < y0) sy = y0;
     if (ex > x1) ex = x1;
     if (ey > y1) ey = y1;
+#ifdef GPU_WORLD
+    if (gpuWorld) { platform_gpu_fill(sx, sy, ex, ey, 0xFF000000u); return; } /* over the ground, under what stands on it */
+#endif
     for (int j = sy; j < ey; j++) for (int i = sx; i < ex; i++) pixels[j * FRAME_W + i] = 0xFF000000u;
 }
 
@@ -3019,7 +3030,7 @@ static void world_draw_inner(uint32_t *pixels, uint32_t ms)
     if (wraps && h > SCREEN_H) { if (cy < 0) { ay1 = (int)-cy; shiftY = h; } else if (cy + SCREEN_H > h) { ay0 = (int)(h - cy); ay1 = SCREEN_H; shiftY = -h; } }
 #ifdef GPU_WORLD
     int across0 = ax1 <= ax0 && ay1 <= ay0;
-    overGpu = across0 && !u6View && !u8View && !gpuNever && platform_gpu_ok();
+    overGpu = across0 && !gpuNever && !world_in_dungeon() && !u8_flipping() && platform_gpu_ok();
     if (overGpu) { gpuWorld = 1; draw_world_once(pixels, ms); return; }
     platform_gpu_off();
 #endif
@@ -3292,7 +3303,7 @@ static void u8_ground(uint32_t ms, double camX, double camY)
             int x = (s + dd) / 2, y = (s - dd) / 2;
             if (x < 0 || y < 0 || x >= mapW || y >= mapH) continue;
             int left = (int)floor((x - y) * t + u8OriginX - t - camX), top = (int)floor((x + y) * t / 2.0 - camY);
-            if (underTile[y * mapW + x] >= 0) blit_box(tile_picture(underTile[y * mapW + x], ms), left, top, 2 * t, t);
+            if (underTile && underTile[y * mapW + x] >= 0) blit_box(tile_picture(underTile[y * mapW + x], ms), left, top, 2 * t, t);
             blit_box(tile_picture(floors[1][y * mapW + x], ms), left, top, 2 * t, t);
         }
 }
@@ -3343,7 +3354,7 @@ static void draw_world_once(uint32_t *pixels, uint32_t ms)
         for (int x = x0 < 0 ? 0 : x0; x <= x1 && x < mapW; x++)
             if (floors[1])
             {
-                if (underTile[y * mapW + x] >= 0) blit_box(tile_picture(underTile[y * mapW + x], ms), x * tileW - cx, y * tileH - cy, tileW, tileH); /* its tile under it */
+                if (underTile && underTile[y * mapW + x] >= 0) blit_box(tile_picture(underTile[y * mapW + x], ms), x * tileW - cx, y * tileH - cy, tileW, tileH); /* its tile under it */
                 blit_box(tile_picture_at(floors[1][y * mapW + x], x, y, ms), x * tileW - cx, y * tileH - cy, tileW, tileH);
                 if (overlay && overlay[y * mapW + x] >= 0) blit_box(tile_picture_at(overlay[y * mapW + x], x, y, ms), x * tileW - cx, y * tileH - cy, tileW, tileH); /* the overlay over it */
             }
@@ -4071,6 +4082,43 @@ static void make_spots(void)
         }
 }
 
+/* Which node a square (on a floor) is: a table of the squares reached only, grown as they come - not one entry for every square of the
+   map on every floor (10 MB for a 512 x 512 map, b856) */
+typedef struct PathSlot { int key, node; } PathSlot;
+static PathSlot *pathSlots; static int pathSlotCap, pathSlotUsed;
+static void path_slots_clear(void)
+{
+    if (!pathSlots || pathSlotCap > 16384) { free(pathSlots); pathSlotCap = 2048; pathSlots = (PathSlot *)malloc(sizeof(PathSlot) * (size_t)pathSlotCap); }
+    pathSlotUsed = 0;
+    if (!pathSlots) { pathSlotCap = 0; return; }
+    memset(pathSlots, 0xFF, sizeof(PathSlot) * (size_t)pathSlotCap);
+}
+static PathSlot *path_slot_at(int key)
+{
+    unsigned i = (unsigned)key * 2654435761u >> 7;
+    for (;; i++) { PathSlot *s = &pathSlots[i & (unsigned)(pathSlotCap - 1)]; if (s->key == key || s->key == -1) return s; }
+}
+static int path_slot(int key) { return pathSlotCap ? path_slot_at(key)->node : -1; } /* -1: not reached yet */
+static void path_slot_put(int key, int node)
+{
+    if (!pathSlotCap) return;
+    if (pathSlotUsed * 2 >= pathSlotCap)
+    {
+        PathSlot *was = pathSlots; int n = pathSlotCap;
+        PathSlot *more = (PathSlot *)malloc(sizeof(PathSlot) * (size_t)(n * 2));
+        if (more)
+        {
+            pathSlots = more; pathSlotCap = n * 2;
+            memset(more, 0xFF, sizeof(PathSlot) * (size_t)pathSlotCap);
+            for (int i = 0; i < n; i++) if (was[i].key != -1) *path_slot_at(was[i].key) = was[i];
+            free(was);
+        }
+        else if (pathSlotUsed + 1 >= n) return; /* (always one empty: the look for one ends) */
+    }
+    *path_slot_at(key) = (PathSlot){ key, node };
+    pathSlotUsed++;
+}
+
 /* The open nodes, the least score first and of equals the first made - the one a look through all of them found, without the look (b854) */
 typedef struct OpenEntry { int score, node; } OpenEntry;
 static int open_before(OpenEntry a, OpenEntry b) { return a.score < b.score || (a.score == b.score && a.node < b.node); }
@@ -4117,15 +4165,13 @@ static int find_path_core(Actor *a, int gx, int gy, int goalFloor, int allowPart
         goalFree = try_step(l, t, a->sizeX, a->sizeY, standing_lift(l, t, a->sizeX, a->sizeY, MAX_FLOORS), a->sizeZ) >= 0;
     }
     /* Nodes: a cell on a floor (floor 0 when none is asked for). */
-    int floors = goalFloor ? MAX_FLOORS + 1 : 1, cells = mapW * mapH * floors;
-    int *index = (int *)malloc(sizeof(int) * (size_t)cells);
-    for (int i = 0; i < cells; i++) index[i] = -1;
+    path_slots_clear();
     int cap = 6100, count = 0;
     Node *nodes = (Node *)malloc(sizeof(Node) * (size_t)cap);
 #define KEY(x, y, f) (((f) * mapH + (y)) * mapW + (x))
 #define H(n) (heuristic((n).x, (n).y, gx, gy) + (goalFloor ? abs((n).f - goalFloor) * LIFTS_PER_FLOOR : 0))
     nodes[count] = (Node){ sx, sy, startF, a->lift, 0, -1, 1, a->px, a->py };
-    index[KEY(sx, sy, startF)] = count++;
+    path_slot_put(KEY(sx, sy, startF), count++);
     int nearest = 0, nearestH = H(nodes[0]), found = -1, expansions = 0;
     openCount = 0; open_push(nodes[0].cost + H(nodes[0]), 0);
     while (expansions++ < 6000)
@@ -4151,7 +4197,8 @@ static int find_path_core(Actor *a, int gx, int gy, int goalFloor, int allowPart
             if (wraps) { nx = (nx + mapW) % mapW; ny = (ny + mapH) % mapH; }
             if (nx < 0 || ny < 0 || nx >= mapW || ny >= mapH) continue;
             if (edge_stops(cur.x, cur.y, nx, ny, 0)) continue; /* a cliff's edge, a dungeon's wall (Schedules.cs EdgeStops) */
-            if (!goalFloor && index[KEY(nx, ny, 0)] >= 0 && nodes[index[KEY(nx, ny, 0)]].cost <= cur.cost + 1) continue;
+            int already = goalFloor ? -1 : path_slot(KEY(nx, ny, 0));
+            if (already >= 0 && nodes[already].cost <= cur.cost + 1) continue;
             double fx = cur.px, fy = cur.py; /* from its spot in this cell */
             int spotOx = 0, spotOy = 0;
             if (a->movement)
@@ -4180,14 +4227,16 @@ static int find_path_core(Actor *a, int gx, int gy, int goalFloor, int allowPart
                 if (!found1) continue;
             }
             int nf = goalFloor ? floor_of(lift) : 0, k = KEY(nx, ny, nf), cost = cur.cost + 1;
-            if (index[k] >= 0 && nodes[index[k]].cost <= cost) continue;
-            if (index[k] < 0)
+            int at = path_slot(k);
+            if (at >= 0 && nodes[at].cost <= cost) continue;
+            if (at < 0)
             {
                 if (count == cap) { cap *= 2; nodes = (Node *)realloc(nodes, sizeof(Node) * (size_t)cap); }
-                index[k] = count++;
+                at = count++;
+                path_slot_put(k, at);
             }
-            nodes[index[k]] = (Node){ nx, ny, nf, lift, cost, best, 1, cell_cx(nx) + spotOx, cell_cy(ny) + spotOy };
-            open_push(cost + H(nodes[index[k]]), index[k]);
+            nodes[at] = (Node){ nx, ny, nf, lift, cost, best, 1, cell_cx(nx) + spotOx, cell_cy(ny) + spotOy };
+            open_push(cost + H(nodes[at]), at);
         }
     }
     int end = found >= 0 ? found : allowPartial && nearest != 0 ? nearest : -1, length = -1;
@@ -4205,7 +4254,7 @@ static int find_path_core(Actor *a, int gx, int gy, int goalFloor, int allowPart
     }
 #undef KEY
 #undef H
-    free(index); free(nodes);
+    free(nodes);
     put_own_body(a, own);
     return length;
 }

@@ -155,6 +155,34 @@ int ps2_rename(const char *from, const char *to)
     return -1;
 }
 
+/* The saves' picture in the console's memory card browser: a boy in swim trunks, hands on his waist (tools/ps2_save_icon.py). Written
+   once a save is safely there, if it isn't already; no room for it - the save is good without. */
+extern const unsigned char ps2_icon_boy[], ps2_icon_sys[]; extern const unsigned int ps2_icon_boy_size, ps2_icon_sys_size;
+static int icon_file(const char *folder, const char *name, const unsigned char *data, unsigned size)
+{
+    char path[96];
+    snprintf(path, sizeof path, "%s/%s", folder, name);
+    FILE *f = fopen(path, "rb");
+    if (f)
+    {
+        fseek(f, 0, SEEK_END); long there = ftell(f); fclose(f);
+        if (there == (long)size) return 1;
+    }
+    f = fopen(path, "wb");
+    if (!f) return 0;
+    int ok = fwrite(data, 1, size, f) == size;
+    if (fclose(f) != 0) ok = 0;
+    if (!ok) remove(path);
+    return ok;
+}
+void ps2_save_icon(const char *folder)
+{
+    if (strncmp(folder, "mc0:", 4) != 0 || !ps2_may_write(folder)) return;
+    ps2_card_quiet(folder);
+    int ok = icon_file(folder, "boy.ico", ps2_icon_boy, ps2_icon_boy_size) && icon_file(folder, "icon.sys", ps2_icon_sys, ps2_icon_sys_size);
+    printf("Game: Save icon: %s\n", ok ? "on the card" : "not written (no room?)");
+}
+
 /* The saves: on the memory card in slot 1, in the game's own folder. */
 const char *ps2_saves_folder(void) { return "mc0:/SANDCAST"; }
 

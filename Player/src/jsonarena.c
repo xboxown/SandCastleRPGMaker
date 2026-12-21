@@ -15,7 +15,8 @@
 #define BLOCK_BYTES (512 * 1024)
 #define MOST_BLOCKS 128
 
-typedef struct { char *base, *end; const void *owner; } Block; /* owner: the tree's root; NULL while its parse runs */
+typedef struct { char *base, *end; const void *owner; int alone; } Block; /* alone: one big piece's own - given back with it */
+ /* owner: the tree's root; NULL while its parse runs */
 static Block blocks[MOST_BLOCKS];
 static int blockCount;
 static int parsing;
@@ -32,7 +33,7 @@ static void *arena_malloc(size_t n)
         /* a big piece (a map's tiles): a block of its own, the one being filled kept on */
         char *b = (char *)malloc(n);
         if (!b) return NULL;
-        blocks[blockCount].base = b; blocks[blockCount].end = b + n; blocks[blockCount].owner = NULL; blockCount++;
+        blocks[blockCount].base = b; blocks[blockCount].end = b + n; blocks[blockCount].owner = NULL; blocks[blockCount].alone = 1; blockCount++;
         jaAllocs++; jaBytes += (long)n;
         return b;
     }
@@ -42,7 +43,7 @@ static void *arena_malloc(size_t n)
         char *b = blockCount < MOST_BLOCKS ? (char *)malloc(size) : NULL;
         if (!b) return malloc(n); /* no block to be had: the piece on its own */
         if (top) jaBig += (long)(limit - top);
-        blocks[blockCount].base = b; blocks[blockCount].end = b + size; blocks[blockCount].owner = NULL; blockCount++;
+        blocks[blockCount].base = b; blocks[blockCount].end = b + size; blocks[blockCount].owner = NULL; blocks[blockCount].alone = 0; blockCount++;
         top = b; limit = b + size;
         p = (char *)(((size_t)top + align - 1) & ~(align - 1));
     }
@@ -63,6 +64,7 @@ static void arena_free(void *p)
     if (!p) return;
     if (in_blocks(p))
     {
+        for (int i = 0; i < blockCount; i++) if (blocks[i].alone && blocks[i].base == (char *)p) { free(p); blocks[i] = blocks[--blockCount]; return; }
         if (parsing && p == last) { jaBack++; jaBackBytes += (long)(top - last); top = last; last = NULL; } /* the last piece: taken back */
         return;
     }

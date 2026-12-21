@@ -4,7 +4,7 @@
 # The format: "PS2 Icon Format v0.5" (Martin Akesson, 2003) and ico2gltf's ps2ico.ksy. All of it made here: no picture or model used.
 import math, struct, sys, os
 
-SHAPES = 4
+SHAPES = 3
 # ---- the texture: 128 x 128, A1B5G5R5. Flat squares of colour, and the face.
 SKIN, HAIR, TRUNK, STRIPE, WHITE, SAND, LIP, DARK = range(8)
 COL = {SKIN: (246, 190, 142), HAIR: (120, 70, 28), TRUNK: (28, 96, 214), STRIPE: (255, 214, 48), WHITE: (255, 255, 255), SAND: (238, 208, 138), LIP: (196, 60, 60), DARK: (48, 32, 24)}
@@ -29,11 +29,11 @@ def uv(k): return ((k * 16 + 8) / 128, 8 / 128)
 
 # ---- the body: triangles, each corner with its place in every shape (the sway), its normal, its colour's place in the texture
 tris = []
-def sway(p, part):  # x right, y up, z towards the viewer; 4 shapes: still, left, still (a breath taller), right
+def sway(p, part):  # x right, y up, z towards the viewer; 3 shapes: still, left, right
     out = []
     for s in range(SHAPES):
         x, y, z = p
-        side = (0, 1, 0, -1)[s]; breath = (0, .03, .06, .03)[s]
+        side = (0, 1, -1)[s]; breath = (0, .05, .05)[s]
         bend = side * .10 * max(0.0, y - 1.6)               # from the waist up he leans
         if y > 1.6: y += breath * (y - 1.6) / 2.4
         if part == 'head':
@@ -51,7 +51,8 @@ def mesh(pt, nu, nv, colour, part, wrap=True):
                 P = [q[a], q[b], q[c]]
                 u = [P[1][0][k] - P[0][0][k] for k in range(3)]; v = [P[2][0][k] - P[0][0][k] for k in range(3)]
                 area = math.sqrt((u[1] * v[2] - u[2] * v[1]) ** 2 + (u[2] * v[0] - u[0] * v[2]) ** 2 + (u[0] * v[1] - u[1] * v[0]) ** 2)
-                if area > 1e-5: tris.append([corner(p, n, colour(p, n, uu, vv) if callable(colour) else uv(colour), part) for p, n, uu, vv in P])
+                front = callable(colour) and all(p[2] >= -.02 for p, n, uu, vv in P)   # (a corner behind: the whole triangle plain skin)
+                if area > 1e-5: tris.append([corner(p, n, (colour(p) if front else uv(SKIN)) if callable(colour) else uv(colour), part) for p, n, uu, vv in P])
 def unit(n): l = math.sqrt(sum(k * k for k in n)) or 1; return tuple(k / l for k in n)
 def ball(c, r, colour, part='', nu=8, nv=6, v0=0.0, v1=1.0):
     def pt(u, v):
@@ -67,32 +68,31 @@ def limb(a, b, ra, rb, colour, part='', nu=6, nv=1, flat=1.0):  # a tapered tube
         return (tuple(a[k] + (b[k] - a[k]) * v + n[k] * r for k in range(3)), unit(n), u, v)
     mesh(pt, nu, nv, colour, part)
 
-def face(p, n, u, v):  # the front half of the head wears the face
+def face(p):  # the front half of the head wears the face
     x, y = (p[0] / .80 + 1) / 2, (1 - (p[1] - 3.95) / .88) / 2
-    if n[2] < -.05: return uv(SKIN)
     return ((FX + 1 + max(0, min(1, x)) * (FW - 2)) / 128, (FY + 1 + max(0, min(1, y)) * (FH - 2)) / 128)
-ball((0, .04, 0), (1.55, .16, 1.25), SAND, nu=12, nv=4, v1=.5)                                # the sand he stands on
+ball((0, .04, 0), (1.55, .16, 1.25), SAND, nu=10, nv=2, v1=.5)                                # the sand he stands on
 for s in (-1, 1):
-    limb((s * .36, 1.62, 0), (s * .42, .95, .03), .29, .22, SKIN); limb((s * .42, .95, .03), (s * .44, .26, 0), .22, .15, SKIN)
-    limb((s * .30, 1.72, 0), (s * .42, 1.02, .02), .40, .37, TRUNK, nu=8)                     # the trunks' legs
-    limb((s * .42, 1.10, .02), (s * .425, 1.00, .02), .385, .385, STRIPE, nu=8)               # and their yellow hem
-    ball((s * .46, .20, .12), (.19, .13, .32), SKIN, nu=6, nv=4)                              # feet
+    limb((s * .42, .95, .03), (s * .44, .22, 0), .22, .15, SKIN, nu=5)
+    limb((s * .30, 1.72, 0), (s * .42, 1.02, .02), .40, .37, TRUNK, nu=7)                     # the trunks' legs
+    limb((s * .42, 1.10, .02), (s * .425, 1.00, .02), .39, .39, STRIPE, nu=7)               # and their yellow hem
+    ball((s * .46, .20, .12), (.19, .15, .32), SKIN, nu=6, nv=3)                              # feet
     # arms: out to the elbow, back in to the waist - hands on his hips
-    limb((s * .62, 2.78, 0), (s * 1.22, 2.24, -.06), .17, .145, SKIN); limb((s * 1.22, 2.24, -.06), (s * .66, 1.86, .16), .145, .12, SKIN)
-    ball((s * 1.22, 2.24, -.06), (.15, .15, .15), SKIN, nu=6, nv=4); ball((s * .63, 1.86, .18), (.17, .13, .15), SKIN, nu=6, nv=4)
-    ball((s * .62, 2.78, 0), (.21, .20, .20), SKIN, nu=6, nv=4)
-    ball((s * .80, 3.92, 0), (.12, .20, .13), SKIN, 'head', nu=5, nv=4)                       # ears
+    limb((s * .62, 2.78, 0), (s * 1.22, 2.24, -.06), .17, .145, SKIN, nu=5); limb((s * 1.22, 2.24, -.06), (s * .66, 1.86, .16), .145, .12, SKIN, nu=5)
+    ball((s * 1.22, 2.24, -.06), (.16, .16, .16), SKIN, nu=5, nv=2); ball((s * .63, 1.86, .18), (.18, .14, .16), SKIN, nu=5, nv=3)
+    ball((s * .62, 2.78, 0), (.21, .21, .20), SKIN, nu=5, nv=3)
+    ball((s * .80, 3.92, 0), (.12, .20, .13), SKIN, 'head', nu=4, nv=2)                       # ears
 def chest(u, v):
     an = 2 * math.pi * u; y = 1.70 + 1.24 * v; w = .56 + .10 * math.sin(v * math.pi * .9); w *= 1 if v < .8 else 1 - (v - .8) * 1.5
     return ((w * math.sin(an), y, w * .66 * math.cos(an)), unit((math.sin(an), .1, math.cos(an) / .66)), u, v)
-mesh(chest, 10, 5, SKIN, '')
-limb((0, 1.46, 0), (0, 1.88, 0), .60, .60, TRUNK, nu=10, flat=.70); limb((0, 1.84, 0), (0, 1.92, 0), .615, .615, WHITE, nu=10, flat=.70)  # the trunks, their white band
-ball((0, 2.94, 0), (.40, .16, .30), SKIN, nu=8, nv=4)
-limb((0, 2.95, 0), (0, 3.25, 0), .20, .20, SKIN, nu=6)                                        # the neck
-ball((0, 3.95, 0), (.80, .88, .76), face, 'head', nu=14, nv=10)
-ball((0, 4.10, -.10), (.88, .86, .80), HAIR, 'head', nu=12, nv=4, v1=.42)                     # his hair, and a tuft
-for x, z, h in ((-.30, .52, .30), (0, .60, .34), (.30, .52, .28)): limb((x, 4.66, z * .75), (x * 1.25 + .06, 4.66 - h * .55, z * 1.28), .20, .03, HAIR, 'head', nu=4)
-limb((.05, 4.86, -.1), (.22, 5.20, -.05), .14, .02, HAIR, 'head', nu=4)
+mesh(chest, 8, 4, SKIN, '')
+limb((0, 1.46, 0), (0, 1.88, 0), .60, .60, TRUNK, nu=8, flat=.70); limb((0, 1.84, 0), (0, 1.92, 0), .62, .62, WHITE, nu=8, flat=.70)  # the trunks, their white band
+ball((0, 2.94, 0), (.44, .16, .32), SKIN, nu=8, nv=2, v1=.5)
+limb((0, 2.95, 0), (0, 3.25, 0), .20, .20, SKIN, nu=5)                                        # the neck
+ball((0, 3.95, 0), (.80, .88, .76), face, 'head', nu=12, nv=8)
+ball((0, 4.10, -.10), (.88, .86, .80), HAIR, 'head', nu=10, nv=3, v1=.42)                     # his hair, and a tuft
+for x, z, h in ((-.30, .52, .30), (0, .60, .34), (.30, .52, .28)): limb((x, 4.66, z * .75), (x * 1.25 + .06, 4.66 - h * .55, z * 1.28), .20, .03, HAIR, 'head', nu=3)
+limb((.05, 4.86, -.1), (.22, 5.20, -.05), .14, .02, HAIR, 'head', nu=3)
 
 # ---- the files
 def f16(v): return max(-32768, min(32767, int(round(v * 4096))))
@@ -104,7 +104,7 @@ def icon():
             for x, y, z in places: out += struct.pack('<hhhH', f16(x * SCALE), f16(-y * SCALE), f16(-z * SCALE), 1024)   # (the console: y down, z away)
             out += struct.pack('<hhhH', f16(n[0]), f16(-n[1]), f16(-n[2]), 1024) + struct.pack('<hhBBBB', f16(u), f16(v), 128, 128, 128, 128)
     L = 120.0; q = L / 4
-    keys = [[(0, 1), (q, 0), (3 * q, 0), (L, 1)], [(0, 0), (q, 1), (2 * q, 0), (L, 0)], [(0, 0), (q, 0), (2 * q, 1), (3 * q, 0), (L, 0)], [(0, 0), (2 * q, 0), (3 * q, 1), (L, 0)]]
+    keys = [[(0, 1), (q, 0), (2 * q, 1), (3 * q, 0), (L, 1)], [(0, 0), (q, 1), (2 * q, 0), (L, 0)], [(0, 0), (2 * q, 0), (3 * q, 1), (L, 0)]]
     out += struct.pack('<IIfII', 1, int(L), 1.0, 0, SHAPES)
     for s, ks in enumerate(keys):
         out += struct.pack('<II', s, len(ks))
@@ -135,7 +135,7 @@ def iconsys():
 
 def preview(path):
     import numpy as np, zlib
-    W, H = 300, 380; shots = [(25, 0), (-35, 1), (90, 2), (180, 3)]; im = np.zeros((H, W * len(shots), 3)); T = np.array(tex, float)
+    W, H = 300, 380; shots = [(25, 0), (-35, 1), (70, 2), (180, 0)]; im = np.zeros((H, W * len(shots), 3)); T = np.array(tex, float)
     for y in range(H): im[y, :] = np.array((60, 130, 220)) * (1 - y / H) + np.array((238, 208, 138)) * (y / H)
     L = np.array(unit((.4, .6, .8)))
     for si, (deg, sh) in enumerate(shots):

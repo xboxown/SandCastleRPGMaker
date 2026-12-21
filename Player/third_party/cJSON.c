@@ -2006,6 +2006,14 @@ CJSON_PUBLIC(const int *) cJSON_GetPackedInts(const cJSON *array, int *count)
     return (const int *)array->valuestring;
 }
 
+/* Sandcastle: a packed list let go of - an empty array after */
+CJSON_PUBLIC(void) cJSON_ForgetPackedInts(cJSON *array)
+{
+    if (array == NULL || !(array->type & cJSON_PackedInts)) return;
+    if (array->valuestring != NULL) global_hooks.deallocate(array->valuestring);
+    array->valuestring = NULL; array->valueint = 0; array->type &= ~cJSON_PackedInts;
+}
+
 CJSON_PUBLIC(cJSON *) cJSON_CreatePackedInts(const int *values, int count)
 {
     cJSON *item = cJSON_New_Item(&global_hooks);

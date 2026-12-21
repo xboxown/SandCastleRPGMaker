@@ -19,7 +19,7 @@ char *save_read(const char *folder, char *error, size_t errorSize);
 const char *save_game_path(const char *folder, char *out, size_t size); /* the save's game.sav (read with jsonstream.c) */
 const char *save_screenshot_path(const char *folder, char *out, size_t size);
 
-cJSON *save_capture(void);
+cJSON *save_capture_in_place(void);
 void save_set_world_states(cJSON *states);
 int save_has_world(int id);
 const char *save_folder(void);   /* a world visited and left */

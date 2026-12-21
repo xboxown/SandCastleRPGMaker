@@ -215,14 +215,17 @@ int save_list(SaveInfo *out, int max)
 /* The game as it is now: its own data, everything changed written back into it, and what's only in play. */
 static cJSON *worldStates;
 
-static cJSON *capture_inner(void);
 static cJSON *capture_light_inner(void);
 /* Ultima 8, Crusader: written as if the main character were controlled, and saying who was (u8.c). */
-static cJSON *capture(void) { u8_save_begin(); cJSON *r = capture_inner(); u8_save(get(r, "Runtime")); u8_save_end(); return r; }
+static cJSON *capture_into(int inPlace);
+static cJSON *capture_as(int inPlace) { u8_save_begin(); cJSON *r = capture_into(inPlace); u8_save(get(r, "Runtime")); u8_save_end(); return r; }
 static cJSON *capture_light(void) { u8_save_begin(); cJSON *r = capture_light_inner(); u8_save(get(r, "Runtime")); u8_save_end(); return r; }
-static cJSON *capture_inner(void)
+/* The game as it is now: a copy of its data with what changed in play put in (inPlace 0) - or its own data itself, changed (1: a map
+   change, b856 - the game is built anew from it at once). A copy of everything was 9 MB of the PS2's 32. */
+static cJSON *capture_into(int inPlace)
 {
-    cJSON *root = cJSON_Duplicate((cJSON *)world_json(), 1), *project = get(root, "Project");
+    cJSON *root = inPlace ? (cJSON *)world_json() : cJSON_Duplicate((cJSON *)world_json(), 1), *project = get(root, "Project");
+    if (get(root, "Runtime")) cJSON_DeleteItemFromObject(root, "Runtime"); /* the last map change's or save's: found before this one's, it gave the game its old variables, clock and all back (b856) */
     cJSON *runtime = cJSON_CreateObject();
     cJSON_AddNumberToObject(runtime, "Format", SAVE_FORMAT);
     world_save(get(project, "Map"), runtime, items_save_thing);
@@ -235,12 +238,13 @@ static cJSON *capture_inner(void)
     conditions_save(runtime);
     books_save(runtime);
     u6_save(runtime); /* Ultima 6: the HUD frame in play (Change HUD Frame) */
-    if (worldStates) cJSON_AddItemToObject(runtime, "WorldStates", cJSON_Duplicate(worldStates, 1)); /* the other worlds as they were left */
+    if (worldStates) cJSON_AddItemToObject(runtime, "WorldStates", inPlace ? worldStates : cJSON_Duplicate(worldStates, 1)); /* the other worlds as they were left */
+    if (inPlace) worldStates = NULL; /* (handed over, not copied: rebuild takes them back) */
     cJSON_AddItemToObject(root, "Runtime", runtime);
     return root;
 }
 
-cJSON *save_capture(void) { return capture(); }
+cJSON *save_capture_in_place(void) { return capture_as(1); }
 
 /* ---------------- Writing a save without copying the game (b576) ----------------
    The save is the game's whole data with what changed in play. capture() copies all of it, and printing it made it once more
@@ -489,6 +493,9 @@ int save_write(const char *name, int slot, const char *overwrite, char *error, s
     cJSON_InsertItemInArray(index, 0, cJSON_CreateString(leafName));
     write_index(index);
     cJSON_Delete(index);
+#ifdef PLATFORM_PS2
+    { void ps2_save_icon(const char *folder); ps2_save_icon(savesFolder); } /* its picture in the console's browser */
+#endif
     return 1;
 }
 
@@ -496,7 +503,7 @@ int save_write(const char *name, int slot, const char *overwrite, char *error, s
 /* Testing only (the Linux build): the save's text both ways - the old (copy, print) and the light one - to two files. */
 void save_selftest(const char *oldPath, const char *newPath)
 {
-    cJSON *root = capture();
+    cJSON *root = capture_as(0);
     char *json = cJSON_PrintUnformatted(root);
     cJSON_Delete(root);
     FILE *f = fopen(oldPath, "wb"); if (f && json) fwrite(json, 1, strlen(json), f); if (f) fclose(f);

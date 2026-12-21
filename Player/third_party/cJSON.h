@@ -174,6 +174,7 @@ CJSON_PUBLIC(void) cJSON_Delete(cJSON *item);
 CJSON_PUBLIC(int) cJSON_GetArraySize(const cJSON *array);
 /* Sandcastle: a packed array's numbers (NULL, count 0, if it isn't one). */
 CJSON_PUBLIC(const int *) cJSON_GetPackedInts(const cJSON *array, int *count);
+CJSON_PUBLIC(void) cJSON_ForgetPackedInts(cJSON *array); /* Sandcastle: an empty array after */
 /* Sandcastle: a new packed array holding a copy of the numbers. */
 CJSON_PUBLIC(cJSON *) cJSON_CreatePackedInts(const int *values, int count);
 /* Retrieve item number "index" from array "array". Returns NULL if unsuccessful. */

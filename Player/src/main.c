@@ -66,6 +66,7 @@ static void take_screenshot(void)
         world_gpu_never(1);
         world_draw(pixels, shownWorldMs);
         weather_draw_clouds(pixels); weather_draw(pixels); world_draw_barks(pixels);
+        u6_draw(pixels, platform_ticks());
         gumps_draw(pixels, platform_ticks());
         world_gpu_never(0);
     }
@@ -133,6 +134,8 @@ static void scripted_presses(const char *presses, double t, double *done)
         else if (*what == 'W') { char name[64]; snprintf(name, sizeof name, "%.*s", (int)strcspn(what + 1, ","), what + 1); events_set_variable(name, 1); } /* Wname: a switch on */
         else if (*what == 'C') { const char *semi = strchr(what, ';'); if (semi) use_at(atoi(what + 1), atoi(semi + 1)); } /* C160;100: a double-click there */
         else if (*what == 'K') combat_toggle_mode(); /* K: C pressed (combat mode) */
+        else if (*what == '=') events_trip_to(atoi(what + 1), 0, 0, 0, 1); /* =2: Change Map to world 2 (testing) */
+        else if (*what == '?') { char name[64]; snprintf(name, sizeof name, "%.*s", (int)strcspn(what + 1, ","), what + 1); char line[160]; snprintf(line, sizeof line, "DBG %s = %g", name, script_get_number(name)); note(line); } /* ?Name: a variable said (testing) */
         else if (*what == '$') { char err[200]; int ok = save_write("Test", 1, NULL, err, sizeof err); char line[260]; snprintf(line, sizeof line, "DBG save: %s %s", ok ? "saved" : "FAILED", err); note(line); } /* $: a save into slot 1 (testing) */
         else if (*what == 'y') { SaveInfo list[8]; if (save_list(list, 8) > 0) { dolls_request_load(list[0].folder, list[0].name); note("DBG loading the newest save"); } } /* y: the newest save loaded (testing) */
         else if (*what == '%') { for (int a = 1; a < world_actor_count(); a++) { int x, y, f; double px, py; world_actor_cell(a, &x, &y, &f); world_actor_pixel(a, &px, &py); char line[128]; snprintf(line, sizeof line, "DBG actor %d (character %d): pixel %.1f,%.1f cell %d,%d floor %d", a, world_actor_character(a), px, py, x, y, f); note(line); } } /* %: every character's exact spot (testing) */
@@ -367,7 +370,14 @@ static void setn(cJSON *o, const char *k, double v) { if (get_(o, k)) cJSON_Repl
    taken along to the other one (as it was left, or fresh), and the game goes on there as a loaded game does. */
 static int travel(int worldId, int hasSpot, int x, int y, int floorOf)
 {
-    cJSON *root = save_capture(), *project = get_(root, "Project"), *runtime = get_(root, "Runtime");
+    /* there is such a world? (Asked first: from here on the game's own data is changed - save_capture_in_place) */
+    {
+        cJSON *worlds = get_(get_((cJSON *)world_json(), "Project"), "Worlds"), *each;
+        int found = save_has_world(worldId);
+        cJSON_ArrayForEach(each, worlds) if (num_(each, "Id", -1) == worldId) found = 1;
+        if (!found) return 0;
+    }
+    cJSON *root = save_capture_in_place(), *project = get_(root, "Project"), *runtime = get_(root, "Runtime");
     cJSON *states = get_(runtime, "WorldStates");
     if (!states) { states = cJSON_CreateObject(); cJSON_AddItemToObject(runtime, "WorldStates", states); }
     cJSON *leaving = cJSON_DetachItemFromObject(project, "Map"), *w, *arriving = NULL;
@@ -398,7 +408,7 @@ static int travel(int worldId, int hasSpot, int x, int y, int floorOf)
     arriving = cJSON_DetachItemFromObject(states, key);
     if (arriving && u6_u5_fresh_world()) { cJSON_Delete(arriving); arriving = NULL; } /* Ultima 5: a combat map built fresh */
     if (!arriving) cJSON_ArrayForEach(w, get_(project, "Worlds")) if (num_(w, "Id", -1) == worldId) { arriving = cJSON_Duplicate(w, 1); break; }
-    if (!arriving) { cJSON_Delete(party); cJSON_Delete(root); return 0; }
+    if (!arriving) { cJSON_Delete(party); return -1; } /* (no memory for it) */
     int width = num_(arriving, "Width", 1), height = num_(arriving, "Height", 1);
     if (!hasSpot) { x = num_(arriving, "StartX", -1); y = num_(arriving, "StartY", -1); floorOf = num_(arriving, "StartFloor", 1); }
     if (x < 0 || y < 0 || x >= width || y >= height) { x = width / 2; y = height / 2; }
@@ -475,6 +485,7 @@ static void let_go_now(void)
     cJSON *old = (cJSON *)world_json();
     let_go();
     letGoOf = old;
+    save_set_world_states(NULL); /* (they may lie in its blocks) */
     cJSON_Delete(old);
     json_arena_release(old);
 }
@@ -482,11 +493,12 @@ static void let_go_now(void)
 static int rebuild(cJSON *root, cJSON *runtime)
 {
     cJSON *old = letGoOf ? NULL : (cJSON *)world_json();
+    if (old == root) old = NULL; /* a map change: the same data goes on */
     /* the last game, let go of */
     if (!letGoOf) let_go();
     letGoOf = NULL;
     /* the worlds left behind (a save's, or none: a new game) */
-    save_set_world_states(runtime && cJSON_GetObjectItem(runtime, "WorldStates") ? cJSON_Duplicate(cJSON_GetObjectItem(runtime, "WorldStates"), 1) : NULL);
+    save_set_world_states(runtime ? cJSON_DetachItemFromObject(runtime, "WorldStates") : NULL); /* (taken, not copied) */
     /* the saved one */
     if (!world_build(root)) { note("The saved game couldn't be built."); cJSON_Delete(root); json_arena_release(root); return -1; }
     u6_load(); /* Ultima 6: its HUD read again from the game just built (the old one is gone) */

@@ -27,7 +27,8 @@ void u8_cancel_key_ask(void);
 /* The Ultima 8 tab's commands: 1 done, -1 failed, 0 waiting for its token's answer, -2 not this file's. */
 int u8_command(int type, struct cJSON *params, int whoCharacter, int activator, int token, double (*formula)(const char *key), const char *(*text)(const char *key), int thingUid);
 void u8_update(double ms);                  /* each frame the game runs: commands that take their time, view events */
-void u8_flip_frame(uint32_t *pixels);       /* Flip Screen: before the frame is shown */
+void u8_flip_frame(uint32_t *pixels);
+int u8_flipping(void); /* Flip Screen at it: the picture as the processor drew it is what turns */       /* Flip Screen: before the frame is shown */
 void u8_draw_screen(uint32_t *pixels);      /* a reading screen, a keypad, a computer */
 int u8_screen_open(void);
 int u8_screen_click(int x, int y);

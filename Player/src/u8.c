@@ -973,6 +973,7 @@ void u8_update(double ms)
 }
 
 /* Flip Screen: the frame turned upside down by the scale now (about its middle row). */
+int u8_flipping(void) { return on && flipScale <= 0.999; }
 void u8_flip_frame(uint32_t *pixels)
 {
     if (!on || flipScale > 0.999) return;

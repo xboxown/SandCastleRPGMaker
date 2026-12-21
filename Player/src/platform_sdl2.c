@@ -275,7 +275,7 @@ int platform_poll(PlatformEvent *event)
 /* ---------------- The world drawn by the graphics chip (gpuworld.h) ---------------- */
 #include "pictures.h"
 int overGpu;
-typedef struct GpuBlit { Picture *p; short x, y, dw, dh, i0, i1, j0, j1; unsigned char opacity, mirror; } GpuBlit;
+typedef struct GpuBlit { Picture *p; short x, y, dw, dh, i0, i1, j0, j1; unsigned char opacity, mirror; uint32_t fill; } GpuBlit; /* fill: a solid box (no picture), its colour */
 static GpuBlit *gpuList; static int gpuCount, gpuCap, gpuDrawing, gpuShiftX, gpuShiftY;
 static uint32_t gpuBlack = 0xFF000000u, gpuFrame = 1;
 static Picture **gpuKept; static int gpuKeptCount, gpuKeptCap; static long gpuBytes; /* the pictures with a texture */
@@ -302,6 +302,19 @@ void platform_gpu_clear(uint32_t *pixels)
 }
 void platform_gpu_off(void) { gpuDrawing = 0; gpuCount = 0; layerWhole = 1; }
 void platform_gpu_shift(int x, int y) { gpuShiftX = x; gpuShiftY = y; }
+
+static int gpu_room(void)
+{
+    if (gpuCount < gpuCap) return 1;
+    GpuBlit *more = (GpuBlit *)realloc(gpuList, sizeof(GpuBlit) * (size_t)(gpuCap ? gpuCap * 2 : 512));
+    if (!more) return 0;
+    gpuList = more; gpuCap = gpuCap ? gpuCap * 2 : 512;
+    return 1;
+}
+void platform_gpu_fill(int x0, int y0, int x1, int y1, uint32_t colour)
+{
+    if (x0 < x1 && y0 < y1 && gpu_room()) gpuList[gpuCount++] = (GpuBlit){ NULL, (short)x0, (short)y0, (short)(x1 - x0), (short)(y1 - y0), 0, 0, 0, 0, 255, 0, colour | 0xFF000000u };
+}
 
 static void gpu_let_go(int k) /* the k-th kept picture's texture */
 {
@@ -356,13 +369,7 @@ void platform_gpu_draw(Picture *p, uint32_t gen, uint32_t (*shade)(uint32_t), in
         p->gpuGen = gen;
     }
     p->gpuUsed = gpuFrame;
-    if (gpuCount == gpuCap)
-    {
-        GpuBlit *more = (GpuBlit *)realloc(gpuList, sizeof(GpuBlit) * (size_t)(gpuCap ? gpuCap * 2 : 512));
-        if (!more) return;
-        gpuList = more; gpuCap = gpuCap ? gpuCap * 2 : 512;
-    }
-    gpuList[gpuCount++] = (GpuBlit){ p, (short)x, (short)y, (short)dw, (short)dh, (short)i0, (short)i1, (short)j0, (short)j1, (unsigned char)opacity, (unsigned char)mirror };
+    if (gpu_room()) gpuList[gpuCount++] = (GpuBlit){ p, (short)x, (short)y, (short)dw, (short)dh, (short)i0, (short)i1, (short)j0, (short)j1, (unsigned char)opacity, (unsigned char)mirror, 0 };
 }
 
 /* The list drawn, then the layer over it. */
@@ -387,6 +394,13 @@ static void gpu_present(const uint32_t *pixels)
     for (int i = 0; i < gpuCount; i++)
     {
         const GpuBlit *b = &gpuList[i];
+        if (b->fill)
+        {
+            SDL_Rect box = { b->x + gpuShiftX, b->y + gpuShiftY, b->dw, b->dh };
+            SDL_SetRenderDrawColor(renderer, (b->fill >> 16) & 255, (b->fill >> 8) & 255, b->fill & 255, GPU_FULL);
+            SDL_RenderFillRect(renderer, &box);
+            continue;
+        }
         if (!b->p || !b->p->gpu) continue;
         SDL_Texture *t = (SDL_Texture *)b->p->gpu;
         int pw = b->p->width, ph = b->p->height, whole = b->i0 == 0 && b->i1 == b->dw && b->j0 == 0 && b->j1 == b->dh;
