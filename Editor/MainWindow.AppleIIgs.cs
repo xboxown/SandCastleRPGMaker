@@ -581,6 +581,7 @@ public partial class MainWindow
                 HouseBuilder.BuildInto(copy, ProjectSession.Houses);
                 return copy;
             }).ToList();
+        using var onTables = new WholeSquares(worldList, _objectDatabase); // a deed on a table stays on it (Engine/U6Squares.cs)
         var start = worldList[0];
         int WorldIndex(int id) => worldList.FindIndex(m => m.Id == id);
         // Upper floors (Map Editor > floors): each its own map after the worlds; stairs and ladders take the Avatar between them.
@@ -1539,6 +1540,7 @@ public partial class MainWindow
                 if (giveDef is not null && SpecialOf(giveDef) is int gsc) other = gsc;
                 return (pack.NameOf(name), sprite, IconLookOf(itemLook, file), flags, other);
             },
+            Portable = id => !int.TryParse(id, out int poid) || _objectDatabase.Objects.FirstOrDefault(o => o.Id == poid) is not { IsPortable: false },
             TileChange = (tx, ty, tileNo) =>
             {
                 var made = new List<(int Map, int Tile)>();
@@ -2660,6 +2662,7 @@ public partial class MainWindow
         }
         pack.Words[134] = U6Words.Of(_systemSettings.Ultima6, "NoFreeHand"); // a light lit in a hand (look.s ToggleLight)
         pack.Words[135] = U6Words.Of(_systemSettings.Ultima6, "HowMany"); // Drop's stack question (inventory.s DropCntKey)
+        pack.Words[140] = U6Words.Of(_systemSettings.Ultima6, "OutOfAmmo"); // (missile.s)
         if (PlayerCharacter() is { } fullWho) pack.Words[133] = fullWho.Verbose.Get(VerboseKind.CarryFull) is { Count: > 0 } fullLines ? fullLines[0] : ""; // Character Editor > Verbose: Can't carry any more
         pack.Words[^1] = PlayerCharacter()?.Name ?? "Avatar";
         int Colour(string text, int fallback)
@@ -2672,6 +2675,8 @@ public partial class MainWindow
         // The crosshairs (System Settings > Mouse Pointers): the verbs' cursor on the map (issues.odt 2026-12-04: it never showed).
         if (MousePointerCatalog.Resolve(_spriteDatabase, _systemSettings.MousePointers.U8Arrows.GetValueOrDefault("U6.Crosshair"))?.Frames.FirstOrDefault()?.FilePath is { } crossFile
             && SpriteOf(crossFile) is int crossSprite and >= 0) pack.CrossSprite = crossSprite;
+        if (_spriteDatabase.Groups.FirstOrDefault(g => g.Name == SpriteDatabase.HitSparkGroupName)?.Sprites.FirstOrDefault(s => s.Frames.Count > 0)?.Frames[0].FilePath is { } sparkFile
+            && SpriteOf(sparkFile) is int sparkSprite and >= 0) pack.SparkSprite = sparkSprite;
         foreach (var name in variableIndex.OrderBy(kv => kv.Value).Select(kv => kv.Key))
         {
             var v = _variableDatabase.Variables.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));

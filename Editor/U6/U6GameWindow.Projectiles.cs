@@ -257,7 +257,7 @@ public partial class U6GameWindow
         {
             if (ReferenceEquals(who, flying.Shooter)) continue;
             int lift = LiftOf(who);
-            if (flying.Lift < lift - 1 || flying.Lift > lift + 5 || !pieces.Any(FootOf(who).Overlaps)) continue;
+            if (flying.Lift < lift - 1 || flying.Lift > lift + 5 || !(pieces.Any(FootOf(who).Overlaps) || InsideMap(CellOf(who).X, CellOf(who).Y) && CellAtPixel(flying.X, flying.Y) == CellOf(who))) continue; // whoever is on the square it flies over, as on the Apple IIgs (a cannon shot right through the avatar: a body is narrower than its square)
             EndFlight(flying, who);
             return true;
         }

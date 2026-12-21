@@ -781,7 +781,7 @@ ParseData:
         bne .bad
         ldy #4
         lda [DataPtr],y
-        cmp #81
+        cmp #82
         beq .known
 .bad:   sec
         rts
@@ -2732,6 +2732,7 @@ TryMove:
         .include "selfxy.s"     ; Self_X, Self_Y (b855)
         .include "eye.s"        ; Peer, Show Map View, Wizard Eye (b849)
         .include "senses.s"     ; what monsters see, wandering (b863)
+        .include "fight2.s"     ; the hit's spark, the grid's cursor, readying, Move of a stack (b868)
         .include "cmds2.s"      ; Ask For Direction, Do Verb, Set Wind, Fire Missile (b850)
         .code1
 

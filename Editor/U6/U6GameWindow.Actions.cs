@@ -131,6 +131,11 @@ public partial class U6GameWindow
             _scriptWaits.Remove(wait);
             wait.Done(true);
         }
+        UpdateScriptEffects(elapsedMs);
+    }
+
+    private void UpdateScriptEffects(double elapsedMs)
+    {
         foreach (var effect in _scriptEffects.ToList())
         {
             if (effect.Follows is { } who) PlaceEffect(effect.Image, PixelOf(who), LiftOf(who));

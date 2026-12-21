@@ -662,32 +662,7 @@ InvKey:
 .nd:    lda Key
         jsr ArrowDelta
         bcc .out
-        lda T3                  ; up / down: a row; left / right: a cell
-        beq .side
-        lda GridCols
-        bne .rows
-        lda #1
-.rows:  ldx T3
-        cpx #1
-        beq .add
-        eor #$FFFF
-        inc a
-        bra .add
-.side:  lda T2
-.add:   clc
-        adc InvSel
-        bmi .cs                 ; above or before the first cell: the Character Sprite, if there is one (charspr.s)
-        cmp InvCount            ; (negative is big: refused too)
-        bcs .out
-        sta InvSel
-        jmp RefreshInventory
-.cs:    ldx CsW
-        beq .out
-        ldx InvSel
-        cpx #$FFFF
-        beq .out
-        lda #$FFFF
-        sta InvSel
+        jsr InvStep             ; the nearest cell that way (fight2.s)
         jmp RefreshInventory
 .out:   rts
 .pick:  lda InvSel                ; the Character Sprite picked (charspr.s)
@@ -825,7 +800,9 @@ DropCntKey:
         sta DcIn
         rts
 .none:  stz Mode
+        stz MvAsk
         lda #$FFFF
+        sta MoveIdx
         sta DropCnt
         jsr NewLine
         jsr RefreshInventory
@@ -839,7 +816,10 @@ DropCntKey:
 .all:   lda #$FFFF
         sta DropCnt
 .w:     jsr NewLine
-        jmp DropWhere
+        lda MvAsk               ; Move, not Drop (fight2.s)
+        beq .dw
+        jmp MoveCounted
+.dw:    jmp DropWhere
 
 ; Drop with a part of a stack (DropCnt less than it): a spare object (gone, no name) takes that many - DropRec on it - the rest stays.
 DropSplit:

@@ -574,9 +574,23 @@ public partial class U6GameWindow
                 break;
             case HudVerb.Move:
                 if (item is null) { FinishHudVerb(name, W("NotPossible")); break; }
-                _hudPickedItem = (member, item);
-                _hudPrompt = W("Move") + "-" + name + " " + W("ToWhom");
-                RefreshHudText();
+                void MoveWhere(InventoryItemInstance what)
+                {
+                    _hudPickedItem = (member, what);
+                    _hudPrompt = W("Move") + "-" + name + " " + W("ToWhom");
+                    RefreshHudText();
+                }
+                if (item.Quantity > 1 && IsStackableThing(item)) // a stack: how many, as Drop asks (the user, issues.odt 2026-12-21)
+                {
+                    AskNumber(W("Move") + "-" + name + " " + W("HowMany"), item.Quantity, n =>
+                    {
+                        if (n <= 0) { FinishHudVerb(""); return; }
+                        MoveWhere(n < item.Quantity ? SplitCarried(member, item, n) : item);
+                        RefreshHudPanel();
+                    });
+                    break;
+                }
+                MoveWhere(item);
                 break;
             default:
                 FinishHudVerb(name, W("NotPossible"));
@@ -604,6 +618,17 @@ public partial class U6GameWindow
     }
 
     private int _hudDropCount = 1;
+
+    /// <summary>So many of a stack carried, on their own, beside the rest (a bag's in the bag).</summary>
+    private static InventoryItemInstance SplitCarried(CharacterDefinition owner, InventoryItemInstance item, int count)
+    {
+        List<InventoryItemInstance>? Holder(List<InventoryItemInstance> list) => list.Contains(item) ? list : list.Select(i => Holder(i.Contents)).FirstOrDefault(l => l is not null);
+        var list = Holder(owner.Inventory) ?? owner.Inventory;
+        var part = new InventoryItemInstance { InstanceId = owner.GetNextInventoryInstanceId(), Category = item.Category, ItemId = item.ItemId, Quantity = count };
+        item.Quantity -= count;
+        list.Insert(list.IndexOf(item) + 1, part);
+        return part;
+    }
 
     /// <summary>Whether a thing stacks (its object is stackable, or it's ammo or money).</summary>
     private bool IsStackableThing(InventoryItemInstance item) => item.Category == ReferencedItemCategory.Object && ObjectDef(item.ItemId) is { } d && (d.IsStackable || d.Type is ObjectType.Ammo or ObjectType.Money);
@@ -641,6 +666,9 @@ public partial class U6GameWindow
         if (focus == HudFocus.Panel) _hudPartyView = false;
         DrawHudCursors();
     }
+
+    private System.Windows.Controls.Image? _panelCursorCross;
+    private SpriteAnimator? _panelCursorAnimator;
 
     private void MoveHudCursor(Key[] arrows)
     {
@@ -726,9 +754,26 @@ public partial class U6GameWindow
         }
         var cells = PanelCells();
         bool show = _hudFocus == HudFocus.Panel && cells.Count > 0 && !_hudPartyView;
-        _panelCursorVisual.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        _panelCursorVisual.Visibility = show && cross is null ? Visibility.Visible : Visibility.Collapsed;
+        if (_panelCursorCross is not null) _panelCursorCross.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         if (!show) return;
         var box = cells[Math.Clamp(_panelCursor, 0, cells.Count - 1)].Box;
+        if (cross is not null)
+        {
+            // The same crosshairs as on the map (System Settings > Mouse Pointers), not a yellow box (the user, issues.odt 2026-12-21).
+            if (_panelCursorCross is null)
+            {
+                _panelCursorCross = new System.Windows.Controls.Image { IsHitTestVisible = false, Stretch = Stretch.None };
+                RenderOptions.SetBitmapScalingMode(_panelCursorCross, BitmapScalingMode.NearestNeighbor);
+                Panel.SetZIndex(_panelCursorCross, 5000);
+                _panelCursorAnimator = new SpriteAnimator(cross, _panelCursorCross, _resources);
+            }
+            var pf = DollLook.Frame(cross);
+            Canvas.SetLeft(_panelCursorCross, box.X + (box.Width - (pf?.PixelWidth ?? box.Width)) / 2);
+            Canvas.SetTop(_panelCursorCross, box.Y + (box.Height - (pf?.PixelHeight ?? box.Height)) / 2);
+            if (!HudLayer.Children.Contains(_panelCursorCross)) HudLayer.Children.Add(_panelCursorCross);
+            return;
+        }
         _panelCursorVisual.Width = box.Width;
         _panelCursorVisual.Height = box.Height;
         Canvas.SetLeft(_panelCursorVisual, box.X);

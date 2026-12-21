@@ -1010,13 +1010,17 @@ GridVerb:
         jsr PrintThing
         lda Verb
         cmp #VERB_MOVE
-        bne .look
+        bne GridLook
         lda GridRec             ; Move: "Where?" - in the grid still, as Windows asks in the panel (issues.odt 2026-12-08):
         sta ItemPtr             ; a bag picked - into it, the open bag's place - in or out of it, anywhere else - carried;
         lda GridRec+2           ; 0-9 - to a member; Tab - the map's cursor
         sta ItemPtr+2
         jsr IndexOf
         sta MoveIdx
+        jsr MoveAsk             ; a stack: how many (fight2.s)
+        bcc MoveWhere
+        rts
+MoveWhere:
         lda PenX
         clc
         adc SpaceW
@@ -1030,7 +1034,8 @@ GridVerb:
         lda #5
         sta Mode
         jmp RefreshInventory
-.look:  stz Mode
+GridLook:
+        stz Mode
         lda Verb
         cmp #VERB_LOOK
         bne .use

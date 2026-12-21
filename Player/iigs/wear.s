@@ -282,12 +282,7 @@ WearUse:
         bcs .wok
         jsr RefreshInventory
         jmp PromptLine
-.wok:   ldy #10                 ; into its slot: what is there goes back to the pack
-        lda [Src],y
-        xba
-        lsr a
-        lsr a
-        and #$000F
+.wok:   jsr WearSlot            ; into its slot, a hand if it has none (fight2.s): what is there goes back to the pack
         bne .slot
         jsr RefreshInventory
         lda #9                  ; Not possible.
@@ -302,7 +297,8 @@ WearUse:
         sta [ItemPtr],y
         lda #H_UNEQUIP          ; (hist.s)
         jsr HistWorn
-.free:  lda WK
+.free:  jsr OutOfBag            ; (fight2.s)
+        lda WK
         xba
         asl a
         asl a

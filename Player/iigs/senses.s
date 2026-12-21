@@ -184,7 +184,9 @@ ParseHear:
         iny
         iny
         bra .l
-.d:     rts
+.d:     lda [Ptr],y             ; version 82: the hit's spark (fight2.s)
+        sta SparkSpr
+        rts
 
 ; The line from DefP to CP (linetest.s goes from PX, PY to CurX, CurY): A 0 (and Z) if nothing is between.
 SeLine: lda PX                  ; the line from DefP to it (linetest.s goes from PX, PY to CurX, CurY)

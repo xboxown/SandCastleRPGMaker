@@ -542,6 +542,7 @@ Effect:
         bpl .hp
         lda #0
 .hp:    sta [DefP],y
+        jsr HitSpark            ; (fight2.s)
         jsr FightBack
         jsr TellWound
         ldy #C_HP

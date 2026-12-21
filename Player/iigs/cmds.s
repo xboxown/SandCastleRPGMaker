@@ -278,8 +278,13 @@ OpHp:
         bcc .set
         lda [WP],y
 .set:   ldy #C_HP
+        cmp [WP],y              ; less than before: the spark (fight2.s)
+        php
         sta [WP],y
-        jsr HpChanged
+        plp
+        bcs .nsp
+        jsr SparkWP
+.nsp:   jsr HpChanged
 .skip:  lda #9
         jmp Next
 .dead:  lda #0

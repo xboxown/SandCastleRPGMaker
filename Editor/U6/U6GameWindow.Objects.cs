@@ -285,6 +285,7 @@ public partial class U6GameWindow
         }
         if (UseNewTypeCarried(item, obj, source)) return true; // food, potions, keychains, maps, spellbooks... (U6GameWindow.Types.cs)
         if (TryFireEventPages(item, obj.EventPages, BookTriggerConditionBased.ByUseItem, -1, $"You use \"{obj.Name}\" - event fired.")) return true;
+        if (ReadyByUse(item, obj, source)) return true; // a weapon, armour, ammo (U6GameWindow.U6Things.cs)
         StatusText.Text = $"\"{ObjectDisplayName(obj, item.IsSpentRuntime, item.Quantity)}\" - nothing happens.";
         return true;
     }

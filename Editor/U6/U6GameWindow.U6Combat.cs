@@ -51,7 +51,13 @@ public partial class U6GameWindow
         _frameNumber++;
         if (!TurnByTurn) { _turnRunMs = 0; _turnStepFrom = null; _wasTurnByTurn = false; return false; }
         if (!_wasTurnByTurn) { _wasTurnByTurn = true; if (_turnRunMs <= 0) AskTurn(); } // a fight began: the world waits for the avatar's turn
-        if (_turnRunMs <= 0) return true;
+        if (_turnRunMs <= 0 && _player is not null && !_gameOver && IsIncapacitated(_player) && !IsDead(_player)) StartRound(RoundMs); // knocked out, asleep: the others go on without it, as on the Apple IIgs (issues.odt 2026-12-21)
+        if (_turnRunMs <= 0)
+        {
+            SettleOnSquares(elapsedMs);
+            UpdateScriptEffects(elapsedMs); // a hit's spark plays to its end, no key needed (the user, issues.odt 2026-12-21)
+            return true;
+        }
         if (_turnStepFrom is { } from && (_playerX, _playerY) != from)
         {
             _heldDirectionKeys.Clear(); _turnStepFrom = null; // one cell a step
@@ -60,6 +66,22 @@ public partial class U6GameWindow
         _turnRunMs -= elapsedMs;
         if (_turnRunMs <= 0) EndRound();
         return false;
+    }
+
+    /// <summary>The world waiting for the avatar's turn: whoever was stopped half way between two squares goes on to the middle of its own - as
+    /// on the Apple IIgs, where everyone is always on a square (two slimes side by side showed a gap; issues.odt 2026-12-21).</summary>
+    private void SettleOnSquares(double elapsedMs)
+    {
+        double by = _tileWidth * elapsedMs / 160;
+        foreach (var mc in _mapCharacters)
+        {
+            if (IsDead(mc.Character) || double.IsNaN(mc.PixelX) || _seats.ContainsKey(mc.Character)) continue;
+            double tx = CellCenterX(mc.Placement.X), ty = CellCenterY(mc.Placement.Y), dx = tx - mc.PixelX, dy = ty - mc.PixelY;
+            if (Math.Abs(dx) < 0.01 && Math.Abs(dy) < 0.01 || Math.Abs(dx) > _tileWidth || Math.Abs(dy) > _tileHeight) continue;
+            mc.PixelX += Math.Clamp(dx, -by, by);
+            mc.PixelY += Math.Clamp(dy, -by, by);
+            PositionCharacterVisual(mc);
+        }
     }
 
     private void StartRound(double ms, bool attack = false)

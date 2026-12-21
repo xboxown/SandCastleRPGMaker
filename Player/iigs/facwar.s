@@ -38,10 +38,10 @@ ParseFacWar:
 .d:     ldy #2                  ; past them all (6 bytes each, as written), then the walking looks (walk.s)
         lda [Ptr],y
         asl a
-        sta FwT
+        sta FwT2                ; (not FwT: the table's length, FwRel's - only its first third was read, b868)
         asl a
         clc
-        adc FwT
+        adc FwT2
         clc
         adc #4
         jsr AddPtr
@@ -122,10 +122,10 @@ FwAttacks:
 FwScan:
         lda FcBN
         beq .o0
-        lda FwTick              ; one turn in four each, the characters in turn
+        lda FwTick              ; one turn in two each (once a second, as on Windows), the characters in turn
         clc
         adc TurnN
-        and #3
+        and #1
         bne .o0
         ldy #C_NAME             ; its faction
         lda [CP],y

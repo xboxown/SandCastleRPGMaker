@@ -92,6 +92,8 @@ public sealed class AppleIIgsTalk
         public Func<int, int, int, List<(int Map, int Tile)>>? TileChange;
         /// <summary>The Commodore 64: a world command's changes, worked out by the packer (their numbers in its table - EXT 66; null: can't be there).</summary>
         public Func<EventCommand, List<int>?>? C64World;
+        /// <summary>Can this object be picked up (Object Editor > Portable)? Create Object goes by it (null: yes).</summary>
+        public Func<string, bool>? Portable;
         /// <summary>The Commodore 64: how much gold a Give / Remove Item gives (it is money); null: another thing.</summary>
         public Func<EventCommand, int?>? C64Money;
         /// <summary>The Commodore 64: this event runs where the haggling is loaded (a Command Key's) - its shops ask a fixed price.</summary>
@@ -1048,7 +1050,7 @@ public sealed class AppleIIgsTalk
                     // EXT 18 CREATE (ext.s): at most 8 at once.
                     if (Extra?.Item?.Invoke(cmd.Get("Category"), cmd.Get("ItemId")) is not { } ci) { Unsupported.Add("Create Object (a thing not on the IIgs)"); break; }
                     bool atSelf = cmd.Get("AtSelf") == "True"; // at this object's square (b845): X $FFFF - ext.s XtCreate takes SelfRec's place
-                    B(Ext); B((int)ExtOp.CreateObject); W(ci.Name); W(ci.Sprite); W(ci.Icon); W(ci.Flags); W(ci.Other); W(atSelf ? 0xFFFF : Number(cmd.Get("X"))); W(atSelf ? 0 : Number(cmd.Get("Y")));
+                    B(Ext); B((int)ExtOp.CreateObject); W(ci.Name); W(ci.Sprite); W(ci.Icon); W(cmd.Get("Category") is "" or "Object" && Extra.Portable?.Invoke(cmd.Get("ItemId")) == false ? ci.Flags & ~2 : ci.Flags); W(ci.Other); W(atSelf ? 0xFFFF : Number(cmd.Get("X"))); W(atSelf ? 0 : Number(cmd.Get("Y")));
                     B(Math.Clamp(Number(cmd.Get("Quantity")), 1, 8));
                     break;
                 }

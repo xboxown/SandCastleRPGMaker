@@ -161,6 +161,28 @@ public partial class U6GameWindow
     private CharacterDefinition? HudMember => _hudMember is { } m && (m == _player || m.IsInParty) ? m : _player;
 
     /// <summary>Draws the panel's pieces for the shown member in the shown view (Ultima 6: one member at a time).</summary>
+    private int _hudCarriedKey;
+
+    /// <summary>Each frame: what the member shown carries or wears changed (an event took the cannonballs - issues.odt 2026-12-21): shown again.</summary>
+    private void WatchCarried()
+    {
+        if (HudMember is not { } member || Hud.First(HudPieceKind.GameView) is null) return;
+        var key = new HashCode();
+        key.Add(member.Id);
+        void Of(List<InventoryItemInstance> list)
+        {
+            foreach (var i in list) { key.Add(i.InstanceId); key.Add(i.ItemId); key.Add(i.Quantity); key.Add(i.IsLitRuntime); if (i.Contents.Count > 0) Of(i.Contents); }
+            key.Add(list.Count);
+        }
+        Of(member.Inventory);
+        foreach (var (slot, id) in member.EquippedSlots) { key.Add(slot); key.Add(id); }
+        int now = key.ToHashCode();
+        if (now == _hudCarriedKey) return;
+        bool first = _hudCarriedKey == 0;
+        _hudCarriedKey = now;
+        if (!first) { RefreshHudPanel(); DrawHudCursors(); }
+    }
+
     private void RefreshHudPanel()
     {
         foreach (var animator in _hudPanelAnimators) animator.Stop();

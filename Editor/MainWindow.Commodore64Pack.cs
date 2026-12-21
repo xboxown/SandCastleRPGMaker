@@ -16,6 +16,7 @@ public partial class MainWindow
     {
         var worlds = _worlds.Count > 0 ? _worlds.Take(Commodore64Limits.MaxMaps).ToList() : _map is null ? new List<MapData>() : new List<MapData> { _map };
         if (worlds.Count == 0) throw new InvalidOperationException("There is no map.");
+        using var onTables = new WholeSquares(worlds, _objectDatabase); // (MainWindow.AppleIIgs.cs)
         var player = PlayerCharacter();
         var variables = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         int Variable(string name) { if (!variables.TryGetValue(name, out int n)) variables[name] = n = Math.Min(119, variables.Count); return n; } // 120 on the C64 (more: refused below - they shared one before b859)

@@ -214,7 +214,7 @@ public partial class U6GameWindow
             case WeaponAmmo.Ammo:
                 if (FindAmmo(attacker, w.AmmoFamily) is not { } ammo)
                 {
-                    if (attacker == _player) StatusText.Text = $"Out of ammunition for \"{weapon.Name}\".";
+                    if (attacker == _player) { StatusText.Text = $"Out of ammunition for \"{weapon.Name}\"."; U6Say(W("OutOfAmmo")); }
                     return false;
                 }
                 ammoDef = ammo.Def;

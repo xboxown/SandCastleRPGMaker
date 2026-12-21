@@ -124,6 +124,36 @@ public partial class U6GameWindow
     /// anywhere), at that cell; a loose cell (no bag open) - out of its bag or off the body into the loose things (Actor::add -
     /// a stack of the same kind joins it), at that cell; onto another thing there - the two change places.
     /// </summary>
+    /// <summary>Use on a weapon, armour or ammo carried readies it: in its own slot, else a free hand; readied already, it is put away (the user,
+    /// issues.odt 2026-12-21: Use on the sling did nothing, only Move readied it).</summary>
+    private bool ReadyByUse(InventoryItemInstance item, WorldObject obj, DragOrigin source)
+    {
+        if (obj.Type is not (ObjectType.Weapon or ObjectType.Armor or ObjectType.Ammo)) return false;
+        var who = source switch { SlotOrigin s => s.Character, BackpackOrigin b => b.Character, _ => HudMember ?? _player };
+        if (who is null) return false;
+        string name = HudItemName(item);
+        if (source is SlotOrigin)
+        {
+            if (DropOnCharacter(source, who)) U6Say(W("Unreadies", name, who.Name));
+            RefreshHudPanel();
+            return true;
+        }
+        object? own = obj.Type == ObjectType.Ammo ? AmmoSlotFor(obj, who) : OwnSlotFor(obj, who);
+        foreach (var slot in new[] { own, EquipmentSlot.RightHand, EquipmentSlot.LeftHand })
+        {
+            if (slot is null || TryGetEquippedInstanceId(who, slot, out _) || !Hud.Pieces.Any(p => p.Kind == HudPieceKind.BodySlot && Equals(p.Slot, slot))) continue;
+            _hudHeard = new List<string>(); // (the engine's own "Picked up ..." stays out of the text area)
+            bool ready = TryEquipInSlot(source, who, slot);
+            _hudHeard = null;
+            if (!ready) continue;
+            U6Say(W("Readies", name, who.Name));
+            RefreshHudPanel();
+            return true;
+        }
+        U6Say(W("NoFreeHand"));
+        return true;
+    }
+
     private bool PlaceInCell(DragOrigin origin, CharacterDefinition member, InventoryItemInstance item, int index, InventoryItemInstance? occupant)
     {
         var bag = _hudOpenBag;

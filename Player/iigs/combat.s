@@ -811,6 +811,7 @@ Strike:
         sbc Dmg
         sta [DefP],y
         jsr PartyHitMus         ; (music.s)
+        jsr HitSpark            ; (fight2.s)
         lda #9                  ; its own By Hit event (ownev.s)
         jsr FireDef
         jsr DefState            ; told: wounded, knocked out, killed
@@ -986,6 +987,11 @@ AtkName:
 ; A = a word, told on a line of its own ({0} FmtName, {1} WhoName); the first of a turn starts a new line if asked.
 Tell:
         pha
+        jsr TellSeen            ; a fight out of sight isn't told, as on Windows (fight2.s)
+        bcs .see
+        pla
+        rts
+.see:
         lda WTLead
         beq .go
         stz WTLead

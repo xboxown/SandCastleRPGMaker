@@ -46,7 +46,15 @@ Shoot:
         lda T4
 .m:     cmp #2
         bcs .far
-        clc
+        lda #$FFFF              ; next to it: a sling still needs its stones, as on Windows (the user, issues.odt 2026-12-21)
+        sta MSprite
+        stz MUses
+        jsr AtkWeapon
+        bcc .near
+        lda MUses
+        cmp #1
+        beq .ammo
+.near:  clc
         rts
 .far:   lda #$FFFF
         sta MSprite
@@ -64,9 +72,9 @@ Shoot:
         rts
 .n3:    cmp #1
         bne .fly
-        jsr TakeAmmo            ; one of its family's ammo
+.ammo:  jsr TakeAmmo            ; one of its family's ammo
         bcc .fly
-        lda #9                  ; Not possible. (no ammo)
+        lda #140                ; Out of ammo.
         jsr Tell
         sec
         rts

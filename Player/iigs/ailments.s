@@ -343,6 +343,7 @@ Hurt:
         bpl .h
         lda #0
 .h:     sta [DefP],y
+        jsr HitSpark            ; (fight2.s)
         lda #1
         sta WTLead
         stz Told

@@ -801,6 +801,7 @@ EggDamage:
         sbc Dmg
         sta [DefP],y
         jsr PartyHitMus         ; (music.s)
+        jsr HitSpark            ; (fight2.s)
         lda #9                  ; its own By Hit event (ownev.s)
         jsr FireDef
         jsr DefState            ; told: wounded, knocked out, killed (bodies.s)

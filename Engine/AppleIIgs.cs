@@ -434,7 +434,7 @@ public static class SuperHiRes
 /// </summary>
 public sealed class AppleIIgsGamePack
 {
-    public const ushort Version = 81;
+    public const ushort Version = 82;
     public ushort[] Palette { get; set; } = new ushort[16];
     /// <summary>The 24-bit pictures reduced into it (the editor's Colour Preview and the check; not written).</summary>
     public AppleIIgsPreviewData? Preview { get; set; }
@@ -546,6 +546,7 @@ public sealed class AppleIIgsGamePack
         "You pour {0} into {1}.", "Hold still...", "That's a good girl!", "{1}: Don't we have a quest?", "You milk {0}...", "{2} {0}", "{0} explodes!", "You light the fuse of {0}!", "You douse the fuse of {0}.", "{0}", "No land nearby.", "I cannot carry any more!", // 133: the HUD's cells full (charspr.s - the Avatar's Verbose line Can't carry any more)
         "No free hand to hold it.", "How many? ", // 134: look.s ToggleLight; 135: Drop's stack question (inventory.s)
         "You are poisoned.", "You are cursed.", "You are protected.", "You are invisible.", // 136-139: an ailment on the Avatar (ailments.s AilSaid - Windows Inflict)
+        "Out of ammo.", // 140: a sling with no stones (missile.s)
         "Avatar" }; // the last: the Avatar's name
     public static readonly string[] WordIds = { "YouSay", "Bye", "NoHelp", "FunnyNoResponse", "Talk", "Nothing", "TalkSelf", "YouSee", "Gets", "NotPossible", "OutOfRange", "Look", "Get", "Use", "Locked", "Drop", "WhatPlace", "Drops",
         "Move", "Searching", "SearchNothing", "QuitAsk", "Saved", "Loaded", "NoSave",
@@ -698,6 +699,8 @@ public sealed class AppleIIgsGamePack
     public List<(int Name, int Flags)> TempImmune { get; } = new();
     /// <summary>Characters that hear their enemies (Character Editor > Health), by name: how far, in squares - senses.s.</summary>
     public List<(int Name, int Squares)> Hearing { get; } = new();
+    /// <summary>The spark shown on whoever is struck (Sprite Editor > Hit Spark); $FFFF: none.</summary>
+    public int SparkSprite { get; set; } = 0xFFFF;
     /// <summary>Doors beyond the swing (door.s), by name: opening frames (first sprite, how many), closing frames, flags (1 with
     /// neighbours, 2 by itself, 4 not by hand), within cells, stays-open turns, open / close sounds, ticks a frame.</summary>
     public List<int[]> Doors { get; } = new();
@@ -1219,6 +1222,7 @@ public sealed class AppleIIgsGamePack
         else w.Write((ushort)0xFFFF);
         w.Write((ushort)Math.Min(Hearing.Count, 32)); // version 81: who hears its enemies, how far in squares (senses.s)
         foreach (var (hn, far) in Hearing.Take(32)) { w.Write((ushort)hn); w.Write((ushort)Math.Clamp(far, 1, 100)); }
+        w.Write((ushort)SparkSprite); // version 82: the hit's spark (fight2.s)
         return ms.ToArray();
     }
 

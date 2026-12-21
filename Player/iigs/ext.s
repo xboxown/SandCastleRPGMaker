@@ -1563,6 +1563,7 @@ XtName:
 ; The Avatar's word ({1}, AvatarW) = its name now (AvRec's C_NAME): after Change Name, after a load.
 AvNameWord:
         lda AvRec+C_NAME
+        beq .o                  ; (never given one by Change Name: the game's own word stays - it was the first name of all, "Mirror")
         cmp #$FFFF
         beq .o
         asl a

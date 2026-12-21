@@ -66,6 +66,10 @@ public partial class U6GameWindow
     private static void U6OnWholeSquares(MapData map)
     {
         if (!ProjectSession.IsUltima6) return;
+        var objects = ProjectSession.ObjectsProvider?.Invoke()?.Objects;
+        foreach (var (thing, at) in U6Squares.OnTheirSupport(map, id => objects?.FirstOrDefault(d => d.Id == id))) // a deed on a table stays on it
+            if (thing is ObjectInstance ob) (ob.X, ob.Y) = at;
+            else if (thing is PlacedItemInstance it) (it.X, it.Y) = at;
         foreach (var o in map.Objects.Where(o => o.ContainerInstanceId < 0 && !o.HangsOnWall)) (o.OffsetX, o.OffsetY) = (0, 0);
         foreach (var i in map.Items.Where(i => !i.HangsOnWall)) (i.OffsetX, i.OffsetY) = (0, 0);
     }
