@@ -14,7 +14,10 @@
         cmp #4
         bcc over
         beq choice
-        jmp name
+        cmp #7
+        bne .nm
+        jmp picture
+.nm:    jmp name
 
 ; 0: the view black, nobody on it, then 2: the words away
 begin:  sta $d015
@@ -106,4 +109,110 @@ name:   cmp #6
         dey
         bpl .d
         jmp showname
+
+; 7: picture n (DATA+215: the pictures' table - track, sector, key: 4 bytes each) straight from the 1581 onto the screen: its cell column, row,
+; width, height, then its bitmap rows, its screen rows (the colours 01 and 10), its colour rows (11). Nobody stands over it.
+picture:
+        lda #0
+        sta $d015
+        lda pvl+1
+        asl
+        asl
+        clc
+        adc DATA+215
+        sta src
+        lda DATA+216
+        adc #0
+        sta src+1
+        jsr busup
+        ldy #0
+.rq:    lda (src),y
+        jsr csend
+        iny
+        cpy #4
+        bne .rq
+        lda #0
+        sta left
+        ldx #0
+.h:     jsr nb
+        sta pcx,x
+        inx
+        cpx #4
+        bne .h
+        lda #0
+        sta phase
+.ph:    lda #0
+        sta row
+.rw:    lda row
+        clc
+        adc pcy
+        tax
+        lda phase
+        bne .s
+        lda pcx                 ; the bitmap: rowbm + column * 8, width * 8 bytes
+        asl
+        asl
+        asl
+        clc
+        adc rowbmlo,x
+        sta dst
+        lda rowbmhi,x
+        adc #0
+        sta dst+1
+        lda pcw
+        asl
+        asl
+        asl
+        bne .n
+.s:     cmp #1
+        bne .c
+        lda rowsclo,x
+        ldy rowschi,x
+        bne .sc
+.c:     lda rowcllo,x
+        ldy rowclhi,x
+.sc:    clc
+        adc pcx
+        sta dst
+        tya
+        adc #0
+        sta dst+1
+        lda pcw
+.n:     sta cnt
+        ldy #0
+.b:     jsr nb
+        sta (dst),y
+        iny
+        cpy cnt
+        bne .b
+        inc row
+        lda row
+        cmp pch
+        bne .rw
+        inc phase
+        lda phase
+        cmp #3
+        bne .ph
+.d:     jsr getbyte             ; the chunk's end
+        beq .x
+        tax
+.e:     jsr getbyte
+        dex
+        bne .e
+        beq .d
+.x:     cli
+        rts
+nb:     lda left
+        bne .g
+        jsr getbyte
+        sta left
+.g:     dec left
+        jmp getbyte
+left:   .byte 0
+phase:  .byte 0
+row:    .byte 0
+pcx:    .byte 0
+pcy:    .byte 0
+pcw:    .byte 0
+pch:    .byte 0
 cnt:    .byte 0

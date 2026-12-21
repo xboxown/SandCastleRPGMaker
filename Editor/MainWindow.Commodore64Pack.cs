@@ -46,6 +46,7 @@ public partial class MainWindow
         int combatId = _systemSettings.Combat.Music.Battle.MusicId;
         var bankIds = sidSongs.Select(r => r.Id).Where(id => !ownSongs.Contains(id) || id == combatId).ToList();
         int SoundNumber(int id) => bankIds.IndexOf(id); // (-1: not in the bank - a map's own music only)
+        var c64Pictures = new List<byte[]>(); var c64PicAt = new Dictionary<string, int>();
         var env = new AppleIIgsTalk.Env
         {
             Projectile = id => int.TryParse(id, out int pid) && _objectDatabase.Objects.FirstOrDefault(o => o.Id == pid) is { } pd
@@ -61,6 +62,16 @@ public partial class MainWindow
                 },
                 Item = n => _objectDatabase.Objects.Any(o => string.Equals(o.Name, n.Trim(), StringComparison.OrdinalIgnoreCase)) ? ItemNumber(_objectDatabase.Objects.First(o => string.Equals(o.Name, n.Trim(), StringComparison.OrdinalIgnoreCase)).Name, 0, 0) : -1
             },
+            C64Picture = (group, name, cx, cy, cw, ch) =>
+            {
+                string pk = $"{group}/{name}/{cx}/{cy}/{cw}/{ch}";
+                if (c64PicAt.TryGetValue(pk, out int known)) return known;
+                var sp = _spriteDatabase.Groups.FirstOrDefault(g => g.Name == group)?.Sprites.FirstOrDefault(s => s.Name == name) ?? _spriteDatabase.Groups.SelectMany(g => g.Sprites).FirstOrDefault(s => s.Name == name);
+                if (sp?.Frames.FirstOrDefault()?.FilePath is not { } file || !File.Exists(file) || c64Pictures.Count >= 64) return -1;
+                c64Pictures.Add(Commodore64Pack.Picture(FitPicture(file, cw * 8, ch * 8), cx, cy, cw, ch));
+                return c64PicAt[pk] = c64Pictures.Count - 1;
+            },
+            ViewSize = _systemSettings.Ultima6.Hud.First(HudPieceKind.GameView) is { } gvp ? (gvp.Width, gvp.Height) : (176, 176),
             Common = id => _systemSettings.CommonEvents.FirstOrDefault(c => c.Id == id)?.Commands,
             CommonParameters = id => _systemSettings.CommonEvents.FirstOrDefault(c => c.Id == id)?.Parameters,
             LevelEvent = name => _systemSettings.Ultima6.Active?.Events.FirstOrDefault(e => string.Equals(e.Name, name.Trim(), StringComparison.OrdinalIgnoreCase))?.Commands,
@@ -333,7 +344,11 @@ public partial class MainWindow
                     looks[who.Id] = pic;
                 }
                 byte[]? talk = null;
-                if (who.TalkCommands.Count > 0) { AppleIIgsTalk.Compile(who.TalkCommands, Variable, out var code, sound: SoundNumber, world: WorldIndex, who: Who, env: env); talk = code; }
+                // Its portrait (Character Editor > Face) at the view's top left while it talks: 7 x 8 cells (scene.s).
+                var talkWith = who.TalkCommands;
+                if (talkWith.Count > 0 && who.FaceSpriteName.Length > 0 && env.C64Picture!(who.FaceSpriteGroup, who.FaceSpriteName, 0, 0, 7, 8) is int face and >= 0)
+                    talkWith = new List<EventCommand> { new() { Type = EventCommandType.Comment, Parameters = { ["C64Portrait"] = face.ToString() } } }.Concat(talkWith).ToList();
+                if (who.TalkCommands.Count > 0) { AppleIIgsTalk.Compile(talkWith, Variable, out var code, sound: SoundNumber, world: WorldIndex, who: Who, env: env); talk = code; }
                 m.People.Add((placed.X, placed.Y, pic, talk));
                 m.PeopleNames.Add(who.Name);
                 m.PeopleExperience.Add(_statDatabase.Stats.FirstOrDefault(st => st.Kind == BuiltInStatKind.Exp) is { } xs && who.StatValues.TryGetValue(xs.Id, out var xv) && int.TryParse(xv, out int xn) ? xn : 0);
@@ -504,7 +519,7 @@ public partial class MainWindow
             n => { var more = new D81Disk(Commodore64Build.DiskFileName(_currentProjectName ?? "GAME") + " " + n, "D" + n); _c64MoreDisks.Add(more); return more; },
             n => _systemSettings.Ultima6.Hud.DiskSwap.Message.Replace("{0}", n.ToString()).Replace("{$}", _systemSettings.Ultima6.Hud.DiskSwap.NameOf(n, _currentProjectName ?? "Disk")), extra3: extra3, extra4: extra4, commandKeys: keys, movesThings: Commodore64Uses(EventCommandType.MoveObject), bankSongs: bankIds.Select(id => SongOf(id)!.Compile()).ToList(), changes: changes, knownSpells: known,
             hunger: player?.Survival is { CanGetHungry: true } sv ? (sv.FoodUsedPerHourMax, sv.HungryAtOrBelow, sv.StarvingChancePercent, sv.StarvingDamage) : default,
-            levels: system is null ? null : (system.LevelExperience, system.HitsPerLevel, system.MostHits, system.StatCap), poisonMost: player?.Survival.PoisonDamageMax ?? 2);
+            levels: system is null ? null : (system.LevelExperience, system.HitsPerLevel, system.MostHits, system.StatCap), poisonMost: player?.Survival.PoisonDamageMax ?? 2, pictures: c64Pictures);
         return Commodore64Pack.GamePrg(playerPrg, data);
     }
 

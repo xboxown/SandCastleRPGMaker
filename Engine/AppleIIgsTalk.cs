@@ -129,6 +129,8 @@ public sealed class AppleIIgsTalk
         /// <summary>Scenes: the Game View's size; a sprite group's sprites (their names).</summary>
         public (int W, int H) ViewSize = (320, 192);
         public Func<string, List<string>>? GroupSprites;
+        /// <summary>The Commodore 64: a sprite picture at cell column, row, width, height of the view (22 x 22 cells) - its number; -1 none.</summary>
+        public Func<string, string, int, int, int, int, int>? C64Picture;
         /// <summary>The HUD commands: a piece by its name as a live piece (hudlive.s; -1 not one the IIgs can change), a custom panel's
         /// number (-1 none), a sprite fitted to a live piece's size.</summary>
         public Func<string, int>? LivePiece;
@@ -361,6 +363,21 @@ public sealed class AppleIIgsTalk
             case EventCommandType.U6SceneWaitKey: if (cmd.Get("Prompt").Trim().Length > 0) SayWords(cmd.Get("Prompt")); Op(1); return true;
             case EventCommandType.U6SceneRemove: if (cmd.Get("Name").Trim().Length == 0) Op(2); return true;
             case EventCommandType.U6SceneEnd: Op(3); return true;
+            case EventCommandType.U6ScenePicture:
+            {
+                // The scene (320 x 200, or the Game View) shrunk into the view's 176 x 176, on whole cells.
+                var (sw, sh) = _sceneView ? (Extra?.ViewSize.W ?? 176, Extra?.ViewSize.H ?? 176) : (320, 200);
+                double k = 176.0 / Math.Max(sw, sh); int top = (int)((176 - sh * k) / 2), leftAt = (int)((176 - sw * k) / 2);
+                int pw = Number(cmd.Get("Width")), ph = Number(cmd.Get("Height")), px = Number(cmd.Get("X")), py = Number(cmd.Get("Y"));
+                if (cmd.Get("Fill") == "True") { (pw, ph) = (sw, sh); px = py = 0; }
+                if (pw <= 0 || ph <= 0) (pw, ph) = (64, 64);
+                int cx = Math.Clamp((int)Math.Round((leftAt + px * k) / 8), 0, 21), cy = Math.Clamp((int)Math.Round((top + py * k) / 8), 0, 21);
+                int cw = Math.Clamp((int)Math.Round(pw * k / 8), 1, 22 - cx), ch = Math.Clamp((int)Math.Round(ph * k / 8), 1, 22 - cy);
+                int pic = Extra?.C64Picture?.Invoke(cmd.Get("SpriteGroup"), cmd.Get("SpriteName"), cx, cy, cw, ch) ?? -1;
+                if (pic < 0) Unsupported.Add("Scene Picture (a sprite with no picture)"); else Op(7, pic);
+                return true;
+            }
+            case EventCommandType.Comment when cmd.Get("C64Portrait") is { Length: > 0 } face: Op(7, int.Parse(face)); return true;
             case EventCommandType.U6SetGender: return true; // (no he / she in the Commodore 64's words: the answer stays in its variable)
             case EventCommandType.U6SceneChoice:
             {

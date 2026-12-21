@@ -71,7 +71,7 @@ public static class Commodore64Limits
         or EventCommandType.Teleport or EventCommandType.ChangeTile or EventCommandType.CreateObject or EventCommandType.DeleteObject or EventCommandType.DeleteObjectSelf
         or EventCommandType.SetDoorState or EventCommandType.PlaceCharacter or EventCommandType.KillCharacter or EventCommandType.SetTime
         or EventCommandType.LearnSpell or EventCommandType.Shop or EventCommandType.ChangeFoodLevel or EventCommandType.U6RiseLevel or EventCommandType.U6RunLevelEvent or EventCommandType.U6Meditate
-        or EventCommandType.U6SceneBegin or EventCommandType.U6SceneText or EventCommandType.U6SceneChoice or EventCommandType.U6SceneWaitKey or EventCommandType.U6SceneRemove or EventCommandType.U6SceneEnd or EventCommandType.U6SetGender
+        or EventCommandType.U6SceneBegin or EventCommandType.U6SceneText or EventCommandType.U6SceneChoice or EventCommandType.U6SceneWaitKey or EventCommandType.U6SceneRemove or EventCommandType.U6SceneEnd or EventCommandType.U6SetGender or EventCommandType.U6ScenePicture
         or EventCommandType.ChangeName or EventCommandType.ChangeState or EventCommandType.ModifyAilments
         or EventCommandType.StopConversation or EventCommandType.End or EventCommandType.Comment;
 }

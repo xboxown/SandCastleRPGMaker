@@ -43,6 +43,37 @@ public static class Commodore64Pack
 
     /// <summary>A 16 x 16 picture (ARGB) as a C64 tile: 4 cells (top left, top right, bottom left, bottom right), each 8 rows of
     /// 4 double-wide pixels - black (00), the screen byte's high (01) and low (10) colours, the colour RAM's (11).</summary>
+    /// <summary>A picture for the screen at cell column cx, row cy (multicolour, the background black): w x h cells, px w * 8 x h * 8 (every
+    /// other pixel taken). Its chunk (scene.s): cx, cy, w, h, the bitmap rows, the screen rows, the colour rows.</summary>
+    public static byte[] Picture(uint[] px, int cx, int cy, int w, int h)
+    {
+        var bitmap = new byte[w * h * 8]; var screen = new byte[w * h]; var colour = new byte[w * h];
+        for (int r = 0; r < h; r++)
+            for (int c = 0; c < w; c++)
+            {
+                var cell = new int[8, 4]; var counts = new int[16];
+                for (int y = 0; y < 8; y++)
+                    for (int m = 0; m < 4; m++)
+                    {
+                        int at = (r * 8 + y) * w * 8 + c * 8 + m * 2;
+                        int left = Index(px[at]), right = Index(px[at + 1]), k = left >= 0 ? left : right;
+                        cell[y, m] = k;
+                        if (k > 0) counts[k]++;
+                    }
+                var top = Enumerable.Range(1, 15).Where(i => counts[i] > 0).OrderByDescending(i => counts[i]).Take(3).ToList();
+                while (top.Count < 3) top.Add(top.Count == 0 ? 1 : top[0]);
+                var allowed = new[] { 0, top[0], top[1], top[2] };
+                for (int y = 0; y < 8; y++)
+                {
+                    int b = 0;
+                    for (int m = 0; m < 4; m++) b |= (cell[y, m] <= 0 ? 0 : Closest(cell[y, m], allowed)) << ((3 - m) * 2);
+                    bitmap[(r * w + c) * 8 + y] = (byte)b;
+                }
+                screen[r * w + c] = (byte)(top[0] << 4 | top[1]); colour[r * w + c] = (byte)top[2];
+            }
+        return new byte[] { (byte)cx, (byte)cy, (byte)w, (byte)h }.Concat(bitmap).Concat(screen).Concat(colour).ToArray();
+    }
+
     public static byte[] Tile(uint[] px)
     {
         var o = new byte[TileBytes];
@@ -332,7 +363,7 @@ public static class Commodore64Pack
         List<(string Name, int Kind, int Power, bool Ready)>? startItems = null, byte[]? extra = null, List<(string Name, int Kind, int Power)>? itemNames = null,
         int startHour = 6, List<(int Minute, int Level)>? lightSteps = null, byte[]? extra2 = null,
         Func<int, D81Disk>? anotherDisk = null, Func<int, string>? swapWords = null, bool everyMapOnItsOwnDisk = false,
-        List<byte[]>? bankSongs = null, byte[]? extra3 = null, List<(byte Key, string Name, byte[] Code)>? commandKeys = null, byte[]? extra4 = null, bool movesThings = false, List<Change>? changes = null, ulong knownSpells = 0, (int PerHour, int HungryAt, int Chance, int Damage) hunger = default, (List<int> Needs, int Hits, int Most, int Cap)? levels = null, int poisonMost = 2)
+        List<byte[]>? bankSongs = null, byte[]? extra3 = null, List<(byte Key, string Name, byte[] Code)>? commandKeys = null, byte[]? extra4 = null, bool movesThings = false, List<Change>? changes = null, ulong knownSpells = 0, (int PerHour, int HungryAt, int Chance, int Damage) hunger = default, (List<int> Needs, int Hits, int Most, int Cap)? levels = null, int poisonMost = 2, List<byte[]>? pictures = null)
     {
         var names = new List<string>();
         var kindOf = new Dictionary<int, (int Kind, int Power)>();
@@ -372,6 +403,7 @@ public static class Commodore64Pack
                 int same = commandKeys!.FindIndex(k => ReferenceEquals(k.Code, commandKeys[i].Code)); // (C and Do Verb Cast: one chunk)
                 if (same < i) at.AddRange(at.Skip(12 + same * 4).Take(4).ToArray()); else Hide(commandKeys[i].Code, 300 + i);
             }
+            for (int i = 0; i < (pictures?.Count ?? 0); i++) Hide(pictures![i], 400 + i); // the scenes' pictures and the portraits (scene.s)
             return at.ToArray();
         }
         if (commandKeys?.Count > 80) throw new InvalidOperationException($"The Command Keys and the magic's parts are {commandKeys.Count} - the Commodore 64's disk holds 80 (fewer keys, or fewer spells).");
@@ -664,9 +696,12 @@ public static class Commodore64Pack
                 tiles.Add(Tile(pic)); flags.Add((byte)((mv.Blocked ? 1 : 0) | 32)); tileNames.Add((byte)NameIndex(mv.Name));
             }
         var me = SpriteShared(avatar ?? new uint[256], multi1, multi2);
-        var o = new List<byte>(new byte[215]);
+        var o = new List<byte>(new byte[217]);
         o[214] = (byte)avatarIndex;
-        int flagsAt = Base + o.Count; o.AddRange(flags); o.AddRange(new byte[256 - flags.Count]); // 256: any tile number reads a flag; right after the header (main.s flags = DATA+215)
+        int picsAt = Base + o.Count + 256; // (after the flags)
+        o[215] = (byte)picsAt; o[216] = (byte)(picsAt >> 8);
+        int flagsAt = Base + o.Count; o.AddRange(flags); o.AddRange(new byte[256 - flags.Count]); // 256: any tile number reads a flag; right after the header (main.s flags = DATA+217)
+        o.AddRange(savesAt.Skip(12 + (commandKeys?.Count ?? 0) * 4)); // the pictures' table
         int tilesAt = Base + o.Count; foreach (var t in tiles) o.AddRange(t);
         int spriteAt = Base + o.Count; o.AddRange(me.Data);
         int looksAt = LooksAt; // (a chunk of their own: their room is extra3.s's after the start)
