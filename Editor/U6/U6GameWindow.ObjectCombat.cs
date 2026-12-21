@@ -85,7 +85,7 @@ public partial class U6GameWindow
             || ContainerDef(container.ItemId) is not { } data
             || !data.Destructible || data.IsBodyContainer || data.RequiredKeyItemId >= 0)
         {
-            ShowFloatingTextOver(visual, "no effect"); // indestructible: Exult's reduce_health returns 0
+            U6Say(W("NoEffect")); // indestructible: Exult's reduce_health returns 0
             return;
         }
 
@@ -94,7 +94,7 @@ public partial class U6GameWindow
         if (data.Defense > 0) damage -= 1 + Rng.Next(data.Defense);
         if (damage <= 0)
         {
-            ShowFloatingTextOver(visual, "no damage");
+            U6Say(W("NoDamage"));
             return;
         }
 
@@ -108,6 +108,7 @@ public partial class U6GameWindow
         if (owner is { } owned && _struckOwnedContainers.Add(container)) Theft(owned.Owner, owned.FactionId);
 
         if (hp > 0) return;
+        U6Say(W("BreaksApart", data.Name));
         DestroyContainer(container, data);
         if (owner is { } brokenOwned) Theft(brokenOwned.Owner, brokenOwned.FactionId);
     }
@@ -143,7 +144,8 @@ public partial class U6GameWindow
         SettleWorld();
         RefreshAfterMove();
         _playerTargetThing = null;
-        StatusText.Text = $"\"{data.Name}\" breaks apart" + (spilled.Count > 0 ? $" - {spilled.Count} thing{(spilled.Count == 1 ? "" : "s")} fall out." : ".");
+        _lastStatusSaid = $"\"{data.Name}\" breaks apart" + (spilled.Count > 0 ? $" - {spilled.Count} thing{(spilled.Count == 1 ? "" : "s")} fall out." : ".");
+        StatusText.Text = _lastStatusSaid;
     }
 
     private void ShowFloatingTextOver(UIElement? visual, string text, int milliseconds = 1000)

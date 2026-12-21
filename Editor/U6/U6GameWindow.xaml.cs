@@ -155,6 +155,7 @@ public partial class U6GameWindow : Window
         Title += $" [{BuildInfo.CurrentBuild}]";
         // CRITICAL data-safety fix: _map must be an independent deep clone, never the same MapData instance the Map Editor itself holds. MapData is a reference type, so without this, any runtime change here (drag-and-drop repositioning today; deletion or anything else added later) would silently mutate the SAME object the editor shows and eventually saves - exactly the bug reported. Same proven JSON round-trip technique already used elsewhere in this project (CloneEventPages) for exactly this reason: safer than hand-cloning a type with this many nested fields, where missing just one would quietly leave a shared reference behind.
         _map = CloneMapData(map);
+        U6OnWholeSquares(_map); // (U6GameWindow.U6Steps.cs)
         HouseBuilder.BuildInto(_map, ProjectSession.Houses); // houses plotted on it: real pieces, each copy its own (Engine/HouseModel.cs)
         _tilesetBitmap = tilesetBitmap;
         _tileWidth = tileWidth;
@@ -1631,6 +1632,7 @@ public partial class U6GameWindow : Window
         if (TopModalDoll is { } modal) { ModalDollKey(modal, e.Key); e.Handled = true; return; } // a modal paperdoll: only Escape (no) and Enter (yes)
         if (_saveScreen is not null && e.Key != Key.Escape) { if (SaveScreenKey(e.Key)) e.Handled = true; return; } // the Save/Load screen takes the keys - its name is typed (U6GameWindow.SaveLoad.cs)
         if (_keysForbidden && !IsArrowKey(e.Key)) { e.Handled = true; return; } // Allow / Forbid Controls > Keys: only walking
+        if (IsChoosingTarget && !_gameOver && !InCinema && ChooseTargetKey(e)) { e.Handled = true; return; } // "On what?": the cross on the map (U6GameWindow.Locks.cs)
         // Ultima 6's keys (U6GameWindow.U6Verbs.cs) - everything below is the Ultima 7 engine's, reached only for what they leave (Escape closing what's open).
         if (_saveScreen is null && !_gameOver && !PlayerKnockedOut && !_objectOverlayOpen && !InCinema && !_restingNow && !IsChoosingTarget && !_isReadingBook && U6KeyTook(e)) { e.Handled = true; return; }
         if (e.Key == Key.S && !InCinema && !PlayerKnockedOut) { OpenSaveLoad(); e.Handled = true; return; } // Exult: S opens the Save/Load screen - even after dying, to load
@@ -1815,10 +1817,22 @@ public partial class U6GameWindow : Window
 
         if (_cameraHold is { } hold) { _cameraX = hold.X - ViewportWidth / 2; _cameraY = hold.Y - ViewportHeight / 2; } // Move Camera: centred on its spot
 
+        // Ultima 6: the view's squares line up with its frame, the avatar always in the same one (half of them to its left and above) - no
+        // stopping at the map's edge, black beyond it; as the Apple IIgs (main.s ViewCorner; the user, 2026-12-21: the cross a bit off).
+        if (U6ViewCells is { } view)
+        {
+            if (!ReferenceEquals(WorldView.Background, Brushes.Black)) WorldView.Background = Brushes.Black; // beyond the map
+            var (middleX, middleY) = _cameraHold ?? (playerCenterX, playerCenterY);
+            _cameraX = middleX - _tileWidth / 2.0 - view.Columns / 2 * _tileWidth;
+            _cameraY = middleY - _tileHeight / 2.0 - view.Rows / 2 * _tileHeight;
+        }
+        else
+        {
         // Boundary clamp - never shows outside the valid world/map area. A map smaller than the viewport on an axis is centered on that axis instead of clamped to a negative range.
         // A map that wraps around has no edge to stop at: the land on the other side is shown beyond it (U6GameWindow.Wrap.cs).
         if (!WrapsAcross) _cameraX = GameCanvas.Width <= ViewportWidth ? (GameCanvas.Width - ViewportWidth) / 2.0 : Math.Clamp(_cameraX, 0, GameCanvas.Width - ViewportWidth);
         if (!WrapsUpDown) _cameraY = GameCanvas.Height <= ViewportHeight ? (GameCanvas.Height - ViewportHeight) / 2.0 : Math.Clamp(_cameraY, 0, GameCanvas.Height - ViewportHeight);
+        }
 
         // Instant, per spec - confirmed directly from Exult's own documentation: the original game's camera scrolling is "jerky" (non-interpolated) by default; smooth scrolling is only an optional, later Exult enhancement, not authentic default behavior. Since the avatar's own position is now genuinely continuous (see StepPlayerContinuous), tracking it instantly every frame already looks smooth in practice - no separate interpolation layer is needed, and none of the earlier animation-conflict bugs can recur because nothing here is animated at all.
         CameraTransform.X = -_cameraX;
@@ -1893,11 +1907,17 @@ public partial class U6GameWindow : Window
 
         if (IsIncapacitated(_player)) { _heldDirectionKeys.Clear(); _wasMovingLastFrame = false; } // asleep, paralyzed or dead: can't walk
         if (DriveFrame(deltaSeconds)) _wasMovingLastFrame = false; // at a vehicle's controls: the keys drive it (U6GameWindow.Vehicles.cs)
+        else if (_u6StepLeft > 0) // Ultima 6: the step begun goes on to the middle of the next square, the key held or not (U6GameWindow.U6Steps.cs)
+        {
+            U6StepOn(deltaSeconds);
+            _wasMovingLastFrame = true;
+        }
         else if (TryGetActiveHeldDirection(out int dx, out int dy))
         {
             CancelPlayerWalk(); // the keys take over from walking to a chair or bed
             CancelPendingSit();
-            StepPlayerContinuous(dx, dy, deltaSeconds);
+            if (U6WholeSquares) U6StartStep(dx, dy, deltaSeconds); // a whole square a step, as the Apple IIgs
+            else StepPlayerContinuous(dx, dy, deltaSeconds);
             _wasMovingLastFrame = true;
         }
         else if (_playerWalkPath is not null && !IsIncapacitated(_player))
@@ -2171,6 +2191,10 @@ public partial class U6GameWindow : Window
         foreach (var page in pages)
         {
             if (!SteppedOnByAllowed(owner, page.Conditions, justOccurred)) continue; // By Enter / Stay / Exit: not someone this page answers to
+            // Ultima 6: an Always page isn't an answer to another trigger, as on the Apple IIgs (issues.odt 2026-12-21: a cannon's Always page ran
+            // in place of its Use page): a map event's runs on arriving on the map, a character's when it comes true (.AlwaysPages.cs).
+            if (page.Conditions.TriggerConditionBased == BookTriggerConditionBased.Always && justOccurred != BookTriggerConditionBased.Always
+                && owner is GameEvent or ObjectInstance or InventoryItemInstance or CharacterDefinition or ContainerData) continue;
             if (!DroppedThingAllowed(page.Conditions, justOccurred)) continue; // By Item Dropped On It: not the item this page waits for
             var context = BuildConditionContext(page.Conditions.TriggerConditionBased, justOccurred, selfBookId, counts.TryGetValue(page, out var c) ? c : 0);
             context.GameConditionEvaluator = EvaluateGameCondition; // a Complex Condition's Game Condition

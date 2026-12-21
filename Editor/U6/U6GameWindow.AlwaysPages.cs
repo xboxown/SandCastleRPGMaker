@@ -16,11 +16,13 @@ public partial class U6GameWindow
 {
     private readonly Dictionary<(CharacterDefinition Who, BookEventPage Page), bool> _alwaysPageMet = new();
     private double _alwaysCheckMs;
+    private bool _u6Arrived;
 
     private void UpdateAlwaysPages(double elapsedMs)
     {
         if ((_alwaysCheckMs -= elapsedMs) > 0) return;
         _alwaysCheckMs = 500;
+        if (!_u6Arrived) { _u6Arrived = true; U6ArriveEvents(); } // just come to this map (U6GameWindow.U6Steps.cs)
         foreach (var who in AllLivingCharacters().ToList())
         {
             foreach (var page in who.EventPages.Where(p => p.Conditions.TriggerConditionBased == BookTriggerConditionBased.Always && p.Commands.Count > 0).ToList())

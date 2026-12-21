@@ -277,16 +277,27 @@ public partial class U6GameWindow
         Canvas.SetLeft(holder, piece.X);
         Canvas.SetTop(holder, piece.Y);
         var empty = SpriteOfLink(emptyLook);
-        for (int i = 0; i < columns * rows; i++)
+        int total = CarriedTotal(piece);
+        var (top, last) = CarriedScroll(piece); // a bag with more cells than fit: the rows from here on (U6GameWindow.U6Things.cs)
+        for (int i = 0; i < columns * rows && i + top * columns < total; i++)
             if (empty is not null) holder.Children.Add(HudImage(empty, i % columns * cell, i / columns * cell, cell, cell, null));
-        var layout = HudCellLayout(member, columns * rows); // each thing in its own cell (U6GameWindow.U6Things.cs)
-        for (int n = 0; n < layout.Length; n++)
+        var layout = HudCellLayout(member, total); // each thing in its own cell (U6GameWindow.U6Things.cs)
+        for (int at = top * columns; at < layout.Length && at < (top + rows) * columns; at++)
         {
-            if (layout[n] is not { } item) continue;
+            int n = at - top * columns;
+            if (layout[at] is not { } item) continue;
             if (CarriedLookNow(item) is { } sprite) // a container by its state: locked, magically locked, open (U6GameWindow.Locks.cs)
                 holder.Children.Add(HudImage(sprite, n % columns * cell, n / columns * cell, cell, cell, _hudPanelAnimators, fit: true)); // animated as on the map (issues.odt 2026-12-08)
             AddQuantity(holder, item.Quantity, n % columns * cell, n / columns * cell, cell, cell);
         }
+        // More above, more below: a small arrow in the right corner.
+        void Arrow(double y, bool up) => holder.Children.Add(new System.Windows.Shapes.Polygon
+        {
+            Fill = Brushes.Yellow, Stroke = Brushes.Black, StrokeThickness = 0.5, IsHitTestVisible = false,
+            Points = up ? new PointCollection { new(columns * cell - 7, y + 4), new(columns * cell - 1, y + 4), new(columns * cell - 4, y) } : new PointCollection { new(columns * cell - 7, y), new(columns * cell - 1, y), new(columns * cell - 4, y + 4) }
+        });
+        if (top > 0) Arrow(0.5, up: true);
+        if (top < last) Arrow(rows * cell - 5, up: false);
         return holder;
     }
 

@@ -104,6 +104,7 @@ public partial class U6GameWindow
     /// <summary>The player put straight onto a cell, at a lift (stepping aside on a stair).</summary>
     private void PlacePlayer((int X, int Y) cell, int lift)
     {
+        _u6StepLeft = 0; // (put elsewhere: U6GameWindow.U6Steps.cs)
         _playerX = cell.X;
         _playerY = cell.Y;
         _playerPixelX = CellCenterX(cell.X);

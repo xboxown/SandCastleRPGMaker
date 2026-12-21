@@ -14,7 +14,8 @@ namespace SandcastleRpgMaker.Editor;
 public partial class U6GameWindow
 {
     /// <summary>The bag open in the panel (one the shown member carries).</summary>
-    private InventoryItemInstance? _hudOpenBag;
+    private InventoryItemInstance? _hudOpenBag { get => _openBagNow; set { if (!ReferenceEquals(value, _openBagNow)) _bagTop = 0; _openBagNow = value; } }
+    private InventoryItemInstance? _openBagNow;
 
     private static bool IsBag(InventoryItemInstance item) => item.Category == ReferencedItemCategory.Container;
 
@@ -80,7 +81,43 @@ public partial class U6GameWindow
     }
 
     /// <summary>How many carried cells the panel shows now (an open bag: its own grid).</summary>
-    private int HudCellCount() => Hud.First(HudPieceKind.CarriedItems) is { } piece && CarriedGrid(piece) is var (c, r, _, _) ? c * r : 0;
+    private int HudCellCount() => Hud.First(HudPieceKind.CarriedItems) is { } piece ? CarriedTotal(piece) : 0;
+
+    /// <summary>The first row of the open bag shown in the HUD's Carried Items: a bag with more cells than fit there scrolls (the user,
+    /// 2026-12-21) - the cursor past the top or bottom row, the mouse wheel.</summary>
+    private int _bagTop;
+
+    /// <summary>How many cells there are: the HUD's own - an open bag's (Container Editor: Across x Down), if it has more.</summary>
+    private int CarriedTotal(HudPiece piece)
+    {
+        var (columns, rows, _, _) = CarriedGrid(piece);
+        int shown = columns * rows;
+        if (_hudOpenBag is not { } bag || HudMember is not { } member || !Carries(member, bag) || ContainerDef(bag.ItemId) is not { } data) return shown;
+        bool own = Hud.First(HudPieceKind.CharacterSprite) is null; // the bag itself in the first cell
+        int most = own ? data.U6Capacity + 1 ?? 0 : data.U6CapacityWithSprite ?? 0;
+        return Math.Max(shown, Math.Max(most, bag.Contents.Count + (own ? 1 : 0)));
+    }
+
+    /// <summary>The first row shown, and the last it can be.</summary>
+    private (int Top, int Last) CarriedScroll(HudPiece piece)
+    {
+        var (columns, rows, _, _) = CarriedGrid(piece);
+        int last = Math.Max(0, (CarriedTotal(piece) + columns - 1) / columns - rows);
+        return (_bagTop = Math.Clamp(_bagTop, 0, last), last);
+    }
+
+    /// <summary>The open bag a row up or down; false: nothing more that way.</summary>
+    private bool ScrollBag(int rows)
+    {
+        if (Hud.First(HudPieceKind.CarriedItems) is not { } piece) return false;
+        var (top, last) = CarriedScroll(piece);
+        int to = Math.Clamp(top + rows, 0, last);
+        if (to == top) return false;
+        _bagTop = to;
+        RefreshHudPanel();
+        DrawHudCursors();
+        return true;
+    }
 
     /// <summary>
     /// Move onto a carried cell (the user, 2026-12-09: things go where they are put): an open bag's cell - into the bag (from
@@ -139,8 +176,10 @@ public partial class U6GameWindow
     /// HUD's Carried Items X and Y - else the HUD's own.</summary>
     private (int Columns, int Rows, int Cell, SpriteLink Empty) CarriedGrid(HudPiece piece)
     {
-        if (_hudOpenBag is { } bag && HudMember is { } member && Carries(member, bag) && ContainerDef(bag.ItemId) is { U6Columns: > 0, U6Rows: > 0 } data)
-            return (data.U6Columns, data.U6Rows, Math.Max(4, data.U6CellSize > 0 ? data.U6CellSize : piece.CellSize), data.U6EmptyCell.IsSet ? data.U6EmptyCell : piece.Sprite);
+        // An open bag shows in the HUD's own grid, as the Apple IIgs (inventory.s; the user, issues.odt 2026-12-21: a 6 x 6 backpack covered the
+        // text area) - its own empty cell picture kept.
+        if (_hudOpenBag is { } bag && HudMember is { } member && Carries(member, bag) && ContainerDef(bag.ItemId) is { U6EmptyCell.IsSet: true } data)
+            return (piece.Columns, piece.Rows, Math.Max(4, piece.CellSize), data.U6EmptyCell);
         return (piece.Columns, piece.Rows, Math.Max(4, piece.CellSize), piece.Sprite);
     }
 

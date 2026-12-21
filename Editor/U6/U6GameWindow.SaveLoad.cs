@@ -679,6 +679,8 @@ public partial class U6GameWindow
         _lastClockMinute = TotalMinutes(); // hunger and the rest go on from the saved time, not from the new game's
         _playerPixelX = data.PlayerPixelX;
         _playerPixelY = data.PlayerPixelY;
+        _u6StepLeft = 0; // (put elsewhere: U6GameWindow.U6Steps.cs)
+        _u6Arrived = true; // a saved game goes on: its map was come to before
         _playerX = (int)Math.Floor(_playerPixelX / _tileWidth);
         _playerY = (int)Math.Floor(_playerPixelY / _tileHeight);
         _playerZ = data.PlayerLift;

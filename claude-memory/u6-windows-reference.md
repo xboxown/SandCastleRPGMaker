@@ -1,11 +1,11 @@
 ---
 name: u6-windows-reference
-description: "STANDING RULE 2026-12-20: Ultima 6 Windows is the reference; every IIgs fix/feature must be in Windows U6 too; future changes go to Windows first, IIgs copies it"
+description: "STANDING RULE since 2026-12-21: for Ultima 6 mechanics the APPLE IIGS is the reference, Windows U6 must match it (replaces the 2026-12-20 rule that Windows was)"
 metadata:
   type: feedback
 ---
 
-User 2026-12-20: make sure Ultima 6 Windows has ALL the bug fixes and features done on the Apple IIgs. From now on every change lands in U6 Windows first ("gets the treatment"), and the Apple IIgs uses Windows as the reference.
+User 2026-12-21 (issues.odt): "USE THE APPLE //GS SIDE AS THE MAIN REFERENCE to update and fix windows side ... make the windows side match the apple //gs ... mechanics only AND NOT limit to 16 colors or performance restriction". Compare the two and find the differences without waiting for a report of each. This replaces their 2026-12-20 rule (Windows the reference).
 
-**Why:** the user wants to move projects between Windows and IIgs (issues.odt 2026-12-19) and expects both to match.
-**How to apply:** when fixing an IIgs-only bug, check whether Windows U6 has the same gap and fix it there too. Audit the IIgs-only fixes (b618-b851) for any Windows gaps. Related: [[all-platforms-parity-rule]].
+**Why:** they build on the Apple IIgs project, Make a Copy for Windows, and expect the same game.
+**How to apply:** where the two differ in Ultima 6 mode, the IIgs's behaviour wins in Windows (Editor/U6) and in the C player (u6.c). Ultima 7 / 8 stay untouched. A fix still goes to every platform. Related: [[all-platforms-parity-rule]].

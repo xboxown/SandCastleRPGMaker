@@ -137,7 +137,45 @@ public partial class U6GameWindow
         CancelPendingIdentify();
         _choosingTarget = onChosen;
         ShowPointer(RestingPointer); // Green Select while choosing
-        StatusText.Text = prompt + " (Escape to cancel)";
+        if (Hud.First(HudPieceKind.GameView) is null) { StatusText.Text = prompt + " (Escape to cancel)"; return; }
+        // Ultima 6: asked in the text area, the cross on the map moved with the arrows, Enter - as the Apple IIgs (keys.s KeyPicked, ownev.s
+        // StartUseOn, liquid.s; the user, issues.odt 2026-12-21: no cross on Windows - only a click picked).
+        _lastStatusSaid = prompt + " (Escape to cancel)"; // (the status bar's own words: not said twice)
+        StatusText.Text = _lastStatusSaid;
+        _hudPrompt = prompt.EndsWith("on what?") ? W("OnWhat") + " " : prompt + " ";
+        _mapCursor = (_playerX, _playerY);
+        SetHudFocus(HudFocus.Map);
+        RefreshHudText();
+    }
+
+    /// <summary>The keys while a target is asked for: the arrows move the cross, Enter picks what is under it, Escape cancels. True = taken.</summary>
+    private bool ChooseTargetKey(KeyEventArgs e)
+    {
+        if (_choosingTarget is null || Hud.First(HudPieceKind.GameView) is null) return false;
+        var key = U8KeyCapture.RealKey(e);
+        if (KeyIs(key, "Cancel") || key == Key.Escape) return TryCancelChoosingTarget();
+        var arrows = WalkArrowsFor(key);
+        if (arrows.Length > 0) { MoveHudCursor(arrows); return true; }
+        if (e.IsRepeat || !(KeyIs(key, "Accept") || KeyIs(key, "Accept2"))) return true;
+        var (cx, cy) = _mapCursor;
+        var thing = ThingOnCell(cx, cy);
+        if (thing is not null && !ReferenceEquals(thing, _player) && !SquareSeen(cx, cy)) thing = null;
+        var onChosen = _choosingTarget;
+        _choosingTarget = null;
+        _lastTargetClickWorld = new Point((cx + 0.5) * _tileWidth, (cy + 0.5) * _tileHeight);
+        ShowPointer(RestingPointer);
+        TargetAnswered(ThingName(thing));
+        onChosen(thing is null ? null : ReferenceEquals(thing, _player) ? new PlayerTarget() : new MapEntityTarget(thing));
+        return true;
+    }
+
+    /// <summary>The question and what was picked, told on one line; the cross away.</summary>
+    private void TargetAnswered(string name)
+    {
+        if (_hudPrompt.Length > 0) U6Say(_hudPrompt + name);
+        _hudPrompt = string.Empty;
+        DrawHudCursors();
+        RefreshHudText();
     }
 
     /// <summary>The next left press while choosing picks the target. True = it was consumed.</summary>
@@ -149,6 +187,7 @@ public partial class U6GameWindow
         var target = FindInteractionTarget(e.GetPosition(PaperdollGumpsCanvas));
         ShowPointer(RestingPointer);
         e.Handled = true;
+        TargetAnswered(target switch { PlayerTarget => ThingName(_player), MapEntityTarget m => ThingName(m.Entity), _ => W("Nothing") });
         onChosen(target);
         return true;
     }
@@ -160,6 +199,7 @@ public partial class U6GameWindow
         _choosingTarget = null;
         ShowPointer(RestingPointer);
         StatusText.Text = string.Empty;
+        TargetAnswered(W("Nothing"));
         return true;
     }
 

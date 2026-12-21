@@ -537,10 +537,10 @@ public partial class U6GameWindow
     {
         var visual = VisualOf(instance);
         if (obj.Type == ObjectType.Explosive && obj.Explosive.ExplodesWhenStruck) { Explode(instance, obj, attacker is null && byPlayer); return; } // a struck powder keg goes off
-        if (obj.Type == ObjectType.Window && instance.IsSpentRuntime) { ShowFloatingTextOver(visual, "no effect"); return; } // already broken
-        if (!IsBreakable(obj)) { ShowFloatingTextOver(visual, "no effect"); return; }
+        if (obj.Type == ObjectType.Window && instance.IsSpentRuntime) { U6Say(W("NoEffect")); return; } // already broken
+        if (!IsBreakable(obj)) { U6Say(W("NoEffect")); return; }
         if (obj.Defense > 0) damage -= 1 + Rng.Next(obj.Defense);
-        if (damage <= 0) { ShowFloatingTextOver(visual, "no damage"); return; }
+        if (damage <= 0) { U6Say(W("NoDamage")); return; }
         if (instance.HitPointsRuntime < 0) instance.HitPointsRuntime = obj.HitPoints;
         instance.HitPointsRuntime -= damage;
         if (ShowHitNumbers) ShowFloatingTextOver(visual, $"-{damage}");
@@ -550,6 +550,8 @@ public partial class U6GameWindow
 
         // Broken: gone from the world (Exult's DestroyObjectsUsecode) - or, a window with a Broken sprite, broken where it is.
         _playerTargetThing = null;
+        _lastStatusSaid = $"\"{obj.Name}\" breaks apart."; // (told in the game's own words here, not the status bar's too)
+        U6Say(W("BreaksApart", obj.Name));
         BreakObject(instance, obj, owner, attacker);
     }
 

@@ -332,8 +332,10 @@ public partial class U6GameWindow
                 here.Clear();
                 foreach (var b in solids)
                     if (x >= b.Left && x < b.Right && y >= b.Top && y < b.Bottom) here.Add(b);
-                // Ultima 6: nobody climbs onto a table - however low its Size Z, it stops walkers (issues.odt 2026-12-14: a table walked over)
-                if (here.Any(b => b.Solid && b.Entity is ObjectInstance ti && DefinitionOf(ti)?.Type == ObjectType.Table && b.Z <= lift + ActorMaxRise && b.TopLift > lift))
+                // Ultima 6: nobody climbs onto a solid thing - however low its Size Z, it stops walkers, as on the Apple IIgs (main.s TryMove;
+                // issues.odt 2026-12-14: a table walked over, 2026-12-21: a cannon stepped onto). Stairs and floor tiles are walked on.
+                if (here.Any(b => b.Solid && b.Z <= lift + ActorMaxRise && b.TopLift > lift
+                                  && (b.Entity is PlacedItemInstance || b.Entity is ObjectInstance ti && DefinitionOf(ti)?.Type is not (null or ObjectType.Stairs or ObjectType.Tile or ObjectType.Roof))))
                 {
                     blockReason = explain ? DescribeBlock(here, lift, height) : DebugNote("Blocked");
                     return false;

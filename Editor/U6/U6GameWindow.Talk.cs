@@ -191,6 +191,7 @@ public partial class U6GameWindow
         if (!InsideMap(x, y)) return false;
         if (who == WhoChoice.Player || (who == WhoChoice.Activator && _activator is null))
         {
+            _u6StepLeft = 0; // (put elsewhere: U6GameWindow.U6Steps.cs)
             _playerX = x;
             _playerY = y;
             _playerPixelX = x * _tileWidth + _tileWidth / 2.0;

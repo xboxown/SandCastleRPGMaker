@@ -42,6 +42,12 @@ public partial class U6GameWindow
     private void InitU6Verbs()
     {
         PreviewMouseLeftButtonDown += U6Verbs_PreviewMouseLeftButtonDown;
+        PreviewMouseWheel += (_, e) =>
+        {
+            if (ProjectSession.IsUltima5 || Hud.First(HudPieceKind.CarriedItems) is not { } grid || _hudView != HudPanelView.Inventory) return;
+            var (columns, rows, cell, _) = CarriedGrid(grid);
+            if (new Rect(grid.X, grid.Y, columns * cell, rows * cell).Contains(e.GetPosition(HudLayer)) && ScrollBag(e.Delta > 0 ? -1 : 1)) e.Handled = true;
+        };
         // The engine's messages (its status bar in Game Test) go to the text area too: in Ultima 6 everything is told there.
         DependencyPropertyDescriptor.FromProperty(TextBlock.TextProperty, typeof(TextBlock)).AddValueChanged(StatusText, (_, _) =>
         {
@@ -414,7 +420,19 @@ public partial class U6GameWindow
                     FinishHudVerb(name); // the turn: long enough for a blow
                     if (TurnByTurn) { _turnRunMs = 0; PassTurnIfFighting(attack: true); }
                 }
-                else if (thing is ObjectInstance or PlacedItemInstance) HudAct(name, () => TryAttackInCombatMode(thing), "");
+                else if (thing is ObjectInstance or PlacedItemInstance)
+                {
+                    // One blow at it, in combat or not, as the Apple IIgs (combat.s AttackPicked, break.s; the user, issues.odt 2026-12-21: the
+                    // mirror couldn't be broken - "Not possible." out of combat mode).
+                    if (!NextTo(_player, cx, cy)) { FinishHudVerb(name, W("OutOfRange")); break; }
+                    U6Say(_hudPrompt + name);
+                    EndHudVerb();
+                    SetHudFocus(HudFocus.Map);
+                    FaceCell(_player, cx, cy, _idlePose?.Name ?? "Idle");
+                    StrikeThing(thing);
+                    RefreshHudPanel();
+                    PassTurnIfFighting(attack: true);
+                }
                 else FinishHudVerb(name, W("NotPossible"));
                 break;
             case HudVerb.Drop:
@@ -630,14 +648,23 @@ public partial class U6GameWindow
         int dy = arrows.Contains(Key.Up) ? -1 : arrows.Contains(Key.Down) ? 1 : 0;
         if (_hudFocus == HudFocus.Map)
         {
-            int rangeX = (int)(ViewportWidth / _tileWidth / 2), rangeY = (int)(ViewportHeight / _tileHeight / 2);
-            _mapCursor = (Math.Clamp(_mapCursor.X + dx, _playerX - rangeX, _playerX + rangeX), Math.Clamp(_mapCursor.Y + dy, _playerY - rangeY, _playerY + rangeY));
+            var (across, down) = U6ViewCells ?? ((int)(ViewportWidth / _tileWidth), (int)(ViewportHeight / _tileHeight)); // (an even number: one more to the left and above)
+            int rangeX = across / 2, rangeY = down / 2;
+            _mapCursor = (Math.Clamp(_mapCursor.X + dx, _playerX - rangeX, _playerX - rangeX + Math.Max(0, across - 1)), Math.Clamp(_mapCursor.Y + dy, _playerY - rangeY, _playerY - rangeY + Math.Max(0, down - 1)));
         }
         else
         {
             // The nearest cell that way, by their middles.
             var cells = PanelCells();
             if (cells.Count == 0) return;
+            // Past the top or bottom row of a bag that has more: it scrolls, the cursor where it is.
+            if (dy != 0 && dx == 0 && cells[Math.Clamp(_panelCursor, 0, cells.Count - 1)] is { CarriedIndex: >= 0 } at && Hud.First(HudPieceKind.CarriedItems) is { } grid)
+            {
+                var (columns, rows, _, _) = CarriedGrid(grid);
+                int row = at.CarriedIndex / columns - CarriedScroll(grid).Top;
+                if ((dy < 0 && row == 0 || dy > 0 && row == rows - 1) && ScrollBag(dy)) return;
+                if (dy > 0 && row == rows - 1 && CarriedScroll(grid).Last > 0) return; // the end of a long bag: it stays there
+            }
             var from = cells[Math.Clamp(_panelCursor, 0, cells.Count - 1)].Box;
             var mid = new Point(from.X + from.Width / 2, from.Y + from.Height / 2);
             int best = -1;
@@ -670,7 +697,7 @@ public partial class U6GameWindow
         _mapCursorVisual.Height = _tileHeight;
         Canvas.SetLeft(_mapCursorVisual, _mapCursor.X * _tileWidth);
         Canvas.SetTop(_mapCursorVisual, _mapCursor.Y * _tileHeight);
-        bool mapCursorShown = _hudVerb is not null && _hudFocus == HudFocus.Map;
+        bool mapCursorShown = (_hudVerb is not null || IsChoosingTarget) && _hudFocus == HudFocus.Map; // a verb's, or "On what?" (U6GameWindow.Locks.cs)
         var cross = MousePointerCatalog.Resolve(_sprites, _systemSettings.MousePointers.U8Arrows.GetValueOrDefault("U6.Crosshair"));
         _mapCursorVisual.Visibility = mapCursorShown && cross is null ? Visibility.Visible : Visibility.Collapsed;
         if (cross is not null)
@@ -722,8 +749,9 @@ public partial class U6GameWindow
         foreach (var piece in Hud.Pieces.Where(p => p.Kind == HudPieceKind.CarriedItems))
         {
             var (columns, rows, cell, _) = CarriedGrid(piece); // an open bag: its own grid (U6GameWindow.U6Things.cs)
-            for (int i = 0; i < columns * rows; i++)
-                cells.Add(new PanelCell(new Rect(piece.X + i % columns * cell, piece.Y + i / columns * cell, cell, cell), null, i));
+            int first = CarriedScroll(piece).Top * columns, total = CarriedTotal(piece); // (scrolled: U6GameWindow.U6Things.cs)
+            for (int i = 0; i < columns * rows && first + i < total; i++)
+                cells.Add(new PanelCell(new Rect(piece.X + i % columns * cell, piece.Y + i / columns * cell, cell, cell), null, first + i));
         }
         return cells;
     }

@@ -333,6 +333,7 @@ public partial class U6GameWindow
             int floor = int.TryParse(command.Get("Floor"), out int f) ? f : 1;
             if (player)
             {
+                _u6StepLeft = 0; // (put elsewhere: U6GameWindow.U6Steps.cs)
                 _playerX = x; _playerY = y;
                 _playerPixelX = x * _tileWidth + _tileWidth / 2.0; _playerPixelY = y * _tileHeight + _tileHeight / 2.0;
                 _playerZ = StandingLiftOnFloor(PlayerFootprint(), floor);
