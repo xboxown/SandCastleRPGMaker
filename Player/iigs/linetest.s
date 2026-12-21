@@ -28,7 +28,7 @@ LineClear:
         ldx #$FFFF
         stx LcSx
 .px:    sta LcDx
-        cmp #6                  ; (over the seam of a map that wraps around: the drop's own range check decided)
+        cmp LcMax               ; (over the seam of a map that wraps around: the drop's own range check decided)
         bcs .far
         lda #1
         sta LcSy
@@ -40,7 +40,7 @@ LineClear:
         inc a
         ldx #$FFFF
         stx LcSy
-.py:    cmp #6
+.py:    cmp LcMax
         bcs .far
         eor #$FFFF              ; dy = -|dy|
         inc a
@@ -86,14 +86,20 @@ LineClear:
         beq .ok
 .chk:   ldx LcX
         ldy LcY
-        jsr StopsSight
-        bcs .no
+        lda LcSound             ; a sound's way (senses.s) or a look's
+        beq .look
+        jsr StopsSound
+        bra .st
+.look:  jsr StopsSight
+.st:    bcs .no
         brl .l
 .ok:    clc
         rts
 .no:    sec
         rts
 
+LcMax:    .dw 6                 ; the farthest asked for, + 1
+LcSound:  .dw 0
 LcX:      .dw 0
 LcY:      .dw 0
 LcDx:     .dw 0

@@ -81,6 +81,8 @@ public class WorldObject
 
     /// <summary>Real line-of-sight blocking, confirmed directly from Exult's own occlude.dat: a per-shape authored flag (walls, tall furniture, closed doors) that blocks visibility THROUGH it, independent of walkability - a locked gate can occlude sight without blocking movement, and vice versa.</summary>
     public bool Occludes { get; set; } = false;
+    /// <summary>Sound passes through it though sight doesn't (a thin wall, a curtain, a hedge) - characters that hear (Character Editor).</summary>
+    public bool SoundPasses { get; set; }
 
     /// <summary>Real collision, confirmed directly from Exult's own shape data as a genuinely separate flag from Occludes (is_solid(), distinct from occludes_flag) - blocks an actor from walking ONTO this object's tile at all, independent of whether it blocks sight. A locked gate can occlude sight without being solid, and a low hedge can be solid (blocking movement) without occluding sight.</summary>
     public bool IsSolid { get; set; } = false;

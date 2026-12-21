@@ -257,6 +257,15 @@ static int same_floor(int a, int b)
 }
 
 /* Can see: on the same floor, within half a screen and nothing tall in between; the invisible are unseen by those not on their side. */
+static int ground_clear(int a, int b, int sound)
+{
+    int ax, ay, bx, by, f;
+    world_actor_cell(a, &ax, &ay, &f);
+    world_actor_cell(b, &bx, &by, &f);
+    if (abs(ax - bx) > 60 || abs(ay - by) > 60) return 1; /* over the seam of a map that wraps around */
+    return world_ground_clear(bx, by, ax, ay, sound);
+}
+
 static int can_see(int viewer, int other)
 {
     if (dead(viewer) || dead(other)) return 0;
@@ -269,7 +278,42 @@ static int can_see(int viewer, int other)
     world_actor_pixel(other, &ox, &oy);
     ox = vx + world_wrap_dx(ox - vx); oy = vy + world_wrap_dy(oy - vy); /* its nearest image, over the seam if that's nearer */
     if (fabs(vx - ox) > SCREEN_W / 2 || fabs(vy - oy) > SCREEN_H / 2) return 0;
+    if (u6_on() && !ground_clear(viewer, other, 0)) return 0; /* forest, mountains: as you see */
     return world_line_clear(vx, vy, world_actor_lift(viewer), ox, oy);
+}
+
+/* Hearing (Character Editor > Health; Windows' .Noticing.cs): an enemy that walked or fought in the last 2 seconds, within its hearing (tiles of
+   8 pixels), nothing between that stops sound - what blocks sight does, unless "Sound can pass through" is ticked. */
+static double noiseMs[256], noiseX[256], noiseY[256];
+static unsigned char noiseKnown[256];
+static int target_of(int actor);
+static double tiles_between(int a, int b);
+static void update_noise(double ms)
+{
+    int n = world_actor_count(), hears = 0;
+    for (int a = 1; a < n && a < 256 && !hears; a++) hears = !dead(a) && flag(json_of(a), "CanHear");
+    if (!hears) return;
+    for (int a = 0; a < n && a < 256; a++)
+    {
+        double x, y;
+        world_actor_pixel(a, &x, &y);
+        int loud = noiseKnown[a] && (fabs(noiseX[a] - x) + fabs(noiseY[a] - y) > 0.01 || target_of(a) >= 0);
+        noiseMs[a] = loud ? 2000 : noiseMs[a] > ms ? noiseMs[a] - ms : 0;
+        noiseX[a] = x; noiseY[a] = y; noiseKnown[a] = 1;
+    }
+}
+static int hears(int me, int other)
+{
+    cJSON *who = json_of(me);
+    if (!flag(who, "CanHear") || other >= 256 || noiseMs[other] <= 0 || dead(me) || dead(other) || !same_floor(me, other)) return 0;
+    int far = num(who, "HearingTiles", 16);
+    if (tiles_between(me, other) > (far > 1 ? far : 1)) return 0;
+    double mx, my, ox, oy;
+    world_actor_pixel(me, &mx, &my);
+    world_actor_pixel(other, &ox, &oy);
+    ox = mx + world_wrap_dx(ox - mx); oy = my + world_wrap_dy(oy - my);
+    if (u6_on()) return ground_clear(me, other, 1); /* square by square, as on the Apple IIgs */
+    return world_sound_clear(mx, my, world_actor_lift(me), ox, oy);
 }
 
 static int facing_towards(int from, int to)
@@ -594,7 +638,7 @@ static int find_foe(int me)
     int foes[256], n = 0, asleep[256], m = 0;
     for (int a = 0; a < world_actor_count() && a < 256; a++)
     {
-        if (a == me || dead(a) || !can_see(me, a)) continue;
+        if (a == me || dead(a) || !(can_see(me, a) || hears(me, a))) continue;
         int victim = target_of(a);
         if (attitude(me, a) == F_ATTACK || (victim >= 0 && (victim == me || attitude(me, victim) == F_ALLY) && !same_side(me, a)))
         {
@@ -747,10 +791,12 @@ static void scan_surroundings(int me)
     int n = world_actor_count();
     for (int other = 0; other < n && other < 256; other++)
     {
-        if (other == me || !can_see(me, other) || unconscious(other)) continue;
+        if (other == me) continue;
+        int sees = can_see(me, other);
+        if (!(sees || hears(me, other)) || unconscious(other)) continue;
         int a = attitude(me, other);
         if (a == F_ATTACK) { start_combat(me, other); return; }
-        if (a == F_FLEE && !f->fleeing)
+        if (a == F_FLEE && sees && !f->fleeing)
         {
             f->fleeing = 1; f->fleeFrom = other; f->inCombat = 1; f->waitMs = 0;
             world_stand_up(me);
@@ -1292,6 +1338,7 @@ void combat_update(double ms)
     if (vitals_game_over()) return;
     update_music(ms);
     update_player(ms);
+    update_noise(ms);
     int n = world_actor_count();
     for (int a = 1; a < n && a < 256; a++)
     {

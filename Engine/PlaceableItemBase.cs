@@ -73,6 +73,8 @@ public abstract class PlaceableItemBase
 
     /// <summary>Real line-of-sight blocking, confirmed directly from Exult's own occlude.dat - see WorldObject's own Occludes for the full rationale. Off by default for most items (a book doesn't block sight), but available for anything authored tall/wide enough to matter.</summary>
     public bool Occludes { get; set; } = false;
+    /// <summary>Sound passes through it though sight doesn't (a thin wall, a curtain, a hedge) - characters that hear (Character Editor).</summary>
+    public bool SoundPasses { get; set; }
 
     /// <summary>Real collision, confirmed directly from Exult's own shape data as a genuinely separate flag from Occludes (is_solid(), distinct from occludes_flag) - see WorldObject's own IsSolid for the full rationale. Off by default; most books/items can be walked over, but a large crate or similar could be marked solid.</summary>
     public bool IsSolid { get; set; } = false;

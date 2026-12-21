@@ -48,10 +48,16 @@ public partial class U6GameWindow
         var joiners = _mapCharacters.Where(mc => mc.Character.Joining.IsSet && !IsDead(mc.Character)).ToList();
         if (joiners.Count == 0) return;
         foreach (var mapCharacter in joiners)
-            if (JoinedSprite(mapCharacter.Character) is { Frames.Count: > 0 } sprite) DrawJoinedLook(mapCharacter, sprite);
-        foreach (var mapCharacter in joiners)
             foreach (var rule in mapCharacter.Character.Joining.Rules)
                 TryJoin(mapCharacter, rule);
+    }
+
+    /// <summary>The joined looks, each frame - while the world waits for the avatar's turn too (the user, 2026-12-21: slimes side by side in a
+    /// fight weren't glued; the Apple IIgs draws them joined always).</summary>
+    private void UpdateJoinedLooks()
+    {
+        foreach (var mapCharacter in _mapCharacters)
+            if (mapCharacter.Character.Joining.IsSet && !IsDead(mapCharacter.Character) && JoinedSprite(mapCharacter.Character) is { Frames.Count: > 0 } sprite) DrawJoinedLook(mapCharacter, sprite);
     }
 
     /// <summary>update_frames: bit 0 wobbles as it moves on; a neighbour two tiles to the north sets 2, east 4, south 8, west 16.</summary>
@@ -72,11 +78,12 @@ public partial class U6GameWindow
         bool moving = me.Npc.Path is not null;
         int wobble = _joinedFrame.TryGetValue(me, out int last) && (last & ~1) == mask && !moving ? last & 1 : Rng.Next(2);
         int frame = mask | wobble;
-        if (_joinedFrame.TryGetValue(me, out last) && last == frame) return;
         bool first = !_joinedFrame.ContainsKey(me);
         _joinedFrame[me] = frame;
         int shown = sprite.Frames.Count >= 32 ? frame : sprite.Frames.Count >= 16 ? mask >> 1 : Math.Min(sprite.Frames.Count - 1, wobble); // 32 frames as Exult; 16 without the wobble
-        if (first)
+        var picture = LoadStaticFrame(sprite.Frames[shown].FilePath);
+        if (!first && ReferenceEquals(image.Source, picture)) return;
+        if (first || !ReferenceEquals(image.Source, picture)) // (a pose - walking, striking - may have put its own picture there)
         {
             UnregisterWorldAnimator(image);
             var (width, height) = QuantizedSpriteSize(sprite);
@@ -84,7 +91,7 @@ public partial class U6GameWindow
             image.Height = height;
             PositionCharacterVisual(me);
         }
-        image.Source = LoadStaticFrame(sprite.Frames[shown].FilePath);
+        image.Source = picture;
     }
 
     private void TryJoin(MapCharacter me, JoinRule rule)

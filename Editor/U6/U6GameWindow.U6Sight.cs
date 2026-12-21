@@ -22,6 +22,7 @@ public partial class U6GameWindow
     private Path? _sightGroundShade;
     private (int X, int Y, long World, int Left, int Top, int Right, int Bottom)? _sightKey;
     private HashSet<(int, int)>? _sightBlockers;
+    private HashSet<(int, int)> _soundBlockers = new();
     /// <summary>The squares walls, doors and windows stand on: never black - the dark is only what's inside them.</summary>
     private HashSet<(int, int)> _sightWallCells = new();
     private long _sightBlockersVersion = -1;
@@ -32,6 +33,7 @@ public partial class U6GameWindow
         if (_sightBlockers is not null && _sightBlockersVersion == _worldVersion) return _sightBlockers;
         var cells = new HashSet<(int, int)>();
         var wallCells = new HashSet<(int, int)>();
+        var quiet = new HashSet<(int, int)>(); // of those, the ones that stop sound too
         bool allPictured = true;
         foreach (var obj in _map.Objects)
         {
@@ -45,7 +47,7 @@ public partial class U6GameWindow
                 for (int uy = body.Top; uy < body.Top + Math.Max(1, body.Depth); uy++)
                 {
                     var cell = ((int)Math.Floor(ux / (double)UnitsPerTileX), (int)Math.Floor(uy / (double)UnitsPerTileY));
-                    if (blocks && def.Type != ObjectType.Window) cells.Add(cell);
+                    if (blocks && def.Type != ObjectType.Window) { cells.Add(cell); if (!def.SoundPasses) quiet.Add(cell); }
                 }
             // The square its picture stands on (a wall piece is a tile; its solid box can reach into the room beside it).
             if (!wall) continue;
@@ -54,6 +56,7 @@ public partial class U6GameWindow
             else allPictured = false;
         }
         _sightBlockers = cells;
+        _soundBlockers = quiet;
         _sightWallCells = wallCells;
         _sightBlockersVersion = allPictured ? _worldVersion : -1; // a wall not drawn yet: worked out again next time
         return cells;
@@ -163,9 +166,10 @@ public partial class U6GameWindow
     /// <summary>Nothing that stops sight (a wall, a closed door, Occludes, a mountain) on the squares between two squares - the ends
     /// not counted. Drop and Move throw nothing through a wall (Nuvie MapWindow::can_drop_or_move_obj's lineTest). The squares are
     /// stepped as Bresenham's line; the IIgs (verbs.s LineClear) and the C player (u6.c line_clear) do the same.</summary>
-    private bool SightLineClear(int x0, int y0, int x1, int y1)
+    private bool SightLineClear(int x0, int y0, int x1, int y1, bool sound = false)
     {
         var blockers = SightBlockers();
+        if (sound) blockers = _soundBlockers;
         int dx = Math.Abs(x1 - x0), dy = -Math.Abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, err = dx + dy;
         int x = x0, y = y0;
         if (x0 == x1 && y0 == y1) return true;
@@ -175,6 +179,7 @@ public partial class U6GameWindow
             if (e2 >= dy) { err += dy; x += sx; }
             if (e2 <= dx) { err += dx; y += sy; }
             if (x == x1 && y == y1) return true;
+            if (sound && !blockers.Contains((x, y)) && InsideMap(x, y) && _map.RulesTile(x, y) is int st and >= 0 && TilePropertiesOf(st).SoundPasses) continue;
             if (BlocksSight(x, y, blockers)) return false;
         }
     }

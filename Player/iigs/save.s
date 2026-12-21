@@ -175,6 +175,7 @@ WriteBlock:
 
 ; Ctrl+R: the saved game back.
 LoadGame:
+        jsr SeForget            ; (senses.s)
         stz LoadedOk
         lda #SaveName
         jsr LocalPath

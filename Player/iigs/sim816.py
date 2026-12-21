@@ -207,6 +207,8 @@ class Machine:
             if not self.keys and self.quit_keys == 0 and os.environ.get('SIM_SHOT'): png(os.environ.pop('SIM_SHOT'), self)  # the screen before the quit question
             if self.keys and self.key_waits % 3 == 0:
                 k = self.keys.pop(0)
+                if os.environ.get('SIM_CHARS'):  # where everyone is
+                    cp = self.rd16(self.d + 0x64) | self.rd16(self.d + 0x64 + 2) << 16; print('chars', ' '.join('%d,%d' % (self.rd16(cp + i * 64), self.rd16(cp + i * 64 + 2)) for i in range(int(os.environ['SIM_CHARS']))))
                 if os.environ.get('SIM_POS'): print('key', k, 'at', self.rd16(self.d + 0x2E), self.rd16(self.d + 0x30))
                 self.held = isinstance(k, str) and k in 'UDLR' and bool(self.keys) and self.keys[0] == k
                 if isinstance(k, tuple):  # a mouse click: mouseDown at (x, y)

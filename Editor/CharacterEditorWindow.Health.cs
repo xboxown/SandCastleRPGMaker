@@ -226,6 +226,20 @@ public partial class CharacterEditorWindow
         fooled.Unchecked += (_, _) => character.FooledByFeignDeath = false;
         HealthPanel.Children.Add(fooled);
 
+        // ---------- Hearing (the user, 2026-12-21) ----------
+        HealthPanel.Children.Add(Heading("What it notices"));
+        var hears = new CheckBox { Content = "It hears its enemies, not only sees them", IsChecked = character.CanHear, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 16, 0),
+            ToolTip = "Seen or heard, it goes after its enemy and follows it. It hears someone walking or fighting; one standing still is silent. Walls and whatever blocks sight stop sound, unless \"Sound can pass through\" is ticked there (Object Editor, Container Editor, Tile Properties)." };
+        var hearsFar = new TextBox { Width = 50, Text = character.HearingTiles.ToString(), IsEnabled = character.CanHear, VerticalAlignment = VerticalAlignment.Center };
+        hears.Checked += (_, _) => { character.CanHear = true; hearsFar.IsEnabled = true; };
+        hears.Unchecked += (_, _) => { character.CanHear = false; hearsFar.IsEnabled = false; };
+        hearsFar.TextChanged += (_, _) => { if (int.TryParse(hearsFar.Text.Trim(), out int far)) character.HearingTiles = Math.Clamp(far, 1, 200); };
+        var hearRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 0) };
+        hearRow.Children.Add(hears);
+        hearRow.Children.Add(new TextBlock { Text = "It hears this far (tiles of 8px): ", VerticalAlignment = VerticalAlignment.Center });
+        hearRow.Children.Add(hearsFar);
+        HealthPanel.Children.Add(hearRow);
+
         // ---------- What it takes to hurt it ----------
         HealthPanel.Children.Add(Heading("What it takes to hurt it"));
         var immortal = new CheckBox { Content = "Immortal (it loses health and can go unconscious, but can't be killed)", IsChecked = character.Immortal };

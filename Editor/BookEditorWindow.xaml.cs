@@ -236,6 +236,7 @@ public partial class BookEditorWindow : Window
         IsStackableCheck.IsChecked = _current.IsStackable;
         AllowElevationCheck.IsChecked = _current.AllowElevation;
         OccludesCheck.IsChecked = _current.Occludes;
+        SoundPassesCheck.IsChecked = _current.SoundPasses;
         IsSolidCheck.IsChecked = _current.IsSolid;
         IsTwoHandedCheck.IsChecked = _current.IsTwoHanded;
         SolidSize.Load(SolidSizeEditor.LoadSpriteFrame(_sprites, _current.SpriteGroup, _current.SpriteName), _current.SizeX, _current.SizeY, _current.SizeZ, _current.SolidOffsetX, _current.SolidOffsetY, _current.IsSolid);
@@ -437,6 +438,7 @@ public partial class BookEditorWindow : Window
         _current.IsStackable = IsStackableCheck.IsChecked == true;
         _current.AllowElevation = AllowElevationCheck.IsChecked == true;
         _current.Occludes = OccludesCheck.IsChecked == true;
+        _current.SoundPasses = SoundPassesCheck.IsChecked == true;
         _current.IsSolid = IsSolidCheck.IsChecked == true;
         _current.IsTwoHanded = IsTwoHandedCheck.IsChecked == true;
         SolidSize.SetSolid(_current.IsSolid);

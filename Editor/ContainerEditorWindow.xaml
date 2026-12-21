@@ -118,6 +118,7 @@
                                             <CheckBox x:Name="IsStackableCheck" Content="Is Stackable" Margin="0,0,20,0" Checked="Field_Changed" Unchecked="Field_Changed"/>
                                             <CheckBox x:Name="AllowElevationCheck" Content="Allow Elevation" Margin="0,0,20,0" Checked="Field_Changed" Unchecked="Field_Changed"/>
                                             <CheckBox x:Name="OccludesCheck" Content="Occludes" Margin="0,0,20,0" Checked="Field_Changed" Unchecked="Field_Changed"/>
+                                    <CheckBox x:Name="SoundPassesCheck" Content="Sound can pass through" Margin="0,0,20,0" Checked="Field_Changed" Unchecked="Field_Changed" ToolTip="For characters that hear (Character Editor > Health): sound passes though sight doesn't"/>
                                             <CheckBox x:Name="IsSolidCheck" Content="Solid" Checked="Field_Changed" Unchecked="Field_Changed"/>
                                         </WrapPanel>
                                         <WrapPanel Margin="0,0,0,8">

@@ -625,6 +625,8 @@ public partial class ObjectEditorWindow : Window
             flags.Children.Add(Check("Solid (blocks walking)", () => obj.IsSolid, v => obj.IsSolid = v));
         if (obj.Type != ObjectType.Window) // a window's sight is its shutters' setting (Window, above)
             flags.Children.Add(Check("Occludes (blocks line of sight)", () => obj.Occludes, v => obj.Occludes = v));
+        flags.Children.Add(Check("Sound can pass through", () => obj.SoundPasses, v => obj.SoundPasses = v,
+            "For characters that hear (Character Editor > Health > It hears its enemies): unticked, a wall, a closed door or anything else that blocks sight stops sound too; ticked, they hear their enemies through it - a thin wall, a curtain, a wooden door."));
         if (obj.Type is ObjectType.Junk or ObjectType.Ammo or ObjectType.LightSource or ObjectType.Tool or ObjectType.MusicalInstrument or ObjectType.UseableObject)
             flags.Children.Add(Check("Two-handed", () => obj.IsTwoHanded, v => obj.IsTwoHanded = v));
         if (obj.Type is not (ObjectType.Tile or ObjectType.Wall or ObjectType.Door or ObjectType.Trap or ObjectType.Window or ObjectType.Roof or ObjectType.Stairs))

@@ -93,6 +93,7 @@ NewMapEvents:
         stz QN
         stz EvScan
 ArriveEvents:
+        jsr SeForget            ; nobody has seen anyone yet (senses.s)
         jsr CharsArrive         ; characters' Always pages (ownev.s)
         ldx #ALL
         lda #T_ARRIVE

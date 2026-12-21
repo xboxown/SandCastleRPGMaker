@@ -101,18 +101,22 @@ public partial class U6GameWindow
         if (viewer.FooledByFeignDeath && Has(other, Ailment.FeignDeath)) return false; // Feign Death (their .Toughness.cs)
         (ox, oy) = NearestImage(vx, vy, ox, oy); // over the seam of a map that wraps around, if nearer
         if (Math.Abs(vx - ox) > ViewportWidth / 2 || Math.Abs(vy - oy) > ViewportHeight / 2) return false;
-        return HasLineOfSight(vx, vy, LiftOf(viewer), ox, oy);
+        // As you see (U6GameWindow.U6Sight.cs): a wall, a closed door, a forest, a mountain between hides one from the other - on the Apple IIgs too (senses.s).
+        if (!HasLineOfSight(vx, vy, LiftOf(viewer), ox, oy)) return false;
+        var (fx, fy) = CellOf(viewer);
+        var (tx, ty) = CellOf(other);
+        return CellsApart((fx, fy), (tx, ty)) != Math.Max(Math.Abs(fx - tx), Math.Abs(fy - ty)) || SightLineClear(tx, ty, fx, fy); // (over the seam of a map that wraps: the solids only)
     }
 
     /// <summary>Nothing solid taller than eye level (3 lifts above the feet) lies on the straight line between two feet positions. Characters don't block sight.</summary>
-    private bool HasLineOfSight(double fromX, double fromY, int fromLift, double toX, double toY)
+    private bool HasLineOfSight(double fromX, double fromY, int fromLift, double toX, double toY, bool sound = false)
     {
         // Only the solids along the way (the line's box, by area - U6GameWindow.Perf.cs), not every thing on the map.
         int left = (int)Math.Floor(Math.Min(fromX, toX) / SpriteSizing.BaseUnit) - 1, right = (int)Math.Ceiling(Math.Max(fromX, toX) / SpriteSizing.BaseUnit) + 1;
         int top = (int)Math.Floor((Math.Min(fromY, toY) + _tileHeight / 2.0) / SpriteSizing.BaseUnit) - 2, bottom = (int)Math.Ceiling((Math.Max(fromY, toY) + _tileHeight / 2.0) / SpriteSizing.BaseUnit) + 2;
         var box = new UnitRect(left, top, right - left, bottom - top);
         var solids = (SplitAtSeam(box) ?? new List<UnitRect> { box }).SelectMany(piece => WorldNow().Overlapping(piece)).Distinct() // a line over the seam of a map that wraps around: the solids on both sides
-            .Where(b => b.Solid && b.Entity is not PlacedCharacter && b.TopLift > fromLift + 3 && b.Z <= fromLift + 3 && !LetsSightThrough(b.Entity)).ToList(); // seen through windows
+            .Where(b => b.Solid && b.Entity is not PlacedCharacter && b.TopLift > fromLift + 3 && b.Z <= fromLift + 3 && !LetsSightThrough(b.Entity) && !(sound && LetsSoundThrough(b.Entity))).ToList(); // seen through windows
         if (solids.Count == 0) return true;
         double length = Math.Max(Math.Abs(toX - fromX), Math.Abs(toY - fromY));
         int steps = Math.Max(1, (int)(length / 4));
@@ -134,6 +138,7 @@ public partial class U6GameWindow
     {
         if (_gameOver || _player is null) return;
         UpdatePlayerAttack(elapsedMs);
+        UpdateNoise(elapsedMs); // (.Noticing.cs)
 
         _sightScanMs -= elapsedMs;
         if (_sightScanMs > 0) return;
@@ -150,13 +155,14 @@ public partial class U6GameWindow
         MaybeFeelUneasy(mapCharacter, 1000); // a fight in sight it's no part of
         foreach (var other in LivingCombatants())
         {
-            if (other == me || !CanSee(me, other) || IsUnconscious(other)) continue; // nobody starts a fight with the unconscious
+            bool sees = other != me && CanSee(me, other);
+            if (other == me || !(sees || Hears(me, other)) || IsUnconscious(other)) continue; // nobody starts a fight with the unconscious
             switch (Attitude(me, other))
             {
                 case FactionBehavior.Attack:
                     StartCombat(mapCharacter, other);
                     return;
-                case FactionBehavior.Flee when !npc.Fleeing:
+                case FactionBehavior.Flee when sees && !npc.Fleeing:
                     npc.Fleeing = true;
                     npc.FleeFrom = other;
                     StopWalking(mapCharacter);
@@ -345,7 +351,7 @@ public partial class U6GameWindow
     private CharacterDefinition? FindFoeFor(CharacterDefinition me)
     {
         var foes = AwakeFirst(LivingCombatants()
-            .Where(other => other != me && CanSee(me, other)
+            .Where(other => other != me && (CanSee(me, other) || Hears(me, other))
                 && (Attitude(me, other) == FactionBehavior.Attack
                     || (TargetOf(other) is { } victim && (victim == me || Attitude(me, victim) == FactionBehavior.Ally) && !SameSide(me, other)))))
             .OrderBy(other => TilesBetween(me, other))

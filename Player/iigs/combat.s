@@ -153,6 +153,8 @@ Random:
 
 ; Attack picked a cell (verbs.s, after "Attack-name"): a character within reach is struck.
 AttackPicked:
+        lda #4                  ; a blow is heard (senses.s)
+        sta NoiseT
         lda Kind
         cmp #2
         beq .who
@@ -362,13 +364,14 @@ DeadKey:
 
 ; ---- the world's turn ----
 
-; Every character on this map: the hostile strike the Avatar if it is in reach, else come on (within 8); those who wander
-; take a step now and then.
+; Every character on this map: the hostile who have seen the party strike it if it is in reach, else come on (senses.s); the
+; others go about their day.
 WorldTurn:
         lda AvDead
         beq .alive
         rts
 .alive: inc FwTick              ; (facwar.s: who looks round this turn)
+        jsr NoiseTurn           ; is the party heard walking? (senses.s)
         jsr JnRules             ; joining rules: multiply, fuse (join.s)
         lda PX
         sta AvRec
@@ -417,6 +420,8 @@ WorldTurn:
         and #2
         beq .calm
         jsr NearestFoe          ; the Avatar or the nearest member: DefP, distance T4 (party.s)
+        jsr SeAware             ; it sees them, or has before (senses.s) - else its day goes on
+        bcc .calm
         ldy #C_REACH
         lda [CP],y
         bne .rc
@@ -433,11 +438,11 @@ WorldTurn:
         brl .n
 .fb1:
         brl .done
-.chase: lda T4
-        cmp #9
-        bcs .n
-        jsr StepToward
-        bcc .n
+.chase: jsr SeChase             ; after them, however far, round what's between (senses.s)
+        bcs .chs
+        jsr SeStuck
+        bra .n
+.chs:   jsr SeStep
         inc Moved
         bra .n
 .calm:  jsr FlStep              ; following someone (Follow Character - ext.s)

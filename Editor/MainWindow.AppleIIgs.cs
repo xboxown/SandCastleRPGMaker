@@ -628,7 +628,7 @@ public partial class MainWindow
                     {
                         if (keys.Count >= AppleIIgsLimits.MaxTiles) throw new InvalidOperationException($"More than {AppleIIgsLimits.MaxTiles} different tiles.");
                         var px = new uint[256];
-                        bool walkable = true, water = false, air = false, noMissiles = false;
+                        bool walkable = true, water = false, air = false, noMissiles = false, soundPasses = false;
                         var animParts = new List<(int Index, string Sprite)>();
                         int partIndex = 0;
                         foreach (var part in key.Length == 0 ? Array.Empty<string>() : key.Split('|'))
@@ -643,7 +643,7 @@ public partial class MainWindow
                                 for (int i = 0; i < 256; i++) if ((top[i] >> 24) >= 128) px[i] = top[i];
                             if (_tilePropertiesDatabase.ByTileKey.TryGetValue($"{sheet}:{local}", out var props))
                             {
-                                walkable = props.Walkable; water = props.IsWater; noMissiles = props.BlocksMissiles; // the top tile's rules (the overlay over the ground, as Windows' RulesTile)
+                                walkable = props.Walkable; water = props.IsWater; noMissiles = props.BlocksMissiles; soundPasses = props.SoundPasses; // the top tile's rules (the overlay over the ground, as Windows' RulesTile)
                                 if (props.AnimationSpriteName.Length > 0) animParts.Add((partIndex, props.AnimationSpriteName));
                             }
                         }
@@ -670,7 +670,7 @@ public partial class MainWindow
                                 frameTiles.Add(tilePixels.Count);
                                 tilePixels.Add(fpx);
                                 tileNames.Add("");
-                                flags.Add((byte)((walkable ? 1 : 0) | (water ? 2 : 0) | (noMissiles ? 4 : 0)));
+                                flags.Add((byte)((walkable ? 1 : 0) | (water ? 2 : 0) | (noMissiles ? 4 : 0) | (soundPasses ? 8 : 0)));
                             }
                             pack.AnimTiles.Add(frameTiles);
                         }
@@ -682,7 +682,7 @@ public partial class MainWindow
                             if (_tilePropertiesDatabase.ByTileKey.TryGetValue($"{part[..colon]}:{part[(colon + 1)..]}", out var named) && named.TerrainLabel.Length > 0) tileName = named.TerrainLabel;
                         }
                         tileNames.Insert(n, tileName);
-                        flags.Insert(n, (byte)((walkable ? 1 : 0) | (water ? 2 : 0) | (noMissiles ? 4 : 0))); // bit 2: Blocks Missiles (floor.s TrapLine, b852)
+                        flags.Insert(n, (byte)((walkable ? 1 : 0) | (water ? 2 : 0) | (noMissiles ? 4 : 0) | (soundPasses ? 8 : 0))); // bit 2: Blocks Missiles (floor.s TrapLine, b852)
                     }
             return n;
         }
@@ -702,6 +702,7 @@ public partial class MainWindow
                     grid[y * world.Width + x] = (ushort)n;
                 }
             // Line of sight (U6GameWindow.U6Sight.cs): walls and what Occludes stop sight; walls, doors and windows always show.
+            var quiet = new HashSet<int>();
             foreach (var inst in world.Objects.Where(o => o.ContainerInstanceId < 0 && MapFloors.FloorOfLift(o.Z) == floor))
             {
                 if (inst.X < 0 || inst.Y < 0 || inst.X >= world.Width || inst.Y >= world.Height) continue;
@@ -711,6 +712,8 @@ public partial class MainWindow
                 bool blocks = sd.Type == ObjectType.Wall || (sd.Occludes && sd.Type is not (ObjectType.Window or ObjectType.Door));
                 if (wallish) grid[at] |= 0x4000;
                 if (blocks) grid[at] |= 0x8000;
+                // Bit 13: sound passes the thing that stops sight there (senses.s) - unless another there stops it.
+                if (blocks || sd.Type == ObjectType.Door) { if (sd.SoundPasses && !quiet.Contains(at)) grid[at] |= 0x2000; else { quiet.Add(at); grid[at] &= 0xDFFF; } }
             }
             return grid;
         }
@@ -2712,6 +2715,8 @@ public partial class MainWindow
             if (pack.Names.IndexOf(o.Name) is int gn and >= 0 && pack.Gear.All(g => g.Name != gn)) pack.Gear.Add((gn, o.Armor.Warmth, o.Armor.Cooling));
         foreach (var c in _characterDatabase.Characters.Where(c => c.Survival.ColdImmune || c.Survival.HeatImmune))
             if (pack.Names.IndexOf(c.Name) is int cn and >= 0) pack.TempImmune.Add((cn, (c.Survival.ColdImmune ? 1 : 0) | (c.Survival.HeatImmune ? 2 : 0)));
+        foreach (var c in _characterDatabase.Characters.Where(c => c.CanHear))
+            if (pack.Names.IndexOf(c.Name) is int hn and >= 0) pack.Hearing.Add((hn, Math.Max(1, (c.HearingTiles + 1) / 2))); // tiles of 8 pixels -> squares of 16
         // Magic worn or held: reach, defense, light, strength / dexterity / intelligence by name (worn.s).
         foreach (var o in _objectDatabase.Objects.Where(o => o.Type is ObjectType.Weapon or ObjectType.Armor && !o.Magic.IsEmpty))
         {

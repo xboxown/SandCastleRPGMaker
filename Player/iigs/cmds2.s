@@ -381,7 +381,7 @@ XtTile:
         cmp #$FFFF
         beq .no
         lda [Ptr]
-        and #$C000
+        and #$E000
         ora TlT
         sta [Ptr]
         jsr DrawView

@@ -169,6 +169,11 @@ public class CharacterDefinition
     public int U8ShieldPercent { get; set; }
     /// <summary>Feign Death fools it: it leaves alone anyone feigning (Pentagram: undead and demons).</summary>
     public bool FooledByFeignDeath { get; set; }
+    /// <summary>It hears its enemies too (Character Editor > Health; the user, 2026-12-21): one walking or fighting within HearingTiles is noticed
+    /// without being seen - round a corner, through whatever lets sound pass (SoundPasses). Ultima 6, 7 and 8.</summary>
+    public bool CanHear { get; set; }
+    /// <summary>How far it hears, in Exult tiles (8 pixels of the ground), as a trap's "sees this far".</summary>
+    public int HearingTiles { get; set; } = 16;
 
     /// <summary>Its blood type: a sprite in the Sprite Editor's Blood group, or empty for none (it never bleeds - Exult's cant_bleed).</summary>
     public string BloodSpriteName { get; set; } = string.Empty;

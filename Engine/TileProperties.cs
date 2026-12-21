@@ -85,6 +85,8 @@ public class TileTypeProperties
     public int Sight { get; set; }
     /// <summary>Arrows, bolts and spells stop on it (bars, a high wall's top) - sight still passes if Sight lets it (T5).</summary>
     public bool BlocksMissiles { get; set; }
+    /// <summary>Sound passes over it though sight doesn't (a forest, a hedge) - characters that hear (Character Editor). Ultima 6 / 5.</summary>
+    public bool SoundPasses { get; set; }
     /// <summary>Slow ground (swamp, brush): Ultima 5 - so many more minutes a turn (Ultima 5's brush 4, forest 6: 2 and 4 more than
     /// the plain's 2); Ultima 6 - walking at half speed (T5). 0: as fast as any ground.</summary>
     public int SlowMinutes { get; set; }

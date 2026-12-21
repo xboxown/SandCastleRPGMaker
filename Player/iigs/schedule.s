@@ -185,7 +185,11 @@ ScheduleStep:
         jsr WorkBusy
         bcc .nw
         jmp WorkTurn
-.nw:    stz Radius
+.nw:    lda Act                 ; Wander: over the map (senses.s)
+        cmp #1
+        bne .nroam
+        jmp Roam
+.nroam: stz Radius
         lda Act
         cmp #1
         beq .wide

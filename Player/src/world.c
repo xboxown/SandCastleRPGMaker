@@ -82,7 +82,7 @@ typedef struct ObjectDef
     int spotCount[8]; double spotX[8][8], spotY[8][8]; /* a chair's seats / a bed's sleeping places, per facing (picture pixels) */
     int coverId;                      /* a bed's cover object (-1: none) */
     const Sprite *locked, *bundle[8]; /* a door's locked look; ammo / money / lockpicks by how many (ObjectTypes.BundleLevel) */
-    const Sprite *winOpen, *winBroken; int winShutters, winStartsOpen, winBlocks; /* a window: shutters open, glass broken; closed shutters block sight */
+    const Sprite *winOpen, *winBroken; int soundPasses; /* Sound can pass through (combat.c hears) */ int winShutters, winStartsOpen, winBlocks; /* a window: shutters open, glass broken; closed shutters block sight */
     const Sprite *stages[16]; int stageCount;                                    /* a plant's stages */
     const Sprite *leverOn; int leverKind, leverStartsOn;                          /* a lever (0), switch (1), button (2) */
     const Sprite *working, *laidOut, *usedUp;                                     /* a crafting station at work; a bedroll laid out; a useable object used up */
@@ -156,6 +156,7 @@ static int *floors[MAX_FLOORS + 1]; /* floors[1] = the ground; NULL = none paint
    heights, unless one apart with a ramp); each square's rules from its rules tile - sight (0 as it is, 1 blocks, 2 never),
    missiles stopped, slow ground, ramp. */
 static int *overlay;
+static unsigned char *groundSound; /* Tile Properties > Sound can pass through (Ultima 6 / 5) */
 static unsigned char *heights, *sightRule, *noMissiles, *slowGround, *rampTile;
 static int cliffPlayer; /* the step checked is the player's (a key-locked dungeon wall lets the party by) */
 static int cliffFromX = -1, cliffFromY = -1; /* a step's square it comes from (try_step's cliff check), -1: none */
@@ -257,6 +258,7 @@ static void cell_rules(cJSON *byKey, int i)
     int ground = floors[1] ? floors[1][i] : -1;
     int rules = overlay && overlay[i] >= 0 ? overlay[i] : ground;
     walkable[i] = 1; water[i] = 0; liquid[i] = 0; if (underTile) underTile[i] = -1;
+    if (groundSound) groundSound[i] = 0;
     if (sightRule) { sightRule[i] = 0; noMissiles[i] = 0; slowGround[i] = 0; rampTile[i] = 0; }
     cJSON *g = tile_props(byKey, ground);
     if (g && num(g, "UnderTileIndex", -1) >= 0 && !underTile && (underTile = (int *)malloc(sizeof(int) * (size_t)(mapW * mapH))) != NULL)
@@ -271,6 +273,7 @@ static void cell_rules(cJSON *byKey, int i)
     {
         sightRule[i] = (unsigned char)num(props, "Sight", 0);
         noMissiles[i] = flag(props, "BlocksMissiles");
+        if (groundSound) groundSound[i] = flag(props, "SoundPasses");
         slowGround[i] = num(props, "SlowMinutes", 0) > 0;
         rampTile[i] = flag(props, "Ramp");
     }
@@ -365,6 +368,7 @@ static void read_objects(cJSON *project)
         cJSON_ArrayForEach(lv, get(get(o, "Bundle"), "Levels")) if (li < 8) d->bundle[li++] = link_of(lv);
         cJSON *win = get(o, "Window"), *lever = get(o, "Lever"), *liquid = get(o, "Liquid"), *stairs = get(o, "Stairs");
         d->winOpen = link_of(get(win, "OpenSprite")); d->winBroken = link_of(get(win, "BrokenSprite"));
+        d->soundPasses = flag(o, "SoundPasses");
         d->winShutters = flag(win, "HasShutters"); d->winStartsOpen = flag(win, "StartsOpen"); d->winBlocks = !cJSON_IsFalse(get(win, "ClosedBlocksSight"));
         cJSON_ArrayForEach(lv, get(get(o, "Plant"), "Stages")) if (d->stageCount < 16) d->stages[d->stageCount++] = link_of(lv);
         d->leverOn = link_of(get(lever, "OnSprite")); d->leverKind = num(lever, "Kind", 0); d->leverStartsOn = flag(lever, "StartsOn");
@@ -1002,6 +1006,7 @@ int world_build(cJSON *root)
     free(liquid); liquid = (unsigned char *)calloc((size_t)(mapW * mapH), 1);
     free(underTile); underTile = NULL; /* (cell_rules) */
     cJSON *byKey = get(get(project, "TileProperties"), "ByTileKey");
+    free(groundSound); groundSound = (unsigned char *)calloc((size_t)(mapW * mapH), 1);
     free(sightRule); free(noMissiles); free(slowGround); free(rampTile); free(heights);
     sightRule = (unsigned char *)calloc((size_t)(mapW * mapH), 1);
     noMissiles = (unsigned char *)calloc((size_t)(mapW * mapH), 1);
@@ -2891,6 +2896,54 @@ static int blocks_sight(int x, int y)
     if (sightRule && sightRule[i] == 2) return 0; /* never blocks (bars, a fence) */
     int rules = overlay && overlay[i] >= 0 ? overlay[i] : floors[1] ? floors[1][i] : -1;
     return rules >= 0 && !walkable[i] && !water[i];
+}
+
+/* Whether a thing on the way stops it: its squares as sight_update's blockers (what Windows' SightBlockers has). */
+static int thing_on_cell_stops(const Thing *const *list, int n, int x, int y)
+{
+    int upx = tileW / UNIT > 0 ? tileW / UNIT : 1, upy = tileH / UNIT > 0 ? tileH / UNIT : 1;
+    for (int i = 0; i < n; i++)
+    {
+        const Thing *th = list[i];
+        if (th->body < 0) { if (th->x == x && th->y == y) return 1; continue; }
+        const Body *bd = &bodies[th->body];
+        int r = bd->left + (bd->width > 0 ? bd->width : 1), b = bd->top + (bd->depth > 0 ? bd->depth : 1);
+        if (bd->left < (x + 1) * upx && r > x * upx && bd->top < (y + 1) * upy && b > y * upy) return 1;
+    }
+    return 0;
+}
+
+/* Ultima 6: nothing between two squares that stops sight (sound 1: a sound) - forest, mountains, walls, closed doors, what Occludes;
+   anywhere on the map (Windows' SightLineClear). */
+int world_ground_clear(int x0, int y0, int x1, int y1, int sound)
+{
+    int dx = abs(x1 - x0), dy = -abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, err = dx + dy, x = x0, y = y0, n = 0;
+    static const Thing *stops[128];
+    if (dx <= 1 && dy >= -1) return 1; /* side by side */
+    for (int k = 0; k < thingCount && n < 128; k++)
+    {
+        const Thing *th = &things[k];
+        if (th->gone || !th->def || th->z >= base_lift(2)) continue;
+        if (th->x < (x0 < x1 ? x0 : x1) - 4 || th->x > (x0 > x1 ? x0 : x1) + 4 || th->y < (y0 < y1 ? y0 : y1) - 4 || th->y > (y0 > y1 ? y0 : y1) + 4) continue;
+        if (th->def->type == T_WINDOW || !(th->def->occludes || th->def->type == T_WALL || (th->def->type == T_DOOR && !th->open))) continue;
+        if (sound && th->def->soundPasses) continue;
+        stops[n++] = th;
+    }
+    for (;;)
+    {
+        int e2 = 2 * err, i, rules;
+        if (e2 >= dy) { err += dy; x += sx; }
+        if (e2 <= dx) { err += dx; y += sy; }
+        if (x == x1 && y == y1) return 1;
+        if (x < 0 || y < 0 || x >= mapW || y >= mapH) return 0;
+        if (n && thing_on_cell_stops(stops, n, x, y)) return 0;
+        i = y * mapW + x;
+        if (sightRule && sightRule[i] == 2) continue;
+        rules = overlay && overlay[i] >= 0 ? overlay[i] : floors[1] ? floors[1][i] : -1;
+        if (!(sightRule && sightRule[i] == 1) && !(rules >= 0 && !walkable[i] && !water[i])) continue;
+        if (sound && groundSound && groundSound[i]) continue;
+        return 0;
+    }
 }
 
 /* Nothing that stops sight on the squares between two squares, the ends not counted - Drop and Move throw nothing through a
@@ -5958,7 +6011,11 @@ int world_actor_lift(int actor) { Actor *a = actor_of(actor); return a ? a->lift
  * feet) on the straight line between two feet positions. Characters and
  * windows don't block sight. Only the solids in the line's box are tried.
  */
-int world_line_clear(double fx, double fy, int fromLift, double tx, double ty)
+static int line_clear(double fx, double fy, int fromLift, double tx, double ty, int sound);
+int world_line_clear(double fx, double fy, int fromLift, double tx, double ty) { return line_clear(fx, fy, fromLift, tx, ty, 0); }
+int world_sound_clear(double fx, double fy, int fromLift, double tx, double ty) { return line_clear(fx, fy, fromLift, tx, ty, 1); }
+static int thing_lets_sound(const Thing *t) { return t->def && t->def->soundPasses; }
+static int line_clear(double fx, double fy, int fromLift, double tx, double ty, int sound)
 {
     static const Body *solids[512];
     int n = 0;
@@ -5969,6 +6026,7 @@ int world_line_clear(double fx, double fy, int fromLift, double tx, double ty)
         const Thing *t = &things[i];
         if (t->gone || t->body < 0) continue;
         if (t->def && t->def->type == T_WINDOW && (!t->def->winShutters || !t->def->winBlocks || t->open || t->spent)) continue; /* LetsSightThrough */
+        if (sound && thing_lets_sound(t)) continue;
         const Body *b = &bodies[t->body];
         if (b->z + b->height <= fromLift + 3 || b->z > fromLift + 3) continue;
         if (b->left >= right || b->left + b->width <= left || b->top >= bottom || b->top + b->depth <= top) continue;

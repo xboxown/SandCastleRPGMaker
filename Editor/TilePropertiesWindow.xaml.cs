@@ -15,6 +15,7 @@ namespace SandcastleRpgMaker.Editor;
 /// </summary>
 public partial class TilePropertiesWindow : Window
 {
+    private System.Windows.Controls.CheckBox? _sound; // Sound can pass through (hearing)
     private readonly TileTypeProperties _target;
     private readonly List<WorldObject> _availableObjects;
     private readonly List<CustomTileEffect> _workingEffects;
@@ -45,6 +46,8 @@ public partial class TilePropertiesWindow : Window
             rampPanel.Children.Insert(rampPanel.Children.IndexOf(_ramp) + 1, _sight);
             _missiles = new System.Windows.Controls.CheckBox { Content = "Stops arrows, bolts and spells (bars, a high wall)", IsChecked = target.BlocksMissiles, Margin = new Thickness(0, 0, 0, 6) };
             rampPanel.Children.Insert(rampPanel.Children.IndexOf(_sight) + 1, _missiles);
+            _sound = new System.Windows.Controls.CheckBox { Content = "Sound can pass through (though sight is blocked) - for characters that hear", IsChecked = target.SoundPasses, Margin = new Thickness(0, 0, 0, 6) };
+            rampPanel.Children.Insert(rampPanel.Children.IndexOf(_sight) + 1, _sound);
             var slowRow = new System.Windows.Controls.StackPanel { Orientation = System.Windows.Controls.Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
             slowRow.Children.Add(new System.Windows.Controls.TextBlock { Text = "Slow ground: ", VerticalAlignment = VerticalAlignment.Center });
             _slow = new System.Windows.Controls.TextBox { Width = 40, Text = target.SlowMinutes.ToString(), ToolTip = "Ultima 5: so many more minutes a turn on it (brush 2, forest and hills 4). Ultima 6: anything above 0 - walking at half speed. 0: not slow." };
@@ -206,6 +209,7 @@ public partial class TilePropertiesWindow : Window
         _target.IsWater = WaterCheck.IsChecked == true;
         if (_u8Liquid is not null) _target.U8Liquid = (U8Liquid)Math.Max(0, _u8Liquid.SelectedIndex);
         if (_ramp is not null) _target.Ramp = _ramp.IsChecked == true;
+        if (_sound is not null) _target.SoundPasses = _sound.IsChecked == true;
         if (_sight is not null) _target.Sight = Math.Max(0, _sight.SelectedIndex);
         if (_missiles is not null) _target.BlocksMissiles = _missiles.IsChecked == true;
         if (_ownPace is not null) _target.AnimationOwnPace = _ownPace.IsChecked == true;

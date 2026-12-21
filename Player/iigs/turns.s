@@ -45,8 +45,15 @@ FightOn:
         ldy #C_FLAGS            ; hostile
         lda [Dst],y
         and #2
+        beq .nh
+        lda TuI                 ; ... and after the party (senses.s): one who hasn't seen it goes about its day
+        asl a
+        tax
+        cpx #256                ; (SE_N * 2)
+        bcs .y
+        lda SeTab,x
         bne .y
-        lda Dst                 ; afraid
+.nh:    lda Dst                 ; afraid
         ldx Dst+2
         jsr AilsOf
         and #A_FEAR

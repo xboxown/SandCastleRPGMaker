@@ -161,6 +161,7 @@ void world_shift_actor(int actor, double dx, double dy, int dz);
 void world_actor_set_facing(int actor, int facing);
 int world_actor_facing_of(int actor);
 int world_line_clear(double fromX, double fromY, int fromLift, double toX, double toY);
+int world_sound_clear(double fromX, double fromY, int fromLift, double toX, double toY); /* the same for a sound: "Sound can pass through" lets it */
 void world_draw_sprite(uint32_t *pixels, const Sprite *sprite, double x, double y, int lift, uint32_t ms);
 int world_put_body(int actor, int x, int y, int onFloor);
 #include <stddef.h>
@@ -322,5 +323,6 @@ int world_edge_stops(int fx, int fy, int tx, int ty, int player);   /* 0 none, 1
 void world_draw_map_view(uint32_t *pixels, int mark);
 int world_riding_sails(void);
 
+int world_ground_clear(int x0, int y0, int x1, int y1, int sound); /* Ultima 6: the ground between (forest, mountains) */
 int world_sight_line_clear(int x0, int y0, int x1, int y1); /* nothing stops sight between them (Drop, Move) */
 #endif

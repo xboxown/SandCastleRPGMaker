@@ -222,6 +222,7 @@ public partial class ContainerEditorWindow : Window
         IsStackableCheck.IsChecked = container.IsStackable;
         AllowElevationCheck.IsChecked = container.AllowElevation;
         OccludesCheck.IsChecked = container.Occludes;
+        SoundPassesCheck.IsChecked = container.SoundPasses;
         IsSolidCheck.IsChecked = container.IsSolid;
         SolidSize.Load(SolidSizeEditor.LoadSpriteFrame(_sprites, container.SpriteGroup, container.SpriteName), container.SizeX, container.SizeY, container.SizeZ, container.SolidOffsetX, container.SolidOffsetY, container.IsSolid);
 
@@ -321,6 +322,7 @@ public partial class ContainerEditorWindow : Window
         container.IsStackable = IsStackableCheck.IsChecked == true;
         container.AllowElevation = AllowElevationCheck.IsChecked == true;
         container.Occludes = OccludesCheck.IsChecked == true;
+        container.SoundPasses = SoundPassesCheck.IsChecked == true;
         container.IsSolid = IsSolidCheck.IsChecked == true;
         SolidSize.SetSolid(container.IsSolid);
 

@@ -781,7 +781,7 @@ ParseData:
         bne .bad
         ldy #4
         lda [DataPtr],y
-        cmp #80
+        cmp #81
         beq .known
 .bad:   sec
         rts
@@ -2179,7 +2179,7 @@ MapTile:
         adc MulR+2
         sta Ptr+2
         lda [Ptr]
-        and #$3FFF              ; (bits 14-15: sight marks - sight.s)
+        and #$1FFF              ; (bits 14-15: sight marks - sight.s; 13: sound passes - senses.s)
         rts
 .off:   lda #$FFFF
         rts
@@ -2731,6 +2731,7 @@ TryMove:
         .include "linetest.s"   ; nothing dropped through a wall (b852)
         .include "selfxy.s"     ; Self_X, Self_Y (b855)
         .include "eye.s"        ; Peer, Show Map View, Wizard Eye (b849)
+        .include "senses.s"     ; what monsters see, wandering (b863)
         .include "cmds2.s"      ; Ask For Direction, Do Verb, Set Wind, Fire Missile (b850)
         .code1
 

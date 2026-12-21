@@ -1895,6 +1895,7 @@ public partial class U6GameWindow : Window
         using (Measure("DrawDungeon3D")) DrawDungeon3D(); // Ultima 5: a 3D dungeon's view over the Game View (U6GameWindow.Dungeon3D.cs)
         using (Measure("UpdateScripts")) UpdateScripts(deltaSeconds * 1000); // long loops go on, Wait Until checks - paused or not (U6GameWindow.Script.cs)
         if (_isReadingBook || _gamePaused) return; // paused: nothing in the world moves, the avatar included
+        UpdateJoinedLooks(); // slimes side by side: one - in a fight's waiting too (U6GameWindow.Joining.cs)
         if (TurnFrozenFrame(deltaSeconds * 1000)) return; // Ultima 6 combat: the world waits for the avatar's turn (U6GameWindow.U6Combat.cs)
 
         using (Measure("UpdateClockAndCharacters")) UpdateClockAndCharacters(deltaSeconds * 1000); // the game clock, schedules, and every AI character's walking

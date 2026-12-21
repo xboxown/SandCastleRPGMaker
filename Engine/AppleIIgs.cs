@@ -434,7 +434,7 @@ public static class SuperHiRes
 /// </summary>
 public sealed class AppleIIgsGamePack
 {
-    public const ushort Version = 80;
+    public const ushort Version = 81;
     public ushort[] Palette { get; set; } = new ushort[16];
     /// <summary>The 24-bit pictures reduced into it (the editor's Colour Preview and the check; not written).</summary>
     public AppleIIgsPreviewData? Preview { get; set; }
@@ -696,6 +696,8 @@ public sealed class AppleIIgsGamePack
     public List<(int Map, int X, int Y, int W, int H, int Kind)> TempZones { get; } = new();
     public List<(int Name, int Warmth, int Cooling)> Gear { get; } = new();
     public List<(int Name, int Flags)> TempImmune { get; } = new();
+    /// <summary>Characters that hear their enemies (Character Editor > Health), by name: how far, in squares - senses.s.</summary>
+    public List<(int Name, int Squares)> Hearing { get; } = new();
     /// <summary>Doors beyond the swing (door.s), by name: opening frames (first sprite, how many), closing frames, flags (1 with
     /// neighbours, 2 by itself, 4 not by hand), within cells, stays-open turns, open / close sounds, ticks a frame.</summary>
     public List<int[]> Doors { get; } = new();
@@ -1215,6 +1217,8 @@ public sealed class AppleIIgsGamePack
             w.Write((byte)pb.Length); w.Write(pb); w.Write((byte)0);
         }
         else w.Write((ushort)0xFFFF);
+        w.Write((ushort)Math.Min(Hearing.Count, 32)); // version 81: who hears its enemies, how far in squares (senses.s)
+        foreach (var (hn, far) in Hearing.Take(32)) { w.Write((ushort)hn); w.Write((ushort)Math.Clamp(far, 1, 100)); }
         return ms.ToArray();
     }
 

@@ -406,7 +406,13 @@ ParseSlotRules:
         sta WtPat,x
         rep #$20
         .a16
-.wd:    rts
+        iny                     ; (past its 0)
+        bra .he
+.wd:    iny
+        iny
+.he:    tya                     ; version 81: who hears (senses.s)
+        jsr AddPtr
+        jmp ParseHear
 BxT:    .dw 0
 CovT:   .dw 0
 CovTab: .ds 64
