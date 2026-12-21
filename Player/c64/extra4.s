@@ -49,6 +49,14 @@ chgswap:
         sta CHG,x
         dex
         bpl .l
+        ldx #31                 ; the words typed, the lasting spells, those learned ($6CE0-$6CFF) and the talks' places (petalklo) too
+.m:     lda TXTBUF,x
+        ldy petalklo,x
+        sta petalklo,x
+        tya
+        sta TXTBUF,x
+        dex
+        bpl .m
         rts
 
 ; the squares changed on this map (curmap) - after its loading
@@ -229,7 +237,8 @@ usekey: lda #0
 .turn:  jsr flip
         lda #5                  ; "opened."
         bne .say
-.no:    lda #6
+.no:    lda #$fd                ; a vehicle? (ride.s - or nothing to use)
+        jmp x3key
 .say:   jsr sayx
 .end:   jsr redraw
         jsr aturn
@@ -706,7 +715,7 @@ msgs:   .scr "use-"
         .byte 0
         .scr "opened."
         .byte 0
-        .scr "nothing to use."
+        .scr "-"
         .byte 0
         .scr "it broke!"
         .byte 0

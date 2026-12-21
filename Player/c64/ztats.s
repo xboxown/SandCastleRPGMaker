@@ -61,6 +61,13 @@ ztats:  lda #<DATA+18
         ldx #<mmp
         ldy #>mmp
         jsr saystat
+        lda ails
+        and #1
+        beq .np
+        lda #<mpoison
+        ldy #>mpoison
+        jsr say
+.np:
         lda #8*2
         ldx #<mgold
         ldy #>mgold
@@ -260,4 +267,6 @@ mtime:    .scr "time "
 mgold:    .scr "gold "
           .byte 0
 mfood:    .scr "food "
+          .byte 0
+mpoison:  .scr "poisoned!"
           .byte 0

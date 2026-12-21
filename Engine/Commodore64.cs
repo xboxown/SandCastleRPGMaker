@@ -70,6 +70,7 @@ public static class Commodore64Limits
         or EventCommandType.GetGameData or EventCommandType.MoveObject or EventCommandType.PicklockDoor or EventCommandType.U6SceneTypeText or EventCommandType.U6ShowMapView or EventCommandType.U6FireMissile
         or EventCommandType.Teleport or EventCommandType.ChangeTile or EventCommandType.CreateObject or EventCommandType.DeleteObject or EventCommandType.DeleteObjectSelf
         or EventCommandType.SetDoorState or EventCommandType.PlaceCharacter or EventCommandType.KillCharacter or EventCommandType.SetTime
-        or EventCommandType.LearnSpell or EventCommandType.Shop or EventCommandType.ChangeFoodLevel
+        or EventCommandType.LearnSpell or EventCommandType.Shop or EventCommandType.ChangeFoodLevel or EventCommandType.U6RiseLevel or EventCommandType.U6RunLevelEvent or EventCommandType.U6Meditate
+        or EventCommandType.ChangeState or EventCommandType.ModifyAilments
         or EventCommandType.StopConversation or EventCommandType.End or EventCommandType.Comment;
 }

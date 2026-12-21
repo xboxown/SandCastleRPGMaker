@@ -145,6 +145,8 @@ public static class Commodore64Pack
     /// now (There) or gone; Door: "Open", "Closed", "Locked", "Unlocked"; else the square shows Look.</summary>
     public sealed record Change(int Map, int X, int Y, int Thing = -1, bool There = false, string? Door = null, (string Key, uint[]? Picture, bool Blocked, bool Stops, string? Name)? Look = null);
 
+    public sealed record Vehicle(string Key, uint[] Picture, uint[] Boarded, string Name, int Kind, string Deed, bool Blocked);
+
     public sealed class Map
     {
         public int Width, Height, StartX, StartY;
@@ -155,6 +157,8 @@ public static class Commodore64Pack
         public List<(bool Hostile, int Hits, int Strength, int Weapon, int Armour)> Fighters = new();
         /// <summary>Each person's name (Join Party: the party's names in Ztats) - in People's order.</summary>
         public List<string> PeopleNames = new();
+        /// <summary>The experience each is worth, killed - in People's order.</summary>
+        public List<int> PeopleExperience = new();
         /// <summary>Ultima 5's combat (Maps tab): the map its fights move to (its place in the list; -1: none); on a combat map, where
         /// the Avatar starts (its first party start square).</summary>
         public int CombatMap = -1, CombatStartX, CombatStartY;
@@ -165,6 +169,10 @@ public static class Commodore64Pack
         /// <summary>What lies in the containers of this map (U, O and a way): the container's square, the thing.</summary>
         public List<(int X, int Y, string Name, int Kind, int Power)> Inside = new();
         public Func<int, int, Box?>? BoxAt;
+        /// <summary>A vehicle on a square (Player/c64/ride.s): 1 on land, 2 on water, 3 in the air; its picture there, its look boarded, its deed.</summary>
+        public Func<int, int, Vehicle?>? VehicleAt;
+        /// <summary>Water (Tile Properties), nothing on it that blocks: boats go there.</summary>
+        public Func<int, int, bool>? WaterAt;
         /// <summary>Of Things: those not there at the start (an event puts them there), those events take away or put there that can't be picked up.</summary>
         public HashSet<int> Hidden = new(), Fixtures = new();
         /// <summary>The square of Things' number n without it (null: Ground).</summary>
@@ -324,7 +332,7 @@ public static class Commodore64Pack
         List<(string Name, int Kind, int Power, bool Ready)>? startItems = null, byte[]? extra = null, List<(string Name, int Kind, int Power)>? itemNames = null,
         int startHour = 6, List<(int Minute, int Level)>? lightSteps = null, byte[]? extra2 = null,
         Func<int, D81Disk>? anotherDisk = null, Func<int, string>? swapWords = null, bool everyMapOnItsOwnDisk = false,
-        List<byte[]>? bankSongs = null, byte[]? extra3 = null, List<(byte Key, string Name, byte[] Code)>? commandKeys = null, byte[]? extra4 = null, bool movesThings = false, List<Change>? changes = null, ulong knownSpells = 0, (int PerHour, int HungryAt, int Chance, int Damage) hunger = default)
+        List<byte[]>? bankSongs = null, byte[]? extra3 = null, List<(byte Key, string Name, byte[] Code)>? commandKeys = null, byte[]? extra4 = null, bool movesThings = false, List<Change>? changes = null, ulong knownSpells = 0, (int PerHour, int HungryAt, int Chance, int Damage) hunger = default, (List<int> Needs, int Hits, int Most, int Cap)? levels = null, int poisonMost = 2)
     {
         var names = new List<string>();
         var kindOf = new Dictionary<int, (int Kind, int Power)>();
@@ -375,6 +383,10 @@ public static class Commodore64Pack
         var byKey = new Dictionary<string, int>();
         // Sprites: the Avatar and everyone on every map, sharing two colours.
         var allPeople = maps.SelectMany(m => m.People).ToList();
+        // The vehicles of every map: their boarded looks among the people's, each on every ground it can be left on (after the maps).
+        var vehicles = maps.Where(m => m.VehicleAt is not null).SelectMany(m => Enumerable.Range(0, m.Height).SelectMany(y => Enumerable.Range(0, m.Width).Select(x => m.VehicleAt!(x, y)))).Where(v => v is not null).Select(v => v!).DistinctBy(v => v.Key).ToList();
+        allPeople.InsertRange(0, vehicles.Select(v => (0, 0, v.Boarded, (byte[]?)null)));
+        var waters = new Dictionary<string, (uint[]? Picture, int Count)>();
         var (multi1, multi2) = SharedColours(allPeople.Select(p => p.Picture).Prepend(avatar ?? new uint[256]));
         var looks = new List<(byte[] Data, int Own)>();
         var lookOf = new Dictionary<uint[], int>();
@@ -438,8 +450,26 @@ public static class Commodore64Pack
                         squares[y * w + x] = (byte)(door.StartsLocked ? locked : door.StartsOpen ? open : shut);
                         continue;
                     }
+                    if (m.VehicleAt?.Invoke(x, y) is { } vh && m.Ground is not null)
+                    {
+                        var (vgk, vgpic, vgb) = m.Ground(x, y); bool wet = m.WaterAt?.Invoke(x, y) == true;
+                        string bareKey = vgk + (vgb ? wet ? "|W" : "|B" : "");
+                        int bareTile = Special(bareKey, vgpic, vgb ? wet ? 1 | 16 : 1 : 0, null);
+                        (wet ? waters : grounds)[bareKey] = (vgpic, int.MaxValue / 2);
+                        int onIt = Special($"ride|{vh.Key}|{bareKey}", m.Square(x, y).Picture, (vh.Blocked || vgb ? 1 : 0) | 32, vh.Name);
+                        if (bareTile < 0 || onIt < 0) throw new InvalidOperationException("More than 256 different squares (tiles with what stands on them) in the game - the Commodore 64 holds 256.");
+                        other[onIt] = bareTile;
+                        squares[y * w + x] = (byte)onIt;
+                        continue;
+                    }
                     var (k, pic, blocked) = m.Square(x, y);
-                    k += blocked ? "|B" : "";
+                    bool water = blocked && m.WaterAt?.Invoke(x, y) == true;
+                    k += blocked ? water ? "|W" : "|B" : "";
+                    if (vehicles.Count > 0 && (water || !blocked) && m.VehicleAt is not null)
+                    {
+                        var into = water ? waters : grounds; // where one can be left
+                        if (water || (m.Ground ?? m.Square)(x, y).Key == k) into[k] = (pic, into.TryGetValue(k, out var gc0) ? gc0.Count + 1 : 1);
+                    }
                     if (m.BoxAt?.Invoke(x, y) is { } box)
                     {
                         // A container: flag 128; locked, its other tile the same unlocked (its key, a lockpick: as a door)
@@ -464,7 +494,7 @@ public static class Commodore64Pack
                         index = tiles.Count;
                         byKey[k] = index;
                         tiles.Add(pic is null ? new byte[TileBytes] : Tile(pic));
-                        flags.Add((byte)((blocked ? 1 : 0) | (m.StopsMissile?.Invoke(x, y) == true ? 64 : 0)));
+                        flags.Add((byte)((blocked ? 1 : 0) | (water ? 16 : 0) | (m.StopsMissile?.Invoke(x, y) == true ? 64 : 0)));
                         tileNames.Add(m.NameAt?.Invoke(x, y) is { Length: > 0 } tn ? (byte)NameIndex(tn) : (byte)255);
                     }
                     squares[y * w + x] = (byte)index;
@@ -537,13 +567,14 @@ public static class Commodore64Pack
             int eventsAt = peopleAt + people.Count * 11;
             int codeAt = eventsAt + events.Count * 4;
             var code = new List<byte>();
-            foreach (var (p, f, pn, _) in people)
+            foreach (var (p, f, pn, pi) in people)
             {
+                int worth = pi < m.PeopleExperience.Count ? m.PeopleExperience[pi] : 0;
                 int at = p.Talk is { Length: > 0 } ? codeAt + code.Count : 0;
                 if (p.Talk is { Length: > 0 }) code.AddRange(p.Talk);
                 // x, y, look, flags (1 wanders, 2 hostile), talk, hit points, strength, weapon, armour
                 chunk.AddRange(new[] { (byte)p.X, (byte)p.Y, (byte)lookOf[p.Picture], (byte)(1 | (f.Item1 ? 2 : 0)), (byte)at, (byte)(at >> 8), (byte)Math.Clamp(f.Item2, 1, 255), (byte)Math.Clamp(f.Item3, 1, 255),
-                    (byte)Math.Clamp(f.Item4, 1, 120), (byte)Math.Clamp(f.Item5, 0, 120), (byte)NameIndex(pn) });
+                    (byte)Math.Clamp(f.Item4, 1, 120), (byte)Math.Clamp(f.Item5, 0, 120), (byte)NameIndex(pn, worth <= 0 ? 0 : worth <= 255 ? 11 : 12, worth <= 255 ? worth : Math.Min(255, worth / 10)) });
             }
             var codeOf = new Dictionary<string, int>();
             foreach (var e in events)
@@ -599,6 +630,26 @@ public static class Commodore64Pack
             var at2 = mdisk.AddHidden(chunk.ToArray(), mk);
             directory.AddRange(new[] { (byte)at2.Track, (byte)at2.Sector, (byte)mk, (byte)(mk >> 8), (byte)w, (byte)h, (byte)Math.Clamp(m.StartX, 0, w - 1), (byte)Math.Clamp(m.StartY, 0, h - 1) });
         }
+        // A vehicle on each ground it can be left on (land: open ground; water; air: both), the commonest first, while the 256 tiles last; its deed.
+        foreach (var v in vehicles)
+        {
+            foreach (var (gk, g) in (v.Kind == 2 ? waters : v.Kind == 1 ? grounds : grounds.Concat(waters)).OrderByDescending(g => g.Value.Count).Take(24))
+            {
+                string k = $"ride|{v.Key}|{gk}";
+                if (g.Picture is null || byKey.ContainsKey(k) || !byKey.TryGetValue(gk, out int bareAt) || tiles.Count >= 256) continue;
+                var pic = (uint[])g.Picture.Clone();
+                for (int i = 0; i < 256; i++) if ((v.Picture[i] >> 24) >= 128) pic[i] = v.Picture[i];
+                byKey[k] = tiles.Count; other[tiles.Count] = bareAt;
+                tiles.Add(Tile(pic)); flags.Add((byte)((v.Blocked || waters.ContainsKey(gk) ? 1 : 0) | 32)); tileNames.Add(255);
+            }
+            int vn = NameIndex(v.Name);
+            kindOf[vn] = (12 + v.Kind, lookOf.TryGetValue(v.Boarded, out int vl) ? vl : 0);
+            foreach (var (k, ti) in byKey.Where(b => b.Key.StartsWith($"ride|{v.Key}|")).ToList())
+            {
+                tileNames[ti] = (byte)vn;
+                if (v.Deed.Length > 0) locks[ti] = (NameIndex(v.Deed), 0);
+            }
+        }
         // Push: each movable thing on each open ground of the game (the commonest first), while the 256 tiles last - a thing isn't
         // moved onto a ground it has no tile for ("Won't budge").
         foreach (var (gk, g) in grounds.OrderByDescending(g => g.Value.Count))
@@ -612,8 +663,8 @@ public static class Commodore64Pack
                 tiles.Add(Tile(pic)); flags.Add((byte)((mv.Blocked ? 1 : 0) | 32)); tileNames.Add((byte)NameIndex(mv.Name));
             }
         var me = SpriteShared(avatar ?? new uint[256], multi1, multi2);
-        var o = new List<byte>(new byte[203]);
-        int flagsAt = Base + o.Count; o.AddRange(flags); o.AddRange(new byte[256 - flags.Count]); // 256: any tile number reads a flag; right after the header (main.s flags = DATA+203)
+        var o = new List<byte>(new byte[214]);
+        int flagsAt = Base + o.Count; o.AddRange(flags); o.AddRange(new byte[256 - flags.Count]); // 256: any tile number reads a flag; right after the header (main.s flags = DATA+214)
         int tilesAt = Base + o.Count; foreach (var t in tiles) o.AddRange(t);
         int spriteAt = Base + o.Count; o.AddRange(me.Data);
         int looksAt = LooksAt; // (a chunk of their own: their room is extra3.s's after the start)
@@ -624,6 +675,11 @@ public static class Commodore64Pack
         int locksAt = Base + o.Count; foreach (var (lt, (lk, hard)) in locks) o.AddRange(new[] { (byte)lt, (byte)lk, (byte)hard });
         int changesAt = Base + o.Count; o.AddRange(changeTable);
         int hiddenAt = Base + o.Count; o.AddRange(hiddenBits);
+        // The levels (rise.s): what each needs for the next (a word each), then the same in 50s; hit points a level, the most, the stats' limit.
+        var needs = (levels?.Needs ?? new()).Take(100).ToList();
+        int needsAt = Base + o.Count;
+        foreach (int n in needs) { o.Add((byte)Math.Clamp(n, 0, 65535)); o.Add((byte)(Math.Clamp(n, 0, 65535) >> 8)); }
+        foreach (int n in needs) o.Add((byte)Math.Clamp((n + 49) / 50, 1, 255));
         int coloursAt = Base + o.Count; foreach (var l in looks) o.Add((byte)l.Own);
         int dirAt = Base + o.Count; o.AddRange(directory);
         int namesAt = Base + o.Count; foreach (var n in names) for (int i = 0; i < 16; i++) o.Add(i < n.Length ? Commodore64Build.ScreenCode(n[i]) : (byte)32);
@@ -681,6 +737,8 @@ public static class Commodore64Pack
         Part(177, extra4, 254);
         Word(181, changesAt); Word(183, hiddenAt);
         head[199] = (byte)Math.Clamp(hunger.PerHour, 0, 31); head[200] = (byte)Math.Clamp(hunger.HungryAt, 0, 31); head[201] = (byte)Math.Clamp(hunger.Chance, 0, 100); head[202] = (byte)Math.Clamp(hunger.Damage, 0, 255);
+        Word(203, needsAt); head[205] = (byte)needs.Count; head[206] = (byte)Math.Clamp(levels?.Hits ?? 30, 1, 255); head[207] = (byte)Math.Clamp(levels?.Most ?? 240, 1, 255); head[208] = (byte)Math.Clamp(levels?.Cap ?? 50, 1, 255);
+        head[213] = (byte)Math.Clamp(poisonMost, 1, 255);
         head[185 + 5] = 128; for (int i = 0; i < 8; i++) head[191 + i] = (byte)(knownSpells >> (i * 8)); // no spell lasting, how often a blow lands, the spells learned
         Word(172, otherAt); Word(174, locksAt); head[176] = (byte)locks.Count;
         Word(162, keysAt); head[164] = (byte)(commandKeys?.Count ?? 0); Word(165, tileNamesAt); head[171] = (byte)northName;

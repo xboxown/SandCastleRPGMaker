@@ -511,6 +511,8 @@ xinit:  lda #<xrti
         sta src
         lda DATA+184
         sta src+1
+        lda #0
+        sta restw
         ldx #13                 ; no spell lasting; those learned at the start
 .sp:    lda DATA+185,x
         sta tlight,x

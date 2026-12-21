@@ -21,55 +21,92 @@ D2EVAL  = $d011                 ; extra2.s: a formula at pc -> xr (xrt: a text)
         jmp nameptr             ; name A: its 16 letters at src
         jmp runat               ; the pages of square nx, ny for trigger A (main.s Get: 8)
 
-x3op:   cmp #38
-        bne .n
-        jmp sayf
-.n:     cmp #17                 ; PLACE, KILL, TIME
-        beq world
-        cmp #18
-        beq world
-        cmp #20
-        beq world
-        cmp #25                 ; PAY, SELL, PAYV (main.s)
-        bne .p1
-        jsr wpay
-        clc
-        rts
-.p1:    cmp #26
-        bne .p2
-        jsr wsell
-        clc
-        rts
-.p2:    cmp #32
-        bne .p3
-        jsr wpayv
-        clc
-        rts
-.p3:
-        cmp #31                 ; HAGGLE (haggle.s, from the disk)
-        bne .nh
-        lda #$f9
-        jmp x3key
-.nh:
+x3op:   ldx #NOP3-1
+.l:     cmp ops3,x
+        beq .go
+        dex
+        bpl .l
         cmp #48
-        bne .no
+        beq x3ext
+        sec
+        rts
+.go:    pha
+        lda op3hi,x
+        sta dbj3+2
+        lda op3lo,x
+        sta dbj3+1
+        pla
+dbj3:   jsr sayf                ; (the op's own: A = it)
+        clc
+        rts
+NOP3 = 10
+ops3:   .byte 38, 17, 18, 20, 25, 26, 32, 31, 39, 28
+op3lo:  .byte <sayf, <world, <world, <world, <wpay, <wsell, <wpayv, <haggl, <riseop, <wail
+op3hi:  .byte >sayf, >world, >world, >world, >wpay, >wsell, >wpayv, >haggl, >riseop, >wail
+haggl:  lda #$f9                ; haggle.s, rise.s: from the disk
+        jmp callpart
+riseop: lda #$fb
+        jmp callpart
+x3ext:
         jsr fetch
         ldx #NEXT-1
 .l:     cmp exts,x
         beq .go
         dex
         bpl .l
+        cmp #69                 ; TRAP u8 least, u8 most, u8 ailment (its bit)
+        beq trapop
+        cmp #68                 ; IFROOM u16 else: the pack is full
+        beq room
         cmp #67                 ; IFTHERE (extra2.s): a page of a thing not there now: the next one
-        beq there
+        bne .fb060
+        jmp there
+.fb060:
         cmp #66                 ; WORLD
-        beq world
+        bne .fb164
+        jmp world
+.fb164:
         cmp #34                 ; LEARN a spell
-        beq there
+        bne .fb268
+        jmp there
+.fb268:
 .no:    jmp X4                  ; extra4.s
 .go:    lda exthi,x
         pha
         lda extlo,x
         pha
+        rts
+trapop: jsr fetch
+        sta kk
+        jsr fetch
+        sec
+        sbc kk
+        clc
+        adc #1
+        jsr randomupto
+        clc
+        adc kk
+        sta tmp
+        jsr fetch
+        ora ails
+        sta ails
+        lda tmp
+        beq .n
+        pha
+        lda #<mhurt
+        ldy #>mhurt
+        jsr say
+        pla
+        sta tmp
+        jsr hurtavatar
+.n:     clc
+        rts
+room:   jsr fetch16
+        lda ncarry
+        cmp #MAXCARRY
+        bcc .ok
+        jsr goto
+.ok:    clc
         rts
 there:  sta kk
         ldx #<D2WORLD
@@ -88,81 +125,6 @@ extlo:  .byte <(askdir-1), <(thinginfo-1), <(runhere-1), <(verb-1)
 exthi:  .byte >(askdir-1), >(thinginfo-1), >(runhere-1), >(verb-1)
 
 ; ---- Command Keys: DATA+162 their table (the key, its name's number - 255 none -, track, sector, key: 6 bytes each), +164 how many ----
-ovpage: jsr findkey             ; the part A of the magic, to $6F00
-        lda #>BUF
-        bne ovget
-x3key:  jsr findkey
-        bcs .hit
-        lda kk
-        rts
-.hit:   ldy #1
-        lda (xp),y
-        sta need                ; (254: machine code - the magic)
-        cmp #254
-        bcs .q
-        jsr sayname
-.q:     lda #>SCRIPT
-        jsr ovget
-        lda need
-        cmp #254
-        bne .ev
-        jmp SCRIPT
-.ev:    lda #<SCRIPT
-        sta pc
-        sta cbase
-        lda #>SCRIPT
-        sta pc+1
-        sta cbase+1
-        jmp keyrun
-; the chunk of the table's entry xp to page A
-ovget:  sta dst+1
-        lda #0
-        sta dst
-        lda #2
-        jsr xpplus
-        lda xp
-        sta src
-        lda xp+1
-        sta src+1
-        jmp getchunk
-findkey:
-        sta kk
-        lda DATA+162
-        sta xp
-        lda DATA+163
-        sta xp+1
-        ldx DATA+164
-        beq .none
-.l:     ldy #0
-        lda (xp),y
-        cmp kk
-        beq .hit
-        lda #6
-        jsr xpplus
-        dex
-        bne .l
-.none:  clc
-.hit:   rts
-keyrun:
-        lda #0
-        sta wanttrig
-        lda #1
-        sta lastok
-        lda #255
-        sta talker
-        jsr runtalk
-        jsr afterrun
-        jsr drawview
-        jsr drawpeople
-        jsr aturn               ; it is a turn, as Windows
-        sec
-        rts
-xpplus: clc
-        adc xp
-        sta xp
-        bcc .x
-        inc xp+1
-.x:     rts
 
 ; ---- SAYF: words (1, letters, 0), a formula's value (2, the formula), 0 the end ----
 sayf:   lda #0
@@ -176,8 +138,14 @@ sayf:   lda #0
         beq .words
         cmp #2
         beq .form
-        jsr fetch               ; (3: who rose a level, the guard - not on the Commodore 64: left out)
-        jmp .p
+        jsr fetch               ; 3: who rose a level (1: the Avatar), the guard (left out)
+        cmp #1
+        bne .p
+        lda #<DATA+18
+        sta src
+        lda #>(DATA+18)
+        sta src+1
+        bne .nam
 .words: jsr fetch
         cmp #0
         beq .p
@@ -193,7 +161,7 @@ sayf:   lda #0
         beq .num
         lda xr
         jsr nameptr
-        ldy #15                 ; its last letter
+.nam:   ldy #15                 ; its last letter
 .t:     lda (src),y
         cmp #32
         bne .len
@@ -590,9 +558,7 @@ verb:   jsr fetch
 .cast:  lda #$f1
         jmp x3key
 
-kk:     .byte 0
 blen:   .byte 0
-need:   .byte 0
 hx:     .byte 0
 hy:     .byte 0
 pvl:    .fill 8

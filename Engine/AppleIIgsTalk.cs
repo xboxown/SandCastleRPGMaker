@@ -96,6 +96,8 @@ public sealed class AppleIIgsTalk
         public Func<string, bool>? Portable;
         /// <summary>The Commodore 64: how much gold a Give / Remove Item gives (it is money); null: another thing.</summary>
         public Func<EventCommand, int?>? C64Money;
+        /// <summary>A Common Event's parameters (their variables), for Call Common Event's values.</summary>
+        public Func<int, List<string>?>? CommonParameters;
         /// <summary>The Commodore 64: this event runs where the haggling is loaded (a Command Key's) - its shops ask a fixed price.</summary>
         public bool NoHaggle;
         /// <summary>A sprite (group, name) -> its picture's sprite number.</summary>
@@ -437,6 +439,8 @@ public sealed class AppleIIgsTalk
                 if (shop.Haggle && Extra?.NoHaggle != true) answers.Add((Key(t.HaggleChoice), h => haggle = h));
                 AskOp(answers);
                 Fill(yes, Here);
+                int full = -1;
+                if (Extra?.C64World is not null) { B(Ext); B(68); full = Hole(); } // the pack is full: nothing paid (EXT 68 IFROOM)
                 B(Pay); W(item.Price); int poor = Hole();
                 int give = Here;
                 B(Give); W(it.Name); W(it.Sprite); W(it.Icon); W(it.Flags); W(it.Other);
@@ -445,6 +449,7 @@ public sealed class AppleIIgsTalk
                 Fill(poor, Here);
                 SayLine(ShopTexts.Fill(t.NotEnoughMoney, name, item.Price, money));
                 B(Jump); jumps.Add((Hole(), node));
+                if (full >= 0) { Fill(full, Here); SayLine(ShopTexts.Fill(t.CantCarry, name, item.Price, money)); B(Jump); jumps.Add((Hole(), node)); }
                 Fill(no, Here);
                 int declined = Here;
                 SayLine(ShopTexts.Fill(t.Declined, name, item.Price, money));
@@ -823,6 +828,9 @@ public sealed class AppleIIgsTalk
 
     private static string Or0(string formula) => formula.Trim().Length == 0 ? "0" : formula;
 
+    /// <summary>The typed values of the parameters of the Common Event being put in (a shrine's Virtue, "Valor").</summary>
+    private Dictionary<string, string> _typedArgs = new();
+
     private int Hidden(string name) => _variable($"__iigs_{name}_{_hidden++}");
 
     private void Run(List<EventCommand> commands, int depth = 0)
@@ -836,6 +844,11 @@ public sealed class AppleIIgsTalk
             {
                 if (Extra.C64World(cmd) is not { } changes) Unsupported.Add($"{cmd.Type} (a thing or a square not known when the disk is made)");
                 else if (changes.Count > 0) { B(Ext); B(66); B(Math.Min(changes.Count, 60)); foreach (int n in changes.Take(60)) B(n); }
+                continue;
+            }
+            if (cmd.Type == EventCommandType.ChangeHp && cmd.Get("C64Trap") is { Length: > 0 } trap) // a trap stepped on (the packer's own command): EXT 69
+            {
+                B(Ext); B(69); foreach (var n in trap.Split(',')) B(int.Parse(n));
                 continue;
             }
             if (cmd.Type is EventCommandType.GiveItem or EventCommandType.RemoveItem && Extra?.C64Money?.Invoke(cmd) is int gold)
@@ -1803,7 +1816,22 @@ public sealed class AppleIIgsTalk
                     break;
                 }
                 case EventCommandType.CallCommonEvent:
-                    if (depth < 4 && int.TryParse(cmd.Get("CommonEventId"), out int ceId) && Extra?.Common?.Invoke(ceId) is { } ceCommands) Run(ceCommands, depth + 1);
+                    if (depth < 4 && int.TryParse(cmd.Get("CommonEventId"), out int ceId) && Extra?.Common?.Invoke(ceId) is { } ceCommands)
+                    {
+                        // Its parameters: each value into its variable first; one typed as it is ("Valor") is known now too (a leveling event's name).
+                        var pars = Extra?.CommonParameters?.Invoke(ceId) ?? new List<string>();
+                        var values = ScriptRuntime.SplitList(cmd.Get("Args")).ToList();
+                        var known = new Dictionary<string, string>(_typedArgs, StringComparer.OrdinalIgnoreCase);
+                        for (int pi = 0; pi < pars.Count && pi < values.Count; pi++)
+                        {
+                            B(Calc); W(_variable(pars[pi])); Formula(values[pi], "Call Common Event");
+                            string typed = values[pi].Trim();
+                            if (typed.Length >= 2 && typed[0] == '"' && typed[^1] == '"') known[pars[pi]] = typed[1..^1]; else known.Remove(pars[pi]);
+                        }
+                        (var before, _typedArgs) = (_typedArgs, known);
+                        Run(ceCommands, depth + 1);
+                        _typedArgs = before;
+                    }
                     else Unsupported.Add("Call Common Event (a common event not there)");
                     break;
                 case EventCommandType.PlayMusic or EventCommandType.FadeMusicIn:
@@ -2053,7 +2081,7 @@ public sealed class AppleIIgsTalk
                     break;
                 }
                 case EventCommandType.U6RunLevelEvent:
-                    if (depth < 4 && Extra?.LevelEvent?.Invoke(cmd.Get("Name")) is { } levelCommands) Run(levelCommands, depth + 1);
+                    if (depth < 4 && Extra?.LevelEvent?.Invoke(_typedArgs.Aggregate(cmd.Get("Name"), (n, a) => n.Replace("{" + a.Key + "}", a.Value, StringComparison.OrdinalIgnoreCase))) is { } levelCommands) Run(levelCommands, depth + 1);
                     else Unsupported.Add("Run Leveling Event (no leveling event of that name)");
                     break;
                 // What an event has a character do (acts.s): ACT who, what, a, b, c.

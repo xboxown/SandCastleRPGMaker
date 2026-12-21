@@ -5,7 +5,7 @@
 ; and I J K L); a blocked square: the border flashes. Build: Player/build_c64.sh
 
 DATA    = $3800
-flags   = DATA+203              ; each tile's flags (256; right after the header - Commodore64Pack.cs)
+flags   = DATA+214              ; each tile's flags (256; right after the header - Commodore64Pack.cs)
 EXTRA   = $0334                 ; extra.s: the event commands past main.s's own, the light, dungeons, disks, the SID player ($0334-$0F7F)
 X4      = $b900                 ; extra4.s: doors, the last event commands (the map area ends there)
 X3      = $6800                 ; extra3.s: Command Keys, the later event commands (after the looks are copied)
@@ -14,7 +14,7 @@ tlight  = $6cf1                 ; spells that last (extra2.s d2tick): light (min
 tprot   = $6cf2                 ; how often a foe's blow lands (of 256), the spells learned (a bit each, 64) - kept in saves (svlo)
 tinvis  = $6cf3
 tstop   = $6cf4
-tphase  = $6cf5
+ails    = $6cf5                 ; the Avatar's: 1 poisoned, 2 asleep, 4 paralyzed
 hitlim  = $6cf6
 known   = $6cf7
 restw   = $6cff                 ; hours till a camp heals again
@@ -132,10 +132,20 @@ start:  sei
 
 main:   ldx #$ff                ; (a command that took over from an event left its way back on the stack)
         txs
-.key:   jsr GETIN
-        beq .key
+.key:   lda ails
+        and #6
+        beq .awk
+        jmp helpless
+.awk:   lda earned              ; a level earned (extra3.s award): its event
+        beq .k1
+        lda #0
+        sta earned
+        lda #$fa
+        jsr x3key
+.k1:    jsr GETIN
+        beq .k1
         cmp #$a0                ; (from $A0 on: the disk parts' own numbers, not keys)
-        bcs .key
+        bcs .k1
         jsr X3+3                ; a Command Key: its Common Event
         bcs main
         ldx #0
@@ -215,9 +225,17 @@ main:   ldx #$ff                ; (a command that took over from an event left i
         jsr tileat
         tax
         lda flags,x
-        and #1
-        bne .blocked
-        lda nx
+        ldy ridek               ; aboard: over water only, or anywhere (ride.s)
+        cpy #3
+        beq .over
+        cpy #2
+        bne .walk
+        and #1+8+16             ; (water: blocked and 16, not locked)
+        eor #1+16
+        jmp .way
+.walk:  and #1
+.way:   bne .blocked
+.over:  lda nx
         ldy ny
         jsr someone             ; someone standing there: no step - but the party's own (out of a fight): they swap
         bcc .free
@@ -1266,7 +1284,9 @@ runtalk:
         ldx jwho
         cpx #$ff
         bne .pn
-        jsr joinop
+        sta jflag
+        lda #$fc                ; join.s, from the disk
+        jsr callpart
 .pn:    jmp runtalk
 .pg:    inc pageran             ; HIT: a page of the event runs
 .hit:   jmp runtalk             ; the page's commands follow
@@ -1746,6 +1766,7 @@ loadmap:
         jsr getchunk
         jsr maprows
         jsr thingsgone          ; what was taken here before is gone
+        jsr rideset
         jsr X4+6                ; doors opened, things pushed (extra4.s)
         jsr people
         lda MAPAREA+7
@@ -2567,6 +2588,8 @@ hurtfoe:
         jmp say
 .killed:
         lda #255
+        jsr award               ; its experience (255: the Avatar's)
+        lda #255
         sta pex,x
         sta pey,x
         lda #<mkilled
@@ -3018,7 +3041,22 @@ d2tick: lda tlight
         bcs .l
         lda #0
 .l:     sta tlight
-        inc tphase
+        lda ails                ; poisoned: now and then it hurts (DATA+213 at most), and it wears off
+        and #1
+        beq .np
+        jsr random
+        cmp #6
+        bcs .np
+        lda DATA+213
+        jsr randomupto
+        clc
+        adc #1
+        sta poisn
+        jsr random
+        cmp #32
+        bcs .np
+        dec ails
+.np:    inc tphase
         lda tphase
         and #1
         ldx incombat
@@ -3160,8 +3198,292 @@ dropat: stx dropx
         rts
 dropx:  .byte 0
 
+; ---- the parts the 1581 hands over (the Command Keys' table: DATA+162): a key's event, or machine code, at SCRIPT; a page at PGBUF ----
+SCRIPT  = $6d00
+PGBUF   = $6f00
+ovpage: jsr findkey             ; the part A of the magic, to $6F00
+        lda #>PGBUF
+        bne ovget
+x3key:  jsr findkey
+        bcs .hit
+        lda kk
+        rts
+.hit:   ldy #1
+        lda (xp),y
+        sta need                ; (254: machine code - the magic)
+        cmp #254
+        bcs .q
+        jsr sayname
+.q:     lda #>SCRIPT
+        jsr ovget
+        lda need
+        cmp #254
+        bne .ev
+        jmp SCRIPT
+.ev:    lda #<SCRIPT
+        sta pc
+        sta cbase
+        lda #>SCRIPT
+        sta pc+1
+        sta cbase+1
+        jmp keyrun
+; the chunk of the table's entry xp to page A
+ovget:  sta dst+1
+        lda #0
+        sta dst
+        lda #2
+        jsr xpplus
+        lda xp
+        sta src
+        lda xp+1
+        sta src+1
+        jmp getchunk
+findkey:
+        sta kk
+        lda DATA+162
+        sta xp
+        lda DATA+163
+        sta xp+1
+        ldx DATA+164
+        beq .none
+.l:     ldy #0
+        lda (xp),y
+        cmp kk
+        beq .hit
+        lda #6
+        jsr xpplus
+        dex
+        bne .l
+.none:  clc
+.hit:   rts
+keyrun: lda kk
+        sta curscr
+        lda #0
+        sta wanttrig
+        lda #1
+        sta lastok
+        lda #255
+        sta talker
+        jsr runtalk
+        jsr afterrun
+        jsr drawview
+        jsr drawpeople
+        jsr aturn               ; it is a turn, as Windows
+        sec
+        rts
+xpplus: clc
+        adc xp
+        sta xp
+        bcc .x
+        inc xp+1
+.x:     rts
+; part A run from inside an event: an event that lies at SCRIPT itself is fetched again afterwards (pc kept)
+callpart:
+        tax
+        lda curscr
+        pha
+        txa
+        jsr x3key
+        pla
+        sta curscr
+        lda pc+1
+        and #$fe
+        cmp #>SCRIPT
+        bne .x
+        lda curscr
+        jsr findkey
+        bcc .x
+        lda #>SCRIPT
+        jsr ovget
+.x:     clc
+        rts
+kk:     .byte 0
+need:   .byte 0
+curscr: .byte 0
+tphase: .byte 0
+poisn:  .byte 0
+earned: .byte 0
+
+; AIL u16 map, u16 who, u8 what (1 poisoned, 2 asleep, 4 paralyzed, 32 invisible, 64 protected), u8 on - the Avatar's
+wail:   jsr fetch16
+        lda tmp+1
+        pha
+        jsr fetch16
+        jsr fetch
+        sta m_n
+        jsr fetch
+        tay
+        pla
+        bpl .x
+        lda m_n
+        cmp #32
+        bcs .t
+        cpy #0
+        beq .cure
+        ora ails
+        bne .s
+.cure:  eor #255
+        and ails
+.s:     sta ails
+.x:     clc
+        rts
+.t:     ldx #1                  ; invisible: tinvis, protected: tprot
+        cmp #32
+        beq .u
+        dex
+.u:     tya
+        beq .v
+        lda #150
+.v:     sta tprot,x
+        cpx #0
+        bne .x
+        tay
+        beq .x
+        lda #90
+        sta hitlim
+        bne .x
+
+; asleep, paralyzed: the turns go by without the Avatar
+helpless:
+        jsr random
+        ldx ails
+        cmp #21                 ; asleep: one turn in 12 he wakes
+        bcs .p
+        txa
+        and #255-2
+        tax
+.p:     cmp #1
+        bcs .q
+        txa
+        and #255-4
+        tax
+.q:     stx ails
+        lda #<mzzz
+        ldy #>mzzz
+        jsr say
+        jsr aturn
+        jmp main
+mzzz:   .scr "..."
+        .byte 0
+
+; foe X killed by A: what it is worth (its name's kind 11: the points, 12: x 10); past what the next level needs: earned
+award:  sta kk
+        stx foe
+        lda pename,x
+        jsr iteminfo
+        ldy #1
+        lda ikind
+        cmp #11
+        beq .one
+        cmp #12
+        bne .x
+        ldy #10
+.one:   sty need
+        lda kk
+        cmp #255
+        bne .ally
+        jsr needs               ; short of the next level before?
+        php
+        ldy #12
+        jsr avatarstat          ; (his experience at src)
+.a:     ldy #12
+        lda (src),y
+        clc
+        adc ipow
+        sta (src),y
+        iny
+        lda (src),y
+        adc #0
+        sta (src),y
+        dec need
+        bne .a
+        plp
+        bcs .x                  ; (earned already)
+        jsr needs
+        bcc .x
+        inc earned
+.x:     ldx foe
+        rts
+.ally:  tax                     ; one of the party: in 50s, the rest by chance
+.b:     lda ipow
+.c:     cmp #50
+        bcc .d
+        sbc #50
+        inc ptexp,x
+        bne .c
+.d:     sta tmp2
+        lda #50
+        jsr randomupto
+        cmp tmp2
+        bcs .e
+        inc ptexp,x
+.e:     dec need
+        bne .b
+        beq .x
+; carry set: the Avatar has more experience than his level needs for the next (DATA+203: a word a level, DATA+205 how many)
+needs:  ldy #10
+        jsr avatarstat
+        sec
+        sbc #1
+        cmp DATA+205
+        bcs .no
+        asl
+        tay
+        lda DATA+203
+        sta dst
+        lda DATA+204
+        sta dst+1
+        lda (dst),y
+        sta tmp
+        iny
+        lda (dst),y
+        sta tmp+1
+        ldy #12
+        lda tmp
+        cmp (src),y
+        iny
+        lda tmp+1
+        sbc (src),y
+        bcs .no                 ; needs >= has
+        sec
+        rts
+.no:    clc
+        rts
+; the hero's sprite: himself, or what he rides (its look ridel)
+rideset:
+        lda ride
+        beq .me
+        ldy ridel
+        lda DATA+40
+        sta src
+        lda DATA+41
+        sta src+1
+        lda (src),y
+        tax
+        tya
+        clc
+        adc #33
+        bne .s
+.me:    ldx DATA+7
+        lda #32
+.s:     sta SCREEN+$3f8
+        stx $d027
+        rts
+ride:   .byte 0                 ; its name's number + 1 (0: on foot), 1 on land 2 on water 3 in the air, its look
+ridek:  .byte 0
+ridel:  .byte 0
+
 ; after a turn: hungry, starving (extra2.s d2tick: hungf)
-hungry: lda hungf
+hungry: lda poisn               ; the poison
+        beq .np
+        sta tmp
+        lda #0
+        sta poisn
+        lda #<mpois
+        ldy #>mpois
+        jsr say
+        jsr hurtavatar
+.np:    lda hungf
         beq .x
         ldx #0
         stx hungf
@@ -3181,6 +3503,8 @@ hungry: lda hungf
 .s:     txa
         jmp say
 .x:     rts
+mpois:    .scr "poison!"
+          .byte 0
 mhungry:  .scr "hungry!"
           .byte 0
 mstarve:  .scr "starving!"
@@ -3310,114 +3634,6 @@ bd:        .byte 0
 ; people, 255 none) - flag 4, their pehp their place in the party.
 MAXPARTY = 5
 
-; join (A = 1) or leave (A = 0): the one talked to (talker)
-joinop: sta jflag
-        ldx talker
-        cpx #255
-        bne .t
-        rts
-.t:     lda jflag
-        bne .join
-        jmp .leave
-.join:  lda peflag,x
-        and #4
-        beq .j1
-        rts                     ; one of us already
-.j1:    lda nparty
-        cmp #MAXPARTY
-        bcc .j2
-        lda #<mpfull
-        ldy #>mpfull
-        jmp say
-.j2:    ldy nparty
-        lda pename,x
-        sta ptname,y
-        lda pelook,x
-        sta ptlook,y
-        lda pehp,x
-        sta pthp,y
-        sta ptmax,y
-        lda pestr,x
-        sta ptstr,y
-        lda pewpn,x
-        sta ptwpn,y
-        lda pearm,x
-        sta ptarm,y
-        txa
-        sta ptslot,y
-        tya
-        sta pehp,x
-        lda #4
-        sta peflag,x
-        inc nparty
-        stx thing               ; gone from this map for good (as the defeated): they go with the party
-        lda curmap
-        asl
-        asl
-        sta tmp
-        txa
-        lsr
-        lsr
-        lsr
-        clc
-        adc tmp
-        tay
-        lda thing
-        and #7
-        tax
-        lda bitsof,x
-        ora defeated,y
-        sta defeated,y
-        ldx thing
-        lda pename,x
-        jsr sayname
-        lda #<mjoins
-        ldy #>mjoins
-        jmp say
-.leave: lda peflag,x
-        and #4
-        bne .l1
-        rts
-.l1:    lda #1                  ; a wanderer again here (gone when the map is loaded again)
-        sta peflag,x
-        lda pehp,x
-        sta pm
-        tay
-        lda ptname,y
-        jsr sayname
-        lda #<mleaves
-        ldy #>mleaves
-        jsr say
-.sh:    ldy pm                  ; the ones after move up
-        iny
-        cpy nparty
-        bcs .last
-        lda ptname,y
-        sta ptname-1,y
-        lda ptlook,y
-        sta ptlook-1,y
-        lda pthp,y
-        sta pthp-1,y
-        lda ptmax,y
-        sta ptmax-1,y
-        lda ptstr,y
-        sta ptstr-1,y
-        lda ptwpn,y
-        sta ptwpn-1,y
-        lda ptarm,y
-        sta ptarm-1,y
-        lda ptslot,y
-        sta ptslot-1,y
-        cmp #255
-        beq .s2
-        tax
-        lda pm
-        sta pehp,x
-.s2:    inc pm
-        jmp .sh
-.last:  dec nparty
-        rts
-
 ; after a map's people are read: the party's living ones are people too (placed by placeparty)
 addparty:
         ldy #0
@@ -3466,7 +3682,13 @@ placeparty:
 .one:   ldy ptslot,x
         cpy #255
         beq .n
-        lda px
+        lda ride                ; aboard: out of sight with the Avatar
+        beq .r
+        lda #255
+        sta pex,y
+        sta pey,y
+        bne .n
+.r:     lda px
         sta pex,y
         lda py
         sta pey,y
@@ -3513,6 +3735,7 @@ offy:   .byte 0, 0, 0, 0, 1
 ; the Avatar stepped (from oldx, oldy): each one of the party steps where the one before stood - not in a fight
 followparty:
         lda incombat
+        ora ride
         bne .d
         ldx #0
 .m:     cpx nparty
@@ -3642,6 +3865,8 @@ partyfight:
         beq .kill
         bcs .nx
 .kill:  ldx foe
+        lda pm
+        jsr award
         lda #255
         sta pex,x
         sta pey,x
@@ -3712,12 +3937,6 @@ strikeally:
 
 ; Hole up: the living ones heal as the Avatar (most / 3 + 1, at most the most)
 
-mjoins:   .scr "joins the party."
-          .byte 0
-mleaves:  .scr "leaves us."
-          .byte 0
-mpfull:   .scr "party is full."
-          .byte 0
 mallyhit: .scr "is hit!"
           .byte 0
 nparty:   .byte 0
@@ -3728,6 +3947,8 @@ ptmax:    .fill MAXPARTY
 ptstr:    .fill MAXPARTY
 ptwpn:    .fill MAXPARTY
 ptarm:    .fill MAXPARTY
+ptlvl:    .fill MAXPARTY
+ptexp:    .fill MAXPARTY          ; (in 50s)
 ptslot:   .fill MAXPARTY
 talker:   .byte 255
 jflag:    .byte 0
@@ -3915,10 +4136,10 @@ xloose: sta xdir
         dex
         bpl .e
         rts
-NLOOSE = 10
-svlo:   .byte <px, <curmap, <hour, <ncarry, <nparty, <npeople, <dfac, <xnosave, <tlight, 0
-svhi:   .byte >px, >curmap, >hour, >ncarry, >nparty, >npeople, >dfac, >xnosave, >tlight, 0
-svlen:  .byte 2, 1, 4, 1, MAXPARTY*8+1, 1, 1, 1, 15, 20
+NLOOSE = 10                      ; (89 bytes at most: SV+4 .. SVEND)
+svlo:   .byte <px, <curmap, <hour, <ncarry, <nparty, <npeople, <dfac, <xnosave, <ride, 0
+svhi:   .byte >px, >curmap, >hour, >ncarry, >nparty, >npeople, >dfac, >xnosave, >ride, 0
+svlen:  .byte 2, 1, 4, 1, MAXPARTY*9+1, 1, 1, 1, 3, 20
 
 xmsav:  .scr "saving..."
         .byte 0

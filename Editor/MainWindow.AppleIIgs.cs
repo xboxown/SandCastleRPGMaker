@@ -1578,6 +1578,7 @@ public partial class MainWindow
             },
             ItemName = (cat, id) => DollLook.ItemName(new ItemReference { Category = cat, ItemId = id }, _objectDatabase, _bookDatabase, _containerDatabase),
             Common = id => _systemSettings.CommonEvents.FirstOrDefault(c => c.Id == id)?.Commands,
+            CommonParameters = id => _systemSettings.CommonEvents.FirstOrDefault(c => c.Id == id)?.Parameters,
             LevelEvent = name => _systemSettings.Ultima6.Active?.Events.FirstOrDefault(e => string.Equals(e.Name, name.Trim(), StringComparison.OrdinalIgnoreCase))?.Commands,
             WhoName = who => who is "" or "Activator" or "Player" ? PlayerCharacter()?.Name : int.TryParse(who, out int wid) ? _characterDatabase.Characters.FirstOrDefault(c => c.Id == wid)?.Name : null,
             Stat = id => _statDatabase.Stats.FirstOrDefault(st => st.Id.ToString() == id)?.Kind switch

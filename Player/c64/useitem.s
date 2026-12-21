@@ -6,6 +6,11 @@
         .include "extra4syms.s"
 
 * = $6d00
+        lda ride                ; aboard: off it (ride.s)
+        beq .foot
+        lda #$fd
+        jmp x3key
+.foot:
         ldx #0
         jsr words
         lda #0

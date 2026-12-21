@@ -1,0 +1,129 @@
+; Sandcastle RPG Maker - the Ultima 5 Commodore 64 player: Join Party, Leave Party. Handed over by the 1581 when an event reaches it (main.s, op 8;
+; jflag 1 join, 0 leave; talker who).
+        .include "mainsyms.s"
+        .include "extrasyms.s"
+        .include "extra3syms.s"
+        .include "extra4syms.s"
+
+* = $6d00
+; join (A = 1) or leave (A = 0): the one talked to (talker)
+        ldx talker
+        cpx #255
+        bne .t
+        rts
+.t:     lda jflag
+        bne .join
+        jmp .leave
+.join:  lda peflag,x
+        and #4
+        beq .j1
+        rts                     ; one of us already
+.j1:    lda nparty
+        cmp #MAXPARTY
+        bcc .j2
+        lda #<mpfull
+        ldy #>mpfull
+        jmp say
+.j2:    ldy nparty
+        lda pename,x
+        sta ptname,y
+        lda pelook,x
+        sta ptlook,y
+        lda pehp,x
+        sta pthp,y
+        sta ptmax,y
+        lda pestr,x
+        sta ptstr,y
+        lda pewpn,x
+        sta ptwpn,y
+        lda pearm,x
+        sta ptarm,y
+        lda #1
+        sta ptlvl,y
+        lda #0
+        sta ptexp,y
+        txa
+        sta ptslot,y
+        tya
+        sta pehp,x
+        lda #4
+        sta peflag,x
+        inc nparty
+        stx thing               ; gone from this map for good (as the defeated): they go with the party
+        lda curmap
+        asl
+        asl
+        sta tmp
+        txa
+        lsr
+        lsr
+        lsr
+        clc
+        adc tmp
+        tay
+        lda thing
+        and #7
+        tax
+        lda bitsof,x
+        ora defeated,y
+        sta defeated,y
+        ldx thing
+        lda pename,x
+        jsr sayname
+        lda #<mjoins
+        ldy #>mjoins
+        jmp say
+.leave: lda peflag,x
+        and #4
+        bne .l1
+        rts
+.l1:    lda #1                  ; a wanderer again here (gone when the map is loaded again)
+        sta peflag,x
+        lda pehp,x
+        sta pm
+        tay
+        lda ptname,y
+        jsr sayname
+        lda #<mleaves
+        ldy #>mleaves
+        jsr say
+.sh:    ldy pm                  ; the ones after move up
+        iny
+        cpy nparty
+        bcs .last
+        lda ptname,y
+        sta ptname-1,y
+        lda ptlook,y
+        sta ptlook-1,y
+        lda pthp,y
+        sta pthp-1,y
+        lda ptmax,y
+        sta ptmax-1,y
+        lda ptstr,y
+        sta ptstr-1,y
+        lda ptwpn,y
+        sta ptwpn-1,y
+        lda ptarm,y
+        sta ptarm-1,y
+        lda ptlvl,y
+        sta ptlvl-1,y
+        lda ptexp,y
+        sta ptexp-1,y
+        lda ptslot,y
+        sta ptslot-1,y
+        cmp #255
+        beq .s2
+        tax
+        lda pm
+        sta pehp,x
+.s2:    inc pm
+        jmp .sh
+.last:  dec nparty
+        rts
+
+mjoins:   .scr "joins the party."
+          .byte 0
+mleaves:  .scr "leaves us."
+          .byte 0
+mpfull:   .scr "party is full."
+          .byte 0

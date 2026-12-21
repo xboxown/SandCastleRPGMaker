@@ -52,7 +52,18 @@ public partial class MainWindow
                 ? pd.Type == ObjectType.Ammo && pd.Ammo.DamageBonus > 0 ? (Math.Min(255, pd.Ammo.DamageBonus), Math.Min(255, pd.Ammo.DamageBonus))
                 : (Math.Clamp(Math.Min(pd.Projectile.DamageMin, pd.Projectile.DamageMax), 0, 254), Math.Clamp(Math.Max(pd.Projectile.DamageMin, pd.Projectile.DamageMax), 0, 254)) : null,
             ProjectileRange = id => int.TryParse(id, out int rid) && _objectDatabase.Objects.FirstOrDefault(o => o.Id == rid) is { } rd ? Math.Clamp((rd.Projectile.RangeTiles + 1) / 2, 1, 64) : 6,
+            Names = new ScriptExpression.IIgsNames
+            {
+                Stat = n => _statDatabase.Stats.FirstOrDefault(st => string.Equals(st.Name, n.Trim(), StringComparison.OrdinalIgnoreCase))?.Kind switch
+                {
+                    BuiltInStatKind.Hits => 0, BuiltInStatKind.Strength => 2, BuiltInStatKind.Dexterity => 3, BuiltInStatKind.Intelligence => 4,
+                    BuiltInStatKind.Level => 5, BuiltInStatKind.Exp => 6, BuiltInStatKind.Mana => 7, _ => -1
+                },
+                Item = n => _objectDatabase.Objects.Any(o => string.Equals(o.Name, n.Trim(), StringComparison.OrdinalIgnoreCase)) ? ItemNumber(_objectDatabase.Objects.First(o => string.Equals(o.Name, n.Trim(), StringComparison.OrdinalIgnoreCase)).Name, 0, 0) : -1
+            },
             Common = id => _systemSettings.CommonEvents.FirstOrDefault(c => c.Id == id)?.Commands,
+            CommonParameters = id => _systemSettings.CommonEvents.FirstOrDefault(c => c.Id == id)?.Parameters,
+            LevelEvent = name => _systemSettings.Ultima6.Active?.Events.FirstOrDefault(e => string.Equals(e.Name, name.Trim(), StringComparison.OrdinalIgnoreCase))?.Commands,
             Item = (category, itemId) =>
             {
                 if (!Enum.TryParse<ReferencedItemCategory>(category, out var cat) || !int.TryParse(itemId, out int id)) return null;
@@ -86,6 +97,7 @@ public partial class MainWindow
         // A thing the party can pick up (Get): portable, not solid, not part of the house (walls, doors, furniture, stairs...).
         bool Takeable(WorldObject? def) => Commodore64Takeable(def);
         var looks = new Dictionary<int, uint[]>();
+        var boardedOf = new Dictionary<int, uint[]?>();
         var maps = new List<Commodore64Pack.Map>();
         // What events change on the maps, known before anything is compiled: the things put there (packed from the start, hidden) and the ones
         // taken away (each a thing of its map, with its own bit).
@@ -236,7 +248,24 @@ public partial class MainWindow
                 if (Takeable(def) || def.Type is ObjectType.Wall or ObjectType.Door or ObjectType.Tile or ObjectType.Roof or ObjectType.Stairs or ObjectType.Window or ObjectType.Plant or ObjectType.Trap or ObjectType.Vehicle) return null;
                 return ("o" + def.Id, ObjectPicture(def.Id), def.Name);
             };
-            m.Ground = (x, y) => m.MovableAt(x, y) is not null ? Build(x, y, false, without: objectsAt[(x, y)][0]) : Build(x, y, false);
+            // A vehicle standing there (Object Editor > Vehicle): boarded with U and its way (ride.s).
+            m.VehicleAt = !world.Objects.Any(o => _objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId)?.Type == ObjectType.Vehicle) ? null : (x, y) =>
+            {
+                if (!objectsAt.TryGetValue((x, y), out var there) || there.LastOrDefault(o => _objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId)?.Type == ObjectType.Vehicle) is not { } o) return null;
+                var def = _objectDatabase.Objects.First(d => d.Id == o.ObjectId);
+                if (ObjectPicture(def.Id) is not { } standing) return null;
+                if (!boardedOf.TryGetValue(def.Id, out var boarded)) boardedOf[def.Id] = boarded = def.Ride.Mounted.Concat(def.Ride.Idle).Select(LinkPicture).FirstOrDefault(p => p is not null) ?? standing;
+                string deed = def.Ride.DeedObjectId >= 0 ? _objectDatabase.Objects.FirstOrDefault(d => d.Id == def.Ride.DeedObjectId)?.Name ?? "" : "";
+                if (deed.Length > 0) ItemNumber(deed, 0, 0);
+                return new Commodore64Pack.Vehicle(def.Id.ToString(), standing, boarded!, def.Name, def.Ride.Kind switch { MovementKind.Sea => 2, MovementKind.Air => 3, _ => 1 }, deed, def.IsSolid);
+            };
+            m.WaterAt = (x, y) =>
+            {
+                bool wet = false;
+                foreach (var l in layers) { int t = l.GetTile(x, y, world.Width); if (t >= 0) wet = _tilePropertiesDatabase.GetOrCreate(world.Tileset.SheetNameOf(t), TileSheets.Local(t)).IsWater; }
+                return wet && (!objectsAt.TryGetValue((x, y), out var there) || there.All(o => _objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId) is not { IsSolid: true } d || d.Type == ObjectType.Vehicle));
+            };
+            m.Ground = (x, y) => m.VehicleAt?.Invoke(x, y) is not null ? Build(x, y, false, without: objectsAt[(x, y)].Last(o => _objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId)?.Type == ObjectType.Vehicle)) : m.MovableAt(x, y) is not null ? Build(x, y, false, without: objectsAt[(x, y)][0]) : Build(x, y, false);
             // A missile stops at a tile that blocks them (Tile Properties) and at a solid object, a wall, a window.
             m.StopsMissile = (x, y) =>
             {
@@ -307,6 +336,7 @@ public partial class MainWindow
                 if (who.TalkCommands.Count > 0) { AppleIIgsTalk.Compile(who.TalkCommands, Variable, out var code, sound: SoundNumber, world: WorldIndex, who: Who, env: env); talk = code; }
                 m.People.Add((placed.X, placed.Y, pic, talk));
                 m.PeopleNames.Add(who.Name);
+                m.PeopleExperience.Add(_statDatabase.Stats.FirstOrDefault(st => st.Kind == BuiltInStatKind.Exp) is { } xs && who.StatValues.TryGetValue(xs.Id, out var xv) && int.TryParse(xv, out int xn) ? xn : 0);
                 // Its schedule (Exult's 3-hour periods), as the Apple IIgs packs it: its spot, or where it was placed.
                 m.Schedules.Add(who.Schedules.Where(e => e.Period is >= 0 and <= 7)
                     .Select(e => (e.Period, AppleIIgsGamePack.ActivityCode(e.Type), e.X >= 0 && e.X < world.Width ? e.X : placed.X, e.Y >= 0 && e.Y < world.Height ? e.Y : placed.Y)).ToList());
@@ -354,8 +384,14 @@ public partial class MainWindow
             }
             foreach (var ev in world.Events.Where(e => e.Floor <= 1 && e.X >= 0 && e.Y >= 0)) PagesAt(ev.X, ev.Y, PagesOf(ev.EventPages, false, false));
             foreach (var o in world.Objects.Concat(put).Where(o => o.ContainerInstanceId < 0 && o.X >= 0 && o.Y >= 0))
-                if (_objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId) is { EventPages.Count: > 0 } od)
-                    PagesAt(o.X, o.Y, PagesOf(od.EventPages, true, Takeable(od)).Select(p => p.Trigger != 8 && thingNumber.TryGetValue(o, out var tn) ? p with { C64Thing = tn.Thing } : p).ToList());
+                if (_objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId) is { } od && (od.EventPages.Count > 0 || od.Type == ObjectType.Trap))
+                    PagesAt(o.X, o.Y, PagesOf(od.EventPages, true, Takeable(od)).Concat(Trap(od)).Select(p => p.Trigger != 8 && thingNumber.TryGetValue(o, out var tn) ? p with { C64Thing = tn.Thing } : p).ToList());
+            // A trap stepped on (Object Editor > Trap, on the ground or explosive): its damage, its ailment.
+            static List<AppleIIgsTalk.EventPage> Trap(WorldObject d) => d.Type != ObjectType.Trap || d.Trap.Kind == TrapKind.Shooting ? new() : new()
+            {
+                new AppleIIgsTalk.EventPage(1, -1, 2, new(), new() { new EventCommand { Type = EventCommandType.ChangeHp, Parameters = { ["C64Trap"] =
+                    $"{Math.Clamp(Math.Min(d.Trap.DamageMin, d.Trap.DamageMax), 0, 200)},{Math.Clamp(Math.Max(d.Trap.DamageMin, d.Trap.DamageMax), 0, 200)},{d.Trap.Ailment switch { TrapAilment.Poisoned => 1, TrapAilment.Asleep => 2, TrapAilment.Paralyzed => 4, _ => 0 }}" } } })
+            };
             foreach (var ((ix, iy), on) in itemsAt)
                 foreach (var i in on)
                     if (ItemDef(i) is ContainerData { EventPages.Count: > 0 } cd) PagesAt(ix, iy, PagesOf(cd.EventPages, true, false));
@@ -393,14 +429,35 @@ public partial class MainWindow
             if (world.CombatStarts.FirstOrDefault(cs => !cs.Foe) is { } start) { m.CombatStartX = start.X; m.CombatStartY = start.Y; }
             maps.Add(m);
         }
-        curWorld = -1; env.NoHaggle = true;
+        curWorld = -1;
         var keys = Commodore64Keys(cmds => { AppleIIgsTalk.Compile(cmds, Variable, out var code, sound: SoundNumber, world: WorldIndex, who: Who, env: env); return code; });
         // The magic (System Settings' spell system: the spellbook and its words): C hands over its code, part by part (magic1-4.s), and its pages.
         var spells = Commodore64Spells();
         ulong known = 0;
+        // The leveling system (Leveling Editor): its events when a level is earned ($FA) and when rested ($FE); taken at once first, if levels rise by themselves.
+        var system = _systemSettings.Ultima6.UseUltima7Leveling ? null : _systemSettings.Ultima6.Active;
+        void LevelPart(byte key, params string[] triggers)
+        {
+            var commands = new List<EventCommand>();
+            if (key == 0xFA)
+            {
+                commands.Add(new EventCommand { Type = EventCommandType.Calculate, Parameters = { ["Variable"] = "LevelWho", ["Formula"] = "\"" + (player?.Name ?? "Avatar") + "\"" } });
+                if (_statDatabase.Stats.FirstOrDefault(s => s.Kind == BuiltInStatKind.Level) is { } ls)
+                {
+                    commands.Add(new EventCommand { Type = EventCommandType.Calculate, Parameters = { ["Variable"] = "LevelNow", ["Formula"] = $"stat(\"{ls.Name}\")" } });
+                    commands.Add(new EventCommand { Type = EventCommandType.Calculate, Parameters = { ["Variable"] = "LevelEarned", ["Formula"] = $"stat(\"{ls.Name}\") + 1" } });
+                }
+                if (system!.RiseByThemselves) commands.Add(new EventCommand { Type = EventCommandType.U6RiseLevel, Parameters = { ["Party"] = "True", ["OnlyIfEarned"] = "True", ["Str"] = "0", ["Dex"] = "0", ["Int"] = "0", ["Tell"] = "True" } });
+            }
+            foreach (var e in system!.Events.Where(e => triggers.Contains(e.Trigger))) commands.AddRange(e.Commands);
+            if (key == 0xFA && !system.RiseByThemselves && system.Events.All(e => !triggers.Contains(e.Trigger) || e.Commands.Count == 0) || commands.Count == 0) return;
+            AppleIIgsTalk.Compile(commands, Variable, out var code, sound: SoundNumber, world: WorldIndex, who: Who, env: env);
+            keys.Add((key, "", code));
+        }
+        if (system is not null) { LevelPart(0xFA, U6LevelEvent.WhenEarned); LevelPart(0xFE, U6LevelEvent.WhenRested, U6LevelEvent.WhenRestedEach); }
         // The player's own keys the 1581 hands over (Z, R, H - unless the maker has them), a thing carried used (its own event), haggling.
         byte[] Own(string part) => File.Exists(Path.Combine(C64RuntimeFolder, part + ".bin")) ? File.ReadAllBytes(Path.Combine(C64RuntimeFolder, part + ".bin")) : throw new InvalidOperationException($"The player's part {part}.bin (Runtimes\\C64) is missing - reinstall the editor.");
-        foreach (var (k, at, part) in new[] { ('Z', 0xF6, "ztats"), ('H', 0xF7, "camp"), ('R', 0xF8, "ready"), ('\0', 0xF5, "useitem"), ('\0', 0xF9, "haggle") })
+        foreach (var (k, at, part) in new[] { ('Z', 0xF6, "ztats"), ('H', 0xF7, "camp"), ('R', 0xF8, "ready"), ('\0', 0xF5, "useitem"), ('\0', 0xF9, "haggle"), ('\0', 0xFB, "rise"), ('\0', 0xFC, "join"), ('\0', 0xFD, "ride") })
         {
             var bytes = Own(part);
             if (k != '\0' && keys.All(x => x.Item1 != (byte)k)) keys.Add(((byte)k, Commodore64Pack.CodePart, bytes));
@@ -439,7 +496,8 @@ public partial class MainWindow
             _systemSettings.Clock.StartHour, Commodore64Pack.LightSteps(_systemSettings.DayNight), extra2,
             n => { var more = new D81Disk(Commodore64Build.DiskFileName(_currentProjectName ?? "GAME") + " " + n, "D" + n); _c64MoreDisks.Add(more); return more; },
             n => _systemSettings.Ultima6.Hud.DiskSwap.Message.Replace("{0}", n.ToString()).Replace("{$}", _systemSettings.Ultima6.Hud.DiskSwap.NameOf(n, _currentProjectName ?? "Disk")), extra3: extra3, extra4: extra4, commandKeys: keys, movesThings: Commodore64Uses(EventCommandType.MoveObject), bankSongs: bankIds.Select(id => SongOf(id)!.Compile()).ToList(), changes: changes, knownSpells: known,
-            hunger: player?.Survival is { CanGetHungry: true } sv ? (sv.FoodUsedPerHourMax, sv.HungryAtOrBelow, sv.StarvingChancePercent, sv.StarvingDamage) : default);
+            hunger: player?.Survival is { CanGetHungry: true } sv ? (sv.FoodUsedPerHourMax, sv.HungryAtOrBelow, sv.StarvingChancePercent, sv.StarvingDamage) : default,
+            levels: system is null ? null : (system.LevelExperience, system.HitsPerLevel, system.MostHits, system.StatCap), poisonMost: player?.Survival.PoisonDamageMax ?? 2);
         return Commodore64Pack.GamePrg(playerPrg, data);
     }
 

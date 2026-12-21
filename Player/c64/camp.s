@@ -167,7 +167,16 @@
         jsr words
         jsr drawview
         jsr drawpeople
-        jmp main
+        lda #$fe                ; the leveling system's When rested events, if any
+        jsr findkey
+        bcc .d
+        lda #>(main-1)
+        pha
+        lda #<(main-1)
+        pha
+        lda #$fe
+        jmp x3key
+.d:     jmp main
 ; how much of A lacking heals: half and up to half more (Y 0 kept; Z: none)
 mend:   cmp #2
         bcc .one

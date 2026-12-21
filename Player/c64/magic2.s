@@ -97,7 +97,12 @@ touch:  stx zmt
         beq .prot
         cmp #7
         beq .inv
-        rts
+        cmp #10
+        bne .x9
+        lda ails
+        and #255-1
+        sta ails
+.x9:    rts
 .heal:  lda amount
         sta xv
         lda #0
