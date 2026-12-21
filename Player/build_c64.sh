@@ -37,7 +37,17 @@ with open('c64/extra3syms.s', 'w') as f:
     for v, k in zip(lines[0::2], lines[1::2]):
         if '.' not in k and k not in have: f.write(f'{k} = ${v}\n')
 EOP
-"$PY" c64/asm6502.py c64/extra4.s --raw -o ../Editor/Runtimes/C64/extra4.bin
+"$PY" c64/asm6502.py c64/extra4.s --raw -o ../Editor/Runtimes/C64/extra4.bin -s c64/extra4.sym
+"$PY" - <<'EOP'
+have = set()
+for f in ('main', 'extra', 'extra3'): have |= set(open(f'c64/{f}.sym').read().split()[1::2])
+lines = open('c64/extra4.sym').read().split()
+with open('c64/extra4syms.s', 'w') as f:
+    f.write('; extra4.s labels for magic1-3.s - made by build_c64.sh\n')
+    for v, k in zip(lines[0::2], lines[1::2]):
+        if '.' not in k and k not in have: f.write(f'{k} = ${v}\n')
+EOP
+for m in 1 2 3 4; do "$PY" c64/asm6502.py c64/magic$m.s --raw -o ../Editor/Runtimes/C64/magic$m.bin || exit 1; "$PY" -c "import os,sys; n=os.path.getsize('../Editor/Runtimes/C64/magic$m.bin'); sys.exit('magic$m.bin is %d bytes - more than 512' % n if n > 512 else 0)" || exit 1; done
 "$PY" -c "import os,sys; n=os.path.getsize('../Editor/Runtimes/C64/extra4.bin'); sys.exit('extra4.bin is %d bytes - more than 1664 (B900-BF7F)' % n if n > 1664 else 0)"
 "$PY" -c "import os,sys; n=os.path.getsize('../Editor/Runtimes/C64/extra3.bin'); sys.exit('extra3.bin is %d bytes - more than 1248 (6800-6CDF)' % n if n > 1248 else 0)"
 "$PY" c64/asm6502.py c64/extra2.s --raw -o ../Editor/Runtimes/C64/extra2.bin

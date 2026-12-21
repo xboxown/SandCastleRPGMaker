@@ -11,6 +11,8 @@
 
 SCRIPT  = $6d00                 ; a key's event (512 bytes at most)
 BUF     = $6f00                 ; words being put together
+D2TICK  = $d01a
+D2WHO   = $d01d
 D2WORLD = $d017                 ; extra2.s: the world commands (op kk)
 D2EVAL  = $d011                 ; extra2.s: a formula at pc -> xr (xrt: a text)
 
@@ -20,6 +22,12 @@ D2EVAL  = $d011                 ; extra2.s: a formula at pc -> xr (xrt: a text)
         jmp tybit               ; variable A: its byte in vtext (Y), its bit (A)
         jmp nameptr             ; name A: its 16 letters at src
         jmp runat               ; the pages of square nx, ny for trigger A (main.s Get: 8)
+        ldx #<D2TICK            ; +15: a turn of the lasting spells (main.s aturn)
+        bne tk
+        nop
+        ldx #<D2WHO             ; +20: person who (main.s movepeople)
+tk:     ldy #>D2TICK
+        jmp dbank
 
 x3op:   cmp #38
         bne .n
@@ -42,6 +50,8 @@ x3op:   cmp #38
         beq there
         cmp #66                 ; WORLD
         beq world
+        cmp #34                 ; LEARN a spell
+        beq there
 .no:    jmp X4                  ; extra4.s
 .go:    lda exthi,x
         pha
@@ -65,7 +75,45 @@ extlo:  .byte <(askdir-1), <(thinginfo-1), <(runhere-1), <(verb-1)
 exthi:  .byte >(askdir-1), >(thinginfo-1), >(runhere-1), >(verb-1)
 
 ; ---- Command Keys: DATA+162 their table (the key, its name's number - 255 none -, track, sector, key: 6 bytes each), +164 how many ----
-x3key:  sta kk
+ovpage: jsr findkey             ; the part A of the magic, to $6F00
+        lda #>BUF
+        bne ovget
+x3key:  jsr findkey
+        bcs .hit
+        lda kk
+        rts
+.hit:   ldy #1
+        lda (xp),y
+        sta need                ; (254: machine code - the magic)
+        cmp #254
+        bcs .q
+        jsr sayname
+.q:     lda #>SCRIPT
+        jsr ovget
+        lda need
+        cmp #254
+        bne .ev
+        jmp SCRIPT
+.ev:    lda #<SCRIPT
+        sta pc
+        sta cbase
+        lda #>SCRIPT
+        sta pc+1
+        sta cbase+1
+        jmp keyrun
+; the chunk of the table's entry xp to page A
+ovget:  sta dst+1
+        lda #0
+        sta dst
+        lda #2
+        jsr xpplus
+        lda xp
+        sta src
+        lda xp+1
+        sta src+1
+        jmp getchunk
+findkey:
+        sta kk
         lda DATA+162
         sta xp
         lda DATA+163
@@ -80,29 +128,9 @@ x3key:  sta kk
         jsr xpplus
         dex
         bne .l
-.none:  lda kk
-        clc
-        rts
-.hit:   iny
-        lda (xp),y
-        cmp #255
-        beq .q
-        jsr sayname
-.q:     lda #2
-        jsr xpplus
-        lda xp
-        sta src
-        lda xp+1
-        sta src+1
-        lda #<SCRIPT
-        sta dst
-        sta pc
-        sta cbase
-        lda #>SCRIPT
-        sta dst+1
-        sta pc+1
-        sta cbase+1
-        jsr getchunk
+.none:  clc
+.hit:   rts
+keyrun:
         lda #0
         sta wanttrig
         lda #1
@@ -535,6 +563,8 @@ verb:   jsr fetch
         beq .talk
         cmp #'g'
         beq .get
+        cmp #'c'
+        beq .cast
         lda #0
         sta lastok
         clc
@@ -543,6 +573,8 @@ verb:   jsr fetch
 .att:   jmp attackkey
 .talk:  jmp talkkey
 .get:   jmp getkey
+.cast:  lda #$f1
+        jmp x3key
 
 kk:     .byte 0
 blen:   .byte 0

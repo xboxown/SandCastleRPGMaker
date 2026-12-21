@@ -55,6 +55,7 @@ public partial class MainWindow
                 var (k, pw) = cat == ReferencedItemCategory.Object && _objectDatabase.Objects.FirstOrDefault(o => o.Id == id) is { } d ? C64Kind(d) : (0, 0);
                 return (ItemNumber(name, k, pw), 0, 0, 0, 0);
             },
+            SpellIndex = name => Commodore64Spells().FindIndex(s => s.Spell.Name.Equals(name, StringComparison.OrdinalIgnoreCase)),
             Stat = id => _statDatabase.Stats.FirstOrDefault(st => st.Id.ToString() == id)?.Kind switch
             {
                 BuiltInStatKind.Hits => 0, BuiltInStatKind.Strength => 2, BuiltInStatKind.Dexterity => 3, BuiltInStatKind.Intelligence => 4,
@@ -384,6 +385,12 @@ public partial class MainWindow
         }
         curWorld = -1;
         var keys = Commodore64Keys(cmds => { AppleIIgsTalk.Compile(cmds, Variable, out var code, sound: SoundNumber, world: WorldIndex, who: Who, env: env); return code; });
+        // The magic (System Settings' spell system: the spellbook and its words): C hands over its code, part by part (magic1-4.s), and its pages.
+        var spells = Commodore64Spells();
+        ulong known = 0;
+        for (int i = 0; i < spells.Count; i++) if (spells[i].Known) known |= 1UL << i;
+        if (spells.Count > 0) keys.AddRange(Commodore64Magic(spells.Select(s => s.Spell).ToList(), ItemNumber, keys.Any(k => k.Item1 == (byte)'C'),
+            id => { if (_systemSettings.CommonEvents.FirstOrDefault(c => c.Id == id) is not { Commands.Count: > 0 } ce) return null; AppleIIgsTalk.Compile(ce.Commands, Variable, out var code, sound: SoundNumber, world: WorldIndex, who: Who, env: env); return code; }));
         ScriptExpression.C64Text = null;
         if (variables.Count > 120) throw new InvalidOperationException($"The game uses {variables.Count} variables and switches in its events - the Commodore 64 holds 120.");
         // The Avatar's numbers for Ztats: hits, most hits, strength, dexterity, intelligence, level, experience, mana.
@@ -406,7 +413,7 @@ public partial class MainWindow
         var data = Commodore64Pack.PackGame(maps, 0, AvatarPictures().FirstOrDefault(), player?.Name ?? "Avatar", disk, key, stats, startItems, extra, itemNames,
             _systemSettings.Clock.StartHour, Commodore64Pack.LightSteps(_systemSettings.DayNight), extra2,
             n => { var more = new D81Disk(Commodore64Build.DiskFileName(_currentProjectName ?? "GAME") + " " + n, "D" + n); _c64MoreDisks.Add(more); return more; },
-            n => _systemSettings.Ultima6.Hud.DiskSwap.Message.Replace("{0}", n.ToString()).Replace("{$}", _systemSettings.Ultima6.Hud.DiskSwap.NameOf(n, _currentProjectName ?? "Disk")), extra3: extra3, extra4: extra4, commandKeys: keys, movesThings: Commodore64Uses(EventCommandType.MoveObject), bankSongs: bankIds.Select(id => SongOf(id)!.Compile()).ToList(), changes: changes);
+            n => _systemSettings.Ultima6.Hud.DiskSwap.Message.Replace("{0}", n.ToString()).Replace("{$}", _systemSettings.Ultima6.Hud.DiskSwap.NameOf(n, _currentProjectName ?? "Disk")), extra3: extra3, extra4: extra4, commandKeys: keys, movesThings: Commodore64Uses(EventCommandType.MoveObject), bankSongs: bankIds.Select(id => SongOf(id)!.Compile()).ToList(), changes: changes, knownSpells: known);
         return Commodore64Pack.GamePrg(playerPrg, data);
     }
 
@@ -504,6 +511,90 @@ public partial class MainWindow
         return list;
     }
 
+    /// <summary>The spells of the spellbook objects, each name once, by their circle (at most 64), and whether the book starts with it.</summary>
+    private List<(SpellDefinition Spell, bool Known)> Commodore64Spells() =>
+        _systemSettings.Ultima6.SpellSystems.Active.Style != SpellCastStyle.SpellbookWords ? new()
+        : _objectDatabase.Objects.Where(o => o.Type == ObjectType.Spellbook && !o.Spellbook.U8Focus)
+            .SelectMany(o => o.Spellbook.Spells.Select(s => (Spell: s, Known: o.Spellbook.StartsWithAllSpells)))
+            .Where(s => s.Spell.Words.Trim().Length > 0)
+            .GroupBy(s => s.Spell.Name, StringComparer.OrdinalIgnoreCase).Select(g => (g.First().Spell, g.Any(s => s.Known)))
+            .OrderBy(s => s.Spell.Circle).Take(64).ToList();
+
+    /// <summary>A spell's effect on the C64: the part that does it ($F2 on someone, $F3 on a thing, a spot, the world), its number there; 0: none.</summary>
+    private static (byte Part, byte Number) Commodore64Effect(MagicEffectKind kind) => kind switch
+    {
+        MagicEffectKind.Heal => (0xF2, 1), MagicEffectKind.Damage => (0xF2, 2), MagicEffectKind.Sleep or MagicEffectKind.Paralyze => (0xF2, 3), MagicEffectKind.Fear => (0xF2, 4),
+        MagicEffectKind.Charm => (0xF2, 5), MagicEffectKind.Protection => (0xF2, 6), MagicEffectKind.Invisibility => (0xF2, 7), MagicEffectKind.Awaken or MagicEffectKind.CureParalysis => (0xF2, 8),
+        MagicEffectKind.Poison => (0xF2, 9), MagicEffectKind.CurePoison => (0xF2, 10),
+        MagicEffectKind.Light => (0xF3, 1), MagicEffectKind.TimeStop => (0xF3, 2), MagicEffectKind.MagicUnlock => (0xF3, 3), MagicEffectKind.MagicLock => (0xF3, 4),
+        MagicEffectKind.Teleport => (0xF3, 5), MagicEffectKind.CreateItem => (0xF3, 6), MagicEffectKind.Locate => (0xF3, 7), MagicEffectKind.Tremor => (0xF3, 8), MagicEffectKind.Peer => (0xF3, 9),
+        MagicEffectKind.CommonEvent => (0xF3, 10), MagicEffectKind.RestoreMana => (0xF3, 11), _ => (0, 0)
+    };
+
+    private List<(byte Key, string Name, byte[] Code)> Commodore64Magic(List<SpellDefinition> spells, Func<string, int, int, int> itemNumber, bool cTaken, Func<int, byte[]?> common)
+    {
+        var parts = new List<(byte, string, byte[])>();
+        byte[]? Part(int n) { string p = Path.Combine(C64RuntimeFolder, $"magic{n}.bin"); return File.Exists(p) ? File.ReadAllBytes(p) : null; }
+        if (Enumerable.Range(1, 4).Any(n => Part(n) is null)) throw new InvalidOperationException("The magic's parts (Runtimes\\C64\\magic1-4.bin) are missing - reinstall the editor.");
+        const string code = Commodore64Pack.CodePart;
+        if (!cTaken) parts.Add(((byte)'C', code, Part(1)!));
+        parts.Add((0xF1, code, Part(1)!)); parts.Add((0xF2, code, Part(2)!)); parts.Add((0xF3, code, Part(3)!)); parts.Add((0xF4, code, Part(4)!));
+        // The index: 5 bits a letter of its words (In Lor: I L), then a page of 6 records of 40 bytes (magic1.s).
+        var index = new byte[256]; index[0] = (byte)spells.Count;
+        var eventAt = new Dictionary<int, byte>();
+        for (int i = 0; i < spells.Count; i++)
+        {
+            int v = 0; var letters = spells[i].Words.Split(' ', StringSplitOptions.RemoveEmptyEntries).Take(4).Select(w => char.ToUpperInvariant(w[0]) & 31).ToList();
+            for (int l = letters.Count - 1; l >= 0; l--) v = v * 32 + letters[l];
+            index[1 + i * 3] = (byte)v; index[2 + i * 3] = (byte)(v >> 8); index[3 + i * 3] = (byte)(v >> 16);
+        }
+        parts.Add((0xF0, code, index));
+        for (int page = 0; page * 6 < spells.Count; page++)
+        {
+            var p = new byte[240];
+            for (int s = 0; s < 6 && page * 6 + s < spells.Count; s++)
+            {
+                var spell = spells[page * 6 + s]; int at = s * 40;
+                string name = spell.Name.Length > 16 ? spell.Name[..16] : spell.Name;
+                for (int i = 0; i < name.Length; i++) p[at + i] = Commodore64Build.ScreenCode(char.ToLowerInvariant(name[i]));
+                p[at + 17] = (byte)Math.Clamp(spell.Circle, 1, 255); p[at + 18] = (byte)Math.Clamp(spell.EffectiveManaCost, 0, 255);
+                var need = spell.AllReagents().SelectMany(r => Enumerable.Repeat(r.ObjectId, Math.Max(1, r.Quantity))).Take(6)
+                    .Select(id => _objectDatabase.Objects.FirstOrDefault(o => o.Id == id)?.Name).Where(n => n is not null).Select(n => (byte)itemNumber(n!, 0, 0)).ToList();
+                for (int i = 0; i < 6; i++) p[at + 19 + i] = i < need.Count ? need[i] : (byte)255;
+                p[at + 25] = (byte)((spell.NeedsTarget ? 1 : 0) | (int)spell.Affects << 1);
+                p[at + 26] = (byte)(spell.RadiusTiles > 0 ? Math.Clamp((spell.RadiusTiles + 1) / 2, 1, 10) : 0); // tiles of 8 pixels -> squares
+                int e = 0;
+                foreach (var effect in spell.Effects.Where(x => Commodore64Effect(x.Kind).Part != 0).Take(2))
+                {
+                    var (part, number) = Commodore64Effect(effect.Kind);
+                    int value = 0;
+                    if (effect.Kind == MagicEffectKind.TimeStop) value = (int)Math.Clamp(effect.Seconds * 2.25, 1, 255); // half turns of walking (4.5 squares a second)
+                    else if (effect.Kind == MagicEffectKind.CreateItem)
+                    {
+                        if (_objectDatabase.Objects.FirstOrDefault(o => o.Id == effect.ThingId) is not { } made) continue;
+                        var (k, pw) = C64Kind(made); value = itemNumber(made.Name, k, pw);
+                    }
+                    else if (effect.Kind == MagicEffectKind.CommonEvent)
+                    {
+                        if (!eventAt.TryGetValue(effect.CommonEventId, out byte key))
+                        {
+                            if (eventAt.Count >= 16 || common(effect.CommonEventId) is not { } script) continue;
+                            eventAt[effect.CommonEventId] = key = (byte)(0xA0 + eventAt.Count); // (no key types it: the graphics letters with the C= key)
+                            parts.Add((key, "", script));
+                        }
+                        value = key;
+                    }
+                    int ea = at + 27 + e * 4;
+                    p[ea] = number; p[ea + 1] = (byte)Math.Clamp(Math.Min(effect.Min, effect.Max), 0, 255); p[ea + 2] = (byte)Math.Clamp(Math.Max(effect.Min, effect.Max), 0, 255); p[ea + 3] = (byte)value;
+                    p[at + 35 + e] = part;
+                    e++;
+                }
+            }
+            parts.Add(((byte)(0xE0 + page), code, p));
+        }
+        return parts;
+    }
+
     /// <summary>The Command Keys the C64 game packs, each with its Common Event and its key's PETSCII code (0: a key the C64 hasn't).</summary>
     private IEnumerable<(U5CommandKey Key, CommonEventDefinition? Common, byte Petscii)> Commodore64CommandKeys()
     {
@@ -587,6 +678,8 @@ public partial class MainWindow
             if (key == 0) yield return $"Note: the Command Key {ck.Key} ({ck.Name}): the Commodore 64 has letters, digits, Space and F1 - F8 - it is left out.";
             else if (common is not null) Look(common.Commands, $"Command Key {ck.Key} ({ck.Name})");
         }
+        var noEffect = Commodore64Spells().Where(s => s.Spell.Effects.Any(e => Commodore64Effect(e.Kind).Part == 0)).Select(s => s.Spell.Name).ToList();
+        if (noEffect.Count > 0) yield return $"Note: these spells have an effect the Commodore 64 doesn't do yet (summon, clone, fields, resurrect, the wizard eye...): {string.Join(", ", noEffect)}.";
         if (worked.Count > 0) yield return $"Note: the Commodore 64 needs typed numbers there (no formula or variable; an object, not a container or a book) - left out: {string.Join("; ", worked.Take(6))}{(worked.Count > 6 ? $" and {worked.Count - 6} more" : "")}.";
         if (left.Count > 0) yield return $"Note: things' event pages with a trigger the Commodore 64 hasn't - they don't run there: {string.Join("; ", left.Take(6))}{(left.Count > 6 ? $" and {left.Count - 6} more" : "")}.";
         foreach (var (name, at) in missing)
@@ -608,6 +701,7 @@ public partial class MainWindow
     {
         ObjectType.Weapon => (1, Math.Clamp(def.Weapon.Damage, 1, 120)),
         ObjectType.Armor => (2, Math.Clamp(def.Armor.ArmorPoints, 1, 120)),
+        ObjectType.Spellbook => (5, 1), // readied (R): Cast (C) reads it - magic1.s
         ObjectType.Lockpick => (4, 1), // Picklock Door (Jimmy)
         ObjectType.LightSource => (3, 1), // readied (R): held and lit - the Avatar's globe at least 8 when dark
         _ => (0, 0)

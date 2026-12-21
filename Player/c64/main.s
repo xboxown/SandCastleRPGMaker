@@ -5,11 +5,18 @@
 ; and I J K L); a blocked square: the border flashes. Build: Player/build_c64.sh
 
 DATA    = $3800
-flags   = DATA+185              ; each tile's flags (256; right after the header - Commodore64Pack.cs)
+flags   = DATA+199              ; each tile's flags (256; right after the header - Commodore64Pack.cs)
 EXTRA   = $0334                 ; extra.s: the event commands past main.s's own, the light, dungeons, disks, the SID player ($0334-$0F7F)
 X4      = $b900                 ; extra4.s: doors, the last event commands (the map area ends there)
 X3      = $6800                 ; extra3.s: Command Keys, the later event commands (after the looks are copied)
 TXTBUF  = $6ce0                 ; the words typed (16 screen codes: text 255)
+tlight  = $6cf1                 ; spells that last (extra2.s d2tick): light (minutes), protection, invisible, time stopped, a turn's half,
+tprot   = $6cf2                 ; how often a foe's blow lands (of 256), the spells learned (a bit each, 64) - kept in saves (svlo)
+tinvis  = $6cf3
+tstop   = $6cf4
+tphase  = $6cf5
+hitlim  = $6cf6
+known   = $6cf7
 lastok  = $6cf0                 ; the last command succeeded (formulas' op 36)
 vtext   = $c4f0                 ; a bit a variable: it holds a text (variables 0-119 at vars)
 shade   = $0f80                 ; the light of the 11 x 11 squares in view (0-4), from the 1581 (cop.s LIGHT) - after extra.s
@@ -942,6 +949,9 @@ movepeople:
         lda pex,x
         cmp #255
         beq .next               ; gone (killed)
+        jsr X3+20               ; asleep, afraid, or it can't see the Avatar (extra2.s d2who)
+        bcs .next
+        ldx who
         lda peflag,x
         and #2
         beq .wander
@@ -990,12 +1000,12 @@ movepeople:
         cmp #3
         beq .door
         and #1
-        bne .next
+        bne .nxt
 .door:  lda nx
         ldy ny
         jsr someone
         bcc .fb2971
-        jmp .next
+.nxt:   jmp .next
 .fb2971:
         ldx who
         jsr EXTRA+12            ; a 3D dungeon's wall in the way (extra.s)
@@ -2502,6 +2512,8 @@ nlead:    .byte 0
 
 ; a turn has passed: the people take theirs; in a fight the monsters strike; out of one, a hostile one next to you starts it
 aturn:  jsr clocktick
+        jsr X3+15               ; the spells' turn (carry: time stands still)
+        bcs .still
         jsr movepeople
         lda incombat
         beq .d0
@@ -2514,6 +2526,7 @@ aturn:  jsr clocktick
         bcs .done
         jmp victory
 .done:  rts
+.still: jmp drawpeople
 .out:   lda grace               ; just escaped: a few turns' start
         beq .look
         dec grace
@@ -2533,6 +2546,11 @@ aturn:  jsr clocktick
 
 ; is person X right next to the Avatar (a square away, corners too)? carry set if so
 nexttome:
+        lda tinvis              ; nobody notices the invisible
+        beq .see
+        clc
+        rts
+.see:
         lda px
         sta tgx
         lda py
@@ -2568,7 +2586,7 @@ anyfoe: ldx #0
         cmp #255
         beq .n
         lda peflag,x
-        and #2
+        and #2+16               ; (16: afraid)
         bne .yes
 .n:     inx
         bne .f
@@ -2739,8 +2757,9 @@ foesstrike:
 .f:     cpx npeople
         beq .done
         lda peflag,x
-        and #2
-        beq .n
+        and #2+8                ; (8: asleep)
+        cmp #2
+        bne .n
         jsr nexttome
         bcs .me
         stx foe                 ; not next to the Avatar: next to one of the party?
@@ -2749,7 +2768,8 @@ foesstrike:
         jmp .n
 .me:    stx foe
         jsr random
-        bmi .miss
+        cmp hitlim
+        bcs .miss
         jsr armourtotal         ; the damage (blow): its strength, its weapon, less the Avatar's readied armour
         sta ba
         ldx foe
@@ -4016,10 +4036,10 @@ xloose: sta xdir
         dex
         bpl .e
         rts
-NLOOSE = 9
-svlo:   .byte <px, <curmap, <hour, <ncarry, <nparty, <npeople, <dfac, <xnosave, 0
-svhi:   .byte >px, >curmap, >hour, >ncarry, >nparty, >npeople, >dfac, >xnosave, 0
-svlen:  .byte 2, 1, 4, 1, MAXPARTY*8+1, 1, 1, 1, 16
+NLOOSE = 10
+svlo:   .byte <px, <curmap, <hour, <ncarry, <nparty, <npeople, <dfac, <xnosave, <tlight, 0
+svhi:   .byte >px, >curmap, >hour, >ncarry, >nparty, >npeople, >dfac, >xnosave, >tlight, 0
+svlen:  .byte 2, 1, 4, 1, MAXPARTY*8+1, 1, 1, 1, 14, 16
 
 xmsav:  .scr "saving..."
         .byte 0

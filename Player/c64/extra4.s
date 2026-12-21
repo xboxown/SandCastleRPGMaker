@@ -674,6 +674,25 @@ flash:  lda nx
         sta (scr),y
         rts
 
+; ---- a spell's next effect (magic2.s, magic3.s), or it is done: a turn passes ----
+mnext:  ldx $6ff0               ; (its record's place in the page: magic1.s)
+        lda $6f00+36,x
+        beq mdone
+        pha
+        lda #0
+        sta $6f00+36,x
+        ldy #4
+.c:     lda $6f00+31,x
+        sta $6f00+27,x
+        inx
+        dey
+        bne .c
+        pla
+        jmp x3key
+mdone:  jsr redraw
+        jsr aturn
+        jmp main
+
 msgs:   .scr "use-"
         .byte 0
         .scr "unlocked!"

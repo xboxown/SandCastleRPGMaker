@@ -27,6 +27,8 @@ dvw     = 22                    ; the view: 22 x 22 cells
         jmp eval                ; $D011: a formula at pc -> xr, xrt (extra3.s)
         jmp d2map               ; $D014: the map small (extra4.s view)
         jmp d2world             ; $D017: the world commands (extra3.s; op kk)
+        jmp d2tick              ; $D01A: a turn of the lasting spells
+        jmp d2who               ; $D01D: person who: carry set - it does nothing this turn
 
 ; ---- the world commands. WORLD u8 n, n x u8 (a change: DATA+181's table - map, x, y, tile, thing): Change Tile, Create / Delete
 ; Object, Set Door State, worked out by the packer; only those of this map are made. thing 255: the square itself (kept with the
@@ -41,6 +43,22 @@ d2world:
         jmp wthere
 .n1:    cmp #66
         beq world2
+        cmp #34
+        bne .n34
+        jsr fetch16             ; LEARN u16 spell
+        lda tmp
+        lsr
+        lsr
+        lsr
+        tay
+        lda tmp
+        and #7
+        tax
+        lda bitsof,x
+        ora known,y
+        sta known,y
+        rts
+.n34:   lda kk
         cmp #20
         bne .n2
         jmp wtime
@@ -230,6 +248,87 @@ wtime:  jsr fetch
         jmp .to
 .d:     pla
         sta mpt
+        rts
+; ---- the lasting spells (magic1-3.s): the light by the clock, the others a half second a turn walking, more in a fight ----
+d2tick: lda tlight
+        sec
+        sbc mpt
+        bcs .l
+        lda #0
+.l:     sta tlight
+        inc tphase
+        lda tphase
+        and #1
+        ldx incombat
+        beq .w
+        clc
+        adc #1
+.w:     sta wn
+        ldx #2
+.t:     lda tprot,x
+        sec
+        sbc wn
+        bcs .s
+        lda #0
+.s:     sta tprot,x
+        dex
+        bpl .t
+        lda tprot
+        bne .p
+        lda #128
+        sta hitlim
+.p:     ldx #0                  ; who sleeps wakes (one turn in 12), who is afraid or charmed gets over it (one in 50)
+.f:     cpx npeople
+        bcs .d
+        jsr random
+        cmp #5
+        bcs .n1
+        lda peflag,x
+        and #16+32
+        beq .n1
+        lda peflag,x
+        asl                     ; (64, it was a foe: 128)
+        bpl .n0
+        lda peflag,x
+        and #255-16-32-64
+        ora #2
+        bne .st
+.n0:    lda peflag,x
+        and #255-16-32
+        jmp .st
+.n1:    cmp #0
+        lda rnd
+        cmp #21
+        bcs .n
+        lda peflag,x
+        and #255-8
+.st:    sta peflag,x
+.n:     inx
+        bne .f
+.d:     lda tstop
+        cmp #1                  ; carry set: time stands still
+        rts
+
+d2who:  ldx who
+        lda peflag,x
+        and #8
+        bne .no
+        lda peflag,x
+        and #2
+        beq .a
+        lda tinvis
+        bne .no
+.a:     lda peflag,x
+        and #16
+        beq .yes
+        jsr chaseway            ; afraid: the other way
+        tya
+        eor #2
+        ldx who
+        sta pway,x
+.yes:   clc
+        rts
+.no:    sec
         rts
 wn:     .byte 0
 wt:     .byte 0

@@ -419,6 +419,8 @@ xlight: ldy #0
         beq .set                ; day: nothing dark
         cmp #8
         bcs .set
+        lda tlight              ; a Light spell
+        bne .lit
         ldx #0                  ; a light readied (kind 3): at least 8
 .lt:    cpx ncarry
         beq .set0
@@ -431,7 +433,7 @@ xlight: ldy #0
         lda ikind
         cmp #3
         bne .ln
-        lda #8
+.lit:   lda #8
         sta xt
         bne .set0
 .ln:    inx
@@ -524,6 +526,11 @@ xinit:  lda #<xrti
         sta src
         lda DATA+184
         sta src+1
+        ldx #13                 ; no spell lasting; those learned at the start
+.sp:    lda DATA+185,x
+        sta tlight,x
+        dex
+        bpl .sp
         ldy #127
 .hid:   lda (src),y
         sta taken,y

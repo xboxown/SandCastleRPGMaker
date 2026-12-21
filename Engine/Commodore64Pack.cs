@@ -16,6 +16,8 @@ public static class Commodore64Pack
     public const int SaveBytes = 1024;
     /// <summary>The most a Command Key's event may be ($6D00-$6EFF).</summary>
     public const int ScriptBytes = 512;
+    /// <summary>Instead of a Command Key's name: its chunk is machine code (the magic's parts) or a page of its data.</summary>
+    public const string CodePart = "\u0001code";
     /// <summary>Where the looks are loaded and extra3.s runs after.</summary>
     public const int LooksAt = 0x6800;
     public const int Base = 0x3800, Top = 0xB900, TileBytes = 40;
@@ -322,7 +324,7 @@ public static class Commodore64Pack
         List<(string Name, int Kind, int Power, bool Ready)>? startItems = null, byte[]? extra = null, List<(string Name, int Kind, int Power)>? itemNames = null,
         int startHour = 6, List<(int Minute, int Level)>? lightSteps = null, byte[]? extra2 = null,
         Func<int, D81Disk>? anotherDisk = null, Func<int, string>? swapWords = null, bool everyMapOnItsOwnDisk = false,
-        List<byte[]>? bankSongs = null, byte[]? extra3 = null, List<(byte Key, string Name, byte[] Code)>? commandKeys = null, byte[]? extra4 = null, bool movesThings = false, List<Change>? changes = null)
+        List<byte[]>? bankSongs = null, byte[]? extra3 = null, List<(byte Key, string Name, byte[] Code)>? commandKeys = null, byte[]? extra4 = null, bool movesThings = false, List<Change>? changes = null, ulong knownSpells = 0)
     {
         var names = new List<string>();
         var kindOf = new Dictionary<int, (int Kind, int Power)>();
@@ -359,8 +361,9 @@ public static class Commodore64Pack
             for (int i = 0; i < (commandKeys?.Count ?? 0); i++) Hide(commandKeys![i].Code, 200 + i);
             return at.ToArray();
         }
+        if (commandKeys?.Count > 40) throw new InvalidOperationException($"The Command Keys and the magic's parts are {commandKeys.Count} - the Commodore 64's disk holds 40 (fewer keys, or fewer spells).");
         foreach (var ck in commandKeys ?? new())
-            if (ck.Code.Length > ScriptBytes) throw new InvalidOperationException($"The Command Key \"{ck.Name}\"'s event is {ck.Code.Length} bytes - the Commodore 64 holds {ScriptBytes} for one.");
+            if (ck.Code.Length > ScriptBytes) throw new InvalidOperationException($"The Command Key \"{(ck.Name == CodePart ? "magic" : ck.Name)}\"'s event is {ck.Code.Length} bytes - the Commodore 64 holds {ScriptBytes} for one.");
         var savesAt = Common(disk);
         var tiles = new List<byte[]>();
         var flags = new List<byte>();
@@ -605,13 +608,13 @@ public static class Commodore64Pack
                 tiles.Add(Tile(pic)); flags.Add((byte)((mv.Blocked ? 1 : 0) | 32)); tileNames.Add((byte)NameIndex(mv.Name));
             }
         var me = SpriteShared(avatar ?? new uint[256], multi1, multi2);
-        var o = new List<byte>(new byte[185]);
-        int flagsAt = Base + o.Count; o.AddRange(flags); o.AddRange(new byte[256 - flags.Count]); // 256: any tile number reads a flag; right after the header (main.s flags = DATA+185)
+        var o = new List<byte>(new byte[199]);
+        int flagsAt = Base + o.Count; o.AddRange(flags); o.AddRange(new byte[256 - flags.Count]); // 256: any tile number reads a flag; right after the header (main.s flags = DATA+199)
         int tilesAt = Base + o.Count; foreach (var t in tiles) o.AddRange(t);
         int spriteAt = Base + o.Count; o.AddRange(me.Data);
         int looksAt = LooksAt; // (a chunk of their own: their room is extra3.s's after the start)
         int tileNamesAt = Base + o.Count; o.AddRange(tileNames); o.AddRange(Enumerable.Repeat((byte)255, 256 - tileNames.Count));
-        var keyTable = (commandKeys ?? new()).SelectMany((k, i) => new[] { k.Key, k.Name.Length > 0 ? (byte)NameIndex(k.Name) : (byte)255 }.Concat(savesAt.Skip(12 + i * 4).Take(4))).ToArray();
+        var keyTable = (commandKeys ?? new()).SelectMany((k, i) => new[] { k.Key, k.Name == CodePart ? (byte)254 : k.Name.Length > 0 ? (byte)NameIndex(k.Name) : (byte)255 }.Concat(savesAt.Skip(12 + i * 4).Take(4))).ToArray();
         int keysAt = Base + o.Count; o.AddRange(keyTable);
         int otherAt = Base + o.Count; for (int i = 0; i < 256; i++) o.Add((byte)(other.TryGetValue(i, out int ot) ? ot : i));
         int locksAt = Base + o.Count; foreach (var (lt, (lk, hard)) in locks) o.AddRange(new[] { (byte)lt, (byte)lk, (byte)hard });
@@ -673,6 +676,7 @@ public static class Commodore64Pack
         if (extra4 is null or { Length: 0 }) throw new InvalidOperationException("extra4.bin is missing - rebuild Player/c64 or reinstall the editor.");
         Part(177, extra4, 254);
         Word(181, changesAt); Word(183, hiddenAt);
+        head[185 + 5] = 128; for (int i = 0; i < 8; i++) head[191 + i] = (byte)(knownSpells >> (i * 8)); // no spell lasting, how often a blow lands, the spells learned
         Word(172, otherAt); Word(174, locksAt); head[176] = (byte)locks.Count;
         Word(162, keysAt); head[164] = (byte)(commandKeys?.Count ?? 0); Word(165, tileNamesAt); head[171] = (byte)northName;
         if (extra2 is { Length: > 0 })
