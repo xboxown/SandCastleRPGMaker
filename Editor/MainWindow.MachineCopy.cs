@@ -12,9 +12,21 @@ public partial class MainWindow
     /// <summary>File > Make a Copy: there only while a project it applies to is open (the user, 2026-12-20).</summary>
     private void ApplyMachineCopyMenu()
     {
-        MakeMachineCopyMenuItem.Visibility = _currentProjectFilePath is not null && _projectStyle == GameStyle.Ultima6 ? Visibility.Visible : Visibility.Collapsed;
-        MakeMachineCopyMenuItem.Header = _projectMachine == GameMachine.AppleIIgs ? "Make a Copy for Windows..." : "Make a Copy for the Apple IIgs...";
+        // Ultima 6: Windows and the Apple IIgs; Ultima 5: the Commodore 64 too - each of the machines this project isn't for.
+        var targets = _currentProjectFilePath is null ? new List<string>()
+            : _projectStyle == GameStyle.Ultima6 ? new List<string> { GameMachine.Any, GameMachine.AppleIIgs }
+            : _projectStyle == GameStyle.Ultima5 ? new List<string> { GameMachine.Any, GameMachine.AppleIIgs, GameMachine.Commodore64 } : new List<string>();
+        targets.Remove(_projectMachine);
+        foreach (var (item, i) in new[] { (MakeMachineCopyMenuItem, 0), (MakeMachineCopyMenuItem2, 1) })
+        {
+            item.Visibility = i < targets.Count ? Visibility.Visible : Visibility.Collapsed;
+            if (i >= targets.Count) continue;
+            item.Tag = targets[i];
+            item.Header = targets[i] == GameMachine.Any ? "Make a Copy for Windows..." : $"Make a Copy for the {MachineCopyName(targets[i])}...";
+        }
     }
+
+    private static string MachineCopyName(string machine) => machine == GameMachine.AppleIIgs ? "Apple IIgs" : machine == GameMachine.Commodore64 ? "Commodore 64" : "Windows";
 
     /// <summary>
     /// The project saved, then written whole into a new folder as a new project for the other machine - Ultima 6 Windows becomes
@@ -25,15 +37,14 @@ public partial class MainWindow
     private void MakeMachineCopyMenuItem_Click(object sender, RoutedEventArgs e)
     {
         if (_currentProjectFilePath is null || _currentProjectFolder is null || _currentProjectId is null) return;
-        if (_projectStyle != GameStyle.Ultima6)
+        if (_projectStyle is not (GameStyle.Ultima6 or GameStyle.Ultima5) || (sender as FrameworkElement)?.Tag is not string target)
         {
-            MessageBox.Show(this, "A copy for the other machine is made for Ultima 6 projects: Ultima 6 (Windows) and Ultima 6 Apple IIgs.",
+            MessageBox.Show(this, "A copy for another machine is made for Ultima 5 and Ultima 6 projects.",
                 "Make a Copy for Another Machine", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
-        string target = _projectMachine == GameMachine.AppleIIgs ? GameMachine.Any : GameMachine.AppleIIgs;
-        string targetName = target == GameMachine.AppleIIgs ? "Apple IIgs" : "Windows";
-        if (MessageBox.Show(this, $"This project is saved first, then copied whole into a new folder as an Ultima 6 {targetName} project - "
+        string targetName = MachineCopyName(target), styleName = _projectStyle == GameStyle.Ultima5 ? "Ultima 5" : "Ultima 6";
+        if (MessageBox.Show(this, $"This project is saved first, then copied whole into a new folder as an {styleName} {targetName} project - "
                 + "maps, objects, characters, events, sprites, sounds and settings. This project stays as it is.\n\nGo on?",
                 $"Make a Copy for {targetName}", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         if (!SaveProject()) return;
@@ -71,6 +82,8 @@ public partial class MainWindow
         }
         string limits = target == GameMachine.AppleIIgs
             ? "\n\nThe Apple IIgs has its own limits (16 colours, tiles 16 x 16, sizes): open the copy and use Game > Apple IIgs > Check to see anything that doesn't fit."
+            : target == GameMachine.Commodore64
+            ? "\n\nThe Commodore 64 has its own limits (its 16 colours, 16 x 16 tiles, maps of 128 x 128): open the copy and use Tools > Commodore 64 Check to see anything that doesn't fit."
             : "";
         if (MessageBox.Show(this, $"Made: {pick.FileName}{limits}\n\nOpen the {targetName} copy now? (This project is closed - it was saved.)",
                 $"Make a Copy for {targetName}", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
@@ -91,7 +104,7 @@ public partial class MainWindow
         payload.Manifest = new ProjectManifest
         {
             ProjectId = newId, ProjectName = name, Platform = _currentProjectPlatform ?? "Windows", CreatedAtUtc = DateTime.UtcNow,
-            Style = GameStyle.Ultima6, Machine = machine
+            Style = _projectStyle, Machine = machine
         };
         ProjectFiles.SaveManifest(msrpPath, payload);
         // The maker's own files beside the project (pictures, notes) come along too.

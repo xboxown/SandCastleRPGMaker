@@ -14,7 +14,9 @@
                 <MenuItem x:Name="SaveProjectMenuItem" Header="Save Project" Click="SaveProjectMenuItem_Click" IsEnabled="False"/>
                 <MenuItem x:Name="CloseProjectMenuItem" Header="Close Project" Click="CloseProjectMenuItem_Click"/>
                 <MenuItem x:Name="MakeMachineCopyMenuItem" Visibility="Collapsed" Header="Make a Copy for Windows / Apple IIgs..." Click="MakeMachineCopyMenuItem_Click"
-                          ToolTip="Ultima 6: the whole project copied into a new folder as a project for the other machine - Ultima 6 (Windows) or Ultima 6 Apple IIgs. This project stays as it is."/>
+                          ToolTip="The whole project copied into a new folder as a project for the other machine. This project stays as it is."/>
+                <MenuItem x:Name="MakeMachineCopyMenuItem2" Visibility="Collapsed" Click="MakeMachineCopyMenuItem_Click"
+                          ToolTip="Ultima 5: the whole project copied into a new folder as a project for the other machine. This project stays as it is."/>
                 <Separator/>
                 <MenuItem Header="Exit" Click="ExitMenuItem_Click"/>
             </MenuItem>
