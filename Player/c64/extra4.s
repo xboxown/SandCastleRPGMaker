@@ -50,7 +50,14 @@ chgswap:
         dex
         bpl .l
         ldx #31                 ; the words typed, the lasting spells, those learned ($6CE0-$6CFF) and the talks' places (petalklo) too
-.m:     lda TXTBUF,x
+.m:     cpx #16                 ; (the Avatar's name in petalkhi's)
+        bcs .m2
+        lda DATA+18,x
+        ldy petalkhi,x
+        sta petalkhi,x
+        tya
+        sta DATA+18,x
+.m2:    lda TXTBUF,x
         ldy petalklo,x
         sta petalklo,x
         tya

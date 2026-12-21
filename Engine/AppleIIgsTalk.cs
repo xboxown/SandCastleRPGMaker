@@ -350,6 +350,39 @@ public sealed class AppleIIgsTalk
         if (text.Trim().Length > 0) SayWords(text);
     }
     private int SceneName(string name) => name.Trim().Length == 0 ? 0xFFFF : Extra?.NameOf?.Invoke("scene:" + name.Trim()) ?? 0xFFFF;
+    /// <summary>The Commodore 64's scenes are words in its text area (EXT 70, Player/c64/scene.s): the view black, the words, a choice's key, the Avatar's name.</summary>
+    private bool SceneInWords(EventCommand cmd)
+    {
+        void Op(params int[] values) { B(Ext); B(70); B(values.Length); foreach (int v in values) W(v); }
+        switch (cmd.Type)
+        {
+            case EventCommandType.U6SceneBegin: Op(0); return true;
+            case EventCommandType.U6SceneText: SayWords(cmd.Get("Text")); return true;
+            case EventCommandType.U6SceneWaitKey: if (cmd.Get("Prompt").Trim().Length > 0) SayWords(cmd.Get("Prompt")); Op(1); return true;
+            case EventCommandType.U6SceneRemove: if (cmd.Get("Name").Trim().Length == 0) Op(2); return true;
+            case EventCommandType.U6SceneEnd: Op(3); return true;
+            case EventCommandType.U6SetGender: return true; // (no he / she in the Commodore 64's words: the answer stays in its variable)
+            case EventCommandType.U6SceneChoice:
+            {
+                var answers = cmd.Get("Choices").Replace("\r", "").Split('\n').Select(a => a.Trim()).Where(a => a.Length > 0).Take(9).ToList();
+                if (answers.Count == 0) return true;
+                foreach (var line in cmd.Get("Question").Replace("\r", "").Split('\n').Where(q => q.Trim().Length > 0)) SayWords(line);
+                for (int i = 0; i < answers.Count; i++) SayWords($"{i + 1}. {answers[i]}");
+                Op(new[] { 4, _variable(cmd.Get("Variable")), answers.Count }.Concat(answers.Select(a => (int)(char.ToUpperInvariant(a[0]) is char ch and >= ' ' and <= '~' ? ch : '?'))).ToArray());
+                return true;
+            }
+            case EventCommandType.ChangeName:
+            {
+                string value = cmd.Get("Value").Trim(); bool formula = cmd.Get("ValueMode") == "Formula";
+                if (value.Length == 0 || !WhoCode(cmd.Get("Who"), out int m, out _) || m != 0xFFFF) { Unsupported.Add("Change Name (someone other than the Avatar)"); return true; }
+                int variable = _variable(formula && System.Text.RegularExpressions.Regex.IsMatch(value, "^[A-Za-z_][A-Za-z0-9_]*$") ? value : "_NewName");
+                if (variable == _variable("_NewName")) { B(Calc); W(variable); Formula(formula ? value : "\"" + value.Trim('"') + "\"", "Change Name"); }
+                Op(5, variable);
+                return true;
+            }
+            default: return false;
+        }
+    }
     private static int SceneColour(string colour, int otherwise) =>
         colour.Trim() is { Length: > 0 } c && ColourIndex(c.StartsWith('#') || !System.Text.RegularExpressions.Regex.IsMatch(c, "^[0-9A-Fa-f]{6}$") ? c : "#" + c) is int i and >= 0 ? 0x8000 | i : otherwise;
     private bool _sceneView;
@@ -846,6 +879,7 @@ public sealed class AppleIIgsTalk
                 else if (changes.Count > 0) { B(Ext); B(66); B(Math.Min(changes.Count, 60)); foreach (int n in changes.Take(60)) B(n); }
                 continue;
             }
+            if (Extra?.C64World is not null && SceneInWords(cmd)) continue;
             if (cmd.Type == EventCommandType.ChangeHp && cmd.Get("C64Trap") is { Length: > 0 } trap) // a trap stepped on (the packer's own command): EXT 69
             {
                 B(Ext); B(69); foreach (var n in trap.Split(',')) B(int.Parse(n));
@@ -1300,7 +1334,7 @@ public sealed class AppleIIgsTalk
                 {
                     // EXT 16 NAME who name (ext.s): a name as typed (a {formula} in it: item 45, texts).
                     string newName = cmd.Get("Value").Trim();
-                    if (newName.Contains('{') || newName.Length == 0 || !WhoCode(cmd.Get("Who"), out int m, out int x) || Extra?.NameOf is null)
+                    if (newName.Contains('{') || newName.Length == 0 || cmd.Get("ValueMode") == "Formula" && !newName.StartsWith('"') || !WhoCode(cmd.Get("Who"), out int m, out int x) || Extra?.NameOf is null)
                     { Unsupported.Add("Change Name (a name from a formula, or someone not on a map)"); break; }
                     B(Ext); B((int)ExtOp.Name); W(m); W(x); W(Extra.NameOf(newName.Trim('"')));
                     break;

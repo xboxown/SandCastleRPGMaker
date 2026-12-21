@@ -20,6 +20,7 @@ D2EVAL  = $d011                 ; extra2.s: a formula at pc -> xr (xrt: a text)
         jmp tybit               ; variable A: its byte in vtext (Y), its bit (A)
         jmp nameptr             ; name A: its 16 letters at src
         jmp runat               ; the pages of square nx, ny for trigger A (main.s Get: 8)
+        jmp namein              ; a save loaded: the Avatar's name
 
 x3op:   ldx #NOP3-1
 .l:     cmp ops3,x
@@ -70,12 +71,22 @@ x3ext:
         bne .fb268
         jmp there
 .fb268:
+        cmp #70                 ; SCENE in words n, n x u16 (scene.s, from the disk)
+        beq scenep
 .no:    jmp X4                  ; extra4.s
 .go:    lda exthi,x
         pha
         lda extlo,x
         pha
         rts
+namein: lda #6
+        sta pvl
+        lda #$df
+        jmp x3key
+scenep: jsr fetch
+        jsr params
+        lda #$df
+        jmp callpart
 trapop: jsr fetch
         sta kk
         jsr fetch
@@ -561,5 +572,5 @@ verb:   jsr fetch
 blen:   .byte 0
 hx:     .byte 0
 hy:     .byte 0
-pvl:    .fill 8
-pvh:    .fill 8
+pvl:    .fill 12
+pvh:    .fill 12

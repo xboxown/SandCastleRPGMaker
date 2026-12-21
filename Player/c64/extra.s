@@ -951,7 +951,8 @@ xonward:
         bne .k
         lda #0                  ; a new game (its first Save goes over the older one)
         sta xhave
-.no:    rts
+.no:    lda #$ce                ; a new game: the character made first (create.s)
+        jmp x3key
 
 ; the Avatar died, or an event's Game Over: a key, then the last Save - none yet: the game's start
 xdead:  jsr GETIN
@@ -990,6 +991,7 @@ xload:  lda DATA+145
         jsr X4+9
         lda #1
         jsr xloose
+        jsr X3+15               ; the Avatar's name (extra3.s namein)
         jsr drawview
         jsr drawpeople
         ldx #$ff

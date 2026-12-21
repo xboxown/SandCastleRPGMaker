@@ -1,6 +1,6 @@
 # Sand Castle RPG Maker - version history
 
-Latest build: **869** (2026-12-21). 448 builds listed, newest first.
+Latest build: **870** (2026-12-21). 449 builds listed, newest first.
 
 Sand Castle RPG Maker is a game maker for classic top-down RPGs. You build the world in the editor and make the game work with event commands, no programming needed, then build it for Windows and a long list of other computers and consoles.
 
@@ -23,6 +23,7 @@ Sand Castle RPG Maker is a game maker for classic top-down RPGs. You build the w
 
 ## December 2026
 
+- **Build 870** (2026-12-21) - Ultima 5 Commodore 64: the gypsy - make your own hero with a name and the cards' questions
 - **Build 869** (2026-12-21) - Ultima 5 Commodore 64: experience and levels, shrines with their mantras, poison and traps, and horses, boats and flying carpets to ride
 - **Build 868** (2026-12-21) - Ultima 6: fights flow by themselves with a spark on whoever is hit, cannons hit you, slings run out of ammo and are readied with Use, stacks ask how many when moved, and things on tables stay on their tables - Windows and Apple IIgs alike
 - **Build 867** (2026-12-21) - Ultima 5 Commodore 64: shops with haggling, gold, food and hunger, camping with a guard, and things in your pack you can use

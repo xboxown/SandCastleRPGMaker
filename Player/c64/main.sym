@@ -739,7 +739,7 @@
 34B5 tilehi
 35B5 font
 3800 DATA
-38D6 flags
+38D7 flags
 6800 X3
 6CE0 TXTBUF
 6CF0 lastok

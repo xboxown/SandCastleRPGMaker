@@ -355,6 +355,7 @@ public static class Commodore64Pack
         // The ways' words (Ask For Direction's direction): together.
         int northName = NameIndex("North");
         if (NameIndex("East") != northName + 1 || NameIndex("South") != northName + 2 || NameIndex("West") != northName + 3) throw new InvalidOperationException("The ways' names aren't together.");
+        int avatarIndex = NameIndex(avatarName); // the Avatar's name among them: a new one goes there too (scene.s)
         // The Avatar's starting things (MAXCARRY 32 on the C64).
         var start = new List<byte>();
         foreach (var it in (startItems ?? new()).Take(32)) { start.Add((byte)NameIndex(it.Name, it.Kind, it.Power)); start.Add((byte)(it.Ready && it.Kind != 0 ? 1 : 0)); }
@@ -375,7 +376,7 @@ public static class Commodore64Pack
         }
         if (commandKeys?.Count > 80) throw new InvalidOperationException($"The Command Keys and the magic's parts are {commandKeys.Count} - the Commodore 64's disk holds 80 (fewer keys, or fewer spells).");
         foreach (var ck in commandKeys ?? new())
-            if (ck.Code.Length > (ck.Name == CodePart ? 768 : ScriptBytes)) throw new InvalidOperationException($"The Command Key \"{(ck.Name == CodePart ? "magic" : ck.Name)}\"'s event is {ck.Code.Length} bytes - the Commodore 64 holds {ScriptBytes} for one.");
+            if (ck.Code.Length > (ck.Name == CodePart ? 768 : ck.Key == 0xCD ? Top - MapArea : ScriptBytes)) throw new InvalidOperationException($"The Command Key \"{(ck.Name == CodePart ? "magic" : ck.Name)}\"'s event is {ck.Code.Length} bytes - the Commodore 64 holds {ScriptBytes} for one.");
         var savesAt = Common(disk);
         var tiles = new List<byte[]>();
         var flags = new List<byte>();
@@ -663,8 +664,9 @@ public static class Commodore64Pack
                 tiles.Add(Tile(pic)); flags.Add((byte)((mv.Blocked ? 1 : 0) | 32)); tileNames.Add((byte)NameIndex(mv.Name));
             }
         var me = SpriteShared(avatar ?? new uint[256], multi1, multi2);
-        var o = new List<byte>(new byte[214]);
-        int flagsAt = Base + o.Count; o.AddRange(flags); o.AddRange(new byte[256 - flags.Count]); // 256: any tile number reads a flag; right after the header (main.s flags = DATA+214)
+        var o = new List<byte>(new byte[215]);
+        o[214] = (byte)avatarIndex;
+        int flagsAt = Base + o.Count; o.AddRange(flags); o.AddRange(new byte[256 - flags.Count]); // 256: any tile number reads a flag; right after the header (main.s flags = DATA+215)
         int tilesAt = Base + o.Count; foreach (var t in tiles) o.AddRange(t);
         int spriteAt = Base + o.Count; o.AddRange(me.Data);
         int looksAt = LooksAt; // (a chunk of their own: their room is extra3.s's after the start)

@@ -5,7 +5,7 @@
 ; and I J K L); a blocked square: the border flashes. Build: Player/build_c64.sh
 
 DATA    = $3800
-flags   = DATA+214              ; each tile's flags (256; right after the header - Commodore64Pack.cs)
+flags   = DATA+215              ; each tile's flags (256; right after the header - Commodore64Pack.cs)
 EXTRA   = $0334                 ; extra.s: the event commands past main.s's own, the light, dungeons, disks, the SID player ($0334-$0F7F)
 X4      = $b900                 ; extra4.s: doors, the last event commands (the map area ends there)
 X3      = $6800                 ; extra3.s: Command Keys, the later event commands (after the looks are copied)

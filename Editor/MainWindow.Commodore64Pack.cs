@@ -454,10 +454,17 @@ public partial class MainWindow
             AppleIIgsTalk.Compile(commands, Variable, out var code, sound: SoundNumber, world: WorldIndex, who: Who, env: env);
             keys.Add((key, "", code));
         }
+        // A new game first makes the character: the title's button (HUD Editor) that starts the game - what it does before (create.s; the gypsy).
+        var creation = Commodore64Creation();
+        if (creation is not null)
+        {
+            AppleIIgsTalk.Compile(creation, Variable, out var made, sound: SoundNumber, world: WorldIndex, who: Who, env: env);
+            keys.Add((0xCD, "", made));
+        }
         if (system is not null) { LevelPart(0xFA, U6LevelEvent.WhenEarned); LevelPart(0xFE, U6LevelEvent.WhenRested, U6LevelEvent.WhenRestedEach); }
         // The player's own keys the 1581 hands over (Z, R, H - unless the maker has them), a thing carried used (its own event), haggling.
         byte[] Own(string part) => File.Exists(Path.Combine(C64RuntimeFolder, part + ".bin")) ? File.ReadAllBytes(Path.Combine(C64RuntimeFolder, part + ".bin")) : throw new InvalidOperationException($"The player's part {part}.bin (Runtimes\\C64) is missing - reinstall the editor.");
-        foreach (var (k, at, part) in new[] { ('Z', 0xF6, "ztats"), ('H', 0xF7, "camp"), ('R', 0xF8, "ready"), ('\0', 0xF5, "useitem"), ('\0', 0xF9, "haggle"), ('\0', 0xFB, "rise"), ('\0', 0xFC, "join"), ('\0', 0xFD, "ride") })
+        foreach (var (k, at, part) in new[] { ('Z', 0xF6, "ztats"), ('H', 0xF7, "camp"), ('R', 0xF8, "ready"), ('\0', 0xF5, "useitem"), ('\0', 0xF9, "haggle"), ('\0', 0xFB, "rise"), ('\0', 0xFC, "join"), ('\0', 0xFD, "ride"), ('\0', 0xDF, "scene"), ('\0', 0xCE, "create") })
         {
             var bytes = Own(part);
             if (k != '\0' && keys.All(x => x.Item1 != (byte)k)) keys.Add(((byte)k, Commodore64Pack.CodePart, bytes));
@@ -594,6 +601,12 @@ public partial class MainWindow
         }
         return list;
     }
+
+    /// <summary>The character creation: what the title's button that starts the game does before it (HUD Editor); null: none.</summary>
+    private List<EventCommand>? Commodore64Creation() =>
+        _systemSettings.Ultima6.OtherHuds.FirstOrDefault(h => string.Equals(h.Name.Trim(), _systemSettings.Ultima6.TitleHud.Trim(), StringComparison.OrdinalIgnoreCase))?.Pieces
+            .SelectMany(p => p.EventPages).Select(p => p.Commands.TakeWhile(c => c.Type != EventCommandType.U6TitleAction).ToList() is { Count: > 0 } before
+                && p.Commands.ElementAtOrDefault(before.Count) is { } start && start.Get("Action") == "Start the game" ? before : null).FirstOrDefault(c => c is not null);
 
     /// <summary>The spells of the spellbook objects, each name once, by their circle (at most 64), and whether the book starts with it.</summary>
     private List<(SpellDefinition Spell, bool Known)> Commodore64Spells() =>
@@ -757,6 +770,12 @@ public partial class MainWindow
                         Look(page.Commands, $"the container \"{box.Name}\"");
                         if (Commodore64Trigger(page.Conditions, true, false) == 0) left.Add($"\"{box.Name}\": {page.Conditions.TriggerConditionBased}");
                     }
+        }
+        if (Commodore64Creation() is { } creation)
+        {
+            Look(creation, "the character creation");
+            foreach (var call in creation.Where(c => c.Type == EventCommandType.CallCommonEvent))
+                if (int.TryParse(call.Get("CommonEventId"), out int called) && _systemSettings.CommonEvents.FirstOrDefault(c => c.Id == called) is { } ce) Look(ce.Commands, $"the character creation \"{ce.Name}\"");
         }
         foreach (var (ck, common, key) in Commodore64CommandKeys())
         {
