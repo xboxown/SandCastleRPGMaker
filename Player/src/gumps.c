@@ -1581,10 +1581,12 @@ void gumps_choose_target(const char *prompt, void (*chosen)(void *context, const
     char line[200];
     snprintf(line, sizeof line, "%s (Escape to cancel)", prompt);
     game_log(line); /* the Windows engine says it in its status bar, which a built game doesn't show */
-    (void)prompt;
+    u6_choosing(prompt); /* Ultima 6: asked in the text area, the cross on the map (b862) */
 }
 
 int gumps_choosing(void) { return choosing != NULL; }
+static int pick_target(int x, int y);
+int gumps_pick_at(int x, int y) { return pick_target(x, y); } /* Ultima 6's cross: Enter picks under it */
 int gumps_dragging_now(void) { return dragging; } /* something on the mouse (Ultima 8: no walking till it's put down) */
 int gumps_choosing_for(const void *context) { return choosing && choosingContext == context; } /* still asking for this one */
 void gumps_cancel_choosing(void) { choosing = NULL; }

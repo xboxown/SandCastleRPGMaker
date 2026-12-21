@@ -340,6 +340,7 @@ static int load_game(const char *folder, const char *name)
 #endif
     }
     int ok = rebuild(root, runtime);
+    if (ok > 0) events_no_arrival(); /* (its map's Always pages ran when it was come to) */
     if (ok > 0) { char line[160]; snprintf(line, sizeof line, "Loaded \"%s\".", name); note(line); }
     return ok;
 }
@@ -872,7 +873,7 @@ int main(int argc, char **argv)
         if (!title) gumps_update(seconds * 1000); /* the windows themselves go on while the game waits (dragging, their animations) */
         mechanisms_frame(seconds * 1000); /* the sleep fade runs while the world waits */
         if (gumps_save_screen_wanted() && !dolls_title_open()) { take_screenshot(); dolls_open_save_screen(); } /* the paperdoll's disk */
-        if (!paused && !frozen) worldMs += (uint32_t)(seconds * 1000); /* the world's own time: still while a box is up (Exult: paused) */
+        if (!paused) worldMs += (uint32_t)(seconds * 1000); /* (Ultima 6 waiting for the avatar's turn: its animations and a hit's spark go on - b868) */ /* the world's own time: still while a box is up (Exult: paused) */
         timing(2);
         shownWorldMs = worldMs;
 #ifdef GPU_WORLD

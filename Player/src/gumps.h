@@ -26,6 +26,7 @@ void gumps_reset(void);
 typedef struct GumpsPick { int actor, uid, cellX, cellY, floor, ground; Item *item; } GumpsPick;
 void gumps_choose_target(const char *prompt, void (*chosen)(void *context, const GumpsPick *pick), void *context);
 int gumps_choosing(void);
+int gumps_pick_at(int x, int y);
 int gumps_dragging_now(void);
 int gumps_window_at(int x, int y);
 int gumps_throwing(void);                  /* Ultima 8: something thrown is in the air */

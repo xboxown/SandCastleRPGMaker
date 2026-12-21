@@ -25,6 +25,7 @@ void events_update(double ms, int paused);
 
 /* After the player moved: leaving and entering map events. */
 void events_player_moved(void);
+void events_no_arrival(void);
 
 /* Talking to a character (double-click): its Talk commands. */
 void events_talk(int actor);

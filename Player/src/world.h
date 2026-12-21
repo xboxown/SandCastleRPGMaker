@@ -246,6 +246,7 @@ void world_thing_spot(int uid, int *x, int *y, int *offX, int *offY, int *z);
 int world_thing_copy_at(int fromUid, int quantity, int x, int y, int offX, int offY, int z);
 int world_pose_length(int actor, const char *pose);
 void world_face_cell(int actor, int x, int y, const char *pose);
+void world_settle_on_squares(double ms);
 /* Words over someone's head for a while (Show Bark), drawn by world_draw_barks over everything. */
 void world_bark(int actor, const char *text, int ms);
 void world_bark_font(int actor, const char *text, int ms, const char *font);

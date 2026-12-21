@@ -34,6 +34,12 @@ public static class PlayerPack
             {
                 HouseBuilder.BuildInto(map, game.Houses);
                 WallSets.SplitInto(map, game.Objects, map.Tileset.TileWidth, map.Tileset.TileHeight);
+                // Ultima 6 / 5: things stand on whole squares (the player drops their nudges, world.c) - one lying on another (a deed on a
+                // table) on the other's square (Engine/U6Squares.cs, b868), as Windows and the Apple IIgs.
+                if (project.Manifest.Style is GameStyle.Ultima6 or GameStyle.Ultima5)
+                    foreach (var (thing, at) in U6Squares.OnTheirSupport(map, oid => game.Objects.Objects.FirstOrDefault(d => d.Id == oid)))
+                        if (thing is ObjectInstance ob) (ob.X, ob.Y) = at;
+                        else if (thing is PlacedItemInstance it) (it.X, it.Y) = at;
             }
         var id = project.Manifest.ProjectId;
         foreach (string old in new[] { "game.json", "sprites.json", "sounds.json" }) File.Delete(Path.Combine(folder, old)); // an older, plain pack

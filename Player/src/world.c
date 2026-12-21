@@ -440,7 +440,7 @@ static const Sprite *look_of(const Thing *t)
 
 static void thing_box(const Thing *t, Body *b)
 {
-    b->table = is_u6() && t->def && t->def->type == T_TABLE; /* Ultima 6: a table stops walkers however low (b846) */
+    b->table = is_u6() && (!t->def || (t->def->type != T_STAIRS && t->def->type != T_TILE && t->def->type != T_ROOF)); /* Ultima 6: nobody climbs onto a solid thing, however low - as the Apple IIgs (main.s TryMove; b846 tables, b862 everything: a cannon stepped onto) */
     b->left = t->x * unitsX + ((unitsX - t->sizeX) >> 1) + t->offX + t->solidOffX; /* FootprintAt: half, rounded down (whole numbers: doubles are slow on a PS2) */
     b->top = (t->y + 1) * unitsY - t->sizeY + t->offY + t->solidOffY;
     b->width = t->sizeX; b->depth = t->sizeY;
@@ -1095,6 +1095,7 @@ int world_build(cJSON *root)
         t->solid = d->solid && !(d->type == T_DOOR && t->open);
         t->solidOffX = turned ? d->solidOffY : d->solidOffX; t->solidOffY = turned ? d->solidOffX : d->solidOffY;
         t->hangs = flag(o, "HangsOnWall"); t->staysPut = flag(o, "StaysPut");
+        if (is_u6() && !t->hangs) t->offX = t->offY = 0; /* Ultima 6: things in the middle of their squares, as the Apple IIgs (U6OnWholeSquares, b862) */
         t->elevates = d->elevates; t->liesUnder = flag(o, "LiesUnder"); t->wallSetPiece = flag(o, "WallSetPiece"); t->vehicle = num(o, "VehicleStateId", 0) > 0 ? num(o, "VehicleStateId", 0) : 0;
         t->homeFloor = floor_of(t->z < 0 ? 0 : t->z);
         if (t->sizeX < 1) t->sizeX = 1;
@@ -1119,6 +1120,7 @@ int world_build(cJSON *root)
         t->sizeX = num(data, "SizeX", 1); t->sizeY = num(data, "SizeY", 1); t->sizeZ = num(data, "SizeZ", 1);
         t->solid = flag(data, "IsSolid"); t->solidOffX = num(data, "SolidOffsetX", 0); t->solidOffY = num(data, "SolidOffsetY", 0);
         t->hangs = flag(o, "HangsOnWall"); t->staysPut = flag(o, "StaysPut");
+        if (is_u6() && !t->hangs) t->offX = t->offY = 0; /* Ultima 6: things in the middle of their squares, as the Apple IIgs (U6OnWholeSquares, b862) */
         t->elevates = flag(data, "AllowElevation"); t->liesUnder = flag(o, "LiesUnder");
         t->homeFloor = floor_of(t->z < 0 ? 0 : t->z);
         add_thing_body(t);
@@ -1815,8 +1817,32 @@ static void u8_player_update(int dx, int dy, double seconds)
     u8_idle_update(seconds, !moving && !world_walking(0) && !dialog_showing() && !u8_kneeling());
 }
 
+/* Ultima 6 walks a whole square a step, as the Apple IIgs (main.s TryMove; U6GameWindow.U6Steps.cs, b862): the square ahead asked first,
+   the avatar in the middle of its own; free - the step goes on to its middle even if the key is let go; taken - it only turns. */
+static double u6StepLeft; static int u6StepDx, u6StepDy;
+static int u6_whole_squares(void) { return is_u6() && !is_u5() && !u8View; }
 void world_update(int dx, int dy, double seconds)
 {
+    double wasX = player.px, wasY = player.py;
+    int wholeStep = 0;
+    if (u6_whole_squares() && !world_walking(0) && seconds > 0)
+    {
+        if (u6StepLeft <= 0 && (dx || dy))
+        {
+            world_player_snap_center();
+            int cx = (int)floor(player.px / tileW), cy = (int)floor(player.py / tileH), tx = cx + dx, ty = cy + dy;
+            int free = tx < 0 || ty < 0 || tx >= mapW || ty >= mapH || rideUid || player.levitateMs > 0 ? 1 : world_player_square_free(tx, ty);
+            if (free != 1)
+            {
+                player.facing = dx < 0 ? DIR_W : dx > 0 ? DIR_E : dy < 0 ? DIR_N : DIR_S; /* it only turns */
+                player.walkingNow = 0;
+                if (free == 2) world_player_ask_aside(dx, dy);
+                dx = dy = 0;
+            }
+            else { u6StepDx = dx; u6StepDy = dy; u6StepLeft = dx ? tileW : tileH; }
+        }
+        if (u6StepLeft > 0) { dx = u6StepDx; dy = u6StepDy; wholeStep = 1; }
+    }
     if (seconds > 0) keysHeld = dx || dy;
     if (dx || dy) { if (world_seated(0)) world_stand_up(0); world_cancel_player_sit(); } /* moving gets up again */
     player_sit_update(seconds);
@@ -1856,6 +1882,12 @@ void world_update(int dx, int dy, double seconds)
             else { if (step_debug()) fprintf(stderr, "PLAYER step refused: foot %d,%d -> %d,%d lift %d\n", l0, t0, l1, t1, player.lift); ask_aside(0, l1, t1, dx, dy); break; } /* Actor::is_really_blocked: a character in the way is asked to move aside */
         }
     }
+    if (wholeStep)
+    {
+        double moved = fmax(fabs(player.px - wasX), fabs(player.py - wasY));
+        if (moved <= 0.0001 || moved > tileW + tileH) u6StepLeft = 0; /* stopped on the way, or put elsewhere by an event */
+        else if ((u6StepLeft -= moved) <= 0.01) { u6StepLeft = 0; world_player_snap_center(); }
+    }
     world_walks_update(seconds);
     camera_update();
 }
@@ -1882,6 +1914,14 @@ static void camera_update(void)
     {
         double vx = cameraHeld ? holdX - viewW / 2.0 : fx - viewW / 2.0, vy = cameraHeld ? holdY - viewH / 2.0 : fy - viewH / 2.0;
         double worldW = mapW * tileW, worldH = mapH * tileH;
+        if (is_u6() && !u8View) /* Ultima 6: the view's squares line up with its frame, the avatar always in the same one (half of them to its left
+                                   and above) - no stopping at the map's edge, black beyond it; as the Apple IIgs (main.s ViewCorner, b862) */
+        {
+            int across = viewW / tileW, down = viewH / tileH;
+            double mx = cameraHeld ? holdX : fx, my = cameraHeld ? holdY : fy;
+            cameraX = mx - tileW / 2.0 - (across / 2) * tileW - viewX; cameraY = my - tileH / 2.0 - (down / 2) * tileH - viewY;
+            return;
+        }
         if (!(wraps && worldW > viewW)) vx = worldW <= viewW ? (worldW - viewW) / 2 : fmin(fmax(vx, 0), worldW - viewW);
         if (!(wraps && worldH > viewH)) vy = worldH <= viewH ? (worldH - viewH) / 2 : fmin(fmax(vy, 0), worldH - viewH);
         cameraX = vx - viewX; cameraY = vy - viewY;
@@ -5189,6 +5229,21 @@ void world_stand_up(int actor)
 }
 
 int world_seated(int actor) { seats_ready(); return seats[actor].uid != 0; }
+/* The world waiting for the avatar's turn (Ultima 6): whoever was stopped half way between two squares goes on to the middle of its own -
+   as the Apple IIgs, where everyone is always on a square (SettleOnSquares, b868: two slimes side by side showed a gap). */
+void world_settle_on_squares(double ms)
+{
+    double by = tileW * ms / 160;
+    for (int i = 0; i < npcCount; i++)
+    {
+        Actor *a = &npcs[i];
+        if (a->gone || vitals_dead(a->characterId) || world_seated(i + 1)) continue;
+        double tx = floor(a->px / tileW) * tileW + tileW / 2.0, ty = floor(a->py / tileH) * tileH + tileH / 2.0, dx = tx - a->px, dy = ty - a->py;
+        if (fabs(dx) < 0.01 && fabs(dy) < 0.01) continue;
+        a->px += dx > by ? by : dx < -by ? -by : dx;
+        a->py += dy > by ? by : dy < -by ? -by : dy;
+    }
+}
 int world_seated_on(int actor) { seats_ready(); return seats[actor].uid; }
 int world_in_bed(int actor) { seats_ready(); return seats[actor].uid != 0 && seats[actor].bed; }
 
@@ -6820,6 +6875,7 @@ const char *world_actor_name(int actor)
 /* A new game (or a save loaded, as a new game is built from the project): everything of the last one forgotten. */
 void world_reset(void)
 {
+    u6StepLeft = 0;
     dungeon_forget();
     for (int f = 0; f <= MAX_FLOORS; f++) { free(floors[f]); floors[f] = NULL; }
     free(walkable); free(water); free(liquid); liquid = NULL; free(underTile); water = NULL; walkable = NULL; underTile = NULL;

@@ -4094,6 +4094,7 @@ static int fire_pages_core(Owner *o, int just, int activator, int byStepping)
             cJSON *want = get(c, "TriggerItemReference");
             if (cJSON_IsObject(want) && num(want, "ItemId", -1) >= 0 && (num(want, "Category", -1) != combineCategory || num(want, "ItemId", -1) != combineItemId)) continue;
         }
+        if (u6_on() && trigger == T_ALWAYS && just != T_ALWAYS) continue; /* Ultima 6: an Always page isn't an answer to another trigger, as the Apple IIgs (b862: a cannon's Always page ran in place of its Use page) */
         if (!conditions_met(c, just, *fired, -1)) continue;
         (*fired)++;
         if (p->list.count > 0)
@@ -4119,7 +4120,8 @@ static int fire_pages_core(Owner *o, int just, int activator, int byStepping)
 /* ---------------- Triggers ---------------- */
 
 static Owner *eventUnder;
-static int lastX = -1, lastY = -1, started;
+static int lastX = -1, lastY = -1, started, noArrival;
+void events_no_arrival(void) { noArrival = 1; } /* a saved game goes on: its map was come to before */
 static double stayMs = 1000, alwaysMs = 0;
 
 static Owner *event_at(int x, int y, int floor)
@@ -4133,7 +4135,17 @@ void events_player_moved(void)
 {
     int x, y, floor;
     world_player_cell(&x, &y, &floor);
-    if (!started) { started = 1; lastX = x; lastY = y; eventUnder = event_at(x, y, floor); return; } /* arriving doesn't set it off */
+    if (!started)
+    {
+        started = 1; lastX = x; lastY = y; eventUnder = event_at(x, y, floor); /* arriving doesn't set it off */
+        /* Ultima 6: on a map (the game starting, Change Map) its events' Always pages run once, as the Apple IIgs (events.s ArriveEvents, b862) - not a saved game going on */
+        if (u6_on() && !noArrival)
+            for (int i = 0; i < ownerCount; i++)
+                if (owners[i].isMapEvent) for (int k = 0; k < owners[i].pageCount; k++)
+                    if (num(owners[i].pages[k].cond, "TriggerConditionBased", 0) == T_ALWAYS && owners[i].pages[k].list.count > 0) { fire_pages(&owners[i], T_ALWAYS, -1, 0); break; }
+        noArrival = 0;
+        return;
+    }
     if (x == lastX && y == lastY) return;
     lastX = x; lastY = y;
     Owner *leaving = eventUnder;
@@ -4607,7 +4619,7 @@ void events_reset(void)
     statChangeCount = 0;
     functionRun = NULL;
     copyCountN = 0; fireCopy = 0;
-    eventUnder = NULL; lastX = lastY = -1; started = 0; stayMs = 1000; alwaysMs = 0;
+    eventUnder = NULL; lastX = lastY = -1; started = 0; noArrival = 0; stayMs = 1000; alwaysMs = 0;
     memset(actorUnder, 0, sizeof actorUnder); memset(actorSeen, 0, sizeof actorSeen);
     customCount = 0; dollCountN = 0; dollPagesN = 0;
     clockDay = 0; clockHour = 6; clockMinute = 0; clockTicks = 0; timeRate = 1; clockMs = 0;

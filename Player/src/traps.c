@@ -155,7 +155,9 @@ static int check_hit(Flying *f)
         int al, at, aw, ad, lift, h;
         world_actor_foot(a, &al, &at, &aw, &ad, &lift, &h);
         if (f->lift < lift - 1 || f->lift > lift + 5) continue;
-        if (al >= l + size || l >= al + aw || at >= t + d || t >= at + ad) continue;
+        int ax, ay, af; world_actor_cell(a, &ax, &ay, &af);
+        int onSquare = u6_on() && ax == (int)floor(f->x / world_tile_w()) && ay == (int)floor(f->y / world_tile_h()); /* Ultima 6: whoever is on the square it reaches (b868: a cannonball passed through) */
+        if (!onSquare && (al >= l + size || l >= al + aw || at >= t + d || t >= at + ad)) continue;
         end_flight(f, a);
         return 1;
     }

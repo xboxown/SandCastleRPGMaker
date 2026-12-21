@@ -26,6 +26,7 @@
  *  - Combat music (System Settings > Combat), as Exult plays it.
  */
 #include "combat.h"
+static void thing_word(int uid, const char *id, const char *bark);
 #include "u6.h"
 #include "magic.h"
 #include "world.h"
@@ -987,7 +988,7 @@ static int shoot(int attacker, int target, Item *weaponItem, cJSON *weapon)
             ammo = items_use_ammo(id, str(w, "AmmoFamily"));
             if (!ammo)
             {
-                if (attacker == 0) { char line[160]; snprintf(line, sizeof line, "Out of ammunition for \"%s\".", str(weapon, "Name")); game_log(line); }
+                if (attacker == 0) { char line[160]; snprintf(line, sizeof line, "Out of ammunition for \"%s\".", str(weapon, "Name")); game_log(line); if (u6_on()) u6_say(u6_word("OutOfAmmo")); }
                 return 0;
             }
             break;
@@ -1512,13 +1513,13 @@ static void strike_object(int uid, cJSON *def, int damage, int striker, int byPl
             world_hurl(gifts[0], atX, atY, atLift, ax / apart * 90, ay / apart * 90, 130);
             return;
         }
-        world_bark_thing(uid, "no effect", 1000);
+        thing_word(uid, "NoEffect", "no effect");
         return;
     }
-    if ((type == TYPE_WINDOW && world_thing_spent(uid)) || !object_breakable(def)) { world_bark_thing(uid, "no effect", 1000); return; }
+    if ((type == TYPE_WINDOW && world_thing_spent(uid)) || !object_breakable(def)) { thing_word(uid, "NoEffect", "no effect"); return; }
     int defense = num(def, "Defense", 0);
     if (defense > 0) damage -= 1 + rnd(defense);
-    if (damage <= 0) { world_bark_thing(uid, "no damage", 1000); return; }
+    if (damage <= 0) { thing_word(uid, "NoDamage", "no damage"); return; }
     int hp = world_thing_hp(uid, num(def, "HitPoints", 1)) - damage;
     world_thing_set_hp(uid, hp);
     if (flag(get(settingsJson, "Combat"), "ShowHitNumbers")) { char t[16]; snprintf(t, sizeof t, "-%d", damage); world_bark_thing(uid, t, 1000); }
@@ -1548,7 +1549,14 @@ static void strike_object(int uid, cJSON *def, int damage, int striker, int byPl
         else snprintf(line, sizeof line, "\"%s\" breaks apart.", str(def, "Name"));
     }
     game_log(line);
+    if (u6_on()) u6_say(u6_wordf("BreaksApart", str(def, "Name"), NULL)); /* Ultima 6: in the text area (b862) */
     if (crime) combat_theft(owner, factionId);
+}
+
+/* A blow's words: Ultima 6 says them in the text area, as the Apple IIgs (b862); else over the thing. */
+static void thing_word(int uid, const char *id, const char *bark)
+{
+    if (u6_on()) u6_say(u6_word(id)); else world_bark_thing(uid, bark, 1000);
 }
 
 /* One blow at a thing (Game_object::attacked): it always hits. Only the main character's blows are a crime. */
@@ -1565,10 +1573,10 @@ void combat_strike_thing(int uid, int striker)
         return;
     }
     cJSON *data = tc == CAT_CONTAINER ? container_def(ti) : NULL;
-    if (!data || !flag(data, "Destructible") || flag(data, "IsBodyContainer") || num(data, "RequiredKeyItemId", -1) >= 0) { world_bark_thing(uid, "no effect", 1000); return; }
+    if (!data || !flag(data, "Destructible") || flag(data, "IsBodyContainer") || num(data, "RequiredKeyItemId", -1) >= 0) { thing_word(uid, "NoEffect", "no effect"); return; }
     int defense = num(data, "Defense", 0);
     if (defense > 0) damage -= 1 + rnd(defense);
-    if (damage <= 0) { world_bark_thing(uid, "no damage", 1000); return; }
+    if (damage <= 0) { thing_word(uid, "NoDamage", "no damage"); return; }
     int hp = world_thing_hp(uid, num(data, "HitPoints", 1) > 1 ? num(data, "HitPoints", 1) : 1) - damage;
     world_thing_set_hp(uid, hp);
     if (flag(get(settingsJson, "Combat"), "ShowHitNumbers")) { char t[16]; snprintf(t, sizeof t, "-%d", damage); world_bark_thing(uid, t, 1000); }
@@ -1587,6 +1595,7 @@ void combat_strike_thing(int uid, int striker)
     if (spilled > 0) snprintf(line, sizeof line, "\"%s\" breaks apart - %d thing%s fall%s out.", str(data, "Name"), spilled, spilled == 1 ? "" : "s", spilled == 1 ? "s" : "");
     else snprintf(line, sizeof line, "\"%s\" breaks apart.", str(data, "Name"));
     game_log(line);
+    if (u6_on()) u6_say(u6_wordf("BreaksApart", str(data, "Name"), NULL)); /* Ultima 6: in the text area (b862) */
     if (crime) combat_theft(owner, factionId);
 }
 

@@ -57,6 +57,8 @@ static void talk_tick(uint32_t ms);
 static int carried_items(int member, Item **out, int max);
 static void hud_cell_layout(int member, Item **cells, int count);
 static void carried_grid(cJSON *piece, int member, int *columns, int *rows, int *cell, cJSON **empty);
+static int carried_total(cJSON *piece, int member);
+static int carried_scroll(cJSON *piece, int member, int *last);
 static void u6_reset_play(void);
 static Item *openBag; /* the bag open in the panel (Bags, below) */
 static int member_carries(int member, Item *it);
@@ -102,6 +104,8 @@ static void rest(void);
 static int casting, aimCaster = -1; static cJSON *aimSpell;
 static const char *word(const char *id);
 const char *u6_word(const char *id) { return word(id); }
+static const char *wordf(const char *id, const char *thing, const char *who);
+const char *u6_wordf(const char *id, const char *thing, const char *who) { return wordf(id, thing, who); }
 
 static void start_cast(void);
 static int cast_key(const PlatformEvent *e);
@@ -391,16 +395,20 @@ static void draw_panel_piece(cJSON *piece, int kind, int member, cJSON *mj, uint
             int columns, rows, cell; cJSON *emptyLink;
             carried_grid(piece, member, &columns, &rows, &cell, &emptyLink);
             const Sprite *empty = sprite_of(emptyLink);
-            if (empty) for (int i = 0; i < columns * rows; i++) blit_fill(sprite_picture_at(empty, 0), x + i % columns * cell, y + i / columns * cell, cell, cell, 0);
+            int total = carried_total(piece, member), last, first = carried_scroll(piece, member, &last) * columns;
+            if (empty) for (int i = 0; i < columns * rows && first + i < total; i++) blit_fill(sprite_picture_at(empty, 0), x + i % columns * cell, y + i / columns * cell, cell, cell, 0);
             Item *carried[96];
-            int n = columns * rows < 96 ? columns * rows : 96;
-            hud_cell_layout(member, carried, n);
-            for (int i = 0; i < n; i++)
+            hud_cell_layout(member, carried, total);
+            for (int i = 0; i < columns * rows && first + i < total; i++)
             {
-                if (!carried[i]) continue;
-                draw_sprite_fit(item_sprite(carried[i]), x + i % columns * cell, y + i / columns * cell, cell, cell, ms);
-                world_draw_quantity(screen, items_quantity(carried[i]), x + i % columns * cell, y + i / columns * cell, cell, cell, ms); /* a stack: its number */
+                Item *it = carried[first + i];
+                if (!it) continue;
+                draw_sprite_fit(item_sprite(it), x + i % columns * cell, y + i / columns * cell, cell, cell, ms);
+                world_draw_quantity(screen, items_quantity(it), x + i % columns * cell, y + i / columns * cell, cell, cell, ms); /* a stack: its number */
             }
+            /* more above, more below: a small arrow in the right corner */
+            if (first > 0) { fill_rect(x + columns * cell - 6, y + 1, 5, 1, 0xFFFFFF00); fill_rect(x + columns * cell - 5, y, 3, 1, 0xFFFFFF00); }
+            if (first / columns < last) { fill_rect(x + columns * cell - 6, y + rows * cell - 2, 5, 1, 0xFFFFFF00); fill_rect(x + columns * cell - 5, y + rows * cell - 1, 3, 1, 0xFFFFFF00); }
             break;
         }
     }
@@ -486,17 +494,46 @@ static cJSON *container_json(int id)
 static void carried_grid(cJSON *piece, int member, int *columns, int *rows, int *cell, cJSON **empty)
 {
     *columns = num(piece, "Columns", 4); *rows = num(piece, "Rows", 3); *cell = num(piece, "CellSize", 16); *empty = get(piece, "Sprite");
+    /* an open bag shows in the HUD's own grid, as the Apple IIgs (inventory.s; b862: a 6 x 6 backpack covered the text area) - its own
+       empty cell picture kept; more cells than fit: it scrolls (carried_scroll) */
     if (openBag && member_carries(member, openBag))
     {
         cJSON *d = container_json(items_item_id(openBag));
-        if (num(d, "U6Columns", 0) > 0 && num(d, "U6Rows", 0) > 0)
-        {
-            *columns = num(d, "U6Columns", 0); *rows = num(d, "U6Rows", 0);
-            if (num(d, "U6CellSize", 0) > 0) *cell = num(d, "U6CellSize", 0);
-            if (str(get(d, "U6EmptyCell"), "SpriteName")[0]) *empty = get(d, "U6EmptyCell");
-        }
+        if (str(get(d, "U6EmptyCell"), "SpriteName")[0]) *empty = get(d, "U6EmptyCell");
     }
+    if (*columns < 1) *columns = 1; if (*rows < 1) *rows = 1;
     if (*cell < 4) *cell = 4;
+}
+
+/* How many carried cells there are: the HUD's own - an open bag's (its capacity), if it has more (CarriedTotal, b862). */
+static int bagTop; static Item *bagTopOf;
+static int carried_total(cJSON *piece, int member)
+{
+    int columns, rows, cell; cJSON *e; carried_grid(piece, member, &columns, &rows, &cell, &e);
+    int shown = columns * rows, total = shown;
+    if (openBag && member_carries(member, openBag))
+    {
+        cJSON *d = container_json(items_item_id(openBag));
+        int own = !has_char_sprite(); /* the bag itself in the first cell */
+        cJSON *cap = get(d, own ? "U6Capacity" : "U6CapacityWithSprite");
+        int most = cJSON_IsNumber(cap) ? cap->valueint + own : 0;
+        Item **inside; int count = items_contents(openBag, &inside) + own;
+        if (most > total) total = most;
+        if (count > total) total = count;
+    }
+    return total < 96 ? total : 96;
+}
+/* The first row shown, and the last it can be. */
+static int carried_scroll(cJSON *piece, int member, int *last)
+{
+    int columns, rows, cell; cJSON *e; carried_grid(piece, member, &columns, &rows, &cell, &e);
+    if (bagTopOf != openBag) { bagTopOf = openBag; bagTop = 0; }
+    int l = (carried_total(piece, member) + columns - 1) / columns - rows;
+    if (l < 0) l = 0;
+    if (bagTop > l) bagTop = l;
+    if (bagTop < 0) bagTop = 0;
+    if (last) *last = l;
+    return bagTop;
 }
 
 static int view_of(int kind) { return kind == P_BODYSLOT || kind == P_CARRIED || kind == P_CHARSPRITE || kind == P_WEIGHTS ? VIEW_INVENTORY : kind == P_PORTRAIT || kind == P_STATS ? VIEW_PORTRAIT : VIEW_ALWAYS; }
@@ -893,6 +930,7 @@ static void hud_compose(uint32_t ms)
 static const char *WORDS[][2] = {
     { "Attack", "Attack" }, { "Cast", "Cast" }, { "Talk", "Talk" }, { "Look", "Look" }, { "Get", "Get" }, { "Drop", "Drop" },
     { "Move", "Move" }, { "Use", "Use" }, { "Rest", "Rest" }, { "Combat", "Combat" }, { "YouSee", "You see {0}." }, { "Nothing", "nothing" }, { "Blood", "blood" },
+    { "OnWhat", "On what?" }, { "NoEffect", "No effect." }, { "NoDamage", "No damage." }, { "BreaksApart", "{0} breaks apart." }, { "OutOfAmmo", "Out of ammo." },
     { "OutOfRange", "Out of range!" }, { "NotPossible", "Not possible." }, { "WhatPlace", "Where?" }, { "ToWhom", "To whom?" },
     { "Gives", "{1} gets {0}." }, { "Readies", "{1} readies {0}." }, { "Unreadies", "{1} puts away {0}." }, { "Gets", "{1} gets {0}." },
     { "Drops", "{1} drops {0}." }, { "Solo", "Solo mode: {1}." }, { "PartyMode", "Party mode." }, { "NotInSolo", "Not in solo mode." },
@@ -1310,7 +1348,8 @@ static int panel_cells(Cell *cells, int max)
         {
             int columns, rows, cell; cJSON *emptyLink;
             carried_grid(p, member_shown(), &columns, &rows, &cell, &emptyLink);
-            for (int i = 0; i < columns * rows && n < max; i++) cells[n++] = (Cell){ num(p, "X", 0) + i % columns * cell, num(p, "Y", 0) + i / columns * cell, cell, cell, -1, i };
+            int total = carried_total(p, member_shown()), first = carried_scroll(p, member_shown(), NULL) * columns; /* (scrolled) */
+            for (int i = 0; i < columns * rows && first + i < total && n < max; i++) cells[n++] = (Cell){ num(p, "X", 0) + i % columns * cell, num(p, "Y", 0) + i / columns * cell, cell, cell, -1, first + i };
         }
     return n;
 }
@@ -1634,6 +1673,15 @@ static void pick_map_cell(int cx, int cy, int givenActor, int givenUid)
                 finish(name, NULL, NULL);
                 if (turn_by_turn()) { turnRunMs = 0; pass_turn_if_fighting(1); } /* the turn: long enough for a blow */
             }
+            else if (actor < 0 && uid)
+            {
+                /* a thing: one blow at it, in combat or not, as the Apple IIgs (combat.s AttackPicked, break.s; b862: the mirror couldn't be broken) */
+                if (!next_to(controlled_actor(), cx, cy, 1)) { finish(name, word("OutOfRange"), NULL); break; }
+                finish(name, NULL, NULL);
+                world_face_cell(0, cx, cy, "Idle");
+                combat_strike_thing(uid, 0);
+                pass_turn_if_fighting(1);
+            }
             else finish(name, word("NotPossible"), NULL);
             break;
         case 5: /* Drop: where */
@@ -1706,9 +1754,7 @@ static int hud_cell_count(void)
 {
     cJSON *p; cJSON_ArrayForEach(p, get(hud, "Pieces")) if (num(p, "Kind", -1) == P_CARRIED)
     {
-        int columns, rows, cell; cJSON *emptyLink;
-        carried_grid(p, member_shown(), &columns, &rows, &cell, &emptyLink);
-        return columns * rows < 96 ? columns * rows : 96;
+        return carried_total(p, member_shown());
     }
     return 0;
 }
@@ -1807,6 +1853,50 @@ static void drop_count_answer(int n)
     drop_where();
 }
 
+/* Move on a stack: so many of it on their own, beside the rest (SplitCarried), then To whom? */
+static char moveName[128];
+static void move_count_answer(int n)
+{
+    if (!pickedItem || n == 0) { end_verb(); pickedItem = NULL; pickedOwner = -1; set_focus(FOCUS_MAP); return; }
+    if (n > 0 && n < items_quantity(pickedItem))
+    {
+        ItemPlace place;
+        if (items_place_of(pickedItem, &place))
+        {
+            Item *part = items_copy_stack(pickedItem, n);
+            items_set_quantity(pickedItem, items_quantity(pickedItem) - n);
+            items_set_hud_cell(part, -1);
+            items_put_back_copy(&place, part);
+            pickedItem = part;
+        }
+    }
+    verb = 6;
+    snprintf(prompt, sizeof prompt, "%s-%s %s", word("Move"), moveName, word("ToWhom"));
+    set_focus(FOCUS_PANEL);
+}
+
+/* Use on a weapon, armour or ammo carried readies it: in its own slot, else a free hand; readied already, it is put away (ReadyByUse,
+   b868: Use on the sling did nothing, only Move readied it). 1: it was one of those. */
+static int hud_has_slot(int slot) { cJSON *p; cJSON_ArrayForEach(p, get(hud, "Pieces")) if (num(p, "Kind", -1) == P_BODYSLOT && num(p, "Slot", -1) == slot) return 1; return 0; }
+static int ready_by_use(Item *it, int member, int fromSlot, const char *name)
+{
+    if (items_category(it) != CAT_OBJECT) return 0;
+    int type = -1; cJSON *o; cJSON_ArrayForEach(o, get(get(project(), "Objects"), "Objects")) if (num(o, "Id", -2) == items_item_id(it)) { type = num(o, "Type", 0); break; }
+    if (type != 5 && type != 35 && type != 36) return 0; /* Ammo, Weapon, Armor */
+    if (fromSlot >= 0) { act_begin(); int ok = gumps_u6_give(it, member); act_end(name, ok, wordf("Unreadies", name, char_name(member))); return 1; }
+    static const int ORDER[] = { 0, 1, 2, 3, 4, 5, 6, 7, 8, 11, 12, 14, 9, 10 }; /* its own slot first, then the right hand, the left */
+    for (size_t k = 0; k < sizeof ORDER / sizeof ORDER[0]; k++)
+    {
+        int slot = ORDER[k];
+        if (!hud_has_slot(slot) || !items_fits_slot(member, it, slot) || !items_slot_free(member, slot)) continue;
+        act_begin(); int ok = gumps_u6_ready(it, member, slot); act_end(name, ok, wordf("Readies", name, char_name(member)));
+        if (ok) return 1;
+        return 1;
+    }
+    finish(name, word("NoFreeHand"), NULL);
+    return 1;
+}
+
 static void pick_panel_cell(const Cell *cell)
 {
     if (cell->carried == -2) { character_sprite_picked(); return; }
@@ -1843,6 +1933,7 @@ static void pick_panel_cell(const Cell *cell)
                 break;
             }
             if (!it) { finish(name, word("NotPossible"), NULL); break; }
+            if (ready_by_use(it, member, cell->slot, name)) break; /* a weapon, armour, ammo: readied (b868) */
             { char line[200]; snprintf(line, sizeof line, "%s%s", prompt, name); u6_say(line); }
             end_verb(); set_focus(FOCUS_MAP);
             if (items_category(it) == CAT_OBJECT && magic_fetish_use(member, items_item_id(it))) break; /* an ingredient with a fetish (magic.c) */
@@ -1862,6 +1953,13 @@ static void pick_panel_cell(const Cell *cell)
         case 6:
             if (!it) { finish(name, word("NotPossible"), NULL); break; }
             pickedItem = it; pickedOwner = member;
+            if (items_quantity(it) > 1 && items_category(it) == CAT_OBJECT && items_stackable(CAT_OBJECT, items_item_id(it))) /* a stack: how many, as Drop asks (b868) */
+            {
+                snprintf(moveName, sizeof moveName, "%s", name);
+                char q[200]; snprintf(q, sizeof q, "%s-%s %s", word("Move"), name, word("HowMany"));
+                ask_number(q, move_count_answer);
+                break;
+            }
             snprintf(prompt, sizeof prompt, "%s-%s %s", word("Move"), name, word("ToWhom"));
             break;
         default: finish(name, word("NotPossible"), NULL); break;
@@ -1898,6 +1996,18 @@ static void move_cursor(int dx, int dy)
     if (n == 0) return;
     if (panelCursor >= n) panelCursor = n - 1;
     const Cell *from = &cells[panelCursor < 0 ? 0 : panelCursor];
+    /* past the top or bottom row of a bag that has more: it scrolls, the cursor where it is (b862) */
+    if (dy && !dx && from->slot < 0 && from->carried >= 0)
+    {
+        cJSON *p; cJSON_ArrayForEach(p, get(hud, "Pieces")) if (num(p, "Kind", -1) == P_CARRIED)
+        {
+            int columns, rows, cell, last; cJSON *e; carried_grid(p, member_shown(), &columns, &rows, &cell, &e);
+            int top = carried_scroll(p, member_shown(), &last), row = from->carried / columns - top;
+            if ((dy < 0 && row == 0 && top > 0) || (dy > 0 && row == rows - 1 && top < last)) { bagTop = top + dy; return; }
+            if (dy > 0 && row == rows - 1 && last > 0) return; /* the end of a long bag: it stays there */
+            break;
+        }
+    }
     double mx = from->x + from->w / 2.0, my = from->y + from->h / 2.0, bestScore = 1e18;
     int best = -1;
     for (int i = 0; i < n; i++)
@@ -2095,6 +2205,35 @@ static void run_pending_key_event(void)
         if (num(c, "Id", -2) == id && cJSON_GetArraySize(get(c, "Commands")) > 0) { events_run_commands(get(c, "Commands"), world_actor_by_character(member_shown())); return; }
 }
 
+/* ---- "On what?" (U6GameWindow.Locks.cs ChooseTarget, b862): asked in the text area, the cross on the map moved with the arrows, Enter
+   - as the Apple IIgs (keys.s KeyPicked); a click still picks. ---- */
+static int crossAsk;
+void u6_choosing(const char *question)
+{
+    if (!on || !hasHud) return;
+    size_t l = strlen(question);
+    if (l >= 8 && !strcmp(question + l - 8, "on what?")) snprintf(prompt, sizeof prompt, "%s ", word("OnWhat"));
+    else snprintf(prompt, sizeof prompt, "%s ", question);
+    int x, y, f; world_player_cell(&x, &y, &f); mapCurX = x; mapCurY = y;
+    set_focus(FOCUS_MAP);
+    crossAsk = 1;
+}
+static int cross_key(const PlatformEvent *e, int dx, int dy, int arrow)
+{
+    if (key_is(e, "Cancel") || !strcmp(e->keyName, "Escape")) { gumps_cancel_choosing(); crossAsk = 0; char l[256]; snprintf(l, sizeof l, "%s%s", prompt, word("Nothing")); u6_say(l); prompt[0] = 0; return 1; }
+    if (arrow) { move_cursor(dx, dy); return 1; }
+    if (e->keyRepeat || !(key_is(e, "Accept") || key_is(e, "Accept2"))) return 1;
+    int actor = -1, uid = 0; thing_on_cell(mapCurX, mapCurY, &actor, &uid);
+    if (!world_square_seen(mapCurX, mapCurY)) { actor = -1; uid = 0; }
+    char name[128]; thing_name_of(actor, uid, name, sizeof name);
+    char l[256]; snprintf(l, sizeof l, "%s%s", prompt, name); u6_say(l); prompt[0] = 0;
+    crossAsk = 0;
+    double ox, oy; world_camera_origin(&ox, &oy);
+    int tw = world_tile_w(), th = world_tile_h();
+    gumps_pick_at((int)(mapCurX * tw - ox + tw / 2), (int)(mapCurY * th - oy + th / 2));
+    return 1;
+}
+
 int u6_key(const PlatformEvent *e)
 {
     if (!on) return 0;
@@ -2120,6 +2259,7 @@ int u6_key(const PlatformEvent *e)
         held_remove(dx, dy);
         return 1;
     }
+    if (crossAsk && gumps_choosing() && e->type == EV_KEY_DOWN) return cross_key(e, dx, dy, arrow); /* "On what?": the cross on the map */
     if (verb >= 0 || focus == FOCUS_PANEL)
     {
         if (e->keyRepeat && !arrow) return 1;
@@ -2290,7 +2430,7 @@ static void outline(int x, int y, int w, int h, uint32_t c)
 
 static void draw_cursors(int over, uint32_t ms)
 {
-    if (!over && verb >= 0 && focus == FOCUS_MAP)
+    if (!over && (verb >= 0 || (crossAsk && gumps_choosing())) && focus == FOCUS_MAP)
     {
         double ox, oy; world_camera_origin(&ox, &oy);
         int tw = world_tile_w(), th = world_tile_h(), sx = (int)(mapCurX * tw - ox), sy = (int)(mapCurY * th - oy);
@@ -2306,7 +2446,11 @@ static void draw_cursors(int over, uint32_t ms)
         if (n == 0) return;
         if (panelCursor >= n) panelCursor = n - 1;
         const Cell *c = &cells[panelCursor < 0 ? 0 : panelCursor];
-        outline(c->x, c->y, c->w, c->h, 0xFFFFFF00);
+        /* the same crosshairs as on the map (System Settings > Mouse Pointers), not a yellow box (b868) - none set: the box */
+        const Sprite *cross = sprite_of(get(get(get(get(project(), "Settings"), "MousePointers"), "U8Arrows"), "U6.Crosshair"));
+        const Picture *cp = cross ? sprite_picture_at(cross, ms) : NULL;
+        if (cp) blit_fill(cp, c->x + (c->w - cp->width) / 2, c->y + (c->h - cp->height) / 2, cp->width, cp->height, 0);
+        else outline(c->x, c->y, c->w, c->h, 0xFFFFFF00);
     }
 }
 
@@ -2872,7 +3016,14 @@ int u6_turn_frozen(double ms)
 {
     fightOnNow = on && hasHud && fight_on();
     if (!turn_by_turn()) { turnRunMs = 0; turnStepFromX = -99999; return 0; }
-    if (turnRunMs <= 0) { if (!prompt[0] && verb < 0 && !askAnswer && !dialog_showing()) ask_turn(); return 1; }
+    if (turnRunMs <= 0 && !vitals_game_over() && vitals_incapacitated(world_actor_character(0)) && !vitals_dead(world_actor_character(0)))
+        start_round(ROUND_MS, 0); /* knocked out, asleep: the others go on without it, as the Apple IIgs (b868) */
+    if (turnRunMs <= 0)
+    {
+        world_settle_on_squares(ms); /* whoever stopped between two squares goes on to the middle of its own (b868) */
+        if (!prompt[0] && verb < 0 && !askAnswer && !dialog_showing()) ask_turn();
+        return 1;
+    }
     if (turnStepFromX != -99999)
     {
         int px, py, pf; world_player_cell(&px, &py, &pf);
@@ -4944,6 +5095,7 @@ static uint32_t hud_signature(uint32_t ms)
     h = sprite_sig(h, frameSprite, ms);
     cJSON *p; cJSON_ArrayForEach(p, get(hud, "Pieces")) h = sprite_sig(h, sprite_of(get(p, "Sprite")), ms);
     if (looked >= 0) h = fnv_int(h, looked);
+    h = fnv_int(h, bagTop); /* (a bag scrolled) */
     return h;
 }
 
