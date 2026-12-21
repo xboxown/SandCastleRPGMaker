@@ -958,6 +958,7 @@ public partial class MainWindow : Window
             LoadWorlds(payload.Map, payload.Worlds); // the starting world and the others (Maps tab)
             LoadHouses(payload.Houses); // the House Editor's houses (MainWindow.Houses.cs)
             _map = payload.Map;
+            RepairC64World(); // build 874's one-picture C64 tileset cut into its tiles (MainWindow.C64Art.cs)
             if (_map is not null) ShowMapInEditor();
             if (IsUltima8) _poseDatabase.EnsureUltima8Poses(); // an Ultima 8 project: its poses (an earlier one may be missing some)
             SetActiveProject(msrpPath, manifest.ProjectId, manifest.ProjectName, manifest.Platform, manifest.CreatedAtUtc);

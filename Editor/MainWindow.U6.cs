@@ -34,6 +34,14 @@ public partial class MainWindow
         }
         if (_toolButtons.TryGetValue("Staircase Designer", out var sb)) sb.Visibility = stairs;
         if (_toolButtons.TryGetValue("Mountain Kits", out var mb)) mb.Visibility = u5;
+        // Ultima 5 (every machine; the user, issues.odt 2026-12-21): no Houses tab, no Tile Kits, no Free Placement - Mode: no Houses, no
+        // Tile Plot, no Free Placement (Zones stay). Ultima 6, 7 and 8 keep them. What a project already has stays.
+        foreach (var hidden in new System.Windows.UIElement?[] { _housesTab, _tileKitsTab, _houseModeItem, _tilePlotModeItem, FreeModeMenuItem, _onMapHousesTab })
+            if (hidden is not null) hidden.Visibility = u5;
+        foreach (var item in ToolsMenu.Items.OfType<System.Windows.Controls.MenuItem>().Where(m => m.Header as string == "Tile Kits...")) item.Visibility = u5;
+        if (_toolButtons.TryGetValue("Tile Kits", out var tkb)) tkb.Visibility = u5;
+        if (IsUltima5 && _editMode is EditMode.House or EditMode.TilePlot or EditMode.Free) MapModeMenuItem_Click(this, new RoutedEventArgs());
+        if (IsUltima5 && (ReferenceEquals(PaletteTabs.SelectedItem, _housesTab) || ReferenceEquals(PaletteTabs.SelectedItem, _tileKitsTab))) PaletteTabs.SelectedItem = PaletteTabs.Items.OfType<System.Windows.Controls.TabItem>().FirstOrDefault(t => t.Header as string == "Tileset");
         if (!IsUltima5) return;
         VideoLibraryMenuItem.Visibility = Visibility.Collapsed;
         if (_animScenesMenuItem is not null) _animScenesMenuItem.Visibility = Visibility.Collapsed;

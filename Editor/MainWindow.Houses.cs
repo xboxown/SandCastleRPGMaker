@@ -105,6 +105,7 @@ public partial class MainWindow
     }
 
     private TabItem? _vehiclesTab;
+    private TabItem? _housesTab;
 
     /// <summary>Ultima 6 mode (list item 64, the user): no Vehicles tab or mode - a vehicle is an object (Object Editor > Vehicle). Ultima 7 / 8 keep them.</summary>
     private void ApplyVehicleTabStyle()
@@ -174,6 +175,7 @@ public partial class MainWindow
         }
         panel.Children.Add(list);
         var templateTab = new TabItem { Header = vehicles ? "Vehicles" : "Houses", Content = panel };
+        if (!vehicles) _housesTab = templateTab;
         if (vehicles) _vehiclesTab = templateTab;
         PaletteTabs.Items.Add(templateTab);
         return list;

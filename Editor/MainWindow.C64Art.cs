@@ -13,6 +13,38 @@ namespace SandcastleRpgMaker.Editor;
 public partial class MainWindow
 {
     private const string C64ArtFolder = "C64 Art";
+    private const string C64WorldName = "C64 World";
+
+    /// <summary>A project made by build 874 has "C64 World" as one picture of the whole sheet - its maps one 128-pixel tile (issues.odt
+    /// 2026-12-21): cut into its 16 x 16 tiles (the empty ones left out), one frame each, and its maps' tiles 16 x 16. Save keeps it.</summary>
+    private void RepairC64World()
+    {
+        if (!IsCommodore64) return;
+        var sprite = _spriteDatabase.Groups.FirstOrDefault(g => g.Name == SpriteDatabase.TilesetGroupName)?.Sprites.FirstOrDefault(s => s.Name == C64WorldName);
+        if (sprite is not { Frames.Count: 1 } || !File.Exists(sprite.Frames[0].FilePath)) return;
+        string file = sprite.Frames[0].FilePath;
+        var sheet = new System.Windows.Media.Imaging.FormatConvertedBitmap(LoadStaticFrame(file) ?? throw new InvalidOperationException(), System.Windows.Media.PixelFormats.Bgra32, null, 0);
+        if (sheet.PixelWidth == 16 && sheet.PixelHeight == 16 || sheet.PixelWidth % 16 != 0 || sheet.PixelHeight % 16 != 0) return;
+        var frames = new List<SpriteFrame>();
+        var px = new byte[16 * 16 * 4];
+        for (int y = 0; y < sheet.PixelHeight; y += 16)
+            for (int x = 0; x < sheet.PixelWidth; x += 16)
+            {
+                sheet.CopyPixels(new System.Windows.Int32Rect(x, y, 16, 16), px, 64, 0);
+                if (Enumerable.Range(0, 256).All(i => px[i * 4 + 3] == 0)) continue; // an empty cell of the sheet
+                string tile = Path.Combine(Path.GetDirectoryName(file)!, $"{C64WorldName} {frames.Count:00}.png");
+                var enc = new System.Windows.Media.Imaging.PngBitmapEncoder();
+                enc.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(System.Windows.Media.Imaging.BitmapSource.Create(16, 16, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null, px, 64)));
+                using (var fs = File.Create(tile)) enc.Save(fs);
+                frames.Add(new SpriteFrame { FilePath = tile });
+            }
+        if (frames.Count < 2) return;
+        sprite.Frames = frames;
+        sprite.FilePath = frames[0].FilePath;
+        foreach (var map in _worlds.Append(_map).Where(m => m is not null).Distinct())
+            if (map!.Tileset.TilesetSpriteName == C64WorldName || map.Tileset.ExtraSheetNames.Contains(C64WorldName)) { map.Tileset.TileWidth = 16; map.Tileset.TileHeight = 16; }
+        StatusText.Text = $"The tileset \"{C64WorldName}\" was one picture: cut into its {frames.Count} tiles of 16 x 16, and its maps' tiles made 16 x 16. Save the project to keep it.";
+    }
 
     private void AddC64ArtSet(string projectFolder)
     {
@@ -28,8 +60,12 @@ public partial class MainWindow
         using var art = JsonDocument.Parse(File.ReadAllText(Path.Combine(from, "art.json")));
         SpriteEntry Sprite(string name, string file) => new() { Name = name, FilePath = Path.Combine(to, file), Frames = { new SpriteFrame { FilePath = Path.Combine(to, file) } } };
 
-        // The terrain: the map's tileset (Add Map: "C64 World"), 16 x 16.
-        _spriteDatabase.EnsureTilesetGroup().Sprites.Add(Sprite("C64 World", "tiles.png"));
+        // The terrain: the map's tileset (Add Map: "C64 World") - one frame a tile, 16 x 16, as every tileset (issues.odt 2026-12-21: one
+        // picture of the whole sheet made a single 128-pixel tile).
+        var world = new SpriteEntry { Name = C64WorldName };
+        foreach (var t in art.RootElement.GetProperty("tiles").EnumerateArray()) world.Frames.Add(new SpriteFrame { FilePath = Path.Combine(to, t.GetProperty("file").GetString()!) });
+        world.FilePath = world.Frames.FirstOrDefault()?.FilePath ?? "";
+        _spriteDatabase.EnsureTilesetGroup().Sprites.Add(world);
 
         // The things: ready objects (Object Editor), their pictures in "C64 Things".
         var thingGroup = new SpriteGroup { Name = "C64 Things", Identity = SpriteFolderIdentity.Object };

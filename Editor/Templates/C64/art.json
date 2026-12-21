@@ -1,33 +1,117 @@
 {
  "tiles": [
-  "Grass",
-  "Tall Grass",
-  "Flowers",
-  "Sand",
-  "Dirt Path",
-  "Road",
-  "Swamp",
-  "Shallow Water",
-  "Deep Water",
-  "Lava",
-  "Forest",
-  "Dense Forest",
-  "Hills",
-  "Mountains",
-  "Snow Peaks",
-  "Rocks",
-  "Brick Wall",
-  "Stone Wall",
-  "Wood Wall",
-  "Wood Floor",
-  "Stone Floor",
-  "Carpet",
-  "Bridge",
-  "Cave Floor",
-  "Stairs Down",
-  "Stairs Up",
-  "Ladder",
-  "Black"
+  {
+   "name": "Grass",
+   "file": "tiles/00_grass.png"
+  },
+  {
+   "name": "Tall Grass",
+   "file": "tiles/01_tall_grass.png"
+  },
+  {
+   "name": "Flowers",
+   "file": "tiles/02_flowers.png"
+  },
+  {
+   "name": "Sand",
+   "file": "tiles/03_sand.png"
+  },
+  {
+   "name": "Dirt Path",
+   "file": "tiles/04_dirt_path.png"
+  },
+  {
+   "name": "Road",
+   "file": "tiles/05_road.png"
+  },
+  {
+   "name": "Swamp",
+   "file": "tiles/06_swamp.png"
+  },
+  {
+   "name": "Shallow Water",
+   "file": "tiles/07_shallow_water.png"
+  },
+  {
+   "name": "Deep Water",
+   "file": "tiles/08_deep_water.png"
+  },
+  {
+   "name": "Lava",
+   "file": "tiles/09_lava.png"
+  },
+  {
+   "name": "Forest",
+   "file": "tiles/10_forest.png"
+  },
+  {
+   "name": "Dense Forest",
+   "file": "tiles/11_dense_forest.png"
+  },
+  {
+   "name": "Hills",
+   "file": "tiles/12_hills.png"
+  },
+  {
+   "name": "Mountains",
+   "file": "tiles/13_mountains.png"
+  },
+  {
+   "name": "Snow Peaks",
+   "file": "tiles/14_snow_peaks.png"
+  },
+  {
+   "name": "Rocks",
+   "file": "tiles/15_rocks.png"
+  },
+  {
+   "name": "Brick Wall",
+   "file": "tiles/16_brick_wall.png"
+  },
+  {
+   "name": "Stone Wall",
+   "file": "tiles/17_stone_wall.png"
+  },
+  {
+   "name": "Wood Wall",
+   "file": "tiles/18_wood_wall.png"
+  },
+  {
+   "name": "Wood Floor",
+   "file": "tiles/19_wood_floor.png"
+  },
+  {
+   "name": "Stone Floor",
+   "file": "tiles/20_stone_floor.png"
+  },
+  {
+   "name": "Carpet",
+   "file": "tiles/21_carpet.png"
+  },
+  {
+   "name": "Bridge",
+   "file": "tiles/22_bridge.png"
+  },
+  {
+   "name": "Cave Floor",
+   "file": "tiles/23_cave_floor.png"
+  },
+  {
+   "name": "Stairs Down",
+   "file": "tiles/24_stairs_down.png"
+  },
+  {
+   "name": "Stairs Up",
+   "file": "tiles/25_stairs_up.png"
+  },
+  {
+   "name": "Ladder",
+   "file": "tiles/26_ladder.png"
+  },
+  {
+   "name": "Black",
+   "file": "tiles/27_black.png"
+  }
  ],
  "things": [
   {

@@ -127,7 +127,7 @@ monsters = [
 def tidy(s):
     rows = [(r + '........')[:8] for r in s.split()][:16]
     return rows + ['........'] * (16 - len(rows))
-os.makedirs(os.path.join(OUT, 'things'), exist_ok=True); os.makedirs(os.path.join(OUT, 'monsters'), exist_ok=True)
+for d in ('things', 'monsters', 'tiles'): os.makedirs(os.path.join(OUT, d), exist_ok=True)
 def sheet(pics, cols, name):
     rows = (len(pics) + cols - 1) // cols
     sh = Image.new('RGBA', (cols * 16, rows * 16), (0, 0, 0, 0))
@@ -136,7 +136,9 @@ def sheet(pics, cols, name):
 tiles = [p for _, p in terrain]
 sheet(tiles, 8, 'tiles.png')
 thingpics = []
-manifest = {'tiles': [n for n, _ in terrain], 'things': [], 'monsters': []}
+manifest = {'tiles': [], 'things': [], 'monsters': []}
+for i, (n, p) in enumerate(terrain): # the tileset: one frame a tile (the Map Editor's tiles are a sprite's frames)
+    fn = '%02d_%s.png' % (i, n.lower().replace(' ', '_')); p.save(os.path.join(OUT, 'tiles', fn)); manifest['tiles'].append({'name': n, 'file': 'tiles/' + fn})
 for name, kind, value, grid in things:
     p = img(tidy(grid)); thingpics.append(p); fn = name.lower().replace(' ', '_') + '.png'; p.save(os.path.join(OUT, 'things', fn))
     manifest['things'].append({'name': name, 'kind': kind, 'value': value, 'file': 'things/' + fn})
