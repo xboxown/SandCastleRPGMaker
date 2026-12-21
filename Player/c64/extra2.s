@@ -24,6 +24,74 @@ dvw     = 22                    ; the view: 22 x 22 cells
         jmp d2ifx               ; $D00C: IFX (extra.s xifx)
         .word 0                 ; $D00F: the music bank's address (written by the packer: Engine/Commodore64Pack.cs)
         jmp eval                ; $D011: a formula at pc -> xr, xrt (extra3.s)
+        jmp d2map               ; $D014: the map small (extra4.s view)
+
+; the map in the view's 22 x 22 cells: mvs squares a cell from (mvx0, mvy0), each its tile's first colour; the party white
+d2map:  lda mvy0
+        sta ty
+        lda #0
+        sta dcy
+.r:     lda mvx0
+        sta tx
+        lda #0
+        sta dcx
+.c:     lda #0
+        ldx tx
+        cpx mapw
+        bcs .put
+        ldx ty
+        cpx maph
+        bcs .put
+        ldy tx
+        jsr tileat
+        tax
+        lda tilelo,x
+        clc
+        adc #32
+        sta src
+        lda tilehi,x
+        adc #0
+        sta src+1
+        ldy #0
+        lda (src),y
+        lsr
+        lsr
+        lsr
+        lsr
+        ldx mvmark
+        beq .put
+        tay
+        lda px
+        sec
+        sbc tx
+        cmp mvs
+        bcs .no
+        lda py
+        sec
+        sbc ty
+        cmp mvs
+        bcs .no
+        ldy #1
+.no:    tya
+.put:   jsr dsolid
+        lda tx
+        clc
+        adc mvs
+        sta tx
+        inc dcx
+        lda dcx
+        cmp #dvw
+        bne .c
+        lda ty
+        clc
+        adc mvs
+        sta ty
+        inc dcy
+        lda dcy
+        cmp #dvw
+        beq .d
+        jmp .r
+.d:     rts
 
 d2view: jsr dgather
         lda #0
@@ -800,7 +868,9 @@ egame:  jsr fetch
         sta xa+1
         lda xwho
         cmp #$ff
-        bne .go                 ; someone else's: 0 on the Commodore 64
+        beq .me
+        jmp .go                 ; someone else's: 0 on the Commodore 64
+.me:
         lda xw
         cmp #1                  ; hp
         bne .f2
@@ -822,7 +892,39 @@ egame:  jsr fetch
         lda py
         sta xa
         jmp .go
-.f10:   cmp #10                 ; party size
+.f10:   cmp #7                  ; the hour
+        bne .f8
+        lda hour
+        sta xa
+        jmp .go
+.f8:    cmp #8                  ; the minute
+        bne .f17
+        lda minute
+        sta xa
+        jmp .go
+.f17:   cmp #17                 ; the floor
+        bne .f18
+        inc xa
+        jmp .go
+.f18:   cmp #18                 ; in a fight
+        bne .f20
+        lda incombat
+        beq .z18
+        inc xa
+.z18:   jmp .go
+.f20:   cmp #20                 ; Self_X, Self_Y of a talk: whoever talks
+        beq .selfx
+        cmp #21
+        bne .fp
+        ldx talker
+        lda pey,x
+        sta xa
+        jmp .go
+.selfx: ldx talker
+        lda pex,x
+        sta xa
+        jmp .go
+.fp:    cmp #10                 ; party size
         bne .f15
         ldx nparty
         inx

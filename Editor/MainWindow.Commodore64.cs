@@ -152,9 +152,11 @@ public partial class MainWindow
         byte[]? extra2 = File.Exists(extra2Path) ? File.ReadAllBytes(extra2Path) : null;
         string extra3Path = Path.Combine(C64RuntimeFolder, "extra3.bin"); // its fourth part ($6800: the Command Keys, the later event commands)
         byte[]? extra3 = File.Exists(extra3Path) ? File.ReadAllBytes(extra3Path) : null;
+        string extra4Path = Path.Combine(C64RuntimeFolder, "extra4.bin"); // its fifth part ($B900: doors, Push, Jimmy, Yell, View, Fire)
+        byte[]? extra4 = File.Exists(extra4Path) ? File.ReadAllBytes(extra4Path) : null;
         _c64MoreDisks.Clear();
         var bytes = Commodore64Build.BuildD81(_currentProjectName ?? "GAME", _systemSettings.Commodore64, File.ReadAllBytes(boot),
-            (disk, key) => Commodore64Game(disk, key, player, extra, extra2, extra3), // the maps hidden first, then the player and the game's base (MainWindow.Commodore64Pack.cs)
+            (disk, key) => Commodore64Game(disk, key, player, extra, extra2, extra3, extra4), // the maps hidden first, then the player and the game's base (MainWindow.Commodore64Pack.cs)
             Commodore64Build.KeyFor(_currentProjectId ?? Guid.Empty));
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllBytes(path, bytes);

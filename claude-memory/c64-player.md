@@ -40,6 +40,11 @@ event at $6D00 (512 bytes), words buffer $6F00; vtext $C4F0 (bit a variable = te
 165 tile names, 167 looks, 171 "North" name), flags = DATA+172. Handles: $4000+person, y*128+x thing, -1. PackGame Common() puts saves + key events on every
 disk at the same place. ScriptExpression.C64Text = texts as name numbers (op 37). Commodore64Limits.Runs = the commands it runs - ADD each new one there.
 Test the user's real map: iigsreal.exe <copy of Ultima5demo.msrp> <out.d81> c64 (copy Runtimes/C64 to run/Runtimes first).
-NEXT (what the template keys still need): Get Game Data, Move Object (Push), PicklockDoor (Jimmy), Scene Type Text (Yell), Show Map View (V), Fire Missile (F);
-then Cast + spells, doors, shops, vehicles, time/schedule commands, lists/grids, Self_X; then U5 Windows <-> C64 <-> IIgs copies (File menu, only in those modes).
-ALSO FOUND: the IIgs compiler (AppleIIgsTalk MoveObject) ignores FormulaX/FormulaY and OnlyIfFree - Push is broken on the IIgs; fix it with the C64's.
+b861 DOORS + the template keys done: extra4.s at $B900-$BF7F (PAGE ALIGNED - chunkto loads whole pages; Commodore64Pack.Top = 0xB900), CHG $BF80 (32 x map, x, y,
+tile: changed squares; in a save it takes pestr..pename's place, chgswap). Tile flags: 1 blocked 2 door 4 open 8 locked 16 magic 32 movable 64 stops missiles;
+DATA+172 each tile's other tile, 174 locks, 177 extra4 chunk, header 181. IIgs EXT 64 MOVEF, 65 PICKV (C64 too). Tests: c64t/doors.sh, after.sh, keys2.sh, disks.sh.
+THE REAL GAP (2026-12-20, told the user - my "by tomorrow" was too short): 59 commands run on the C64, about 150 others don't. Needed for a full Ultima 5 (~45): object events (an
+object's own pages don't run at all!), containers, Teleport, Change Tile, Kill / Place / Resurrect Character, Set Time, Set Door State, Create / Delete / Pick Up / Drop /
+Equip, Shop, Learn / Cast Spell + reagents, vehicles, Rise Level / Run Level Event, ailments, food, Select Item, Input Number / Text, For Each, Swap, Enter Cave,
+Dungeon Wall, Set Wind, Flash / Shake, Sleep On Bed, Count Items, Find Thing; the gypsy creation in words. Not for the C64: video, portraits, HUD pieces, picture scenes.
+Memory is full: new code = overlays from the disk (the 1581 hands them over like a key's event).

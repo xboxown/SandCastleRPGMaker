@@ -27,7 +27,8 @@ XtJump:   .dw XtEquip,XtPose,XtAtkObj,XtAnim,XtPick,XtTakeC,XtFollow,XtBehav,XtB
           .dw XtAreaFind,XtAreaDel,XtAreaHurt,XtFindThing,XtThingInfo,XtCombine,XtLearn,XtCast,XtResetStat,XtStopSnd
           .dw XtLight,XtBookText,XtLog,XtKeys,XtHudFrame,XtPortrait,XtStyle,XtScene,XtHud,XtFight,XtGiveTo,XtFacRel,XtTitle,XtPurse
           .dw XtHist,XtCave,XtAnimScene,XtMapViewF,XtEyeF,XtAskDirF,XtVerbF,XtWindF,XtFireF,XtRunHereF,XtSelectF,XtTileF
-EXT_COUNT = 64
+          .dw XtMoveF,XtPickV
+EXT_COUNT = 66
 XtTileF:    jmp XtTile          ; EXT 63 TILE: Change Tile (cmds2.s)
 XtSelectF:  jmp XtSelect        ; EXT 62 SELECT: Select Item (cmds2.s)
 XtRunHereF: jmp XtRunHere       ; EXT 61 RUNHERE: Run Event Here (cmds2.s)
@@ -640,7 +641,26 @@ JOwner:
 ; EXT 4 PICK who x y (8 bytes): Picklock Door, as U6GameWindow.Actions.cs PicklockDoorCommand / PickTheLock: up to the
 ; door at x, y, then its lockpicks one after another (keys.s's roll: Dexterity against the door's difficulty, 5..95%)
 ; till it is unlocked ("Unlocked.") - each that fails breaks; none left, or magically locked: given up.
+; EXT 65 PICKV who thingvar (8 bytes): the same, the door a variable holds (b861: the Jimmy key)
+XtPickV:
+        lda #8
+        sta PkLen
+        jsr ReadWho
+        lda [TalkPtr],y
+        sta AoX
+        jsr ThingOfVar
+        bcs .there
+        stz LastOk
+        brl PkDone
+.there: lda AoX
+        sta AcA
+        lda AoY
+        sta AcB
+        bra PkGo
+PkLen:  .dw 0
 XtPick:
+        lda #10                 ; (it was 8: what came after it in the event was read wrong - b861)
+        sta PkLen
         jsr ReadWho
         lda [TalkPtr],y
         sta AcA
@@ -650,6 +670,7 @@ XtPick:
         lda [TalkPtr],y
         sta AcB
         sta AoY
+PkGo:
         jsr JOwner
         sta PkOwner
         jsr WhoRec
@@ -735,8 +756,9 @@ XtPick:
         lda #90                 ; a try every 1.5 seconds
         jsr XtWait
         brl .try
-.done:  jsr DrawView
-        lda #8
+.done:
+PkDone: jsr DrawView
+        lda PkLen
         jmp Next
 
 ; ItemPtr = the door at AoX, AoY (on this map, not gone): carry set.
@@ -1945,6 +1967,69 @@ XtMoveObj:
         jsr DrawView
 .done:  lda #12
         jmp Next
+
+; EXT 64 MOVEF x y name xvar yvar free (13 bytes): the thing moved to the place in two variables - free 1: only if nothing solid,
+; nobody and no closed ground is there (b861: the Push key)
+XtMoveF:
+        jsr XtThing
+        bcs .got
+        brl .no
+.got:   ldy XtY
+        lda [TalkPtr],y
+        asl a
+        tax
+        lda VarTab,x
+        sta MvX
+        iny
+        iny
+        lda [TalkPtr],y
+        asl a
+        tax
+        lda VarTab,x
+        sta MvY
+        lda MvX                 ; on the map?
+        cmp MapW
+        bcc .fx
+        brl .no
+.fx:    lda MvY
+        cmp MapH
+        bcc .fy
+        brl .no
+.fy:    iny
+        iny
+        lda [TalkPtr],y
+        and #$00FF
+        beq .go
+        ldx MvX
+        ldy MvY
+        cpx PX
+        bne .oc
+        cpy PY
+        beq .no
+.oc:    jsr OccAt
+        bne .no
+        ldx MvX
+        ldy MvY
+        jsr MapTile
+        cmp #$FFFF
+        beq .no
+        tay
+        lda [FlagsPtr],y
+        and #1                  ; (a tile nobody can walk on)
+        beq .no
+.go:    lda MvX
+        sta [ItemPtr]
+        ldy #2
+        lda MvY
+        sta [ItemPtr],y
+        jsr MakeOccAgain
+        jsr DrawView
+        bra .done
+.no:    stz LastOk
+.done:  lda #13
+        jmp Next
+MvX:    .dw 0
+MvY:    .dw 0
 
 ; EXT 22 OBJLOOK x y name own sprite (11 bytes): Change Object Look - the thing shown with that sprite; own 1: its own again
 ; (kept in OlTab, saved: its number + 1 (0 free), its own sprite).

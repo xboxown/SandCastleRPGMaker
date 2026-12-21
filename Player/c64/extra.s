@@ -514,6 +514,14 @@ xinit:  lda #<xrti
         lda #158                ; extra3.s over the looks (copied by now)
         ldx #>X3
         jsr chunkto
+        lda #177                ; extra4.s; no square changed yet
+        ldx #>X4
+        jsr chunkto
+        ldx #127
+        lda #255
+.chg:   sta $bf80,x
+        dex
+        bpl .chg
         lda #107
         ldx #>MAPAREA
         jsr chunkto
@@ -796,6 +804,7 @@ xwrite: sta xnext
         jmp .disk
 .one:   lda #0
         jsr xloose
+        jsr X4+9                ; (the changed squares in the place of what the map's loading makes again)
         lda #$53
         sta SV
         inc xseq
@@ -849,6 +858,7 @@ xwrite: sta xnext
         sta xerr
         bcs .sec                ; (then a 0)
 .end:   cli
+        jsr X4+9
         lda xerr
         bne .err
         lda xp+1                ; all of it?
@@ -958,6 +968,7 @@ xload:  lda DATA+145
         jsr xread
         lda #1
         jsr xloose
+        jsr X4+9                ; (its changed squares, for loadmap)
         lda #0
         sta incombat
         lda #255
@@ -972,8 +983,10 @@ xload:  lda DATA+145
         jsr xdput
 .two:   pla
         sta xnext
-        lda #$c4                ; again: the people as they stood (loadmap set them to their places)
+        jsr X4+9                ; again: the people as they stood (loadmap set them to their places)
+        lda #$c4
         jsr xread
+        jsr X4+9
         lda #1
         jsr xloose
         jsr drawview

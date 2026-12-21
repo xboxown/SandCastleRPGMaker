@@ -67,5 +67,6 @@ public static class Commodore64Limits
         or EventCommandType.SaveGame or EventCommandType.LoadGame or EventCommandType.OpenSaveLoadScreen or EventCommandType.AllowSaving or EventCommandType.GameOver
         or EventCommandType.ReturnToTitle or EventCommandType.QuitGame or EventCommandType.CallCommonEvent or EventCommandType.ReturnFromCommon
         or EventCommandType.U6SayText or EventCommandType.U6AskDirection or EventCommandType.ThingInfo or EventCommandType.U6RunEventHere or EventCommandType.U6DoVerb
+        or EventCommandType.GetGameData or EventCommandType.MoveObject or EventCommandType.PicklockDoor or EventCommandType.U6SceneTypeText or EventCommandType.U6ShowMapView or EventCommandType.U6FireMissile
         or EventCommandType.StopConversation or EventCommandType.End or EventCommandType.Comment;
 }

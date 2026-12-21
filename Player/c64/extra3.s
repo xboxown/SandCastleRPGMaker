@@ -30,8 +30,7 @@ x3op:   cmp #38
         beq .go
         dex
         bpl .l
-.no:    sec
-        rts
+.no:    jmp X4                  ; extra4.s
 .go:    lda exthi,x
         pha
         lda extlo,x
@@ -522,5 +521,5 @@ blen:   .byte 0
 need:   .byte 0
 hx:     .byte 0
 hy:     .byte 0
-pvl:    .fill 5
-pvh:    .fill 5
+pvl:    .fill 8
+pvh:    .fill 8

@@ -18,7 +18,7 @@ public static class Commodore64Pack
     public const int ScriptBytes = 512;
     /// <summary>Where the looks are loaded and extra3.s runs after.</summary>
     public const int LooksAt = 0x6800;
-    public const int Base = 0x3800, Top = 0xC000, TileBytes = 40;
+    public const int Base = 0x3800, Top = 0xB900, TileBytes = 40;
 
     private static (int R, int G, int B) Rgb(int index) { uint c = Commodore64Limits.Palette[index]; return ((int)(c >> 16) & 255, (int)(c >> 8) & 255, (int)c & 255); }
 
@@ -134,6 +134,8 @@ public static class Commodore64Pack
     }
 
     /// <summary>A map as the C64 game has it: its squares, its people (their look, their talk's code), its events (their code).</summary>
+    public sealed record Door(string Key, uint[]? Closed, uint[]? Open, bool StartsOpen, bool StartsLocked, bool Magic, string KeyName, int Difficulty, string Name);
+
     public sealed class Map
     {
         public int Width, Height, StartX, StartY;
@@ -154,6 +156,12 @@ public static class Commodore64Pack
         public Func<int, int, (string Key, uint[]? Picture, bool Blocked)>? Ground;
         /// <summary>The name of the thing standing on a square (Look, Search); null: nothing.</summary>
         public Func<int, int, string?>? NameAt;
+        /// <summary>A missile stops at this square (a wall, bars, a solid thing).</summary>
+        public Func<int, int, bool>? StopsMissile;
+        /// <summary>A door on a square (null: none): its square's look closed and open (key, picture), how it starts, its lock.</summary>
+        public Func<int, int, Door?>? DoorAt;
+        /// <summary>A thing on a square that can be moved (Move Object): its own key and picture, its name; null: none.</summary>
+        public Func<int, int, (string Key, uint[]? Picture, string Name)?>? MovableAt;
         /// <summary>Each person's schedule (in People's order; empty: none): its entries - the 3-hour period (0-7), the activity
         /// (Engine/AppleIIgs.cs ActivityCode: 0 stand, 1 wander, 2 sleep, 3 / 4 pace, 5 loiter...), the spot.</summary>
         public List<List<(int Period, int Act, int X, int Y)>> Schedules = new();
@@ -284,7 +292,8 @@ public static class Commodore64Pack
     ///   chains (track, sector, key each: slots 0 and 1 in turn, 2 the game's start; SaveBytes each) the 1581 writes, 158 extra3.s's chunk (the fourth
     ///   part, at $6800), 162 the Command Keys (6 bytes each: the key, its name - 255 none -, track, sector, key), 164 how many, 165 each
     ///   tile's thing's name (256; 255 none), 167 the looks' chunk (to $6800 at the start, then to the sprites), 171 the name "North"
-    ///   (East, South, West after it) - 172 bytes.
+    ///   (East, South, West after it), 172 each tile's other tile (256: Player/c64/extra4.s), 174 the locked doors (tile, key's name - 255 none -,
+    ///   how hard) - 176 how many, 177 extra4.s's chunk (the fifth part, at $B900) - 181 bytes.
     ///   a map's chunk: width, height, people, their table (word), squares (word), events, their table (word), things (word 10, count 12:
     ///   x, y, the tile without it, its name), its combat map 13 (255 none), on a combat map the Avatar's start 14, 15, its drive chunk
     ///   16-19 (track, sector, key - DriveChunk, read by the 1581 itself), 20 the minutes a turn, 21 its Cave zones (how many; 22 where -
@@ -299,7 +308,7 @@ public static class Commodore64Pack
         List<(string Name, int Kind, int Power, bool Ready)>? startItems = null, byte[]? extra = null, List<(string Name, int Kind, int Power)>? itemNames = null,
         int startHour = 6, List<(int Minute, int Level)>? lightSteps = null, byte[]? extra2 = null,
         Func<int, D81Disk>? anotherDisk = null, Func<int, string>? swapWords = null, bool everyMapOnItsOwnDisk = false,
-        List<byte[]>? bankSongs = null, byte[]? extra3 = null, List<(byte Key, string Name, byte[] Code)>? commandKeys = null)
+        List<byte[]>? bankSongs = null, byte[]? extra3 = null, List<(byte Key, string Name, byte[] Code)>? commandKeys = null, byte[]? extra4 = null, bool movesThings = false)
     {
         var names = new List<string>();
         var kindOf = new Dictionary<int, (int Kind, int Power)>();
@@ -372,23 +381,57 @@ public static class Commodore64Pack
             if (!Common(disks[^1]).SequenceEqual(savesAt)) throw new InvalidOperationException("The disks' common part isn't at the same place.");
             return disks.Count - 1;
         }
+        var other = new Dictionary<int, int>();                                             // a tile -> its other tile
+        var locks = new Dictionary<int, (int Key, int Hard)>();                             // a locked door's tile -> its key's name, how hard
+        var movable = new Dictionary<string, (uint[] Picture, bool Blocked, string Name)>();
+        var grounds = new Dictionary<string, (uint[]? Picture, int Count)>();
         for (int mi = 0; mi < maps.Count; mi++)
         {
             var m = maps[mi];
             int w = Math.Min(m.Width, Commodore64Limits.MaxMapWidth), h = Math.Min(m.Height, Commodore64Limits.MaxMapHeight);
             var squares = new byte[w * h];
+            // A tile of its own meaning (a door's looks, a movable thing on its ground): made once, its flags and its name with it.
+            int Special(string k, uint[]? pic, int fl, string? name)
+            {
+                if (byKey.TryGetValue(k, out int at)) return at;
+                if (tiles.Count >= 256) return -1;
+                byKey[k] = at = tiles.Count;
+                tiles.Add(pic is null ? new byte[TileBytes] : Tile(pic));
+                flags.Add((byte)fl);
+                tileNames.Add(name is { Length: > 0 } ? (byte)NameIndex(name) : (byte)255);
+                return at;
+            }
             for (int y = 0; y < h; y++)
                 for (int x = 0; x < w; x++)
                 {
+                    if (m.DoorAt?.Invoke(x, y) is { } door)
+                    {
+                        string look = $"door|{door.Key}|{door.KeyName}|{door.Difficulty}|{door.Magic}";
+                        int shut = Special(look + "|C", door.Closed, 1 | 2 | 64, door.Name), open = Special(look + "|O", door.Open, 2 | 4, door.Name);
+                        int locked = door.StartsLocked ? Special(look + "|L", door.Closed, 1 | 2 | 8 | 64 | (door.Magic ? 16 : 0), door.Name) : 0;
+                        if (shut < 0 || open < 0 || locked < 0) throw new InvalidOperationException("More than 256 different squares (tiles with what stands on them, a door's looks) in the game - the Commodore 64 holds 256.");
+                        other[shut] = open; other[open] = shut;
+                        if (door.StartsLocked) { other[locked] = shut; if (!locks.ContainsKey(locked)) locks[locked] = (door.KeyName.Length > 0 ? NameIndex(door.KeyName) : 255, Math.Clamp(door.Difficulty, 0, 60)); }
+                        squares[y * w + x] = (byte)(door.StartsLocked ? locked : door.StartsOpen ? open : shut);
+                        continue;
+                    }
                     var (k, pic, blocked) = m.Square(x, y);
                     k += blocked ? "|B" : "";
+                    if (movesThings && m.MovableAt?.Invoke(x, y) is { } mv && m.Ground is not null)
+                    {
+                        // Push: the thing on its ground - its other tile the ground bare; the same thing on the other grounds after the maps
+                        var (gk0, gpic0, gb0) = m.Ground(x, y);
+                        int bare = Special(gk0 + (gb0 ? "|B" : ""), gpic0, gb0 ? 1 : 0, null), on = Special($"move|{mv.Key}|{gk0}", pic, (blocked ? 1 : 0) | 32, mv.Name);
+                        if (bare >= 0 && on >= 0) { other[on] = bare; if (mv.Picture is not null) movable.TryAdd(mv.Key, (mv.Picture, blocked, mv.Name)); squares[y * w + x] = (byte)on; continue; }
+                    }
+                    if (movesThings && !blocked) { var (gk1, gpic1, gb1) = (m.Ground ?? m.Square)(x, y); if (!gb1 && gk1 == k) grounds[k] = (gpic1, grounds.TryGetValue(k, out var gc) ? gc.Count + 1 : 1); }
                     if (!byKey.TryGetValue(k, out int index))
                     {
                         if (tiles.Count >= 256) throw new InvalidOperationException("More than 256 different squares (tiles with what stands on them) in the game - the Commodore 64 holds 256.");
                         index = tiles.Count;
                         byKey[k] = index;
                         tiles.Add(pic is null ? new byte[TileBytes] : Tile(pic));
-                        flags.Add((byte)(blocked ? 1 : 0));
+                        flags.Add((byte)((blocked ? 1 : 0) | (m.StopsMissile?.Invoke(x, y) == true ? 64 : 0)));
                         tileNames.Add(m.NameAt?.Invoke(x, y) is { Length: > 0 } tn ? (byte)NameIndex(tn) : (byte)255);
                     }
                     squares[y * w + x] = (byte)index;
@@ -490,15 +533,29 @@ public static class Commodore64Pack
             var at2 = mdisk.AddHidden(chunk.ToArray(), mk);
             directory.AddRange(new[] { (byte)at2.Track, (byte)at2.Sector, (byte)mk, (byte)(mk >> 8), (byte)w, (byte)h, (byte)Math.Clamp(m.StartX, 0, w - 1), (byte)Math.Clamp(m.StartY, 0, h - 1) });
         }
+        // Push: each movable thing on each open ground of the game (the commonest first), while the 256 tiles last - a thing isn't
+        // moved onto a ground it has no tile for ("Won't budge").
+        foreach (var (gk, g) in grounds.OrderByDescending(g => g.Value.Count))
+            foreach (var (mk0, mv) in movable)
+            {
+                string k = $"move|{mk0}|{gk}";
+                if (g.Picture is null || byKey.ContainsKey(k) || tiles.Count >= 256) continue;
+                var pic = (uint[])g.Picture.Clone();
+                for (int i = 0; i < 256; i++) if ((mv.Picture[i] >> 24) >= 128) pic[i] = mv.Picture[i];
+                byKey[k] = tiles.Count; other[tiles.Count] = byKey[gk];
+                tiles.Add(Tile(pic)); flags.Add((byte)((mv.Blocked ? 1 : 0) | 32)); tileNames.Add((byte)NameIndex(mv.Name));
+            }
         var me = SpriteShared(avatar ?? new uint[256], multi1, multi2);
-        var o = new List<byte>(new byte[172]);
-        int flagsAt = Base + o.Count; o.AddRange(flags); o.AddRange(new byte[256 - flags.Count]); // 256: any tile number reads a flag; right after the header (main.s flags = DATA+172)
+        var o = new List<byte>(new byte[181]);
+        int flagsAt = Base + o.Count; o.AddRange(flags); o.AddRange(new byte[256 - flags.Count]); // 256: any tile number reads a flag; right after the header (main.s flags = DATA+181)
         int tilesAt = Base + o.Count; foreach (var t in tiles) o.AddRange(t);
         int spriteAt = Base + o.Count; o.AddRange(me.Data);
         int looksAt = LooksAt; // (a chunk of their own: their room is extra3.s's after the start)
         int tileNamesAt = Base + o.Count; o.AddRange(tileNames); o.AddRange(Enumerable.Repeat((byte)255, 256 - tileNames.Count));
         var keyTable = (commandKeys ?? new()).SelectMany((k, i) => new[] { k.Key, k.Name.Length > 0 ? (byte)NameIndex(k.Name) : (byte)255 }.Concat(savesAt.Skip(12 + i * 4).Take(4))).ToArray();
         int keysAt = Base + o.Count; o.AddRange(keyTable);
+        int otherAt = Base + o.Count; for (int i = 0; i < 256; i++) o.Add((byte)(other.TryGetValue(i, out int ot) ? ot : i));
+        int locksAt = Base + o.Count; foreach (var (lt, (lk, hard)) in locks) o.AddRange(new[] { (byte)lt, (byte)lk, (byte)hard });
         int coloursAt = Base + o.Count; foreach (var l in looks) o.Add((byte)l.Own);
         int dirAt = Base + o.Count; o.AddRange(directory);
         int namesAt = Base + o.Count; foreach (var n in names) for (int i = 0; i < 16; i++) o.Add(i < n.Length ? Commodore64Build.ScreenCode(n[i]) : (byte)32);
@@ -552,6 +609,9 @@ public static class Commodore64Pack
         Part(167, looks.Count == 0 ? new byte[64] : looks.SelectMany(l => l.Data).ToArray(), 252);
         if (extra3 is null or { Length: 0 }) throw new InvalidOperationException("extra3.bin is missing - rebuild Player/c64 or reinstall the editor.");
         Part(158, extra3, 253);
+        if (extra4 is null or { Length: 0 }) throw new InvalidOperationException("extra4.bin is missing - rebuild Player/c64 or reinstall the editor.");
+        Part(177, extra4, 254);
+        Word(172, otherAt); Word(174, locksAt); head[176] = (byte)locks.Count;
         Word(162, keysAt); head[164] = (byte)(commandKeys?.Count ?? 0); Word(165, tileNamesAt); head[171] = (byte)northName;
         if (extra2 is { Length: > 0 })
         {

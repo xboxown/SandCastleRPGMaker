@@ -12,7 +12,7 @@ public partial class MainWindow
     /// <summary>The disks after the first the last C64 build made (disk 2, 3 ...), written beside it.</summary>
     private readonly List<D81Disk> _c64MoreDisks = new();
 
-    private byte[] Commodore64Game(D81Disk disk, ushort key, byte[] playerPrg, byte[]? extra = null, byte[]? extra2 = null, byte[]? extra3 = null)
+    private byte[] Commodore64Game(D81Disk disk, ushort key, byte[] playerPrg, byte[]? extra = null, byte[]? extra2 = null, byte[]? extra3 = null, byte[]? extra4 = null)
     {
         var worlds = _worlds.Count > 0 ? _worlds.Take(Commodore64Limits.MaxMaps).ToList() : _map is null ? new List<MapData>() : new List<MapData> { _map };
         if (worlds.Count == 0) throw new InvalidOperationException("There is no map.");
@@ -43,6 +43,10 @@ public partial class MainWindow
         int SoundNumber(int id) => bankIds.IndexOf(id); // (-1: not in the bank - a map's own music only)
         var env = new AppleIIgsTalk.Env
         {
+            Projectile = id => int.TryParse(id, out int pid) && _objectDatabase.Objects.FirstOrDefault(o => o.Id == pid) is { } pd
+                ? pd.Type == ObjectType.Ammo && pd.Ammo.DamageBonus > 0 ? (Math.Min(255, pd.Ammo.DamageBonus), Math.Min(255, pd.Ammo.DamageBonus))
+                : (Math.Clamp(Math.Min(pd.Projectile.DamageMin, pd.Projectile.DamageMax), 0, 254), Math.Clamp(Math.Max(pd.Projectile.DamageMin, pd.Projectile.DamageMax), 0, 254)) : null,
+            ProjectileRange = id => int.TryParse(id, out int rid) && _objectDatabase.Objects.FirstOrDefault(o => o.Id == rid) is { } rd ? Math.Clamp((rd.Projectile.RangeTiles + 1) / 2, 1, 64) : 6,
             Common = id => _systemSettings.CommonEvents.FirstOrDefault(c => c.Id == id)?.Commands,
             Item = (category, itemId) =>
             {
@@ -88,7 +92,7 @@ public partial class MainWindow
                 Width = world.Width, Height = world.Height,
                 StartX = world.StartX >= 0 ? world.StartX : 0, StartY = world.StartY >= 0 ? world.StartY : 0,
             };
-            (string, uint[]?, bool) Build(int x, int y, bool withThings)
+            (string, uint[]?, bool) Build(int x, int y, bool withThings, ObjectInstance? without = null)
                 {
                     var pic = new uint[256];
                     var k = new System.Text.StringBuilder();
@@ -106,6 +110,7 @@ public partial class MainWindow
                     if (objectsAt.TryGetValue((x, y), out var things))
                         foreach (var o in things)
                         {
+                            if (o == without) continue;
                             if (!withThings && Takeable(_objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId))) continue;
                             k.Append('o').Append(o.ObjectId).Append('|');
                             if (ObjectPicture(o.ObjectId) is { } px) { Over(pic, px); any = true; }
@@ -116,6 +121,38 @@ public partial class MainWindow
                 }
             m.Square = (x, y) => Build(x, y, true);
             m.Ground = (x, y) => Build(x, y, false);
+            // Doors: the square closed and open, how it starts, its lock (Player/c64/extra4.s; Object Editor > Door).
+            uint[]? LinkPicture(SpriteLink link) => link.IsSet && ObjectLooks.Find(_spriteDatabase, link.SpriteGroup, link.SpriteName)?.Frames.FirstOrDefault()?.FilePath is { } f && File.Exists(f) ? FitInto16(f) : null;
+            uint[] With(uint[]? ground, uint[]? top) { var p = ground is null ? new uint[256] : (uint[])ground.Clone(); if (top is not null) Over(p, top); return p; }
+            m.DoorAt = (x, y) =>
+            {
+                if (!objectsAt.TryGetValue((x, y), out var there)) return null;
+                var o = there.LastOrDefault(t => _objectDatabase.Objects.FirstOrDefault(d => d.Id == t.ObjectId)?.Type == ObjectType.Door);
+                if (o is null || _objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId) is not { } def) return null;
+                var (gk, gpic, _) = Build(x, y, true, without: o);
+                string keyName = def.Door.RequiredKeyItemId >= 0 ? _objectDatabase.Objects.FirstOrDefault(d => d.Id == def.Door.RequiredKeyItemId)?.Name ?? "" : "";
+                if (keyName.Length > 0) ItemNumber(keyName, 0, 0);
+                return new Commodore64Pack.Door(gk + "|" + def.Id, With(gpic, ObjectPicture(def.Id)), With(gpic, LinkPicture(def.Door.OpenSprite)), o.IsOpenRuntime ?? def.Door.StartsOpen,
+                    (o.IsLockedRuntime ?? def.Door.StartsLocked) && !(o.IsOpenRuntime ?? def.Door.StartsOpen), def.Door.MagicallyLocked, keyName, def.Door.PickLockDifficulty, def.Name);
+            };
+            // Things Move Object can move (the Push key): one alone on its square, not part of the house, nor one to pick up.
+            m.MovableAt = (x, y) =>
+            {
+                if (!objectsAt.TryGetValue((x, y), out var there) || there.Count != 1 || _objectDatabase.Objects.FirstOrDefault(d => d.Id == there[0].ObjectId) is not { } def) return null;
+                if (Takeable(def) || def.Type is ObjectType.Wall or ObjectType.Door or ObjectType.Tile or ObjectType.Roof or ObjectType.Stairs or ObjectType.Window or ObjectType.Plant or ObjectType.Trap or ObjectType.Vehicle) return null;
+                return ("o" + def.Id, ObjectPicture(def.Id), def.Name);
+            };
+            m.Ground = (x, y) => m.MovableAt(x, y) is not null ? Build(x, y, false, without: objectsAt[(x, y)][0]) : Build(x, y, false);
+            // A missile stops at a tile that blocks them (Tile Properties) and at a solid object, a wall, a window.
+            m.StopsMissile = (x, y) =>
+            {
+                foreach (var l in layers)
+                {
+                    int t = l.GetTile(x, y, world.Width);
+                    if (t >= 0 && _tilePropertiesDatabase.GetOrCreate(world.Tileset.SheetNameOf(t), TileSheets.Local(t)).BlocksMissiles) return true;
+                }
+                return objectsAt.TryGetValue((x, y), out var there) && there.Any(o => _objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId) is { } d && (d.IsSolid || d.Type is ObjectType.Wall));
+            };
             // The thing standing there (Look, Search: the one on top, as Windows' Ask For Direction).
             m.NameAt = (x, y) => objectsAt.TryGetValue((x, y), out var there)
                 ? there.Select(o => _objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId)).LastOrDefault(d => d is not null && d.Type is not (ObjectType.Tile or ObjectType.Roof))?.Name : null;
@@ -176,7 +213,9 @@ public partial class MainWindow
                     pages.Add(new AppleIIgsTalk.EventPage(trigger, -1, 2, conds, page.Commands));
                 }
                 if (pages.Count == 0) continue;
+                ScriptExpression.IIgsSelfSquare = (ev.X, ev.Y); // Self_X, Self_Y
                 AppleIIgsTalk.CompileEvent(pages, Variable, out var code, out _, sound: SoundNumber, world: WorldIndex, env: env);
+                ScriptExpression.IIgsSelfSquare = null;
                 m.Events.Add((ev.X, ev.Y, code));
             }
             // Ultima 5's combat: the combat map this map's fights use; on a combat map, the Avatar's start (its first party start).
@@ -229,7 +268,7 @@ public partial class MainWindow
         var data = Commodore64Pack.PackGame(maps, 0, AvatarPictures().FirstOrDefault(), player?.Name ?? "Avatar", disk, key, stats, startItems, extra, itemNames,
             _systemSettings.Clock.StartHour, Commodore64Pack.LightSteps(_systemSettings.DayNight), extra2,
             n => { var more = new D81Disk(Commodore64Build.DiskFileName(_currentProjectName ?? "GAME") + " " + n, "D" + n); _c64MoreDisks.Add(more); return more; },
-            n => _systemSettings.Ultima6.Hud.DiskSwap.Message.Replace("{0}", n.ToString()).Replace("{$}", _systemSettings.Ultima6.Hud.DiskSwap.NameOf(n, _currentProjectName ?? "Disk")), extra3: extra3, commandKeys: keys, bankSongs: bankIds.Select(id => SongOf(id)!.Compile()).ToList());
+            n => _systemSettings.Ultima6.Hud.DiskSwap.Message.Replace("{0}", n.ToString()).Replace("{$}", _systemSettings.Ultima6.Hud.DiskSwap.NameOf(n, _currentProjectName ?? "Disk")), extra3: extra3, extra4: extra4, commandKeys: keys, movesThings: Commodore64Uses(EventCommandType.MoveObject), bankSongs: bankIds.Select(id => SongOf(id)!.Compile()).ToList());
         return Commodore64Pack.GamePrg(playerPrg, data);
     }
 
@@ -270,6 +309,11 @@ public partial class MainWindow
             yield return (ck, common, (byte)code);
         }
     }
+
+    /// <summary>Is this command anywhere in the game's events, talks or Command Keys?</summary>
+    private bool Commodore64Uses(EventCommandType type) =>
+        (_worlds.Count > 0 ? _worlds : _map is null ? new List<MapData>() : new List<MapData> { _map }).Any(w => w.Events.Any(e => e.EventPages.Any(p => p.Commands.Any(c => c.Type == type))))
+        || _characterDatabase.Characters.Any(c => c.TalkCommands.Any(t => t.Type == type)) || _systemSettings.CommonEvents.Any(c => c.Commands.Any(t => t.Type == type));
 
     /// <summary>What the game's events and talks use that the C64 player doesn't do (yet): an event stops at such a command there.</summary>
     private IEnumerable<string> Commodore64EventNotes()
@@ -315,6 +359,7 @@ public partial class MainWindow
     {
         ObjectType.Weapon => (1, Math.Clamp(def.Weapon.Damage, 1, 120)),
         ObjectType.Armor => (2, Math.Clamp(def.Armor.ArmorPoints, 1, 120)),
+        ObjectType.Lockpick => (4, 1), // Picklock Door (Jimmy)
         ObjectType.LightSource => (3, 1), // readied (R): held and lit - the Avatar's globe at least 8 when dark
         _ => (0, 0)
     };

@@ -5,8 +5,9 @@
 ; and I J K L); a blocked square: the border flashes. Build: Player/build_c64.sh
 
 DATA    = $3800
-flags   = DATA+172              ; each tile's flags (256; right after the header - Commodore64Pack.cs)
+flags   = DATA+181              ; each tile's flags (256; right after the header - Commodore64Pack.cs)
 EXTRA   = $0334                 ; extra.s: the event commands past main.s's own, the light, dungeons, disks, the SID player ($0334-$0F7F)
+X4      = $b900                 ; extra4.s: doors, the last event commands (the map area ends there)
 X3      = $6800                 ; extra3.s: Command Keys, the later event commands (after the looks are copied)
 TXTBUF  = $6ce0                 ; the words typed (16 screen codes: text 255)
 lastok  = $6cf0                 ; the last command succeeded (formulas' op 36)
@@ -173,7 +174,12 @@ main:   ldx #$ff                ; (a command that took over from an event left i
         ldy #>mwhat
         jsr say
 .ran:   jmp main
-.nk:    cmp #'Q'                ; Quit & save
+.nk:    cmp #'U'                ; Use, Open: a door (extra4.s)
+        beq .use
+        cmp #'O'
+        bne .no
+.use:   jmp X4+3
+.no:    cmp #'Q'                ; Quit & save
         bne .nq
         jsr EXTRA+33
 .nq:    jmp main
@@ -979,10 +985,13 @@ movepeople:
         ldx ny
         jsr tileat
         tax
-        lda flags,x
+        lda flags,x             ; (a closed door not locked: people go through, as Windows' open it and close it behind them)
+        and #1+2+8
+        cmp #3
+        beq .door
         and #1
         bne .next
-        lda nx
+.door:  lda nx
         ldy ny
         jsr someone
         bcc .fb2971
@@ -1715,6 +1724,7 @@ loadmap:
         jsr getchunk
         jsr maprows
         jsr thingsgone          ; what was taken here before is gone
+        jsr X4+6                ; doors opened, things pushed (extra4.s)
         jsr people
         lda MAPAREA+7
         sta nevents
@@ -2662,25 +2672,7 @@ attackkey:
         ldy #>mnoeffect
         jsr say
         jmp .turn
-.dmg:   ldx foe
-        lda pehp,x
-        sec
-        sbc tmp
-        sta pehp,x
-        beq .killed
-        bcc .killed
-        lda #<mhit
-        ldy #>mhit
-        jsr say
-        jmp .turn
-.killed:
-        ldx foe
-        lda #255
-        sta pex,x
-        sta pey,x
-        lda #<mkilled
-        ldy #>mkilled
-        jsr say
+.dmg:   jsr hurtfoe
         jmp .turn
 .miss:  lda #<mmissed
         ldy #>mmissed
@@ -2692,6 +2684,26 @@ attackkey:
         jsr say
 .turn:  jsr aturn
         jmp main
+
+; the foe loses tmp hit points: "hit!" or "killed!"
+hurtfoe:
+        ldx foe
+        lda pehp,x
+        sec
+        sbc tmp
+        sta pehp,x
+        beq .killed
+        bcc .killed
+        lda #<mhit
+        ldy #>mhit
+        jmp say
+.killed:
+        lda #255
+        sta pex,x
+        sta pey,x
+        lda #<mkilled
+        ldy #>mkilled
+        jmp say
 
 ; the monsters next to the Avatar strike: about half land, the damage a blow
 foesstrike:
@@ -3993,6 +4005,10 @@ xmon:   .scr "journey on? y/n"
         .byte 0
 
 ; ---- data ----
+mvmark: .byte 0                 ; the small map (extra2.s d2map): the party marked, squares a cell, its corner
+mvs:    .byte 0
+mvx0:   .byte 0
+mvy0:   .byte 0
 dfac:   .byte 0                 ; a dungeon's facing: 0 N, 1 E, 2 S, 3 W
 xnosave: .byte 0                ; an event forbade saving
 xdir:   .byte 0
