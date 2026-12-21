@@ -14,6 +14,10 @@ public static class Commodore64Pack
 {
     /// <summary>A saved game on the C64: $C400-$C7FF whole (Player/c64/extra.s xsave).</summary>
     public const int SaveBytes = 1024;
+    /// <summary>The most a Command Key's event may be ($6D00-$6EFF).</summary>
+    public const int ScriptBytes = 512;
+    /// <summary>Where the looks are loaded and extra3.s runs after.</summary>
+    public const int LooksAt = 0x6800;
     public const int Base = 0x3800, Top = 0xC000, TileBytes = 40;
 
     private static (int R, int G, int B) Rgb(int index) { uint c = Commodore64Limits.Palette[index]; return ((int)(c >> 16) & 255, (int)(c >> 8) & 255, (int)c & 255); }
@@ -148,6 +152,8 @@ public static class Commodore64Pack
         /// 1 a weapon, 2 armour) and its power (a weapon's damage, armour's points).</summary>
         public List<(int X, int Y, string Name, int Kind, int Power)> Things = new();
         public Func<int, int, (string Key, uint[]? Picture, bool Blocked)>? Ground;
+        /// <summary>The name of the thing standing on a square (Look, Search); null: nothing.</summary>
+        public Func<int, int, string?>? NameAt;
         /// <summary>Each person's schedule (in People's order; empty: none): its entries - the 3-hour period (0-7), the activity
         /// (Engine/AppleIIgs.cs ActivityCode: 0 stand, 1 wander, 2 sleep, 3 / 4 pace, 5 loiter...), the spot.</summary>
         public List<List<(int Period, int Act, int X, int Y)>> Schedules = new();
@@ -275,7 +281,10 @@ public static class Commodore64Pack
     ///   $0400 at the start; track 0 none), 56 the hour the game starts, 58 the day's light steps (how many; 59 16 minutes low,
     ///   75 high, 91 levels), 107 extra2.s's chunk (track, sector, key: the third part, at $D000 under the I/O chips), 111 each map's disk
     ///   (32; 0: one disk), 143 the words asked for each disk (word), 145 how many disks, 146 the 3 Save Game
-    ///   chains (track, sector, key each: slots 0 and 1 in turn, 2 the game's start; SaveBytes each) the 1581 writes - 158 bytes.
+    ///   chains (track, sector, key each: slots 0 and 1 in turn, 2 the game's start; SaveBytes each) the 1581 writes, 158 extra3.s's chunk (the fourth
+    ///   part, at $6800), 162 the Command Keys (6 bytes each: the key, its name - 255 none -, track, sector, key), 164 how many, 165 each
+    ///   tile's thing's name (256; 255 none), 167 the looks' chunk (to $6800 at the start, then to the sprites), 171 the name "North"
+    ///   (East, South, West after it) - 172 bytes.
     ///   a map's chunk: width, height, people, their table (word), squares (word), events, their table (word), things (word 10, count 12:
     ///   x, y, the tile without it, its name), its combat map 13 (255 none), on a combat map the Avatar's start 14, 15, its drive chunk
     ///   16-19 (track, sector, key - DriveChunk, read by the 1581 itself), 20 the minutes a turn, 21 its Cave zones (how many; 22 where -
@@ -290,7 +299,7 @@ public static class Commodore64Pack
         List<(string Name, int Kind, int Power, bool Ready)>? startItems = null, byte[]? extra = null, List<(string Name, int Kind, int Power)>? itemNames = null,
         int startHour = 6, List<(int Minute, int Level)>? lightSteps = null, byte[]? extra2 = null,
         Func<int, D81Disk>? anotherDisk = null, Func<int, string>? swapWords = null, bool everyMapOnItsOwnDisk = false,
-        List<byte[]>? bankSongs = null)
+        List<byte[]>? bankSongs = null, byte[]? extra3 = null, List<(byte Key, string Name, byte[] Code)>? commandKeys = null)
     {
         var names = new List<string>();
         var kindOf = new Dictionary<int, (int Kind, int Power)>();
@@ -310,20 +319,29 @@ public static class Commodore64Pack
             if (kind != 0 && !kindOf.ContainsKey(i)) kindOf[i] = (kind, Math.Clamp(power, 1, 120));
             return i;
         }
+        // The ways' words (Ask For Direction's direction): together.
+        int northName = NameIndex("North");
+        if (NameIndex("East") != northName + 1 || NameIndex("South") != northName + 2 || NameIndex("West") != northName + 3) throw new InvalidOperationException("The ways' names aren't together.");
         // The Avatar's starting things (MAXCARRY 32 on the C64).
         var start = new List<byte>();
         foreach (var it in (startItems ?? new()).Take(32)) { start.Add((byte)NameIndex(it.Name, it.Kind, it.Power)); start.Add((byte)(it.Ready && it.Kind != 0 ? 1 : 0)); }
         if (maps.Count == 0) throw new InvalidOperationException("There is no map.");
         // Save Game: chains made now, empty - the 1581 writes into their sectors in play (Player/c64/cop.s SAVE).
-        var savesAt = new List<byte>();
-        for (int s = 0; s < 3; s++)
+        // Then the Command Keys' events: on every disk of the game, at the same place (whichever is in the drive has them).
+        byte[] Common(D81Disk on)
         {
-            ushort sk = MapKey(key, 240 + s);
-            var sv = disk.AddHidden(new byte[SaveBytes], sk);
-            savesAt.AddRange(new[] { (byte)sv.Track, (byte)sv.Sector, (byte)sk, (byte)(sk >> 8) });
+            var at = new List<byte>();
+            void Hide(byte[] data, int n) { ushort k = MapKey(key, n); var (t, s, _) = on.AddHidden(data, k); at.AddRange(new[] { (byte)t, (byte)s, (byte)k, (byte)(k >> 8) }); }
+            for (int s = 0; s < 3; s++) Hide(new byte[SaveBytes], 240 + s);
+            for (int i = 0; i < (commandKeys?.Count ?? 0); i++) Hide(commandKeys![i].Code, 200 + i);
+            return at.ToArray();
         }
+        foreach (var ck in commandKeys ?? new())
+            if (ck.Code.Length > ScriptBytes) throw new InvalidOperationException($"The Command Key \"{ck.Name}\"'s event is {ck.Code.Length} bytes - the Commodore 64 holds {ScriptBytes} for one.");
+        var savesAt = Common(disk);
         var tiles = new List<byte[]>();
         var flags = new List<byte>();
+        var tileNames = new List<byte>(); // the thing standing on it (Look: its name)
         var byKey = new Dictionary<string, int>();
         // Sprites: the Avatar and everyone on every map, sharing two colours.
         var allPeople = maps.SelectMany(m => m.People).ToList();
@@ -351,6 +369,7 @@ public static class Commodore64Pack
             }
             if (anotherDisk is null || disks.Count >= 9) throw new InvalidOperationException("The game doesn't fit on its disks (9 D81s at most) - fewer or smaller maps.");
             disks.Add(anotherDisk(disks.Count + 1));
+            if (!Common(disks[^1]).SequenceEqual(savesAt)) throw new InvalidOperationException("The disks' common part isn't at the same place.");
             return disks.Count - 1;
         }
         for (int mi = 0; mi < maps.Count; mi++)
@@ -370,6 +389,7 @@ public static class Commodore64Pack
                         byKey[k] = index;
                         tiles.Add(pic is null ? new byte[TileBytes] : Tile(pic));
                         flags.Add((byte)(blocked ? 1 : 0));
+                        tileNames.Add(m.NameAt?.Invoke(x, y) is { Length: > 0 } tn ? (byte)NameIndex(tn) : (byte)255);
                     }
                     squares[y * w + x] = (byte)index;
                 }
@@ -386,6 +406,7 @@ public static class Commodore64Pack
                     gi = tiles.Count; byKey[gk] = gi;
                     tiles.Add(gpic is null ? new byte[TileBytes] : Tile(gpic));
                     flags.Add((byte)(gblocked ? 1 : 0));
+                    tileNames.Add(255);
                 }
                 things.AddRange(new[] { (byte)t.X, (byte)t.Y, (byte)gi, (byte)NameIndex(t.Name, t.Kind, t.Power) });
                 nthings++;
@@ -470,11 +491,14 @@ public static class Commodore64Pack
             directory.AddRange(new[] { (byte)at2.Track, (byte)at2.Sector, (byte)mk, (byte)(mk >> 8), (byte)w, (byte)h, (byte)Math.Clamp(m.StartX, 0, w - 1), (byte)Math.Clamp(m.StartY, 0, h - 1) });
         }
         var me = SpriteShared(avatar ?? new uint[256], multi1, multi2);
-        var o = new List<byte>(new byte[158]);
-        int flagsAt = Base + o.Count; o.AddRange(flags); o.AddRange(new byte[256 - flags.Count]); // 256: any tile number reads a flag; right after the header (main.s flags = DATA+158)
+        var o = new List<byte>(new byte[172]);
+        int flagsAt = Base + o.Count; o.AddRange(flags); o.AddRange(new byte[256 - flags.Count]); // 256: any tile number reads a flag; right after the header (main.s flags = DATA+172)
         int tilesAt = Base + o.Count; foreach (var t in tiles) o.AddRange(t);
         int spriteAt = Base + o.Count; o.AddRange(me.Data);
-        int looksAt = Base + o.Count; foreach (var l in looks) o.AddRange(l.Data);
+        int looksAt = LooksAt; // (a chunk of their own: their room is extra3.s's after the start)
+        int tileNamesAt = Base + o.Count; o.AddRange(tileNames); o.AddRange(Enumerable.Repeat((byte)255, 256 - tileNames.Count));
+        var keyTable = (commandKeys ?? new()).SelectMany((k, i) => new[] { k.Key, k.Name.Length > 0 ? (byte)NameIndex(k.Name) : (byte)255 }.Concat(savesAt.Skip(12 + i * 4).Take(4))).ToArray();
+        int keysAt = Base + o.Count; o.AddRange(keyTable);
         int coloursAt = Base + o.Count; foreach (var l in looks) o.Add((byte)l.Own);
         int dirAt = Base + o.Count; o.AddRange(directory);
         int namesAt = Base + o.Count; foreach (var n in names) for (int i = 0; i < 16; i++) o.Add(i < n.Length ? Commodore64Build.ScreenCode(n[i]) : (byte)32);
@@ -494,7 +518,7 @@ public static class Commodore64Pack
                 }
                 o.Add(0);
             }
-        if (Base + o.Count > MapArea) throw new InvalidOperationException($"The game's tiles and looks are {o.Count} bytes - the Commodore 64 holds {MapArea - Base} (fewer different squares or looks).");
+        if (Base + o.Count > LooksAt) throw new InvalidOperationException($"The game's tiles and names are {o.Count} bytes - the Commodore 64 holds {LooksAt - Base} (fewer different squares, or things with names).");
         var head = o;
         head[0] = (byte)'U'; head[1] = (byte)'5';
         head[2] = (byte)(tiles.Count & 255); head[3] = (byte)maps.Count; head[4] = (byte)startMap;
@@ -524,6 +548,11 @@ public static class Commodore64Pack
             var ex = disk.AddHidden(extra, ek);
             head[52] = (byte)ex.Track; head[53] = (byte)ex.Sector; head[54] = (byte)ek; head[55] = (byte)(ek >> 8);
         }
+        void Part(int field, byte[] data, int n) { ushort k = MapKey(key, n); var (t, s, _) = disk.AddHidden(data, k); head[field] = (byte)t; head[field + 1] = (byte)s; head[field + 2] = (byte)k; head[field + 3] = (byte)(k >> 8); }
+        Part(167, looks.Count == 0 ? new byte[64] : looks.SelectMany(l => l.Data).ToArray(), 252);
+        if (extra3 is null or { Length: 0 }) throw new InvalidOperationException("extra3.bin is missing - rebuild Player/c64 or reinstall the editor.");
+        Part(158, extra3, 253);
+        Word(162, keysAt); head[164] = (byte)(commandKeys?.Count ?? 0); Word(165, tileNamesAt); head[171] = (byte)northName;
         if (extra2 is { Length: > 0 })
         {
             extra2 = WithMusicBank(extra2, bankSongs ?? new());

@@ -23,6 +23,7 @@ dvw     = 22                    ; the view: 22 x 22 cells
         jmp d2calc              ; $D009: CALC (extra.s xcalc)
         jmp d2ifx               ; $D00C: IFX (extra.s xifx)
         .word 0                 ; $D00F: the music bank's address (written by the packer: Engine/Commodore64Pack.cs)
+        jmp eval                ; $D011: a formula at pc -> xr, xrt (extra3.s)
 
 d2view: jsr dgather
         lda #0
@@ -433,6 +434,15 @@ d2calc: jsr fetch16
         sta vars,x
         lda xr+1
         sta vars+1,x
+        lda xvar                ; a text or a number
+        lsr
+        jsr X3+6
+        sta xt
+        ora vtext,y
+        ldx xrt
+        bne .s
+        eor xt
+.s:     sta vtext,y
         clc
 .bad:   rts
 
@@ -458,12 +468,20 @@ elp:    jsr fetch
         sta xr
         lda xa+1
         sta xr+1
+        lda xta
+        sta xrt
         clc
         rts
 .op:    cmp #35
         bne .t
         jmp egame
-.t:     cmp #27
+.t:     cmp #36
+        beq ehap
+        cmp #37
+        beq etext
+        cmp #34
+        beq efn
+        cmp #27
         bcs .bad
         tax
         lda ehi-1,x
@@ -479,6 +497,55 @@ elo:    .byte <(e1-1), <(e2-1), <(e3-1), <(e4-1), <(e5-1), <(e6-1), <(e7-1), <(e
 ehi:    .byte >(e1-1), >(e2-1), >(e3-1), >(e4-1), >(e5-1), >(e6-1), >(e7-1), >(e8-1), >(e9-1), >(e10-1), >(e11-1), >(e12-1), >(e13-1)
         .byte >(e14-1), >(e15-1), >(e16-1), >(e17-1), >(e18-1), >(e19-1), >(e20-1), >(e21-1), >(e22-1), >(e23-1), >(e24-1), 0, >(e26-1)
 
+;  the last command succeeded (36, kind 8); a text (37, a name's number); a text's upper, lower, trim (34, 6 - 8): the same text
+ehap:   jsr fetch
+        cmp #8
+        bne ebad
+        lda lastok
+        jmp pushbool
+etext:  jsr fetch16
+        lda tmp
+        sta xa
+        lda #0
+        sta xa+1
+        lda #1
+        sta xty
+        jmp pushgo
+efn:    jsr fetch
+        sta xi
+        jsr fetch
+        lda xi
+        cmp #6
+        bcc ebad
+        cmp #9
+        bcs ebad
+        jmp elp
+ebad:   sec
+        rts
+; xa against xb as = and != want it: two texts by their letters
+eqab:   lda xta
+        and xtb
+        bne .txt
+        jmp cmpab
+.txt:   lda #0
+        sta xeq
+        lda xb
+        jsr X3+9
+        lda src
+        sta dst
+        lda src+1
+        sta dst+1
+        lda xa
+        jsr X3+9
+        ldy #15
+.c:     lda (src),y
+        cmp (dst),y
+        bne .ne
+        dey
+        bpl .c
+        inc xeq
+.ne:    rts
+
 pusha:  ldx xsp
         cpx #16
         bcs .f
@@ -486,25 +553,36 @@ pusha:  ldx xsp
         sta xslo,x
         lda xa+1
         sta xshi,x
+        lda xty
+        sta xsty,x
+        lda #0
+        sta xty
         inc xsp
 .f:     rts
 pop1:   ldx xsp
         beq .z
         dex
         stx xsp
+        lda xsty,x
+        sta xpt
         lda xslo,x
         ldy xshi,x
         rts
 .z:     lda #0
+        sta xpt
         tay
         rts
 popa:   jsr pop1
         sta xa
         sty xa+1
+        lda xpt
+        sta xta
         rts
 popb:   jsr pop1
         sta xb
         sty xb+1
+        lda xpt
+        sta xtb
         rts
 bin:    jsr popb
         jmp popa
@@ -525,6 +603,12 @@ e1:     jsr fetch16             ; a number
         sta xa+1
         jmp pushgo
 e2:     jsr fetch16             ; a variable
+        lda tmp
+        jsr X3+6                ; (a text?)
+        and vtext,y
+        beq .n
+        lda #1
+.n:     sta xty
         lda tmp
         asl
         tax
@@ -568,11 +652,11 @@ e8:     jsr popa                ; - (negative)
         jsr nega
         jmp pushgo
 e9:     jsr bin                 ; =
-        jsr cmpab
+        jsr eqab
         lda xeq
         jmp pushbool
 e10:    jsr bin                 ; !=
-        jsr cmpab
+        jsr eqab
         lda xeq
         eor #1
         jmp pushbool

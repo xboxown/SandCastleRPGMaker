@@ -67,6 +67,7 @@ public partial class MainWindow
             if (m.Objects.Count > Commodore64Limits.MaxObjectsPerMap) problems.Add($"Map \"{m.MapName}\" has {m.Objects.Count} objects: {Commodore64Limits.MaxObjectsPerMap} at most.");
         }
         if (_videoDatabase.Videos.Count > 0) problems.Add($"Note: the project has {_videoDatabase.Videos.Count} video(s): the Commodore 64 plays none - they are left out.");
+        problems.AddRange(Commodore64EventNotes());
         int samples = _resourceDatabase.Entries.Count(r => r.Kind is ResourceKind.Sound or ResourceKind.Music && r.SidSong is null);
         if (samples > 0) problems.Add($"Note: {samples} sound(s) and music not made in the SID Composer: the Commodore 64 plays only SID songs (Tools > SID Composer) - they are left out.");
         try
@@ -149,9 +150,11 @@ public partial class MainWindow
         byte[]? extra = File.Exists(extraPath) ? File.ReadAllBytes(extraPath) : null;
         string extra2Path = Path.Combine(C64RuntimeFolder, "extra2.bin"); // its third part ($D000 under the I/O: the 3D dungeons)
         byte[]? extra2 = File.Exists(extra2Path) ? File.ReadAllBytes(extra2Path) : null;
+        string extra3Path = Path.Combine(C64RuntimeFolder, "extra3.bin"); // its fourth part ($6800: the Command Keys, the later event commands)
+        byte[]? extra3 = File.Exists(extra3Path) ? File.ReadAllBytes(extra3Path) : null;
         _c64MoreDisks.Clear();
         var bytes = Commodore64Build.BuildD81(_currentProjectName ?? "GAME", _systemSettings.Commodore64, File.ReadAllBytes(boot),
-            (disk, key) => Commodore64Game(disk, key, player, extra, extra2), // the maps hidden first, then the player and the game's base (MainWindow.Commodore64Pack.cs)
+            (disk, key) => Commodore64Game(disk, key, player, extra, extra2, extra3), // the maps hidden first, then the player and the game's base (MainWindow.Commodore64Pack.cs)
             Commodore64Build.KeyFor(_currentProjectId ?? Guid.Empty));
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllBytes(path, bytes);

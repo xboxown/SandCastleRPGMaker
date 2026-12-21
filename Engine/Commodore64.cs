@@ -54,4 +54,18 @@ public static class Commodore64Limits
     }
 
     public static bool IsPaletteColour(byte r, byte g, byte b) => Array.IndexOf(Palette, ((uint)r << 16) | ((uint)g << 8) | b) >= 0;
+
+    /// <summary>The event commands the C64 player runs (Player/c64: main.s, extra.s, extra2.s, extra3.s).</summary>
+    public static bool Runs(EventCommandType type) => type is EventCommandType.ShowText or EventCommandType.WhenChoice or EventCommandType.EndChoices
+        or EventCommandType.ConditionalBranchVariable or EventCommandType.ConditionalBranchSwitch or EventCommandType.Else or EventCommandType.EndBranch
+        or EventCommandType.SetVariable or EventCommandType.SetSwitch or EventCommandType.ControlSelfSwitch or EventCommandType.Label or EventCommandType.GoToLabel
+        or EventCommandType.Calculate or EventCommandType.AdvancedIf or EventCommandType.While or EventCommandType.EndWhile or EventCommandType.RepeatTimes or EventCommandType.EndRepeat
+        or EventCommandType.BreakLoop or EventCommandType.NextLoop or EventCommandType.SelectCase or EventCommandType.Case or EventCommandType.CaseElse or EventCommandType.EndSelect
+        or EventCommandType.WaitUntil or EventCommandType.Wait or EventCommandType.ChangeMap or EventCommandType.JoinParty
+        or EventCommandType.GiveItem or EventCommandType.RemoveItem or EventCommandType.ChangeHp or EventCommandType.ChangeStat
+        or EventCommandType.PlaySound or EventCommandType.PlayMusic or EventCommandType.StopMusic or EventCommandType.FadeMusicIn
+        or EventCommandType.SaveGame or EventCommandType.LoadGame or EventCommandType.OpenSaveLoadScreen or EventCommandType.AllowSaving or EventCommandType.GameOver
+        or EventCommandType.ReturnToTitle or EventCommandType.QuitGame or EventCommandType.CallCommonEvent or EventCommandType.ReturnFromCommon
+        or EventCommandType.U6SayText or EventCommandType.U6AskDirection or EventCommandType.ThingInfo or EventCommandType.U6RunEventHere or EventCommandType.U6DoVerb
+        or EventCommandType.StopConversation or EventCommandType.End or EventCommandType.Comment;
 }

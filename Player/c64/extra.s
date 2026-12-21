@@ -28,8 +28,7 @@ xop:    ldx #NOPS-1
         beq .go
         dex
         bpl .l
-        sec                     ; not on the Commodore 64: the talk ends
-        rts
+        jmp X3                  ; extra3.s (carry set: not on the Commodore 64, the talk ends)
 .go:    lda opshi,x
         pha
         lda opslo,x
@@ -512,15 +511,12 @@ xinit:  lda #<xrti
         sta $fffb
         lda DATA+107
         beq .x
-        lda #<(DATA+107)
-        sta src
-        lda #>(DATA+107)
-        sta src+1
-        lda #<MAPAREA
-        sta dst
-        lda #>MAPAREA
-        sta dst+1
-        jsr getchunk
+        lda #158                ; extra3.s over the looks (copied by now)
+        ldx #>X3
+        jsr chunkto
+        lda #107
+        ldx #>MAPAREA
+        jsr chunkto
         lda #<MAPAREA
         sta src
         lda #>MAPAREA
@@ -1437,5 +1433,11 @@ xb:     .word 0
 xc:     .word 0
 xm:     .word 0
 xr:     .word 0
+xty:    .byte 0                 ; the value going on the stack is a text; the one taken off, xa, xb, the result
+xpt:    .byte 0
+xta:    .byte 0
+xtb:    .byte 0
+xrt:    .byte 0
 xslo:   .fill 16
 xshi:   .fill 16
+xsty:   .fill 16

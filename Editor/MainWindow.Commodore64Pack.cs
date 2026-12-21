@@ -12,13 +12,13 @@ public partial class MainWindow
     /// <summary>The disks after the first the last C64 build made (disk 2, 3 ...), written beside it.</summary>
     private readonly List<D81Disk> _c64MoreDisks = new();
 
-    private byte[] Commodore64Game(D81Disk disk, ushort key, byte[] playerPrg, byte[]? extra = null, byte[]? extra2 = null)
+    private byte[] Commodore64Game(D81Disk disk, ushort key, byte[] playerPrg, byte[]? extra = null, byte[]? extra2 = null, byte[]? extra3 = null)
     {
         var worlds = _worlds.Count > 0 ? _worlds.Take(Commodore64Limits.MaxMaps).ToList() : _map is null ? new List<MapData>() : new List<MapData> { _map };
         if (worlds.Count == 0) throw new InvalidOperationException("There is no map.");
         var player = PlayerCharacter();
         var variables = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        int Variable(string name) { if (!variables.TryGetValue(name, out int n)) variables[name] = n = Math.Min(127, variables.Count); return n; } // 128 on the C64
+        int Variable(string name) { if (!variables.TryGetValue(name, out int n)) variables[name] = n = Math.Min(119, variables.Count); return n; } // 120 on the C64 (more: refused below - they shared one before b859)
         int WorldIndex(int id) => worlds.FindIndex(w => w.Id == id);
         // The talks' and events' items and stats as the C64 has them (extra.s): an item's name number (shared with the packer),
         // the Avatar's numbers 0 hits, 1 most, 2 STR, 3 DEX, 4 INT, 5 level, 6 exp, 7 mana.
@@ -30,6 +30,8 @@ public partial class MainWindow
             if (i < 0) { if (itemNames.Count >= 200) return 0; itemNames.Add((name, kind, power)); i = itemNames.Count - 1; }
             return i;
         }
+        foreach (var way in new[] { "North", "East", "South", "West" }) ItemNumber(way, 0, 0); // (Ask For Direction's direction is a word: together)
+        ScriptExpression.C64Text = text => ItemNumber(text, 0, 0); // a text in a formula: its number among the names
         // SID songs (the SID Composer's): a map's own music (Edit > Map Ambient Sounds: the first that is one) goes with the map; every
         // other - the sound effects, the combat music, the songs events play - in the music bank (Play Sound / Play Music: its number)
         var sidSongs = _resourceDatabase.Entries.Where(r => r.SidSong is not null).ToList();
@@ -41,6 +43,7 @@ public partial class MainWindow
         int SoundNumber(int id) => bankIds.IndexOf(id); // (-1: not in the bank - a map's own music only)
         var env = new AppleIIgsTalk.Env
         {
+            Common = id => _systemSettings.CommonEvents.FirstOrDefault(c => c.Id == id)?.Commands,
             Item = (category, itemId) =>
             {
                 if (!Enum.TryParse<ReferencedItemCategory>(category, out var cat) || !int.TryParse(itemId, out int id)) return null;
@@ -113,6 +116,9 @@ public partial class MainWindow
                 }
             m.Square = (x, y) => Build(x, y, true);
             m.Ground = (x, y) => Build(x, y, false);
+            // The thing standing there (Look, Search: the one on top, as Windows' Ask For Direction).
+            m.NameAt = (x, y) => objectsAt.TryGetValue((x, y), out var there)
+                ? there.Select(o => _objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId)).LastOrDefault(d => d is not null && d.Type is not (ObjectType.Tile or ObjectType.Roof))?.Name : null;
             foreach (var o in world.Objects.Where(o => o.ContainerInstanceId < 0))
                 if (_objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId) is { } td && Takeable(td)) { var (tk, tp) = C64Kind(td); m.Things.Add((o.X, o.Y, td.Name, tk, tp)); }
             // The people (not the main character): their Idle look facing south; their Talk.
@@ -200,6 +206,9 @@ public partial class MainWindow
             if (world.CombatStarts.FirstOrDefault(cs => !cs.Foe) is { } start) { m.CombatStartX = start.X; m.CombatStartY = start.Y; }
             maps.Add(m);
         }
+        var keys = Commodore64Keys(cmds => { AppleIIgsTalk.Compile(cmds, Variable, out var code, sound: SoundNumber, world: WorldIndex, env: env); return code; });
+        ScriptExpression.C64Text = null;
+        if (variables.Count > 120) throw new InvalidOperationException($"The game uses {variables.Count} variables and switches in its events - the Commodore 64 holds 120.");
         // The Avatar's numbers for Ztats: hits, most hits, strength, dexterity, intelligence, level, experience, mana.
         int Stat(BuiltInStatKind kind) => player is not null && _statDatabase.Stats.FirstOrDefault(st => st.Kind == kind) is { } sd && player.StatValues.TryGetValue(sd.Id, out var v) && int.TryParse(v, out int n) ? n : 0;
         int hits = Stat(BuiltInStatKind.Hits);
@@ -220,8 +229,75 @@ public partial class MainWindow
         var data = Commodore64Pack.PackGame(maps, 0, AvatarPictures().FirstOrDefault(), player?.Name ?? "Avatar", disk, key, stats, startItems, extra, itemNames,
             _systemSettings.Clock.StartHour, Commodore64Pack.LightSteps(_systemSettings.DayNight), extra2,
             n => { var more = new D81Disk(Commodore64Build.DiskFileName(_currentProjectName ?? "GAME") + " " + n, "D" + n); _c64MoreDisks.Add(more); return more; },
-            n => _systemSettings.Ultima6.Hud.DiskSwap.Message.Replace("{0}", n.ToString()).Replace("{$}", _systemSettings.Ultima6.Hud.DiskSwap.NameOf(n, _currentProjectName ?? "Disk")), bankSongs: bankIds.Select(id => SongOf(id)!.Compile()).ToList());
+            n => _systemSettings.Ultima6.Hud.DiskSwap.Message.Replace("{0}", n.ToString()).Replace("{$}", _systemSettings.Ultima6.Hud.DiskSwap.NameOf(n, _currentProjectName ?? "Disk")), extra3: extra3, commandKeys: keys, bankSongs: bankIds.Select(id => SongOf(id)!.Compile()).ToList());
         return Commodore64Pack.GamePrg(playerPrg, data);
+    }
+
+    /// <summary>The Command Keys for the C64 (System Settings > Command Keys; the 1581 hands each one's event over when it is pressed). The
+    /// template's own Get, Ztats, Enter, Klimb and Hole up, unchanged, are the player's built-in ones - faster; changed by the maker, theirs.</summary>
+    private List<(byte Key, string Name, byte[] Code)> Commodore64Keys(Func<List<EventCommand>, byte[]> compile)
+    {
+        var list = new List<(byte, string, byte[])>();
+        foreach (var (ck, common, key) in Commodore64CommandKeys())
+        {
+            if (key == 0 || common is null) continue;
+            bool asksWithWords = common.Commands.FirstOrDefault() is { Type: EventCommandType.U6AskDirection } first && first.Get("Prompt").Trim().Length > 0;
+            list.Add((key, asksWithWords ? "" : ck.Name.Trim(), compile(common.Commands)));
+        }
+        return list;
+    }
+
+    /// <summary>The Command Keys the C64 game packs, each with its Common Event and its key's PETSCII code (0: a key the C64 hasn't).</summary>
+    private IEnumerable<(U5CommandKey Key, CommonEventDefinition? Common, byte Petscii)> Commodore64CommandKeys()
+    {
+        var template = new SystemSettings();
+        U5Template.Apply(template);
+        static string Text(List<EventCommand>? c) => c is null ? "" : System.Text.Json.JsonSerializer.Serialize(c);
+        foreach (var ck in _systemSettings.Ultima6.U5CommandKeys)
+        {
+            string k = ck.Key.Trim().ToUpperInvariant();
+            if (k.Length == 0) continue;
+            var common = _systemSettings.CommonEvents.FirstOrDefault(c => c.Id == ck.CommonEventId);
+            if (k is "G" or "Z" or "E" or "K" or "H" && common is not null)
+            {
+                var own = template.Ultima6.U5CommandKeys.First(t => t.Key == k);
+                if (Text(template.CommonEvents.First(c => c.Id == own.CommonEventId).Commands) == Text(common.Commands)) continue;
+            }
+            int code = k.Length == 1 && (char.IsAsciiLetter(k[0]) || char.IsAsciiDigit(k[0])) ? (byte)k[0] : k.Length == 2 && k[0] == 'D' && char.IsAsciiDigit(k[1]) ? (byte)k[1] : k switch
+            {
+                "SPACE" => 32, "F1" => 0x85, "F2" => 0x89, "F3" => 0x86, "F4" => 0x8A, "F5" => 0x87, "F6" => 0x8B, "F7" => 0x88, "F8" => 0x8C, _ => (byte)0
+            };
+            yield return (ck, common, (byte)code);
+        }
+    }
+
+    /// <summary>What the game's events and talks use that the C64 player doesn't do (yet): an event stops at such a command there.</summary>
+    private IEnumerable<string> Commodore64EventNotes()
+    {
+        var missing = new SortedDictionary<string, SortedSet<string>>();
+        void Look(List<EventCommand> commands, string where)
+        {
+            foreach (var c in commands)
+                if (!Commodore64Limits.Runs(c.Type))
+                {
+                    string name = ScriptCommands.Of(c.Type)?.Name ?? c.Type.ToString();
+                    if (!missing.TryGetValue(name, out var at)) missing[name] = at = new SortedSet<string>();
+                    at.Add(where);
+                }
+        }
+        foreach (var w in _worlds.Count > 0 ? _worlds : _map is null ? new List<MapData>() : new List<MapData> { _map })
+        {
+            foreach (var ev in w.Events) foreach (var page in ev.EventPages) Look(page.Commands, $"event \"{ev.Name}\" on {w.MapName}");
+            foreach (var placed in w.Characters)
+                if (_characterDatabase.Characters.FirstOrDefault(c => c.Id == placed.CharacterId) is { } who) Look(who.TalkCommands, $"{who.Name}'s talk");
+        }
+        foreach (var (ck, common, key) in Commodore64CommandKeys())
+        {
+            if (key == 0) yield return $"Note: the Command Key {ck.Key} ({ck.Name}): the Commodore 64 has letters, digits, Space and F1 - F8 - it is left out.";
+            else if (common is not null) Look(common.Commands, $"Command Key {ck.Key} ({ck.Name})");
+        }
+        foreach (var (name, at) in missing)
+            yield return $"Note: the command \"{name}\" isn't on the Commodore 64: an event stops there ({string.Join(", ", at.Take(3))}{(at.Count > 3 ? $" and {at.Count - 3} more" : "")}).";
     }
 
     /// <summary>A colour (#RRGGBB) as the nearest of the C64's 16.</summary>

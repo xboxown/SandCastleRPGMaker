@@ -5,8 +5,12 @@
 ; and I J K L); a blocked square: the border flashes. Build: Player/build_c64.sh
 
 DATA    = $3800
-flags   = DATA+158              ; each tile's flags (256; right after the header - Commodore64Pack.cs)
+flags   = DATA+172              ; each tile's flags (256; right after the header - Commodore64Pack.cs)
 EXTRA   = $0334                 ; extra.s: the event commands past main.s's own, the light, dungeons, disks, the SID player ($0334-$0F7F)
+X3      = $6800                 ; extra3.s: Command Keys, the later event commands (after the looks are copied)
+TXTBUF  = $6ce0                 ; the words typed (16 screen codes: text 255)
+lastok  = $6cf0                 ; the last command succeeded (formulas' op 36)
+vtext   = $c4f0                 ; a bit a variable: it holds a text (variables 0-119 at vars)
 shade   = $0f80                 ; the light of the 11 x 11 squares in view (0-4), from the 1581 (cop.s LIGHT) - after extra.s
 pway    = $c7a0                 ; each person's way by its schedule, from the 1581 (cop.s TURN)
 SCREEN  = $c000
@@ -65,6 +69,9 @@ start:  sei
         jsr clearall
         jsr tables
         jsr sprite
+        lda #167                ; the people's looks to $6800 (copied to the sprites; extra3.s goes there after)
+        ldx #>X3
+        jsr chunkto
         jsr looks
         jsr showname
         jsr startgear
@@ -114,8 +121,12 @@ start:  sei
         jsr drawview
         jsr drawpeople
 
-main:   jsr GETIN
-        beq main
+main:   ldx #$ff                ; (a command that took over from an event left its way back on the stack)
+        txs
+.key:   jsr GETIN
+        beq .key
+        jsr X3+3                ; a Command Key: its Common Event
+        bcs main
         ldx #0
         ldy #0
         cmp #$91                ; cursor up (SHIFT + CRSR down)
@@ -1830,6 +1841,15 @@ lightview:
 .c:     cli
 .d:     rts
 
+; the chunk whose request is at DATA + A, received at page X
+chunkto:
+        sta src
+        lda #>DATA
+        sta src+1
+        lda #0
+        sta dst
+        stx dst+1
+        jmp getchunk
 ; a hidden chunk of the disk: its request (src: track, sector, key) to the 1581; the chunk (counted sectors, a 0 at the end)
 ; received at dst
 getchunk:

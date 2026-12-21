@@ -35,4 +35,11 @@ composes; SID sound effects too. NOT STARTED. User then wants a pause for 2 Ulti
 Still to do: SID (above), Mega65 after; faster unscrambling (dlfsr) if loads still feel slow.
 **How to apply:** keep proving each step in VICE with true drive emulation. See [[ultima5-decisions]], [[vice-location]].
 b857 SAVE GAME: Q = xsave (extra.s EXTRA+33), +27 xonward (boot: JOURNEY ON? Y/N), +30 xkeep (slot 2 = start), +36 xdead. State = $C400-$C7FF whole (loose numbers table svlo/svhi/svlen into pway's place $C7A0+); header now 158 bytes (146: 3 chains), tile flags fixed at DATA+158. Drive cmd 4 SAVE; the 1581 needs job $90 then $A2 (flush its track buffer); $A2 gives NO error on a write-protected disk -> read back + checksum. Drive code FULL (1280/1280). Before writing the header's sum is checked (xsig): never onto another disk. Free: main ~150, extra ~100, extra2 ~2000 (shared with the music bank). Tests: c64t/play.py (steps), mk.sh, disks.sh.
-STILL MISSING vs Windows (opcodes ending an event): Place 17, Sched 19, Time 20, Door 21, Pic 22/23, Pay/Sell 25-26/32, Haggle, Ail 28, Vehicle 37, SayF 38, Rise 39, Pick 40, Input 41, List/Grid 42-43, Ctl 44, Act 45, Fac 46, Xchg 47, Ext 48 (all sub-ops); keys: Look, Search, Open, Jimmy, Klimb, Push, Use, Cast; Self_X on the C64.
+b859 COMMAND KEYS: extra3.s at $6800-$6CDF (looks load there first, main.s copies them, extra.s xinit loads it after), TXTBUF $6CE0, lastok $6CF0, a key's
+event at $6D00 (512 bytes), words buffer $6F00; vtext $C4F0 (bit a variable = text), variables 0-119; header 172 bytes (158 extra3, 162 keys, 164 count,
+165 tile names, 167 looks, 171 "North" name), flags = DATA+172. Handles: $4000+person, y*128+x thing, -1. PackGame Common() puts saves + key events on every
+disk at the same place. ScriptExpression.C64Text = texts as name numbers (op 37). Commodore64Limits.Runs = the commands it runs - ADD each new one there.
+Test the user's real map: iigsreal.exe <copy of Ultima5demo.msrp> <out.d81> c64 (copy Runtimes/C64 to run/Runtimes first).
+NEXT (what the template keys still need): Get Game Data, Move Object (Push), PicklockDoor (Jimmy), Scene Type Text (Yell), Show Map View (V), Fire Missile (F);
+then Cast + spells, doors, shops, vehicles, time/schedule commands, lists/grids, Self_X; then U5 Windows <-> C64 <-> IIgs copies (File menu, only in those modes).
+ALSO FOUND: the IIgs compiler (AppleIIgsTalk MoveObject) ignores FormulaX/FormulaY and OnlyIfFree - Push is broken on the IIgs; fix it with the C64's.

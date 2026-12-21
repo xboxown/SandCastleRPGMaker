@@ -435,8 +435,12 @@ public static class ScriptExpression
 
     private static void Word(List<byte> code, int v) { code.Add((byte)v); code.Add((byte)(v >> 8)); }
 
+    /// <summary>The Commodore 64 (b859): a text in a formula is a name's number (its names hold 16 letters) - op 37, the number.</summary>
+    [ThreadStatic] public static Func<string, int>? C64Text;
+
     private static void TextOp(List<byte> code, string text)
     {
+        if (C64Text is { } number) { code.Add(37); Word(code, number(text)); return; }
         var bytes = Encoding.ASCII.GetBytes(new string(text.Select(ch => ch is >= ' ' and <= '~' ? ch : '?').Take(47).ToArray()));
         code.Add(29); code.Add((byte)bytes.Length); code.AddRange(bytes);
     }
