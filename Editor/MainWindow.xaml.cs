@@ -891,6 +891,7 @@ public partial class MainWindow : Window
         if (IsUltima8) _poseDatabase.EnsureUltima8Poses(); // as the new project was saved
         if (IsUltima5) U5Template.Apply(_systemSettings); // Ultima 5's commands as Common Events on Command Keys (Engine/U5Template.cs)
         if (IsUltima5) U5TemplateMagic.Apply(_systemSettings, _objectDatabase); // the reagents, the spellbook of 48 spells, the spell system (Engine/U5TemplateMagic.cs)
+        if (IsCommodore64) AddC64ArtSet(System.IO.Path.GetDirectoryName(dialog.ProjectFilePath)!); // the C64 art set: tiles, objects, monsters (MainWindow.C64Art.cs)
         SetActiveProject(dialog.ProjectFilePath, dialog.ProjectId, dialog.ProjectName, dialog.Platform, dialog.CreatedAtUtc);
     }
 

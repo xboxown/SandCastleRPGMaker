@@ -1,0 +1,464 @@
+{
+ "tiles": [
+  "Grass",
+  "Tall Grass",
+  "Flowers",
+  "Sand",
+  "Dirt Path",
+  "Road",
+  "Swamp",
+  "Shallow Water",
+  "Deep Water",
+  "Lava",
+  "Forest",
+  "Dense Forest",
+  "Hills",
+  "Mountains",
+  "Snow Peaks",
+  "Rocks",
+  "Brick Wall",
+  "Stone Wall",
+  "Wood Wall",
+  "Wood Floor",
+  "Stone Floor",
+  "Carpet",
+  "Bridge",
+  "Cave Floor",
+  "Stairs Down",
+  "Stairs Up",
+  "Ladder",
+  "Black"
+ ],
+ "things": [
+  {
+   "name": "Door",
+   "kind": "Door",
+   "value": 0,
+   "file": "things/door.png"
+  },
+  {
+   "name": "Locked Door",
+   "kind": "Door",
+   "value": 1,
+   "file": "things/locked_door.png"
+  },
+  {
+   "name": "Window",
+   "kind": "Junk",
+   "value": 0,
+   "file": "things/window.png"
+  },
+  {
+   "name": "Chest",
+   "kind": "Container",
+   "value": 0,
+   "file": "things/chest.png"
+  },
+  {
+   "name": "Table",
+   "kind": "Junk",
+   "value": 0,
+   "file": "things/table.png"
+  },
+  {
+   "name": "Chair",
+   "kind": "Junk",
+   "value": 0,
+   "file": "things/chair.png"
+  },
+  {
+   "name": "Bed",
+   "kind": "Junk",
+   "value": 0,
+   "file": "things/bed.png"
+  },
+  {
+   "name": "Barrel",
+   "kind": "Junk",
+   "value": 0,
+   "file": "things/barrel.png"
+  },
+  {
+   "name": "Crate",
+   "kind": "Junk",
+   "value": 0,
+   "file": "things/crate.png"
+  },
+  {
+   "name": "Bookshelf",
+   "kind": "Junk",
+   "value": 0,
+   "file": "things/bookshelf.png"
+  },
+  {
+   "name": "Fountain",
+   "kind": "Junk",
+   "value": 0,
+   "file": "things/fountain.png"
+  },
+  {
+   "name": "Wall Torch",
+   "kind": "LightSource",
+   "value": 0,
+   "file": "things/wall_torch.png"
+  },
+  {
+   "name": "Lamp Post",
+   "kind": "LightSource",
+   "value": 0,
+   "file": "things/lamp_post.png"
+  },
+  {
+   "name": "Sign",
+   "kind": "Junk",
+   "value": 0,
+   "file": "things/sign.png"
+  },
+  {
+   "name": "Well",
+   "kind": "Junk",
+   "value": 0,
+   "file": "things/well.png"
+  },
+  {
+   "name": "Anvil",
+   "kind": "Junk",
+   "value": 0,
+   "file": "things/anvil.png"
+  },
+  {
+   "name": "Statue",
+   "kind": "Junk",
+   "value": 0,
+   "file": "things/statue.png"
+  },
+  {
+   "name": "Grave",
+   "kind": "Junk",
+   "value": 0,
+   "file": "things/grave.png"
+  },
+  {
+   "name": "Shrine",
+   "kind": "Junk",
+   "value": 0,
+   "file": "things/shrine.png"
+  },
+  {
+   "name": "Campfire",
+   "kind": "LightSource",
+   "value": 0,
+   "file": "things/campfire.png"
+  },
+  {
+   "name": "Sword",
+   "kind": "Weapon",
+   "value": 8,
+   "file": "things/sword.png"
+  },
+  {
+   "name": "Axe",
+   "kind": "Weapon",
+   "value": 9,
+   "file": "things/axe.png"
+  },
+  {
+   "name": "Mace",
+   "kind": "Weapon",
+   "value": 7,
+   "file": "things/mace.png"
+  },
+  {
+   "name": "Dagger",
+   "kind": "Weapon",
+   "value": 4,
+   "file": "things/dagger.png"
+  },
+  {
+   "name": "Bow",
+   "kind": "Weapon",
+   "value": 6,
+   "file": "things/bow.png"
+  },
+  {
+   "name": "Staff",
+   "kind": "Weapon",
+   "value": 5,
+   "file": "things/staff.png"
+  },
+  {
+   "name": "Spear",
+   "kind": "Weapon",
+   "value": 8,
+   "file": "things/spear.png"
+  },
+  {
+   "name": "Shield",
+   "kind": "Armour",
+   "value": 2,
+   "file": "things/shield.png"
+  },
+  {
+   "name": "Helmet",
+   "kind": "Armour",
+   "value": 1,
+   "file": "things/helmet.png"
+  },
+  {
+   "name": "Leather Armour",
+   "kind": "Armour",
+   "value": 2,
+   "file": "things/leather_armour.png"
+  },
+  {
+   "name": "Chain Mail",
+   "kind": "Armour",
+   "value": 4,
+   "file": "things/chain_mail.png"
+  },
+  {
+   "name": "Healing Potion",
+   "kind": "Food",
+   "value": 10,
+   "file": "things/healing_potion.png"
+  },
+  {
+   "name": "Mana Potion",
+   "kind": "Junk",
+   "value": 0,
+   "file": "things/mana_potion.png"
+  },
+  {
+   "name": "Scroll",
+   "kind": "Junk",
+   "value": 0,
+   "file": "things/scroll.png"
+  },
+  {
+   "name": "Key",
+   "kind": "Key",
+   "value": 0,
+   "file": "things/key.png"
+  },
+  {
+   "name": "Gold",
+   "kind": "Money",
+   "value": 1,
+   "file": "things/gold.png"
+  },
+  {
+   "name": "Bread",
+   "kind": "Food",
+   "value": 10,
+   "file": "things/bread.png"
+  },
+  {
+   "name": "Ring",
+   "kind": "Junk",
+   "value": 0,
+   "file": "things/ring.png"
+  },
+  {
+   "name": "Gem",
+   "kind": "Junk",
+   "value": 0,
+   "file": "things/gem.png"
+  },
+  {
+   "name": "Torch",
+   "kind": "LightSource",
+   "value": 0,
+   "file": "things/torch.png"
+  },
+  {
+   "name": "Reagent Bag",
+   "kind": "Reagent",
+   "value": 0,
+   "file": "things/reagent_bag.png"
+  }
+ ],
+ "monsters": [
+  {
+   "name": "Rat",
+   "hits": 4,
+   "strength": 2,
+   "hostile": true,
+   "file": "monsters/rat.png"
+  },
+  {
+   "name": "Bat",
+   "hits": 6,
+   "strength": 3,
+   "hostile": true,
+   "file": "monsters/bat.png"
+  },
+  {
+   "name": "Giant Spider",
+   "hits": 12,
+   "strength": 5,
+   "hostile": true,
+   "file": "monsters/giant_spider.png"
+  },
+  {
+   "name": "Snake",
+   "hits": 8,
+   "strength": 4,
+   "hostile": true,
+   "file": "monsters/snake.png"
+  },
+  {
+   "name": "Slime",
+   "hits": 10,
+   "strength": 3,
+   "hostile": true,
+   "file": "monsters/slime.png"
+  },
+  {
+   "name": "Skeleton",
+   "hits": 14,
+   "strength": 5,
+   "hostile": true,
+   "file": "monsters/skeleton.png"
+  },
+  {
+   "name": "Zombie",
+   "hits": 16,
+   "strength": 6,
+   "hostile": true,
+   "file": "monsters/zombie.png"
+  },
+  {
+   "name": "Ghost",
+   "hits": 14,
+   "strength": 5,
+   "hostile": true,
+   "file": "monsters/ghost.png"
+  },
+  {
+   "name": "Orc",
+   "hits": 18,
+   "strength": 7,
+   "hostile": true,
+   "file": "monsters/orc.png"
+  },
+  {
+   "name": "Troll",
+   "hits": 30,
+   "strength": 10,
+   "hostile": true,
+   "file": "monsters/troll.png"
+  },
+  {
+   "name": "Wolf",
+   "hits": 12,
+   "strength": 5,
+   "hostile": true,
+   "file": "monsters/wolf.png"
+  },
+  {
+   "name": "Bear",
+   "hits": 26,
+   "strength": 9,
+   "hostile": true,
+   "file": "monsters/bear.png"
+  },
+  {
+   "name": "Gargoyle",
+   "hits": 24,
+   "strength": 8,
+   "hostile": true,
+   "file": "monsters/gargoyle.png"
+  },
+  {
+   "name": "Daemon",
+   "hits": 40,
+   "strength": 12,
+   "hostile": true,
+   "file": "monsters/daemon.png"
+  },
+  {
+   "name": "Dragon",
+   "hits": 60,
+   "strength": 15,
+   "hostile": true,
+   "file": "monsters/dragon.png"
+  },
+  {
+   "name": "Wisp",
+   "hits": 10,
+   "strength": 4,
+   "hostile": true,
+   "file": "monsters/wisp.png"
+  },
+  {
+   "name": "Sea Serpent",
+   "hits": 30,
+   "strength": 10,
+   "hostile": true,
+   "file": "monsters/sea_serpent.png"
+  },
+  {
+   "name": "Mage",
+   "hits": 20,
+   "strength": 6,
+   "hostile": true,
+   "file": "monsters/mage.png"
+  },
+  {
+   "name": "Guard",
+   "hits": 30,
+   "strength": 8,
+   "hostile": false,
+   "file": "monsters/guard.png"
+  },
+  {
+   "name": "Villager",
+   "hits": 10,
+   "strength": 3,
+   "hostile": false,
+   "file": "monsters/villager.png"
+  },
+  {
+   "name": "Villager Woman",
+   "hits": 10,
+   "strength": 3,
+   "hostile": false,
+   "file": "monsters/villager_woman.png"
+  },
+  {
+   "name": "Merchant",
+   "hits": 12,
+   "strength": 3,
+   "hostile": false,
+   "file": "monsters/merchant.png"
+  },
+  {
+   "name": "Bard",
+   "hits": 12,
+   "strength": 3,
+   "hostile": false,
+   "file": "monsters/bard.png"
+  },
+  {
+   "name": "King",
+   "hits": 40,
+   "strength": 8,
+   "hostile": false,
+   "file": "monsters/king.png"
+  },
+  {
+   "name": "Child",
+   "hits": 6,
+   "strength": 1,
+   "hostile": false,
+   "file": "monsters/child.png"
+  },
+  {
+   "name": "Beggar",
+   "hits": 8,
+   "strength": 2,
+   "hostile": false,
+   "file": "monsters/beggar.png"
+  }
+ ]
+}

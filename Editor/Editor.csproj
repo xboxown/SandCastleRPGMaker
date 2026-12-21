@@ -27,6 +27,7 @@
   <ItemGroup>
     <!-- The Sandcastle player compiled for the other machines (Player folder), copied into a built game (MainWindow.PlayerBuild.cs). -->
     <None Include="Runtimes\**\*" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Templates\**\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
