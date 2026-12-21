@@ -81,6 +81,78 @@ public partial class MainWindow
         bool Takeable(WorldObject? def) => Commodore64Takeable(def);
         var looks = new Dictionary<int, uint[]>();
         var maps = new List<Commodore64Pack.Map>();
+        // What events change on the maps, known before anything is compiled: the things put there (packed from the start, hidden) and the ones
+        // taken away (each a thing of its map, with its own bit).
+        var changes = new List<Commodore64Pack.Change>();
+        int curWorld = -1; (int X, int Y)? selfAt = null; // the map (-1: a Command Key, any) and the square of the event being compiled
+        var plan = Commodore64WorldPlan(worlds);
+        var thingNumber = new Dictionary<ObjectInstance, (int Map, int Thing)>(ReferenceEqualityComparer.Instance);
+        var personAt = new Dictionary<string, (int Map, int Index)>();
+        for (int wi = 0; wi < worlds.Count; wi++)
+        {
+            int n = 0;
+            foreach (var pc in worlds[wi].Characters.Take(Commodore64Limits.MaxCharactersPerMap))
+                if (_characterDatabase.Characters.FirstOrDefault(c => c.Id == pc.CharacterId) is { } pw && pw != player) personAt.TryAdd(pw.Id.ToString(), (wi, n++));
+        }
+        (int, int)? Who(string id) => personAt.TryGetValue(id, out var pa) ? pa : null;
+        Func<int, int, int, int, (string, uint[]?, bool, bool, string?)?>? tileLook = null; // a square with another tile painted
+        env.C64World = cmd =>
+        {
+            var made = new List<int>();
+            void Add(Commodore64Pack.Change c)
+            {
+                int n = changes.IndexOf(c); // (the same change asked for twice: once in the table)
+                if (n < 0) { if (changes.Count >= 256) throw new InvalidOperationException("The game's events change more than 256 squares and things - the Commodore 64 holds 256."); n = changes.Count; changes.Add(c); }
+                made.Add(n);
+            }
+            var on = curWorld >= 0 ? new[] { curWorld } : Enumerable.Range(0, worlds.Count).ToArray();
+            if (cmd.Type is EventCommandType.CreateObject)
+            {
+                foreach (int wi in on) foreach (var inst in plan.CreatedBy(cmd, wi, selfAt)) if (thingNumber.TryGetValue(inst, out var tn)) Add(new(wi, inst.X, inst.Y, tn.Thing, There: true));
+                return made.Count > 0 ? made : null;
+            }
+            if (cmd.Type is EventCommandType.DeleteObject or EventCommandType.DeleteObjectSelf)
+            {
+                foreach (int wi in on) foreach (var inst in plan.DeletedBy(cmd, wi, selfAt)) if (thingNumber.TryGetValue(inst, out var tn)) Add(new(wi, inst.X, inst.Y, tn.Thing));
+                return made.Count > 0 ? made : null;
+            }
+            if (!int.TryParse(cmd.Get("X"), out int x) || !int.TryParse(cmd.Get("Y"), out int y)) return null;
+            if (cmd.Type == EventCommandType.SetDoorState)
+            {
+                foreach (int wi in on)
+                    if (worlds[wi].Objects.Any(o => o.X == x && o.Y == y && _objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId)?.Type == ObjectType.Door))
+                        Add(new(wi, x, y, Door: cmd.Get("Value") is "Locked" or "Closed" or "Unlocked" ? cmd.Get("Value") : "Open"));
+                return made.Count > 0 ? made : null;
+            }
+            if (!int.TryParse(cmd.Get("TileIndex").Trim(), out int tileNo)) return null; // Change Tile
+            foreach (int wi in on) if (x >= 0 && y >= 0 && x < worlds[wi].Width && y < worlds[wi].Height && tileLook!(wi, x, y, tileNo) is { } lk) Add(new(wi, x, y, Look: lk));
+            return made;
+        };
+        tileLook = (wi, x, y, tileNo) =>
+        {
+            // The ground with that tile painted on it (the layer the Map Editor paints), and what stands there.
+            var wm = worlds[wi]; var paint = wm.LayerForFloor(1);
+            var px = new uint[256]; string key = "tile|"; bool blocked = false, stops = false; string? name = null;
+            foreach (var l in wm.Layers.Where(l => l.Floor <= 1))
+            {
+                int tl = ReferenceEquals(l, paint) ? tileNo : l.GetTile(x, y, wm.Width);
+                if (tl < 0) continue;
+                string sheet = wm.Tileset.SheetNameOf(tl); int local = TileSheets.Local(tl);
+                key += $"{sheet}:{local}|";
+                if (TilePixels(sheet, local) is { } p) Over(px, p);
+                var props = _tilePropertiesDatabase.GetOrCreate(sheet, local);
+                blocked = !props.Walkable; stops |= props.BlocksMissiles;
+            }
+            foreach (var o in wm.Objects.Where(o => o.ContainerInstanceId < 0 && o.X == x && o.Y == y).OrderBy(o => o.Z))
+                if (_objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId) is { } def)
+                {
+                    key += $"o{def.Id}|";
+                    if (ObjectPicture(def.Id) is { } p) Over(px, p);
+                    if (def.IsSolid || def.Type is ObjectType.Wall or ObjectType.Door) blocked = stops = true;
+                    if (def.Type is not (ObjectType.Tile or ObjectType.Roof)) name = def.Name;
+                }
+            return (key, px, blocked, stops, name);
+        };
         foreach (var world in worlds)
         {
             var layers = world.Layers.Where(l => l.Floor <= 1).ToList();
@@ -88,7 +160,9 @@ public partial class MainWindow
             var itemsAt = world.Items.Where(i => i.Category is ReferencedItemCategory.Container or ReferencedItemCategory.Book && MapFloors.FloorOfLift(i.Z) == 1).GroupBy(i => (i.X, i.Y)).ToDictionary(g => g.Key, g => g.OrderBy(i => i.Z).ToList());
             PlaceableItemBase? ItemDef(PlacedItemInstance i) => i.Category == ReferencedItemCategory.Book ? _bookDatabase.Books.FirstOrDefault(b => b.Id == i.ItemId) : _containerDatabase.Containers.FirstOrDefault(c => c.Id == i.ItemId);
             bool BookTaken(PlacedItemInstance i) => i.Category == ReferencedItemCategory.Book && ItemDef(i) is { CanBePicked: true, IsSolid: false };
-            var objectsAt = world.Objects.Where(o => o.ContainerInstanceId < 0).GroupBy(o => (o.X, o.Y)).ToDictionary(g => g.Key, g => g.OrderBy(o => o.Z).ToList());
+            curWorld = worlds.IndexOf(world);
+            var put = plan.Created.TryGetValue(curWorld, out var pc0) ? pc0 : new List<ObjectInstance>();
+            var objectsAt = world.Objects.Concat(put).Where(o => o.ContainerInstanceId < 0).GroupBy(o => (o.X, o.Y)).ToDictionary(g => g.Key, g => g.OrderBy(o => o.Z).ToList());
             var m = new Commodore64Pack.Map
             {
                 Width = world.Width, Height = world.Height,
@@ -194,8 +268,19 @@ public partial class MainWindow
                 foreach (var i in on)
                     if (i.Category == ReferencedItemCategory.Container && ItemDef(i) is ContainerData box) Inside(bx, by, i.InstanceId != 0 ? i.Contents : i.OwnContents ?? box.StartingContents);
                     else if (BookTaken(i)) m.Things.Add((bx, by, ItemDef(i)!.Name, 0, 0));
-            foreach (var o in world.Objects.Where(o => o.ContainerInstanceId < 0))
-                if (_objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId) is { } td && Takeable(td)) { var (tk, tp) = C64Kind(td); m.Things.Add((o.X, o.Y, td.Name, tk, tp)); }
+            var bare = new Dictionary<int, ObjectInstance>();
+            foreach (var o in world.Objects.Concat(put).Where(o => o.ContainerInstanceId < 0))
+                if (_objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId) is { } td && (Takeable(td) || put.Contains(o) || plan.Deleted.Contains(o)))
+                {
+                    var (tk, tp) = C64Kind(td);
+                    int tn = m.Things.Count;
+                    thingNumber[o] = (curWorld, tn);
+                    if (put.Contains(o)) m.Hidden.Add(tn);
+                    if (!Takeable(td)) m.Fixtures.Add(tn);
+                    if (!Takeable(td) || put.Contains(o)) bare[tn] = o; // its square without it: whatever else stands there
+                    m.Things.Add((o.X, o.Y, td.Name, tk, tp));
+                }
+            m.BareOf = n => bare.TryGetValue(n, out var bo) ? Build(bo.X, bo.Y, true, without: bo) : null;
             // The people (not the main character): their Idle look facing south; their Talk.
             foreach (var placed in world.Characters.Take(Commodore64Limits.MaxCharactersPerMap))
             {
@@ -208,7 +293,7 @@ public partial class MainWindow
                     looks[who.Id] = pic;
                 }
                 byte[]? talk = null;
-                if (who.TalkCommands.Count > 0) { AppleIIgsTalk.Compile(who.TalkCommands, Variable, out var code, sound: SoundNumber, world: WorldIndex, env: env); talk = code; }
+                if (who.TalkCommands.Count > 0) { AppleIIgsTalk.Compile(who.TalkCommands, Variable, out var code, sound: SoundNumber, world: WorldIndex, who: Who, env: env); talk = code; }
                 m.People.Add((placed.X, placed.Y, pic, talk));
                 m.PeopleNames.Add(who.Name);
                 // Its schedule (Exult's 3-hour periods), as the Apple IIgs packs it: its spot, or where it was placed.
@@ -257,16 +342,17 @@ public partial class MainWindow
                 list.AddRange(more);
             }
             foreach (var ev in world.Events.Where(e => e.Floor <= 1 && e.X >= 0 && e.Y >= 0)) PagesAt(ev.X, ev.Y, PagesOf(ev.EventPages, false, false));
-            foreach (var o in world.Objects.Where(o => o.ContainerInstanceId < 0 && o.X >= 0 && o.Y >= 0))
-                if (_objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId) is { EventPages.Count: > 0 } od) PagesAt(o.X, o.Y, PagesOf(od.EventPages, true, Takeable(od)));
+            foreach (var o in world.Objects.Concat(put).Where(o => o.ContainerInstanceId < 0 && o.X >= 0 && o.Y >= 0))
+                if (_objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId) is { EventPages.Count: > 0 } od)
+                    PagesAt(o.X, o.Y, PagesOf(od.EventPages, true, Takeable(od)).Select(p => p.Trigger != 8 && thingNumber.TryGetValue(o, out var tn) ? p with { C64Thing = tn.Thing } : p).ToList());
             foreach (var ((ix, iy), on) in itemsAt)
                 foreach (var i in on)
                     if (ItemDef(i) is ContainerData { EventPages.Count: > 0 } cd) PagesAt(ix, iy, PagesOf(cd.EventPages, true, false));
             foreach (var ((ex, ey), pages) in pagesAt)
             {
-                ScriptExpression.IIgsSelfSquare = (ex, ey); // Self_X, Self_Y
-                AppleIIgsTalk.CompileEvent(pages, Variable, out var code, out _, sound: SoundNumber, world: WorldIndex, env: env);
-                ScriptExpression.IIgsSelfSquare = null;
+                ScriptExpression.IIgsSelfSquare = (ex, ey); selfAt = (ex, ey); // Self_X, Self_Y
+                AppleIIgsTalk.CompileEvent(pages, Variable, out var code, out _, sound: SoundNumber, world: WorldIndex, who: Who, env: env);
+                ScriptExpression.IIgsSelfSquare = null; selfAt = null;
                 m.Events.Add((ex, ey, code));
             }
             // Ultima 5's combat: the combat map this map's fights use; on a combat map, the Avatar's start (its first party start).
@@ -296,7 +382,8 @@ public partial class MainWindow
             if (world.CombatStarts.FirstOrDefault(cs => !cs.Foe) is { } start) { m.CombatStartX = start.X; m.CombatStartY = start.Y; }
             maps.Add(m);
         }
-        var keys = Commodore64Keys(cmds => { AppleIIgsTalk.Compile(cmds, Variable, out var code, sound: SoundNumber, world: WorldIndex, env: env); return code; });
+        curWorld = -1;
+        var keys = Commodore64Keys(cmds => { AppleIIgsTalk.Compile(cmds, Variable, out var code, sound: SoundNumber, world: WorldIndex, who: Who, env: env); return code; });
         ScriptExpression.C64Text = null;
         if (variables.Count > 120) throw new InvalidOperationException($"The game uses {variables.Count} variables and switches in its events - the Commodore 64 holds 120.");
         // The Avatar's numbers for Ztats: hits, most hits, strength, dexterity, intelligence, level, experience, mana.
@@ -319,8 +406,73 @@ public partial class MainWindow
         var data = Commodore64Pack.PackGame(maps, 0, AvatarPictures().FirstOrDefault(), player?.Name ?? "Avatar", disk, key, stats, startItems, extra, itemNames,
             _systemSettings.Clock.StartHour, Commodore64Pack.LightSteps(_systemSettings.DayNight), extra2,
             n => { var more = new D81Disk(Commodore64Build.DiskFileName(_currentProjectName ?? "GAME") + " " + n, "D" + n); _c64MoreDisks.Add(more); return more; },
-            n => _systemSettings.Ultima6.Hud.DiskSwap.Message.Replace("{0}", n.ToString()).Replace("{$}", _systemSettings.Ultima6.Hud.DiskSwap.NameOf(n, _currentProjectName ?? "Disk")), extra3: extra3, extra4: extra4, commandKeys: keys, movesThings: Commodore64Uses(EventCommandType.MoveObject), bankSongs: bankIds.Select(id => SongOf(id)!.Compile()).ToList());
+            n => _systemSettings.Ultima6.Hud.DiskSwap.Message.Replace("{0}", n.ToString()).Replace("{$}", _systemSettings.Ultima6.Hud.DiskSwap.NameOf(n, _currentProjectName ?? "Disk")), extra3: extra3, extra4: extra4, commandKeys: keys, movesThings: Commodore64Uses(EventCommandType.MoveObject), bankSongs: bankIds.Select(id => SongOf(id)!.Compile()).ToList(), changes: changes);
         return Commodore64Pack.GamePrg(playerPrg, data);
+    }
+
+    /// <summary>The things events put on the maps and take away (Create Object, Delete Object), found before the maps are packed.</summary>
+    private sealed class C64Plan
+    {
+        public readonly Dictionary<int, List<ObjectInstance>> Created = new();
+        public readonly HashSet<ObjectInstance> Deleted = new(ReferenceEqualityComparer.Instance);
+        public readonly Dictionary<(EventCommand, int, (int, int)?), List<ObjectInstance>> By = new();
+        public List<ObjectInstance> CreatedBy(EventCommand c, int map, (int, int)? self) => Find(c, map, self);
+        public List<ObjectInstance> DeletedBy(EventCommand c, int map, (int, int)? self) => Find(c, map, self);
+        private List<ObjectInstance> Find(EventCommand c, int map, (int, int)? self) => By.TryGetValue((c, map, self), out var l) || By.TryGetValue((c, map, null), out l) ? l : new();
+    }
+
+    private C64Plan Commodore64WorldPlan(List<MapData> worlds)
+    {
+        var plan = new C64Plan();
+        void Commands(IEnumerable<EventCommand> commands, int map, (int X, int Y)? self, ObjectInstance? owner, int deep = 0)
+        {
+            foreach (var c in commands)
+            {
+                if (c.Type == EventCommandType.CallCommonEvent && deep < 6 && int.TryParse(c.Get("CommonEventId"), out int ce) && _systemSettings.CommonEvents.FirstOrDefault(e => e.Id == ce) is { } called) Commands(called.Commands, map, self, owner, deep + 1);
+                var key = (c, map, self);
+                if (plan.By.ContainsKey(key)) continue;
+                if (c.Type == EventCommandType.CreateObject)
+                {
+                    if (c.Get("Category") is not ("" or "Object") || !int.TryParse(c.Get("ItemId"), out int id) || _objectDatabase.Objects.All(d => d.Id != id)) continue;
+                    int x, y;
+                    if (c.Get("AtSelf") == "True") { if (self is not { } s) continue; (x, y) = s; }
+                    else if (!int.TryParse(c.Get("X"), out x) || !int.TryParse(c.Get("Y"), out y)) continue;
+                    if (x < 0 || y < 0 || x >= worlds[map].Width || y >= worlds[map].Height) continue;
+                    int many = Math.Clamp(int.TryParse(c.Get("Quantity"), out int q) ? q : 1, 1, Commodore64Takeable(_objectDatabase.Objects.First(d => d.Id == id)) ? 8 : 1);
+                    if (!plan.Created.TryGetValue(map, out var all)) plan.Created[map] = all = new();
+                    // (the same thing put on the same square by another event: the same one)
+                    var same = all.Where(o => o.ObjectId == id && o.X == x && o.Y == y).Take(many).ToList();
+                    while (same.Count < many) { var o = new ObjectInstance { ObjectId = id, X = x, Y = y, InstanceId = 60000 + map * 256 + all.Count }; all.Add(o); same.Add(o); }
+                    plan.By[key] = same;
+                }
+                else if (c.Type is EventCommandType.DeleteObject or EventCommandType.DeleteObjectSelf)
+                {
+                    var found = new List<ObjectInstance>();
+                    var part = c.Get("Thing").Split(':');
+                    if (c.Type == EventCommandType.DeleteObjectSelf || c.Get("Thing") == "Self") { if (owner is not null) found.Add(owner); }
+                    else if (part.Length == 3 && part[0] is "Object" or "Item" && int.TryParse(part[2], out int id) && int.TryParse(c.Get("X"), out int x) && int.TryParse(c.Get("Y"), out int y))
+                        found.AddRange(worlds[map].Objects.Concat(plan.Created.TryGetValue(map, out var made) ? made : new()).Where(o => o.ContainerInstanceId < 0 && o.ObjectId == id && o.X == x && o.Y == y));
+                    foreach (var o in found) plan.Deleted.Add(o);
+                    plan.By[key] = found;
+                }
+            }
+        }
+        foreach (bool create in new[] { true, false }) // (first what is put there: it can be taken away again)
+        {
+            if (!create) foreach (var k in plan.By.Keys.Where(k => k.Item1.Type != EventCommandType.CreateObject).ToList()) plan.By.Remove(k);
+            for (int i = 0; i < worlds.Count; i++)
+            {
+                var w = worlds[i];
+                foreach (var ev in w.Events) foreach (var p in ev.EventPages) Commands(p.Commands, i, (ev.X, ev.Y), null);
+                foreach (var pc in w.Characters) if (_characterDatabase.Characters.FirstOrDefault(c => c.Id == pc.CharacterId) is { } who) Commands(who.TalkCommands, i, null, null);
+                foreach (var o in w.Objects.Concat(plan.Created.TryGetValue(i, out var made) ? made : new()).Where(o => o.ContainerInstanceId < 0).ToList())
+                    if (_objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId) is { EventPages.Count: > 0 } od) foreach (var p in od.EventPages) Commands(p.Commands, i, (o.X, o.Y), o);
+                foreach (var it in w.Items.Where(it => it.Category == ReferencedItemCategory.Container))
+                    if (_containerDatabase.Containers.FirstOrDefault(c => c.Id == it.ItemId) is { } box) foreach (var p in box.EventPages) Commands(p.Commands, i, (it.X, it.Y), null);
+                foreach (var ce in _systemSettings.CommonEvents) Commands(ce.Commands, i, null, null);
+            }
+        }
+        return plan;
     }
 
     private static bool Commodore64Takeable(WorldObject? def) => def is not null && def.IsPortable && !def.IsSolid
@@ -386,8 +538,21 @@ public partial class MainWindow
     {
         var missing = new SortedDictionary<string, SortedSet<string>>();
         var left = new SortedSet<string>();
+        var worked = new SortedSet<string>();
         void Look(List<EventCommand> commands, string where)
         {
+            foreach (var c in commands)
+            {
+                bool typed = int.TryParse(c.Get("X").Trim(), out _) && int.TryParse(c.Get("Y").Trim(), out _);
+                if (c.Type switch
+                {
+                    EventCommandType.ChangeTile => !typed || !int.TryParse(c.Get("TileIndex").Trim(), out _),
+                    EventCommandType.SetDoorState => !typed,
+                    EventCommandType.CreateObject => c.Get("AtSelf") != "True" && !typed || c.Get("Category") is not ("" or "Object"),
+                    EventCommandType.DeleteObject => c.Get("Thing") != "Self" && (!typed || c.Get("Thing").StartsWith("Var:")),
+                    _ => false
+                }) worked.Add($"{ScriptCommands.Of(c.Type)?.Name ?? c.Type.ToString()} ({where})");
+            }
             foreach (var c in commands)
                 if (!Commodore64Limits.Runs(c.Type))
                 {
@@ -422,6 +587,7 @@ public partial class MainWindow
             if (key == 0) yield return $"Note: the Command Key {ck.Key} ({ck.Name}): the Commodore 64 has letters, digits, Space and F1 - F8 - it is left out.";
             else if (common is not null) Look(common.Commands, $"Command Key {ck.Key} ({ck.Name})");
         }
+        if (worked.Count > 0) yield return $"Note: the Commodore 64 needs typed numbers there (no formula or variable; an object, not a container or a book) - left out: {string.Join("; ", worked.Take(6))}{(worked.Count > 6 ? $" and {worked.Count - 6} more" : "")}.";
         if (left.Count > 0) yield return $"Note: things' event pages with a trigger the Commodore 64 hasn't - they don't run there: {string.Join("; ", left.Take(6))}{(left.Count > 6 ? $" and {left.Count - 6} more" : "")}.";
         foreach (var (name, at) in missing)
             yield return $"Note: the command \"{name}\" isn't on the Commodore 64: an event stops there ({string.Join(", ", at.Take(3))}{(at.Count > 3 ? $" and {at.Count - 3} more" : "")}).";

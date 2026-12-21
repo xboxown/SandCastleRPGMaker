@@ -139,6 +139,10 @@ public static class Commodore64Pack
     /// <summary>A container on a square: its lock (Player/c64/extra4.s; a door's rules), whether it blocks.</summary>
     public sealed record Box(string Key, bool Locked, bool Magic, string KeyName, int Difficulty, string Name);
 
+    /// <summary>A change an event makes (EXT WORLD - Player/c64/extra2.s): on map Map, square X, Y. Thing at least 0: that one of its Things is there
+    /// now (There) or gone; Door: "Open", "Closed", "Locked", "Unlocked"; else the square shows Look.</summary>
+    public sealed record Change(int Map, int X, int Y, int Thing = -1, bool There = false, string? Door = null, (string Key, uint[]? Picture, bool Blocked, bool Stops, string? Name)? Look = null);
+
     public sealed class Map
     {
         public int Width, Height, StartX, StartY;
@@ -159,6 +163,10 @@ public static class Commodore64Pack
         /// <summary>What lies in the containers of this map (U, O and a way): the container's square, the thing.</summary>
         public List<(int X, int Y, string Name, int Kind, int Power)> Inside = new();
         public Func<int, int, Box?>? BoxAt;
+        /// <summary>Of Things: those not there at the start (an event puts them there), those events take away or put there that can't be picked up.</summary>
+        public HashSet<int> Hidden = new(), Fixtures = new();
+        /// <summary>The square of Things' number n without it (null: Ground).</summary>
+        public Func<int, (string Key, uint[]? Picture, bool Blocked)?>? BareOf;
         public Func<int, int, (string Key, uint[]? Picture, bool Blocked)>? Ground;
         /// <summary>The name of the thing standing on a square (Look, Search); null: nothing.</summary>
         public Func<int, int, string?>? NameAt;
@@ -314,7 +322,7 @@ public static class Commodore64Pack
         List<(string Name, int Kind, int Power, bool Ready)>? startItems = null, byte[]? extra = null, List<(string Name, int Kind, int Power)>? itemNames = null,
         int startHour = 6, List<(int Minute, int Level)>? lightSteps = null, byte[]? extra2 = null,
         Func<int, D81Disk>? anotherDisk = null, Func<int, string>? swapWords = null, bool everyMapOnItsOwnDisk = false,
-        List<byte[]>? bankSongs = null, byte[]? extra3 = null, List<(byte Key, string Name, byte[] Code)>? commandKeys = null, byte[]? extra4 = null, bool movesThings = false)
+        List<byte[]>? bankSongs = null, byte[]? extra3 = null, List<(byte Key, string Name, byte[] Code)>? commandKeys = null, byte[]? extra4 = null, bool movesThings = false, List<Change>? changes = null)
     {
         var names = new List<string>();
         var kindOf = new Dictionary<int, (int Kind, int Power)>();
@@ -369,6 +377,8 @@ public static class Commodore64Pack
             lookOf[pic] = looks.Count;
             looks.Add(SpriteShared(pic, multi1, multi2));
         }
+        var hiddenBits = new byte[128];                     // the things not there at the start (their taken bits)
+        var changeTable = new byte[(changes?.Count ?? 0) * 5]; // the events' changes: map, x, y, tile, thing
         var directory = new List<byte>();
         // The disks (the D81 holds 800 KB): a map and its drive chunk go on the first disk with room - the first keeps room for the
         // player and the game's base (they go on it last); a game too big for one is spread over more (anotherDisk: disk 2, 3 ...).
@@ -455,9 +465,10 @@ public static class Commodore64Pack
             // The things to pick up: x, y, the tile under them (the square without them), their name.
             var things = new List<byte>();
             int nthings = 0;
-            foreach (var t in m.Things.Where(t => t.X < w && t.Y < h).Take(32))
+            foreach (var (t, ti) in m.Things.Take(32).Select((t, i) => (t, i)))
             {
-                var (gk, gpic, gblocked) = (m.Ground ?? m.Square)(t.X, t.Y);
+                if (t.X >= w || t.Y >= h) { things.AddRange(new byte[] { 255, 255, 0, 255 }); nthings++; continue; }
+                var (gk, gpic, gblocked) = m.BareOf?.Invoke(ti) ?? (m.Ground ?? m.Square)(t.X, t.Y);
                 gk += gblocked ? "|B" : "";
                 if (!byKey.TryGetValue(gk, out int gi))
                 {
@@ -467,8 +478,36 @@ public static class Commodore64Pack
                     flags.Add((byte)(gblocked ? 1 : 0));
                     tileNames.Add(255);
                 }
-                things.AddRange(new[] { (byte)t.X, (byte)t.Y, (byte)gi, (byte)NameIndex(t.Name, t.Kind, t.Power) });
+                things.AddRange(new[] { (byte)t.X, (byte)t.Y, (byte)gi, m.Fixtures.Contains(ti) ? (byte)255 : (byte)NameIndex(t.Name, t.Kind, t.Power) });
+                if (m.Hidden.Contains(ti)) hiddenBits[mi * 4 + ti / 8] |= (byte)(1 << (ti & 7));
                 nthings++;
+            }
+            // The changes events make on this map: the tile each shows.
+            for (int ci = 0; ci < (changes?.Count ?? 0); ci++)
+            {
+                var c = changes![ci];
+                if (c.Map != mi || c.X < 0 || c.Y < 0 || c.X >= w || c.Y >= h) { if (c.Map == mi) changeTable[ci * 5] = 255; continue; }
+                int at = c.Y * w + c.X, tile = squares[at], th = 255;
+                if (c.Thing >= 0)
+                {
+                    if (c.Thing >= 32) throw new InvalidOperationException($"Map {mi + 1} has more than 32 things to pick up, in containers or put there by events - the Commodore 64 remembers 32 a map.");
+                    th = c.Thing | (c.There ? 64 : 128);
+                    if (!c.There) tile = things[c.Thing * 4 + 2];
+                }
+                else if (c.Door is { } state && m.DoorAt?.Invoke(c.X, c.Y) is { } dr)
+                {
+                    string look = $"door|{dr.Key}|{dr.KeyName}|{dr.Difficulty}|{dr.Magic}";
+                    tile = byKey[look + (state == "Open" ? "|O" : "|C")];
+                    if (state == "Locked")
+                    {
+                        int shut = tile;
+                        tile = Special(look + "|L", dr.Closed, 1 | 2 | 8 | 64 | (dr.Magic ? 16 : 0), dr.Name);
+                        if (tile >= 0) { other[tile] = shut; if (!locks.ContainsKey(tile)) locks[tile] = (dr.KeyName.Length > 0 ? NameIndex(dr.KeyName) : 255, Math.Clamp(dr.Difficulty, 0, 60)); }
+                    }
+                }
+                else if (c.Look is { } lk) tile = Special(lk.Key + (lk.Blocked ? "|B" : ""), lk.Picture, (lk.Blocked ? 1 : 0) | (lk.Stops ? 64 : 0), lk.Name);
+                if (tile < 0) throw new InvalidOperationException("More than 256 different squares (tiles with what stands on them, and what events change them to) in the game - the Commodore 64 holds 256.");
+                changeTable[ci * 5] = (byte)mi; changeTable[ci * 5 + 1] = (byte)c.X; changeTable[ci * 5 + 2] = (byte)c.Y; changeTable[ci * 5 + 3] = (byte)tile; changeTable[ci * 5 + 4] = (byte)th;
             }
             int nall = nthings;
             foreach (var t in m.Inside.Where(t => t.X < w && t.Y < h).Take(32 - nthings)) { things.AddRange(new[] { (byte)t.X, (byte)t.Y, (byte)0, (byte)NameIndex(t.Name, t.Kind, t.Power) }); nall++; }
@@ -566,8 +605,8 @@ public static class Commodore64Pack
                 tiles.Add(Tile(pic)); flags.Add((byte)((mv.Blocked ? 1 : 0) | 32)); tileNames.Add((byte)NameIndex(mv.Name));
             }
         var me = SpriteShared(avatar ?? new uint[256], multi1, multi2);
-        var o = new List<byte>(new byte[181]);
-        int flagsAt = Base + o.Count; o.AddRange(flags); o.AddRange(new byte[256 - flags.Count]); // 256: any tile number reads a flag; right after the header (main.s flags = DATA+181)
+        var o = new List<byte>(new byte[185]);
+        int flagsAt = Base + o.Count; o.AddRange(flags); o.AddRange(new byte[256 - flags.Count]); // 256: any tile number reads a flag; right after the header (main.s flags = DATA+185)
         int tilesAt = Base + o.Count; foreach (var t in tiles) o.AddRange(t);
         int spriteAt = Base + o.Count; o.AddRange(me.Data);
         int looksAt = LooksAt; // (a chunk of their own: their room is extra3.s's after the start)
@@ -576,6 +615,8 @@ public static class Commodore64Pack
         int keysAt = Base + o.Count; o.AddRange(keyTable);
         int otherAt = Base + o.Count; for (int i = 0; i < 256; i++) o.Add((byte)(other.TryGetValue(i, out int ot) ? ot : i));
         int locksAt = Base + o.Count; foreach (var (lt, (lk, hard)) in locks) o.AddRange(new[] { (byte)lt, (byte)lk, (byte)hard });
+        int changesAt = Base + o.Count; o.AddRange(changeTable);
+        int hiddenAt = Base + o.Count; o.AddRange(hiddenBits);
         int coloursAt = Base + o.Count; foreach (var l in looks) o.Add((byte)l.Own);
         int dirAt = Base + o.Count; o.AddRange(directory);
         int namesAt = Base + o.Count; foreach (var n in names) for (int i = 0; i < 16; i++) o.Add(i < n.Length ? Commodore64Build.ScreenCode(n[i]) : (byte)32);
@@ -631,6 +672,7 @@ public static class Commodore64Pack
         Part(158, extra3, 253);
         if (extra4 is null or { Length: 0 }) throw new InvalidOperationException("extra4.bin is missing - rebuild Player/c64 or reinstall the editor.");
         Part(177, extra4, 254);
+        Word(181, changesAt); Word(183, hiddenAt);
         Word(172, otherAt); Word(174, locksAt); head[176] = (byte)locks.Count;
         Word(162, keysAt); head[164] = (byte)(commandKeys?.Count ?? 0); Word(165, tileNamesAt); head[171] = (byte)northName;
         if (extra2 is { Length: > 0 })

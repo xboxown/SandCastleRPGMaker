@@ -18,6 +18,8 @@ STATICS = pestr                 ; (128 bytes the map's loading makes again: thei
         jmp usekey              ; U, O (main.s)
         jmp applychg            ; the map just loaded: its changed squares
         jmp chgswap             ; CHG and STATICS change places (extra.s xwrite, xload)
+        jmp setsq               ; square nx, ny shows tile A from now on (extra2.s)
+        jmp putsq               ; ... on the map in memory only
 
 x4op:   ldx #N4-1
 .l:     cmp subs,x
@@ -70,7 +72,9 @@ applychg:
         bpl .l
         rts
 ; square nx, ny shows tile A from now on
-setsq:  sta stile
+setsq:  jsr putsq
+        jmp keepsq
+putsq:  sta stile
         ldy ny
         lda rowlo,y
         sta mp
@@ -79,7 +83,8 @@ setsq:  sta stile
         ldy nx
         lda stile
         sta (mp),y
-        ldx #0                  ; its entry, or a free one (all 32 used: the first gives way)
+        rts
+keepsq: ldx #0                  ; its entry, or a free one (all 32 used: the first gives way)
         stx sfree
         ldy #1                  ; (no free one yet)
 .l:     lda CHG,x

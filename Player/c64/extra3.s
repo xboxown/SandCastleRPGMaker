@@ -11,6 +11,7 @@
 
 SCRIPT  = $6d00                 ; a key's event (512 bytes at most)
 BUF     = $6f00                 ; words being put together
+D2WORLD = $d017                 ; extra2.s: the world commands (op kk)
 D2EVAL  = $d011                 ; extra2.s: a formula at pc -> xr (xrt: a text)
 
 * = $6800
@@ -23,7 +24,13 @@ D2EVAL  = $d011                 ; extra2.s: a formula at pc -> xr (xrt: a text)
 x3op:   cmp #38
         bne .n
         jmp sayf
-.n:     cmp #48
+.n:     cmp #17                 ; PLACE, KILL, TIME
+        beq world
+        cmp #18
+        beq world
+        cmp #20
+        beq world
+        cmp #48
         bne .no
         jsr fetch
         ldx #NEXT-1
@@ -31,11 +38,26 @@ x3op:   cmp #38
         beq .go
         dex
         bpl .l
+        cmp #67                 ; IFTHERE (extra2.s): a page of a thing not there now: the next one
+        beq there
+        cmp #66                 ; WORLD
+        beq world
 .no:    jmp X4                  ; extra4.s
 .go:    lda exthi,x
         pha
         lda extlo,x
         pha
+        rts
+there:  sta kk
+        ldx #<D2WORLD
+        ldy #>D2WORLD
+        jsr dbank
+        clc
+        rts
+world:  jsr there
+        jsr drawview
+        jsr drawpeople
+        clc
         rts
 NEXT = 4
 exts:   .byte 57, 32, 61, 58

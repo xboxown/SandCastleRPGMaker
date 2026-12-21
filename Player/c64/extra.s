@@ -34,10 +34,10 @@ xop:    ldx #NOPS-1
         lda opslo,x
         pha
         rts
-NOPS = 12
-ops:    .byte 10, 12, 13, 14, 15, 16, 6, 18, 29, 30, 33, 24
-opslo:  .byte <(xitem-1), <(xgive-1), <(xtake-1), <(xhp-1), <(xstat-1), <(xwait-1), <(xplay-1), <(xkilln-1), <(xcalc-1), <(xifx-1), <(xmusic-1), <(xgame-1)
-opshi:  .byte >(xitem-1), >(xgive-1), >(xtake-1), >(xhp-1), >(xstat-1), >(xwait-1), >(xplay-1), >(xkilln-1), >(xcalc-1), >(xifx-1), >(xmusic-1), >(xgame-1)
+NOPS = 11
+ops:    .byte 10, 12, 13, 14, 15, 16, 6, 29, 30, 33, 24
+opslo:  .byte <(xitem-1), <(xgive-1), <(xtake-1), <(xhp-1), <(xstat-1), <(xwait-1), <(xplay-1), <(xcalc-1), <(xifx-1), <(xmusic-1), <(xgame-1)
+opshi:  .byte >(xitem-1), >(xgive-1), >(xtake-1), >(xhp-1), >(xstat-1), >(xwait-1), >(xplay-1), >(xcalc-1), >(xifx-1), >(xmusic-1), >(xgame-1)
 
 ; ITEM u16 name, u8 0 carried / 1 not carried / 2 the one dropped or picked up, u16 the next page
 xitem:  jsr fetch16
@@ -351,10 +351,6 @@ splay:  sta ssong
 ssong:  .byte 0
 
 ; KILL who - not on the Commodore 64 yet
-xkilln: jsr fetch16
-        jsr fetch16
-        clc
-        rts
 
 ; CALC u16 variable, a formula / IFX a formula, u16 the place if it is 0 - worked out in extra2.s (under the I/O chips; carry kept)
 xcalc:  ldx #<D2CALC
@@ -510,7 +506,9 @@ xinit:  lda #<xrti
         lda #>xrti
         sta $fffb
         lda DATA+107
-        beq .x
+        bne .go
+        rts
+.go:
         lda #158                ; extra3.s over the looks (copied by now)
         ldx #>X3
         jsr chunkto
@@ -522,6 +520,15 @@ xinit:  lda #<xrti
 .chg:   sta $bf80,x
         dex
         bpl .chg
+        lda DATA+183            ; the things events will put on the maps: not there yet
+        sta src
+        lda DATA+184
+        sta src+1
+        ldy #127
+.hid:   lda (src),y
+        sta taken,y
+        dey
+        bpl .hid
         lda #107
         ldx #>MAPAREA
         jsr chunkto

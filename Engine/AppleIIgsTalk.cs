@@ -90,6 +90,8 @@ public sealed class AppleIIgsTalk
         public Func<List<(int Name, int Id)>>? ObjectIds;
         /// <summary>Change Tile: square x, y of the ground floor with tile t -> its IIgs tile on each map that has the square (map, tile).</summary>
         public Func<int, int, int, List<(int Map, int Tile)>>? TileChange;
+        /// <summary>The Commodore 64: a world command's changes, worked out by the packer (their numbers in its table - EXT 66; null: can't be there).</summary>
+        public Func<EventCommand, List<int>?>? C64World;
         /// <summary>A sprite (group, name) -> its picture's sprite number.</summary>
         public Func<string, string, int>? Picture;
         /// <summary>Play Pose (ext.s): (who - a character id, Player or Activator; the pose; its facing or "") -> its frames (sprite, ticks of 60); null: it has no such pose.</summary>
@@ -196,7 +198,7 @@ public sealed class AppleIIgsTalk
     /// <summary>One event page as the Apple IIgs runs it: its trigger (1-8), an item it waits for (a name's number, -1 none;
     /// ItemKind 0 carried, 1 not carried, 2 the one dropped / picked up), its variable conditions (variable, test, value, Or with the one before).</summary>
     public sealed record EventPage(int Trigger, int Item, int ItemKind, List<(int Variable, int Test, int Value, bool Or)> Conditions, List<EventCommand> Commands,
-        BookEventConditions? More = null, int Number = 0);
+        BookEventConditions? More = null, int Number = 0, int C64Thing = -1); // C64Thing: only while that thing of the map is there (EXT 67)
 
     /// <summary>An event's name as the IIgs knows it for Event executed / Event page executed (hist.s): a 16-bit hash ($FFFF is "any").</summary>
     public static int NameHash(string name)
@@ -224,6 +226,7 @@ public sealed class AppleIIgsTalk
             mask |= 1 << page.Trigger;
             talk.B(Trig); talk.B(page.Trigger);
             var next = new List<int> { talk.Hole() };
+            if (page.C64Thing >= 0) { talk.B(Ext); talk.B(67); talk.B(page.C64Thing); next.Add(talk.Hole()); }
             if (page.Item >= 0) { talk.B(ItemOp); talk.W(page.Item); talk.B(page.ItemKind); next.Add(talk.Hole()); }
             // The conditions, left to right as the Windows evaluator: (((c0 op1 c1) op2 c2) ...)
             var falseHoles = new List<int>();
@@ -823,6 +826,12 @@ public sealed class AppleIIgsTalk
         var gotos = new List<(int At, string Label)>();
         foreach (var cmd in commands)
         {
+            if (Extra?.C64World is not null && (cmd.Type is EventCommandType.ChangeTile or EventCommandType.CreateObject or EventCommandType.DeleteObject or EventCommandType.DeleteObjectSelf or EventCommandType.SetDoorState))
+            {
+                if (Extra.C64World(cmd) is not { } changes) Unsupported.Add($"{cmd.Type} (a thing or a square not known when the disk is made)");
+                else if (changes.Count > 0) { B(Ext); B(66); B(Math.Min(changes.Count, 60)); foreach (int n in changes.Take(60)) B(n); }
+                continue;
+            }
             switch (cmd.Type)
             {
                 case var ultima7 when ScriptCommands.NotInUltima6.Contains(ultima7) && ultima7 != EventCommandType.ShowBark:

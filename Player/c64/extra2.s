@@ -6,6 +6,7 @@
 
         .include "mainsyms.s"
         .include "extrasyms.s"
+        .include "extra3syms.s"
 
 ; ---- Ultima 5's 3D dungeons on the Commodore 64 (U6GameWindow.Dungeon3D.cs, Editor/DungeonRenderer.cs; flat colours - the
 ; C64's limit): a map marked "3D dungeon" is seen from the party's eyes - its walls on the edges between squares (the map chunk:
@@ -25,6 +26,217 @@ dvw     = 22                    ; the view: 22 x 22 cells
         .word 0                 ; $D00F: the music bank's address (written by the packer: Engine/Commodore64Pack.cs)
         jmp eval                ; $D011: a formula at pc -> xr, xrt (extra3.s)
         jmp d2map               ; $D014: the map small (extra4.s view)
+        jmp d2world             ; $D017: the world commands (extra3.s; op kk)
+
+; ---- the world commands. WORLD u8 n, n x u8 (a change: DATA+181's table - map, x, y, tile, thing): Change Tile, Create / Delete
+; Object, Set Door State, worked out by the packer; only those of this map are made. thing 255: the square itself (kept with the
+; doors'); + 64 the thing is there now, + 128 it is gone (its taken bit). IFTHERE u8 thing, u16 else. PLACE / KILL u16 map, u16 who (their place in the
+; map's people) [u8 there, u16 x, u16 y]. TIME u8 (0 to, 1 minutes, 2 hours), u16, u16.
+d2world:
+        lda #1
+        sta lastok
+        lda kk
+        cmp #67
+        bne .n1
+        jmp wthere
+.n1:    cmp #66
+        beq world2
+        cmp #20
+        bne .n2
+        jmp wtime
+.n2:    jmp wperson
+
+world2: jsr fetch
+        sta wn
+.l:     jsr fetch
+        sta src                 ; x 5
+        ldx #0
+        stx src+1
+        sta tmp
+        asl src
+        rol src+1
+        asl src
+        rol src+1
+        clc
+        adc src
+        sta src
+        bcc .c
+        inc src+1
+.c:     clc
+        lda src
+        adc DATA+181
+        sta src
+        lda src+1
+        adc DATA+182
+        sta src+1
+        ldy #0
+        lda (src),y
+        cmp curmap
+        bne .n
+        iny
+        lda (src),y
+        sta nx
+        iny
+        lda (src),y
+        sta ny
+        iny
+        lda (src),y
+        sta wt
+        iny
+        lda (src),y
+        cmp #255
+        beq .sq
+        sta wh
+        and #31
+        sta thing
+        jsr takenbit            ; A its bit, X its byte
+        bit wh
+        bmi .gone
+        eor #$ff
+        and taken,x
+        jmp .s
+.gone:  ora taken,x
+.s:     sta taken,x
+        lda wt
+        jsr X4+15
+        jmp .n
+.sq:    lda wt
+        jsr X4+12
+.n:     dec wn
+        bne .l
+        rts
+
+wthere: jsr fetch
+        sta thing
+        jsr fetch16
+        lda thing
+        pha
+        lda tmp                 ; (takenbit uses tmp)
+        sta wt
+        lda tmp+1
+        sta wh
+        pla
+        jsr takenbit
+        and taken,x
+        beq .x
+        lda wt
+        sta tmp
+        lda wh
+        sta tmp+1
+        jsr goto
+.x:     rts
+
+wperson:
+        jsr fetch16
+        lda tmp
+        sta wn                  ; the map
+        lda tmp+1
+        sta wh                  ; ($FF: the party's - left alone)
+        jsr fetch16
+        lda tmp
+        sta wp
+        lda #0
+        sta wt                  ; killed: not there
+        lda kk
+        cmp #18
+        beq .got
+        jsr fetch
+        sta wt
+        jsr fetch16
+        lda tmp
+        sta wx
+        jsr fetch16
+        lda tmp
+        sta wy
+.got:   lda wh
+        bne .x
+        lda wn                  ; their gone bit
+        asl
+        asl
+        sta tmp
+        lda wp
+        lsr
+        lsr
+        lsr
+        clc
+        adc tmp
+        tax
+        lda wp
+        and #7
+        tay
+        lda bitsof,y
+        ldy wt
+        beq .gone
+        eor #$ff
+        and defeated,x
+        jmp .s
+.gone:  ora defeated,x
+.s:     sta defeated,x
+        lda wn
+        cmp curmap
+        bne .x
+        ldx wp
+        lda wt
+        bne .at
+        lda #255
+        sta wx
+        sta wy
+.at:    lda wx
+        sta pex,x
+        lda wy
+        sta pey,x
+.x:     rts
+
+wtime:  jsr fetch
+        sta wt
+        jsr fetch16
+        lda tmp
+        sta wx
+        lda tmp+1
+        sta wy
+        jsr fetch16
+        lda tmp
+        sta wh
+        lda mpt                 ; a minute at a time
+        pha
+        lda #1
+        sta mpt
+        lda wt
+        beq .to
+.m:     lda wx                  ; so many minutes, or hours
+        ora wy
+        beq .d
+        lda #1
+        ldx wt
+        dex
+        beq .k
+        lda #60
+.k:     sta wn
+.t:     jsr clocktick
+        dec wn
+        bne .t
+        lda wx
+        bne .lo
+        dec wy
+.lo:    dec wx
+        jmp .m
+.to:    lda hour
+        cmp wx
+        bne .on
+        lda minute
+        cmp wh
+        beq .d
+.on:    jsr clocktick
+        jmp .to
+.d:     pla
+        sta mpt
+        rts
+wn:     .byte 0
+wt:     .byte 0
+wh:     .byte 0
+wp:     .byte 0
+wx:     .byte 0
+wy:     .byte 0
 
 ; the map in the view's 22 x 22 cells: mvs squares a cell from (mvx0, mvy0), each its tile's first colour; the party white
 d2map:  lda mvy0
