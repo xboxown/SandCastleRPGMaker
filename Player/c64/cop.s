@@ -11,6 +11,9 @@
 ;           globes - Engine/U6Lighting.cs): the hour's level (the packer's steps through the day, exact to the minute); 0
 ;           day. Else the Avatar's globe and every lit light's added over the 11 x 11 view, each square 0-4. Answer: the
 ;           level, then (not 0) the 121 squares.
+;   4 SAVE  track, sector, key (2) of a chain made with the disk (Save Game: Engine/Commodore64Pack.cs): for each of its sectors
+;           the C64 sends the sector's bytes; the drive scrambles them and writes the sector. Answer after each: the job's
+;           result (2 or more: an error - nothing more is written), at the end a 0.
 ; The globes are radial (each square's light depends only on dx * dx + dy * dy): a level's 4 thresholds give Nuvie's tables.
 
 CHUNK   = $0A00                 ; a map's drive chunk (512 bytes, Engine/Commodore64Pack.cs DriveChunk) - in the 1581's BAM buffers
@@ -79,31 +82,38 @@ dsb     = $039C                 ; marry.s dsend: bits to go (two at a time)
 dcmd:   jsr drecv
         cmp #1
         bne .n1
-        ldx #0                  ; LOAD: the chunk's track, sector, key
-.lk:    jsr drecv
-        sta dtrack,x
-        inx
-        cpx #4
-        bne .lk
+        jsr dwhere              ; LOAD: the chunk's track, sector, key
         ldx #31                 ; a new map: no one paces yet
         lda #0
 .c:     sta PD,x
         dex
         bpl .c
-        lda #<CHUNK
-        sta dstore+1
+        sta dstore+1            ; (0: <CHUNK)
         lda #>CHUNK
         sta dstore+2
         lda #$80                ; kept here, not sent
-        sta dmode
+.md:    sta dmode
         jmp dstart
 .n1:    cmp #2
-        bne .n2
-        jmp dturn
-.n2:    cmp #3
+        beq dturn
+        cmp #3
         bne .n3
         jmp dlight
-.n3:    jmp dserve
+.n3:    cmp #4
+        bne .n4
+        jsr dwhere              ; SAVE
+        lda #$40
+        bne .md
+.n4:    jmp dserve
+dwhere: ldx #0
+dwhere1:
+.k:     jsr drecv
+        sta dtrack,x
+        inx
+        cpx #4
+        bne .k
+        rts
+
 
 ; a byte of a chunk: sent to the C64, or (LOAD) kept in the drive's RAM
 dout:   bit dmode

@@ -114,6 +114,7 @@ public partial class MainWindow
         _currentProjectFolder = null;
         _currentProjectName = null;
         _currentProjectPlatform = null;
+        ApplyMachineCopyMenu();
 
         // The editor as it starts.
         SaveProjectMenuItem.IsEnabled = false;

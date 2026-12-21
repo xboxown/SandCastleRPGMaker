@@ -9,6 +9,13 @@ namespace SandcastleRpgMaker.Editor;
 
 public partial class MainWindow
 {
+    /// <summary>File > Make a Copy: there only while a project it applies to is open (the user, 2026-12-20).</summary>
+    private void ApplyMachineCopyMenu()
+    {
+        MakeMachineCopyMenuItem.Visibility = _currentProjectFilePath is not null && _projectStyle == GameStyle.Ultima6 ? Visibility.Visible : Visibility.Collapsed;
+        MakeMachineCopyMenuItem.Header = _projectMachine == GameMachine.AppleIIgs ? "Make a Copy for Windows..." : "Make a Copy for the Apple IIgs...";
+    }
+
     /// <summary>
     /// The project saved, then written whole into a new folder as a new project for the other machine - Ultima 6 Windows becomes
     /// Ultima 6 Apple IIgs, and the other way round. Everything comes along (maps, objects, characters, events, sprites, sounds,

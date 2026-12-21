@@ -34,6 +34,7 @@ public partial class MainWindow
         bool iigs = IsAppleIIgs;
         SoundMixerMenuItem.Visibility = iigs || IsCommodore64 ? Visibility.Collapsed : Visibility.Visible;
         VideoLibraryMenuItem.Visibility = iigs || IsCommodore64 ? Visibility.Collapsed : Visibility.Visible;
+        ApplyMachineCopyMenu(); // (MainWindow.MachineCopy.cs)
         ApplyCommodore64Tools(); // (MainWindow.Commodore64.cs)
         if (_toolButtons.TryGetValue("Sound Mixer", out var mixer)) mixer.Visibility = SoundMixerMenuItem.Visibility;
         if (_toolButtons.TryGetValue("Video Library", out var video)) video.Visibility = VideoLibraryMenuItem.Visibility;

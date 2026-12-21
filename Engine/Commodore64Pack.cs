@@ -12,6 +12,8 @@ namespace SandcastleRpgMaker.Engine;
 /// </summary>
 public static class Commodore64Pack
 {
+    /// <summary>A saved game on the C64: $C400-$C7FF whole (Player/c64/extra.s xsave).</summary>
+    public const int SaveBytes = 1024;
     public const int Base = 0x3800, Top = 0xC000, TileBytes = 40;
 
     private static (int R, int G, int B) Rgb(int index) { uint c = Commodore64Limits.Palette[index]; return ((int)(c >> 16) & 255, (int)(c >> 8) & 255, (int)c & 255); }
@@ -272,7 +274,8 @@ public static class Commodore64Pack
     ///   50 them (2 bytes each: the name, 1 readied), 52 extra.s's chunk (track, sector, key: the player's second part, loaded at
     ///   $0400 at the start; track 0 none), 56 the hour the game starts, 58 the day's light steps (how many; 59 16 minutes low,
     ///   75 high, 91 levels), 107 extra2.s's chunk (track, sector, key: the third part, at $D000 under the I/O chips), 111 each map's disk
-    ///   (32; 0: one disk), 143 the words asked for each disk (word), 145 how many disks - 146 bytes.
+    ///   (32; 0: one disk), 143 the words asked for each disk (word), 145 how many disks, 146 the 3 Save Game
+    ///   chains (track, sector, key each: slots 0 and 1 in turn, 2 the game's start; SaveBytes each) the 1581 writes - 158 bytes.
     ///   a map's chunk: width, height, people, their table (word), squares (word), events, their table (word), things (word 10, count 12:
     ///   x, y, the tile without it, its name), its combat map 13 (255 none), on a combat map the Avatar's start 14, 15, its drive chunk
     ///   16-19 (track, sector, key - DriveChunk, read by the 1581 itself), 20 the minutes a turn, 21 its Cave zones (how many; 22 where -
@@ -311,6 +314,14 @@ public static class Commodore64Pack
         var start = new List<byte>();
         foreach (var it in (startItems ?? new()).Take(32)) { start.Add((byte)NameIndex(it.Name, it.Kind, it.Power)); start.Add((byte)(it.Ready && it.Kind != 0 ? 1 : 0)); }
         if (maps.Count == 0) throw new InvalidOperationException("There is no map.");
+        // Save Game: chains made now, empty - the 1581 writes into their sectors in play (Player/c64/cop.s SAVE).
+        var savesAt = new List<byte>();
+        for (int s = 0; s < 3; s++)
+        {
+            ushort sk = MapKey(key, 240 + s);
+            var sv = disk.AddHidden(new byte[SaveBytes], sk);
+            savesAt.AddRange(new[] { (byte)sv.Track, (byte)sv.Sector, (byte)sk, (byte)(sk >> 8) });
+        }
         var tiles = new List<byte[]>();
         var flags = new List<byte>();
         var byKey = new Dictionary<string, int>();
@@ -459,9 +470,9 @@ public static class Commodore64Pack
             directory.AddRange(new[] { (byte)at2.Track, (byte)at2.Sector, (byte)mk, (byte)(mk >> 8), (byte)w, (byte)h, (byte)Math.Clamp(m.StartX, 0, w - 1), (byte)Math.Clamp(m.StartY, 0, h - 1) });
         }
         var me = SpriteShared(avatar ?? new uint[256], multi1, multi2);
-        var o = new List<byte>(new byte[146]);
+        var o = new List<byte>(new byte[158]);
+        int flagsAt = Base + o.Count; o.AddRange(flags); o.AddRange(new byte[256 - flags.Count]); // 256: any tile number reads a flag; right after the header (main.s flags = DATA+158)
         int tilesAt = Base + o.Count; foreach (var t in tiles) o.AddRange(t);
-        int flagsAt = Base + o.Count; o.AddRange(flags); o.AddRange(new byte[256 - flags.Count]); // 256: any tile number reads a flag
         int spriteAt = Base + o.Count; o.AddRange(me.Data);
         int looksAt = Base + o.Count; foreach (var l in looks) o.AddRange(l.Data);
         int coloursAt = Base + o.Count; foreach (var l in looks) o.Add((byte)l.Own);
@@ -496,6 +507,7 @@ public static class Commodore64Pack
         Word(42, namesAt); head[44] = (byte)names.Count; Word(45, statsAt);
         Word(47, kindsAt); head[49] = (byte)(start.Count / 2); Word(50, startAt);
         head[56] = (byte)Math.Clamp(startHour, 0, 23);
+        for (int i = 0; i < 12; i++) head[146 + i] = savesAt[i];
         if (disks.Count > 1) // each map's disk (111 on: 1 - 9) and the words asked for each (143), how many disks (145)
         {
             for (int i = 0; i < mapDisk.Count && i < 32; i++) head[111 + i] = (byte)mapDisk[i];
@@ -507,7 +519,7 @@ public static class Commodore64Pack
         for (int i = 0; i < steps.Count; i++) { head[59 + i] = (byte)steps[i].Minute; head[75 + i] = (byte)(steps[i].Minute >> 8); head[91 + i] = (byte)steps[i].Level; }
         if (extra is { Length: > 0 })
         {
-            if (extra.Length > 0xB80) throw new InvalidOperationException("extra.bin is more than 2944 bytes ($0400-$0F7F) - rebuild Player/c64.");
+            if (extra.Length > 0xC4C) throw new InvalidOperationException("extra.bin is more than 3148 bytes ($0334-$0F7F) - rebuild Player/c64.");
             ushort ek = MapKey(key, 250);
             var ex = disk.AddHidden(extra, ek);
             head[52] = (byte)ex.Track; head[53] = (byte)ex.Sector; head[54] = (byte)ek; head[55] = (byte)(ek >> 8);

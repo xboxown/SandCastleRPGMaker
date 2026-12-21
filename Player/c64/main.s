@@ -5,6 +5,7 @@
 ; and I J K L); a blocked square: the border flashes. Build: Player/build_c64.sh
 
 DATA    = $3800
+flags   = DATA+158              ; each tile's flags (256; right after the header - Commodore64Pack.cs)
 EXTRA   = $0334                 ; extra.s: the event commands past main.s's own, the light, dungeons, disks, the SID player ($0334-$0F7F)
 shade   = $0f80                 ; the light of the 11 x 11 squares in view (0-4), from the 1581 (cop.s LIGHT) - after extra.s
 pway    = $c7a0                 ; each person's way by its schedule, from the 1581 (cop.s TURN)
@@ -42,6 +43,7 @@ col     = $28                   ; 2
 tp      = $2a                   ; 2 a tile's record
 mp      = $2c                   ; 2 a map row
 tmp     = $2e
+xp      = $38                   ; 2 (extra.s, the disks, Save Game)
 
 * = $1000
 start:  sei
@@ -97,6 +99,7 @@ start:  sei
 .h0:    lda #$ff                ; no darkening yet
         sta dmask
         sta dmask+1
+        jsr EXTRA+27            ; extra.s: a saved game on the disk - "Journey onward?" (Y: no way back here)
         lda DATA+4              ; the starting map, from the disk (the 1581 serves it)
         jsr loadmap
         lda DATA+5
@@ -107,7 +110,7 @@ start:  sei
         lda $d012               ; the random numbers start somewhere
         ora #1
         sta rnd
-        cli
+        jsr EXTRA+30            ; extra.s: the game's start kept on the disk (for one who dies before a Save)
         jsr drawview
         jsr drawpeople
 
@@ -159,7 +162,10 @@ main:   jsr GETIN
         ldy #>mwhat
         jsr say
 .ran:   jmp main
-.nk:    jmp main
+.nk:    cmp #'Q'                ; Quit & save
+        bne .nq
+        jsr EXTRA+33
+.nq:    jmp main
 .up:    dey
         jmp .go
 .down:  iny
@@ -525,7 +531,7 @@ maprows:
         bcc .m2
         inc src+1
 .m2:    inx
-        bne .m                  ; 256 rows (more than any map has)
+        bpl .m                  ; 128 rows (the most a map has)
         rts
         ; the tiles: tiles + n * 40
 tablestiles: lda DATA+10
@@ -545,16 +551,6 @@ tablestiles: lda DATA+10
         inc src+1
 .t2:    inx
         bne .t
-        ; the flags
-        lda DATA+14
-        sta src
-        lda DATA+15
-        sta src+1
-        ldy #0
-.f:     lda (src),y
-        sta flags,y
-        iny
-        bne .f
         rts
 
 ; the Avatar: a multicolour sprite in the middle of the view
@@ -1678,7 +1674,7 @@ MAPAREA = $7000
 ; load map A: its entry in the maps' list (8 bytes: track, sector, key, width, height, start x, y) asked of the drive, its chunk
 ; received at MAPAREA; then its rows, its people, its events
 loadmap:
-        jsr EXTRA+21            ; extra.s: the map's disk in the drive (asked for, checked)
+        jsr xdisk               ; the map's disk in the drive (asked for, checked)
         sta curmap
         asl
         asl
@@ -2751,8 +2747,7 @@ hurtavatar:
         lda #<mdied
         ldy #>mdied
         jsr say
-.end:   inc $d020               ; the game is over: the border flickers
-        jmp .end
+        jmp EXTRA+36            ; extra.s: a key, then the last Save again
 
 ; the Avatar's number Y (DATA+45: 0 hits, 4 strength, 6 dexterity...): A (its low byte)
 avatarstat:
@@ -3796,7 +3791,191 @@ sidx:     .byte 0
 dmask:    .byte $ff, $ff
 cbuf:     .fill 8
 
+; ---- the disks and Save Game's parts extra.s has no room for ----
+; map A's disk not the one in the drive: the words (Ultima 6 settings > Disk Swap screen) said, a key waited for, the disk's header
+; (40/0, the chain read raw - key 0) read into MAPAREA and its ID checked ("D" and its number); asked again till it's the one. A kept.
+xdisk:  pha
+        tax
+        lda DATA+111,x
+        bne .chk
+        jmp .ok                 ; (0: a game on one disk)
+.chk:   jsr xdput               ; (the disk asked for, in the drive)
+.ok:    pla
+        rts
+; disk A in the drive: at once, or asked for until it is
+xdput:  cmp xdcur
+        bne .other
+        jmp .ok
+.other: sta xdwant
+.ask:   lda #2                  ; (the border red while it waits)
+        sta $d020
+        lda DATA+143            ; the words for disk xdwant: past the lines of the ones before
+        sta xp
+        lda DATA+144
+        sta xp+1
+        ldx xdwant
+.skip:  dex
+        beq .say
+.sk1:   ldy #0                  ; a line (or the end of a disk's: an empty one)
+        lda (xp),y
+        pha
+.sk2:   lda (xp),y
+        iny
+        cmp #0
+        bne .sk2
+        jsr xpadd
+        pla
+        bne .sk1
+        jmp .skip
+.say:   ldy #0
+        lda (xp),y
+        beq .key
+        lda xp
+        ldy xp+1
+        jsr say
+        ldy #0
+.sl:    lda (xp),y
+        iny
+        cmp #0
+        bne .sl
+        jsr xpadd
+        jmp .say
+.key:   jsr GETIN
+        beq .key
+        lda #0
+        sta $d020
+        sta BITMAP+$14          ; (a disk that couldn't be read leaves nothing to match)
+        jsr xhead
+        sei
+        lda #$35                ; (the RAM under the kernal)
+        sta $01
+        lda BITMAP+$14          ; the header's ID (bytes $16, $17: sent from its third byte)
+        ldx BITMAP+$15
+        ldy #$36
+        sty $01
+        cli
+        cmp #$44                ; "D"
+        bne .again
+        txa
+        sec
+        sbc #$30
+        cmp xdwant
+        beq .in
+.again: jmp .ask
+.in:    sta xdcur
+        jsr xclean
+.ok:    rts
+; the disk's header and directory into the view's bitmap (drawn anew after: a Save must not lose the map)
+xhead:  lda #<xdreq
+        sta src
+        lda #>xdreq
+        sta src+1
+        lda #0
+        sta dst
+        lda #>BITMAP
+        sta dst+1
+        jmp getchunk
+; which disk is in the drive: the sum of its header (its name, its ID) - A
+xwhich: jsr xhead
+        sei
+        lda #$35
+        sta $01
+        lda #>BITMAP
+        ldx #1
+        jsr xsumx
+        ldy #$36
+        sty $01
+        cli
+        rts
+; the bitmap's top (1 KB) clean again after it held a piece of the disk; the name back
+xclean: ldx #0
+        txa
+.c:     sta BITMAP,x
+        sta BITMAP+$100,x
+        sta BITMAP+$200,x
+        sta BITMAP+$300,x
+        inx
+        bne .c
+        jmp showname
+xpadd:  tya                     ; xp + Y
+        clc
+        adc xp
+        sta xp
+        bcc .x
+        inc xp+1
+.x:     rts
+xdreq:  .byte 40, 0, 0, 0       ; the header's chain (40/0, then the directory), not scrambled
+xdcur:  .byte 1                 ; the disk in the drive (the first: the boot disk)
+xdwant: .byte 0
+
+SV      = pway                  ; (extra.s Save Game)
+; the sum of the 1 KB at page A
+xsum:   ldx #4
+xsumx:  sta xp+1                ; (X pages)
+        lda #0
+        sta xp
+        tay
+.s:     clc
+        adc (xp),y
+        iny
+        bne .s
+        inc xp+1
+        dex
+        bne .s
+        tay
+        rts
+; the loose numbers into (A 0) or out of (A 1) the block's free end
+xloose: sta xdir
+        lda #<(SV+4)
+        sta xp
+        lda #>(SV+4)
+        sta xp+1
+        ldx #NLOOSE-1
+.e:     lda svlo,x
+        sta src
+        lda svhi,x
+        sta src+1
+        bne .a
+        lda DATA+45             ; (0: the Avatar's numbers)
+        sta src
+        lda DATA+46
+        sta src+1
+.a:     ldy svlen,x
+.c:     dey
+        lda xdir
+        bne .o
+        lda (src),y
+        sta (xp),y
+        jmp .nx
+.o:     lda (xp),y
+        sta (src),y
+.nx:    tya
+        bne .c
+        ldy svlen,x
+        jsr xpadd
+        dex
+        bpl .e
+        rts
+NLOOSE = 9
+svlo:   .byte <px, <curmap, <hour, <ncarry, <nparty, <npeople, <dfac, <xnosave, 0
+svhi:   .byte >px, >curmap, >hour, >ncarry, >nparty, >npeople, >dfac, >xnosave, 0
+svlen:  .byte 2, 1, 4, 1, MAXPARTY*8+1, 1, 1, 1, 16
+
+xmsav:  .scr "saving..."
+        .byte 0
+xmok:   .scr "saved."
+        .byte 0
+xmbad:  .scr "disk error!"
+        .byte 0
+xmnot:  .scr "not now!"
+        .byte 0
+xmon:   .scr "journey on? y/n"
+        .byte 0
+
 ; ---- data ----
+dfac:   .byte 0                 ; a dungeon's facing: 0 N, 1 E, 2 S, 3 W
+xnosave: .byte 0                ; an event forbade saving
+xdir:   .byte 0
 px:     .byte 0
 py:     .byte 0
 nx:     .byte 0
@@ -3818,9 +3997,8 @@ rowsclo: .fill 25
 rowschi: .fill 25
 rowcllo: .fill 25
 rowclhi: .fill 25
-rowlo:  .fill 256
-rowhi:  .fill 256
+rowlo:  .fill 128               ; (no map has more rows)
+rowhi:  .fill 128
 tilelo: .fill 256
 tilehi: .fill 256
-flags:  .fill 256
         .include "font.s"

@@ -7,7 +7,6 @@
 
         .include "mainsyms.s"
 
-xp      = $38                   ; 2 a number of the Avatar's
 
 * = $0334
         jmp xop
@@ -17,8 +16,12 @@ xp      = $38                   ; 2 a number of the Avatar's
         jmp xdwall              ; EXTRA+12: its walls for the people (main.s movepeople)
         jmp xdpeople            ; EXTRA+15: whoever stands ahead (main.s drawpeople)
         jmp xinit               ; EXTRA+18: at the start - extra2.s to $D000
-        jmp xdisk               ; EXTRA+21: before map A is loaded - its disk (main.s loadmap)
+        jmp xdisk               ; EXTRA+21: (main.s has it now)
         jmp xmapsong            ; EXTRA+24: the map's music (main.s loadmap's end)
+        jmp xonward             ; EXTRA+27: at the start - a saved game? "Journey onward?"
+        jmp xkeep               ; EXTRA+30: a new game's start kept (slot 2)
+        jmp xsave               ; EXTRA+33: Q - Save Game
+        jmp xdead               ; EXTRA+36: the Avatar died - a key, then the last Save (or the start)
 
 xop:    ldx #NOPS-1
 .l:     cmp ops,x
@@ -32,10 +35,10 @@ xop:    ldx #NOPS-1
         lda opslo,x
         pha
         rts
-NOPS = 11
-ops:    .byte 10, 12, 13, 14, 15, 16, 6, 18, 29, 30, 33
-opslo:  .byte <(xitem-1), <(xgive-1), <(xtake-1), <(xhp-1), <(xstat-1), <(xwait-1), <(xplay-1), <(xkilln-1), <(xcalc-1), <(xifx-1), <(xmusic-1)
-opshi:  .byte >(xitem-1), >(xgive-1), >(xtake-1), >(xhp-1), >(xstat-1), >(xwait-1), >(xplay-1), >(xkilln-1), >(xcalc-1), >(xifx-1), >(xmusic-1)
+NOPS = 12
+ops:    .byte 10, 12, 13, 14, 15, 16, 6, 18, 29, 30, 33, 24
+opslo:  .byte <(xitem-1), <(xgive-1), <(xtake-1), <(xhp-1), <(xstat-1), <(xwait-1), <(xplay-1), <(xkilln-1), <(xcalc-1), <(xifx-1), <(xmusic-1), <(xgame-1)
+opshi:  .byte >(xitem-1), >(xgive-1), >(xtake-1), >(xhp-1), >(xstat-1), >(xwait-1), >(xplay-1), >(xkilln-1), >(xcalc-1), >(xifx-1), >(xmusic-1), >(xgame-1)
 
 ; ITEM u16 name, u8 0 carried / 1 not carried / 2 the one dropped or picked up, u16 the next page
 xitem:  jsr fetch16
@@ -722,7 +725,6 @@ mturnl: .scr "turn left"
         .byte 0
 mturnr: .scr "turn right"
         .byte 0
-dfac:   .byte 0                 ; facing: 0 N, 1 E, 2 S, 3 W
 dlastm: .byte 255
 dfront: .fill 4
 dsides: .fill 8
@@ -752,85 +754,256 @@ dsel:   .byte 0
 dcol:   .byte 0
 
 ; ---- the disk flip (a game on more than one disk: DATA+111 each map's disk, +143 the words asked for each, +145 how many) ----
-; map A's disk not the one in the drive: the words (Ultima 6 settings > Disk Swap screen) said, a key waited for, the disk's header
-; (40/0, the chain read raw - key 0) read into MAPAREA and its ID checked ("D" and its number); asked again till it's the one. A kept.
-xdisk:  pha
-        tax
-        lda DATA+111,x
-        bne .chk
-        jmp .ok                 ; (0: a game on one disk)
-.chk:   cmp xdcur
-        bne .other
-        jmp .ok
-.other: sta xdwant
-.ask:   lda #2                  ; (the border red while it waits)
-        sta $d020
-        lda DATA+143            ; the words for disk xdwant: past the lines of the ones before
-        sta xp
-        lda DATA+144
-        sta xp+1
-        ldx xdwant
-.skip:  dex
-        beq .say
-.sk1:   ldy #0                  ; a line (or the end of a disk's: an empty one)
-        lda (xp),y
-        pha
-.sk2:   lda (xp),y
-        iny
-        cmp #0
-        bne .sk2
-        jsr xpadd
-        pla
-        bne .sk1
-        jmp .skip
-.say:   ldy #0
-        lda (xp),y
-        beq .key
-        lda xp
-        ldy xp+1
+; ---- Save Game: the game as it is - $C400-$C7FF whole (the variables, who is defeated, what is taken, the pack, the people) with the loose
+; numbers (svlo) put into its free end - written by the 1581 itself (cop.s SAVE) into one of the chains the disk was made with
+; (DATA+146: 3 x track, sector, key). Slots 0 and 1 in turn (the one written last stays whole if this write is cut short); slot 2: the start.
+; SV+0 "S", +1 its number, +4 the loose numbers; $C7FD the number again (the last sector), $C7FF makes the sum of all bytes 0.
+SVEND   = $c7fd
+xsave:  lda incombat
+        ora xnosave
+        beq .go
+        lda #<xmnot
+        ldy #>xmnot
+        jmp say
+.go:    lda #<xmsav
+        ldy #>xmsav
         jsr say
-        ldy #0
-.sl:    lda (xp),y
-        iny
-        cmp #0
-        bne .sl
-        jsr xpadd
-        jmp .say
-.key:   jsr GETIN
-        beq .key
-        lda #0
-        sta $d020
-        sta MAPAREA+$14         ; (a disk that couldn't be read leaves nothing to match)
-        lda #<xdreq
-        sta src
-        lda #>xdreq
-        sta src+1
-        lda #<MAPAREA
-        sta dst
-        lda #>MAPAREA
-        sta dst+1
-        jsr getchunk
-        lda MAPAREA+$14         ; the header's ID (bytes $16, $17: sent from its third byte)
-        cmp #$44                ; "D"
-        bne .ask
-        lda MAPAREA+$15
-        sec
-        sbc #$30
-        cmp xdwant
-        bne .ask
+        lda xslot               ; the other one of 0 and 1
+        eor #1
+        jsr xwrite
+        bcs .bad
+        lda xnext
+        and #1
+        sta xslot
+        lda #1
+        sta xhave
+        lda #<xmok
+        ldy #>xmok
+        jmp say
+.bad:   lda #<xmbad
+        ldy #>xmbad
+        jmp say
+xkeep:  lda #2
+; the game into slot A: carry set if the disk wouldn't take it
+xwrite: sta xnext
+.disk:  jsr xwhich              ; only ever onto the game's own first disk
+        cmp xsig
+        beq .one
+        lda DATA+145
+        bne .more
+        jmp .err                ; (a game on one disk: another one is in the drive)
+.more:
+        lda #0                  ; more than one: the first asked for
         sta xdcur
-.ok:    pla
-        rts
-xpadd:  tya                     ; xp + Y
+        lda #1
+        jsr xdput
+        jmp .disk
+.one:   lda #0
+        jsr xloose
+        lda #$53
+        sta SV
+        inc xseq
+        lda xseq
+        sta SV+1
+        sta SVEND
+        lda #0
+        sta $c7ff
+        lda #$c4
+        jsr xsum
+        eor #$ff
         clc
-        adc xp
+        adc #1
+        sta $c7ff
+        jsr xwhere
+        ldy #3
+.w:     lda (src),y
+        sta cbuf+2,y
+        dey
+        bpl .w
+        lda #4
+        ldx #6
+        jsr drvcmd
+        lda #$c4
+        sta xp+1
+        lda #0
         sta xp
-        bcc .x
+        lda #0
+        sta xerr
+.sec:   jsr getbyte             ; 1: the drive has the sector, ready for its bytes; 0: the end (or no disk)
+        beq .end
+        ldx #254                ; a sector's bytes (the last one's: 8)
+        lda xp+1
+        cmp #$c7
+        bne .full
+        lda xp
+        cmp #$f8
+        bne .full
+        ldx #8
+.full:  ldy #0
+.b:     lda (xp),y
+        jsr csend
+        inc xp
+        bne .n
         inc xp+1
-.x:     rts
-xdreq:  .byte 40, 0, 0, 0       ; the header's chain (40/0, then the directory), not scrambled
-xdcur:  .byte 1                 ; the disk in the drive (the first: the boot disk)
-xdwant: .byte 0
+.n:     dex
+        bne .b
+        jsr getbyte             ; written?
+        cmp #2
+        bcc .sec
+        sta xerr
+        bcs .sec                ; (then a 0)
+.end:   cli
+        lda xerr
+        bne .err
+        lda xp+1                ; all of it?
+        cmp #$c8
+        bne .err
+        jsr xhead               ; read back from the disk itself: the head away (track 40: the 1581's track buffer let go of), then
+        lda #>BITMAP            ; the slot into the view's bitmap - whole, and this one? (A write-protected disk gives no error.)
+        jsr xread
+        sei
+        lda #$35                ; (the RAM under the kernal)
+        sta $01
+        lda #>BITMAP
+        jsr xsum
+        bne .rom
+        lda BITMAP+$3fd
+        eor xseq
+.rom:   ldy #$36
+        sty $01
+        cli
+        cmp #1                  ; carry clear: 0
+        bcc .show
+.err:   sec
+.show:  php
+        jsr xclean
+        jsr drawview
+        jsr drawpeople
+        plp
+        rts
+; src: slot xnext's entry (DATA+146 + 4 a slot)
+xwhere: lda xnext
+        asl
+        asl
+        adc #<(DATA+146)
+        sta src
+        lda #>(DATA+146)
+        sta src+1
+        rts
+; slot xnext read at page A
+xread:  sta dst+1
+        lda #0
+        sta dst
+        jsr xwhere
+        jmp getchunk
+; at the start: the newest whole Save of slots 0 and 1 (xslot, xseq, xhave)
+xonward:
+        lda DATA+146
+        beq .no
+        jsr xwhich              ; the disk the game started from
+        sta xsig
+        jsr xclean
+        lda #0
+        sta xnext
+.l:     lda #>MAPAREA
+        jsr xread
+        lda MAPAREA+SV-$c400
+        cmp #$53
+        bne .n
+        lda MAPAREA+SV-$c400+1
+        cmp MAPAREA+$3fd
+        bne .n                  ; (a write cut short)
+        lda #>MAPAREA
+        jsr xsum
+        bne .n
+        lda MAPAREA+$3fd
+        ldx xhave
+        beq .take
+        sec
+        sbc xseq
+        bmi .n
+        lda MAPAREA+$3fd
+.take:  sta xseq
+        lda xnext
+        sta xslot
+        lda #1
+        sta xhave
+.n:     inc xnext
+        lda xnext
+        cmp #2
+        bne .l
+        lda xhave
+        beq .no
+        lda #<xmon
+        ldy #>xmon
+        jsr say
+.k:     jsr GETIN
+        cmp #'Y'
+        beq xload
+        cmp #'N'
+        bne .k
+        lda #0                  ; a new game (its first Save goes over the older one)
+        sta xhave
+.no:    rts
+
+; the Avatar died, or an event's Game Over: a key, then the last Save - none yet: the game's start
+xdead:  jsr GETIN
+        beq xdead
+xload:  lda DATA+145
+        beq .one
+        lda #1
+        jsr xdput
+.one:   ldx xslot
+        lda xhave
+        bne .s
+        ldx #2
+.s:     stx xnext
+        lda #$c4                ; its map, what is gone from it, the party
+        jsr xread
+        lda #1
+        jsr xloose
+        lda #0
+        sta incombat
+        lda #255
+        sta gomap
+        lda xnext
+        pha
+        lda curmap
+        jsr loadmap
+        lda DATA+145            ; (its map was on another disk: the first one again)
+        beq .two
+        lda #1
+        jsr xdput
+.two:   pla
+        sta xnext
+        lda #$c4                ; again: the people as they stood (loadmap set them to their places)
+        jsr xread
+        lda #1
+        jsr xloose
+        jsr drawview
+        jsr drawpeople
+        ldx #$ff
+        txs
+        jmp main
+; GAME u8: 0 over, 1 quit, 2 save, 3 load, 4 title, 5 the save / load screen, 6 saving forbidden, 7 allowed
+xgame:  jsr fetch
+        cmp #2
+        beq .save
+        cmp #6
+        bcc xdead
+        eor #7
+        sta xnosave
+        clc
+        rts
+.save:  jsr xsave
+        clc
+        rts
+xslot:  .byte 1
+xnext:  .byte 0
+xseq:   .byte 0
+xhave:  .byte 0
+xerr:   .byte 0
+xsig:   .byte 0
 
 sp      = $fb                   ; 2 the player's stream (sid), its instrument (sq); the bank (sbank)
 sq      = $fd

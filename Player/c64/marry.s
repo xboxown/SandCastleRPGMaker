@@ -185,18 +185,14 @@ DPORT   = $4001                 ; the 1581's serial port: bit 0 DATA in, 1 DATA 
 dinit:  lda #0                  ; (cop.s's variables are in buffer 0: the mode set here)
         sta dmode
 dstart: lda dtrack
-        beq .end
+        beq dend
         sta DHDR
         lda dsector
         sta DHDR+1
         lda #$80                ; read
-        sta DJOB
-        cli                     ; the 1581 runs its jobs from its interrupt
-.wait:  lda DJOB
-        bmi .wait
-        sei
+        jsr djob
         cmp #2
-        bcs .end                ; a read error: nothing more (the C64 waits for ever - as a drive switched off)
+        bcs dend                ; a read error: nothing more (the C64 waits for ever - as a drive switched off)
         ldx #255                ; bytes in this sector: 254, or the last sector's own count
         lda DBUF
         sta dtrack
@@ -210,14 +206,37 @@ dstart: lda dtrack
         bne .nc
         jsr dsend               ; the count
 .nc:    ldy #2
+        bit dmode
+        bvs dsave               ; cop.s SAVE: this sector is written, not read
 .one:   jsr dlfsr               ; unscramble
         eor DBUF,y
         jsr dout
         iny
         dex
         bne .one
-        jmp dstart
-.end:   lda #0
+        beq dstart
+; SAVE: the sector in DBUF (its link kept) filled with X bytes from the C64, scrambled, written
+dsave:  txa                     ; ready (not 0)
+        jsr dsend
+.b:     jsr drecv
+        sta DBUF,y
+        jsr dlfsr
+        eor DBUF,y
+        sta DBUF,y
+        iny
+        dex
+        bne .b
+        lda #$90                ; write: into the 1581's track buffer ...
+        jsr djob
+        lda #$a2                ; ... and that onto the disk now (a write-protected disk: the error is this one's)
+        jsr djob
+        pha
+        jsr dsend
+        pla
+        cmp #2
+        bcc dstart
+dend:
+        lda #0
         sta dmode
         jsr dsend               ; the end (a chunk kept here: done)
         ; ---- then the drive serves the game for good: a request (track, sector, key) - that chain sent; or $FF and a
@@ -228,13 +247,16 @@ dserve: cli                     ; (the 1581's own interrupt runs while it waits:
         bne .chain
         jmp dcmd
 .chain: sta dtrack
-        jsr drecv
-        sta dsector
-        jsr drecv
-        sta dkey
-        jsr drecv
-        sta dkey+1
+        ldx #1
+        jsr dwhere1
         jmp dstart
+
+djob:   sta DJOB                ; a job of buffer 1's, done by the 1581's interrupt: A its result
+        cli
+.w:     lda DJOB
+        bmi .w
+        sei
+        rts
 
 ; the scrambling's next byte (the same 16-bit Galois LFSR as the editor's D81Disk.Scramble)
 dlfsr:  txa
@@ -331,6 +353,6 @@ drecv:
 dtrack:  .byte 0
 dsector: .byte 0
 dkey:    .word 0
-dbyte:   .byte 0
+dbyte    = $039D
         .endlogical
 drvend:
