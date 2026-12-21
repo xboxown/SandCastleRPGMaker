@@ -479,7 +479,7 @@ public partial class MainWindow
         if (system is not null) { LevelPart(0xFA, U6LevelEvent.WhenEarned); LevelPart(0xFE, U6LevelEvent.WhenRested, U6LevelEvent.WhenRestedEach); }
         // The player's own keys the 1581 hands over (Z, R, H - unless the maker has them), a thing carried used (its own event), haggling.
         byte[] Own(string part) => File.Exists(Path.Combine(C64RuntimeFolder, part + ".bin")) ? File.ReadAllBytes(Path.Combine(C64RuntimeFolder, part + ".bin")) : throw new InvalidOperationException($"The player's part {part}.bin (Runtimes\\C64) is missing - reinstall the editor.");
-        foreach (var (k, at, part) in new[] { ('Z', 0xF6, "ztats"), ('H', 0xF7, "camp"), ('R', 0xF8, "ready"), ('\0', 0xF5, "useitem"), ('\0', 0xF9, "haggle"), ('\0', 0xFB, "rise"), ('\0', 0xFC, "join"), ('\0', 0xFD, "ride"), ('\0', 0xDF, "scene"), ('\0', 0xCE, "create") })
+        foreach (var (k, at, part) in new[] { ('Z', 0xF6, "ztats"), ('H', 0xF7, "camp"), ('R', 0xF8, "ready"), ('\0', 0xF5, "useitem"), ('\0', 0xF9, "haggle"), ('\0', 0xFB, "rise"), ('\0', 0xFC, "join"), ('\0', 0xFD, "ride"), ('\0', 0xDF, "scene"), ('\0', 0xCE, "create"), ('\0', 0xCC, "drive9") })
         {
             var bytes = Own(part);
             if (k != '\0' && keys.All(x => x.Item1 != (byte)k)) keys.Add(((byte)k, Commodore64Pack.CodePart, bytes));

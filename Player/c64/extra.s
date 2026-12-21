@@ -495,8 +495,13 @@ xinit:  lda #<xrti
         lda DATA+107
         bne .go
         rts
-.go:
-        lda #158                ; extra3.s over the looks (copied by now)
+.go:    lda TWO81               ; a second 1581: which disk of the game is in it (its header's ID "D" and its number)
+        beq .x3
+        lda DATA+145
+        beq .x3
+        lda #$cc                ; (drive9.s)
+        jsr x3key
+.x3:    lda #158                ; extra3.s over the looks (copied by now)
         ldx #>X3
         jsr chunkto
         lda #177                ; extra4.s; no square changed yet
@@ -791,6 +796,10 @@ xsave:  lda incombat
 xkeep:  lda #2
 ; the game into slot A: carry set if the disk wouldn't take it
 xwrite: sta xnext
+        lda TWO81               ; (two 1581s: the first disk is in drive 8)
+        beq .disk
+        lda #8
+        jsr xsel
 .disk:  jsr xwhich              ; only ever onto the game's own first disk
         cmp xsig
         beq .one
@@ -883,7 +892,11 @@ xwrite: sta xnext
         bcc .show
 .err:   sec
 .show:  php
-        jsr xclean
+        lda TWO81               ; (two 1581s: the map one again - its drive chunk is there)
+        beq .sh
+        lda curmap
+        jsr xdisk
+.sh:    jsr xclean
         jsr drawview
         jsr drawpeople
         plp
@@ -991,7 +1004,11 @@ xload:  lda DATA+145
         jsr X4+9
         lda #1
         jsr xloose
-        jsr X3+15               ; the Avatar's name (extra3.s namein)
+        lda TWO81               ; (two 1581s: the map one again)
+        beq .nm
+        lda curmap
+        jsr xdisk
+.nm:    jsr X3+15               ; the Avatar's name (extra3.s namein)
         jsr drawview
         jsr drawpeople
         ldx #$ff

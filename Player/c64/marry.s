@@ -27,76 +27,27 @@ marry:  ; the drive code's settings: where the game's chain starts, the key
         sta drvcode+dkey-DRIVE
         lda cfgkey+1
         sta drvcode+dkey+1-DRIVE
-        ; open 15,8,15
+        ; a second 1581 (drive 9), if there is one: the same code, waiting till it is chosen (dpark) - the game uses it by itself
         lda #0
-        jsr SETNAM
-        lda #15
+        sta TWO81
+        lda #9
+        sta drvcode+dme-DRIVE
+        ldx #9
+        ldy #14
+        jsr upload
+        bcs .one
+        lda #<dpark
+        ldx #>dpark
+        jsr mexec
+        inc TWO81
+.one:   lda #8
+        sta drvcode+dme-DRIVE
         ldx #8
         ldy #15
-        jsr SETLFS
-        jsr OPEN
-        ; M-W the drive code, 32 bytes at a time
-        lda #<drvcode
-        sta ptr
-        lda #>drvcode
-        sta ptr+1
-        lda #<DRIVE
-        sta mwaddr
-        lda #>DRIVE
-        sta mwaddr+1
-.chunk: ldx #15
-        jsr CHKOUT
-        lda #'M'
-        jsr CHROUT
-        lda #'-'
-        jsr CHROUT
-        lda #'W'
-        jsr CHROUT
-        lda mwaddr
-        jsr CHROUT
-        lda mwaddr+1
-        jsr CHROUT
-        lda #32
-        jsr CHROUT
-        ldy #0
-.b:     lda (ptr),y
-        jsr CHROUT
-        iny
-        cpy #32
-        bne .b
-        jsr CLRCHN
-        lda ptr
-        clc
-        adc #32
-        sta ptr
-        bcc .p
-        inc ptr+1
-.p:     lda mwaddr
-        clc
-        adc #32
-        sta mwaddr
-        bcc .q
-        inc mwaddr+1
-.q:     lda ptr
-        cmp #<drvend
-        lda ptr+1
-        sbc #>drvend
-        bcc .chunk
-        ; M-E: the drive runs our code (after the UNLISTEN that ends this command - the last time ATN is pulled)
-        ldx #15
-        jsr CHKOUT
-        lda #'M'
-        jsr CHROUT
-        lda #'-'
-        jsr CHROUT
-        lda #'E'
-        jsr CHROUT
-        lda #<DRIVE
-        jsr CHROUT
-        lda #>DRIVE
-        jsr CHROUT
-        jsr CLRCHN
-        ; receive the game where it belongs, then start it
+        jsr upload
+        lda #<dboot
+        ldx #>dboot
+        jsr mexec
         sei
         lda #$0b                ; the screen off while loading: no bad lines (a steady C64)
         sta $d011
@@ -134,6 +85,111 @@ marry:  ; the drive code's settings: where the game's chain starts, the key
         jmp (golo)
 
 ; one byte from the 1581 (the protocol above) - A, flags set by it
+; open Y,X,15 and M-W the drive code into it, 32 bytes at a time - carry set: no such drive
+upload: sty lfn
+        txa
+        tay
+        pha
+        lda #0
+        jsr SETNAM
+        pla
+        tax
+        lda lfn
+        ldy #15
+        jsr SETLFS
+        jsr OPEN
+        lda #<drvcode
+        sta ptr
+        lda #>drvcode
+        sta ptr+1
+        lda #<DRIVE
+        sta mwaddr
+        lda #>DRIVE
+        sta mwaddr+1
+        lda #<drvend
+        sta mwend
+        lda #>drvend
+        sta mwend+1
+        jsr .blk
+        bcs .x
+        lda #<stkcode
+        sta ptr
+        lda #>stkcode
+        sta ptr+1
+        lda #0
+        sta mwaddr
+        lda #1
+        sta mwaddr+1
+        lda #<stkend
+        sta mwend
+        lda #>stkend
+        sta mwend+1
+.blk:
+.chunk: ldx lfn
+        jsr CHKOUT
+        bcc .ok
+        jmp CLRCHN              ; (carry kept)
+.ok:    lda #'M'
+        jsr CHROUT
+        lda #'-'
+        jsr CHROUT
+        lda #'W'
+        jsr CHROUT
+        lda mwaddr
+        jsr CHROUT
+        lda mwaddr+1
+        jsr CHROUT
+        lda #32
+        jsr CHROUT
+        ldy #0
+.b:     lda (ptr),y
+        jsr CHROUT
+        iny
+        cpy #32
+        bne .b
+        jsr CLRCHN
+        lda ptr
+        clc
+        adc #32
+        sta ptr
+        bcc .p
+        inc ptr+1
+.p:     lda mwaddr
+        clc
+        adc #32
+        sta mwaddr
+        bcc .q
+        inc mwaddr+1
+.q:     lda ptr
+        cmp mwend
+        lda ptr+1
+        sbc mwend+1
+        bcc .chunk
+        clc
+.x:     rts
+; M-E at XA on file lfn
+mexec:  pha
+        txa
+        pha
+        ldx lfn
+        jsr CHKOUT
+        lda #'M'
+        jsr CHROUT
+        lda #'-'
+        jsr CHROUT
+        lda #'E'
+        jsr CHROUT
+        pla
+        tax
+        pla
+        jsr CHROUT
+        txa
+        jsr CHROUT
+        jmp CLRCHN
+lfn:     .byte 0
+mwend:   .word 0
+TWO81   = $02fe                 ; 1: a second 1581 runs our code too (the game reads it: main.s)
+
 getbyte:
         lda busdata             ; DATA low: ready for a byte
         sta $dd00
@@ -317,10 +373,7 @@ dsend:  sta dbyte
 
 ; one byte from the C64: it pulls CLK low (attention), we answer with DATA low; it lets CLK go, we let DATA go; then 8 bits,
 ; the highest first, each: the C64 sets DATA (low = 1), pulls CLK low, holds; we read DATA while CLK is low
-drecv:
-.a:     lda DPORT               ; until CLK is low (in bit 2 = 1)
-        and #4
-        beq .a
+drecv:  jsr dwait               ; until CLK is low (or the C64 chooses a drive: STACK.s)
         sei
         lda #$02                ; DATA low: seen
         sta DPORT
@@ -348,6 +401,9 @@ drecv:
         lda dbyte
         rts
 
+
+dme:    .byte 8
+
         .include "cop.s"
 
 dtrack:  .byte 0
@@ -356,3 +412,65 @@ dkey:    .word 0
 dbyte    = $039D
         .endlogical
 drvend:
+
+; ---- the choosing between two 1581s, in the 1581's stack page ($0100-$014F: its stack never comes down that far) - sent after the rest ----
+stkcode:
+        .logical $0100
+; the drive 8 starts here (M-E): ATN no longer the DOS's (its interrupt, the CIA's FLAG, off) - ATN chooses between two 1581s
+dboot:  lda #$10
+        sta $400d
+        jmp DRIVE
+; until CLK is low; ATN low with CLK free for ~2 ms (the kernal's own ATN always has CLK low within microseconds): the C64
+; choosing - this one: serving again; the other: parked
+dwait:  lda DPORT
+        and #4
+        bne .r
+        bit DPORT
+        bpl dwait
+        jsr dcount
+        bcc dwait
+        pla
+        pla
+        pla
+        pla
+        jmp psel
+.r:     rts
+dcount: ldy #0
+.c:     lda DPORT
+        bpl .no
+        and #4
+        bne .no
+        dey
+        bne .c
+        sec
+        rts
+.no:    clc
+        rts
+; drive 9 starts here (M-E): not chosen - the bus let alone (the hardware's ATN answer cancelled: ATNA follows ATN) till it is
+dpark:  lda #$10
+        sta $400d
+        lda #0
+        sta dmode
+park:   cli
+.l:     lda DPORT
+        and #$80
+        lsr
+        lsr
+        lsr
+        eor #$10                ; (the 1581: ATNA must differ from the ATN it reads, or it holds DATA)
+        sta DPORT
+        cmp #$10
+        beq .l
+        jsr dcount
+        bcc .l
+psel:
+.w:     lda DPORT               ; chosen: which one, after ATN is let go
+        bmi .w
+        lda #0
+        sta DPORT
+        jsr drecv
+        cmp dme
+        bne park
+        jmp dserve
+        .endlogical
+stkend:

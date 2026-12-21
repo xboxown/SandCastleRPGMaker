@@ -3978,13 +3978,22 @@ cbuf:     .fill 8
 xdisk:  pha
         tax
         lda DATA+111,x
-        bne .chk
-        jmp .ok                 ; (0: a game on one disk)
-.chk:   jsr xdput               ; (the disk asked for, in the drive)
+        beq .ok                 ; (0: a game on one disk)
+        jsr xdput               ; (the disk asked for, in the drive)
 .ok:    pla
         rts
 ; disk A in the drive: at once, or asked for until it is
-xdput:  cmp xdcur
+xdput:  ldx TWO81                ; a second 1581 with this disk in it: that one (marry.s)
+        beq .one
+        cmp d9disk
+        bne .eight
+        lda #9
+        jmp xsel
+.eight: pha
+        lda #8
+        jsr xsel
+        pla
+.one:   cmp xdcur
         bne .other
         jmp .ok
 .other: sta xdwant
@@ -4086,6 +4095,30 @@ xpadd:  tya                     ; xp + Y
         inc xp+1
 .x:     rts
 xdreq:  .byte 40, 0, 0, 0       ; the header's chain (40/0, then the directory), not scrambled
+; the 1581 that answers from now on (A: 8 or 9): ATN held 10 ms with CLK free, then its number (marry.s dcount, dtake)
+xsel:   cmp cursel
+        beq .x
+        sta cursel
+        jsr busup
+        lda busfree
+        ora #$08                ; ATN low
+        jsr .hold
+        lda busfree
+        jsr .hold
+        lda cursel
+        jsr csend
+        cli
+.x:     rts
+.hold:  sta $dd00
+        ldy #10
+.w:     dex
+        bne .w
+        dey
+        bne .w
+        rts
+TWO81   = $02fe
+cursel: .byte 8
+d9disk: .byte 0                 ; the disk in drive 9 (2 or more; 0: none)
 xdcur:  .byte 1                 ; the disk in the drive (the first: the boot disk)
 xdwant: .byte 0
 
