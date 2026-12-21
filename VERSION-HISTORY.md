@@ -1,6 +1,6 @@
 # Sand Castle RPG Maker - version history
 
-Latest build: **863** (2026-12-21). 442 builds listed, newest first.
+Latest build: **864** (2026-12-21). 443 builds listed, newest first.
 
 Sand Castle RPG Maker is a game maker for classic top-down RPGs. You build the world in the editor and make the game work with event commands, no programming needed, then build it for Windows and a long list of other computers and consoles.
 
@@ -23,6 +23,7 @@ Sand Castle RPG Maker is a game maker for classic top-down RPGs. You build the w
 
 ## December 2026
 
+- **Build 864** (2026-12-21) - Ultima 5 Commodore 64: things you place run their own events - use them, pick them up, step on them - and chests open, with locks and keys, and stay emptied
 - **Build 863** (2026-12-21) - Monsters can hear: tick it for any character in Ultima 6, 7 and 8 style games, set how far, and choose which walls let sound through. Monsters now attack only what they see or hear, wander properly on the Apple IIgs and walk round walls to reach you; joined slimes stay glued together
 - **Build 862** (2026-12-21) - Ultima 6 on Windows now plays like the Apple IIgs: whole-square steps, solid things that block, the cross on the map for using one thing on another, cannons that fire, mirrors that break, and bags that scroll
 - **Build 861** (2026-12-20) - Ultima 5 Commodore 64: doors that open, lock and stay as you left them; Push, Jimmy, Yell, View and Fire work. Apple IIgs: Push and Jimmy fixed

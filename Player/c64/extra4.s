@@ -158,7 +158,7 @@ sayx:   ldx #0                  ; (words number A of msgs)
         pla
         jmp say
 
-; ---- U, O: a door ----
+; ---- U, O: the thing's own By Use Item pages, a door, a container ----
 usekey: lda #0
         jsr sayx
         jsr askway
@@ -166,17 +166,22 @@ usekey: lda #0
         jmp main
 .w:     jsr ahead
         jsr sqat
-        bcs .no
+        bcs .nf
+        lda #12                 ; its By Use Item pages first, as Windows (extra3.s)
+        jsr runat
+        lda lastok
+        bne .ne
+        jsr sqat                ; (what the pages' looking changed)
         lda sflag
         and #2
-        beq .no
+        beq .box
         lda sflag
         and #4
         bne .shut
         lda sflag
         and #8
         beq .turn
-        lda sflag
+.lkd:   lda sflag
         and #16
         bne .lock
         jsr sqat                ; locked: its key carried?
@@ -192,6 +197,21 @@ usekey: lda #0
         bne .say
 .lock:  lda #2
         bne .say
+.nf:    jmp .no
+.ne:    jmp .end
+.box:   lda sflag               ; 128: a container
+        bpl .no
+        and #8
+        bne .lkd
+        lda #9                  ; "you find:"
+        jsr sayx
+        lda MAPAREA+35
+        sta gend
+        lda MAPAREA+12
+        jsr gets
+        bne .end
+        lda #10                 ; "nothing."
+        bne .say
 .shut:  lda nx                  ; someone in the doorway: it stays open
         ldy ny
         jsr someone
@@ -205,7 +225,7 @@ usekey: lda #0
         bne .say
 .no:    lda #6
 .say:   jsr sayx
-        jsr redraw
+.end:   jsr redraw
         jsr aturn
         jmp main
 ; the door at nx, ny to its other tile
@@ -259,8 +279,8 @@ pkok:   jmp ok
 dopick: jsr sqat
         bcs pkbad
         lda sflag
-        and #2
-        beq pkbad               ; not a door
+        and #2+128
+        beq pkbad               ; not a door, nor a container
         lda sflag
         and #8
         beq pkok                ; not locked: done
@@ -666,6 +686,10 @@ msgs:   .scr "use-"
         .scr "it broke!"
         .byte 0
         .scr "no lockpicks!"
+        .byte 0
+        .scr "you find:"
+        .byte 0
+        .scr "nothing."
         .byte 0
 stile:  .byte 0
 sfree:  .byte 0

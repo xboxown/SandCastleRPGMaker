@@ -136,6 +136,9 @@ public static class Commodore64Pack
     /// <summary>A map as the C64 game has it: its squares, its people (their look, their talk's code), its events (their code).</summary>
     public sealed record Door(string Key, uint[]? Closed, uint[]? Open, bool StartsOpen, bool StartsLocked, bool Magic, string KeyName, int Difficulty, string Name);
 
+    /// <summary>A container on a square: its lock (Player/c64/extra4.s; a door's rules), whether it blocks.</summary>
+    public sealed record Box(string Key, bool Locked, bool Magic, string KeyName, int Difficulty, string Name);
+
     public sealed class Map
     {
         public int Width, Height, StartX, StartY;
@@ -153,6 +156,9 @@ public static class Commodore64Pack
         /// <summary>Things that can be picked up (Get): their square's look without them, their name, what they are (0 a thing,
         /// 1 a weapon, 2 armour) and its power (a weapon's damage, armour's points).</summary>
         public List<(int X, int Y, string Name, int Kind, int Power)> Things = new();
+        /// <summary>What lies in the containers of this map (U, O and a way): the container's square, the thing.</summary>
+        public List<(int X, int Y, string Name, int Kind, int Power)> Inside = new();
+        public Func<int, int, Box?>? BoxAt;
         public Func<int, int, (string Key, uint[]? Picture, bool Blocked)>? Ground;
         /// <summary>The name of the thing standing on a square (Look, Search); null: nothing.</summary>
         public Func<int, int, string?>? NameAt;
@@ -417,6 +423,16 @@ public static class Commodore64Pack
                     }
                     var (k, pic, blocked) = m.Square(x, y);
                     k += blocked ? "|B" : "";
+                    if (m.BoxAt?.Invoke(x, y) is { } box)
+                    {
+                        // A container: flag 128; locked, its other tile the same unlocked (its key, a lockpick: as a door)
+                        int bf = (blocked ? 1 | 64 : 0) | 128, open = Special($"box|{k}|{box.Name}", pic, bf, box.Name);
+                        int shut = box.Locked ? Special($"box|{k}|{box.Name}|{box.KeyName}|{box.Difficulty}|{box.Magic}|L", pic, bf | 8 | (box.Magic ? 16 : 0), box.Name) : open;
+                        if (open < 0 || shut < 0) throw new InvalidOperationException("More than 256 different squares (tiles with what stands on them, containers) in the game - the Commodore 64 holds 256.");
+                        if (box.Locked) { other[shut] = open; if (!locks.ContainsKey(shut)) locks[shut] = (box.KeyName.Length > 0 ? NameIndex(box.KeyName) : 255, Math.Clamp(box.Difficulty, 0, 60)); }
+                        squares[y * w + x] = (byte)shut;
+                        continue;
+                    }
                     if (movesThings && m.MovableAt?.Invoke(x, y) is { } mv && m.Ground is not null)
                     {
                         // Push: the thing on its ground - its other tile the ground bare; the same thing on the other grounds after the maps
@@ -454,6 +470,8 @@ public static class Commodore64Pack
                 things.AddRange(new[] { (byte)t.X, (byte)t.Y, (byte)gi, (byte)NameIndex(t.Name, t.Kind, t.Power) });
                 nthings++;
             }
+            int nall = nthings;
+            foreach (var t in m.Inside.Where(t => t.X < w && t.Y < h).Take(32 - nthings)) { things.AddRange(new[] { (byte)t.X, (byte)t.Y, (byte)0, (byte)NameIndex(t.Name, t.Kind, t.Power) }); nall++; }
             var people = m.People.Select((p, i) => (p, f: i < m.Fighters.Count ? m.Fighters[i] : (false, 10, 10, 1, 0), n: i < m.PeopleNames.Count ? m.PeopleNames[i] : "someone", i)).Where(t => lookOf.ContainsKey(t.p.Picture) && t.p.X < w && t.p.Y < h).Take(Commodore64Limits.MaxCharactersPerMap).ToList();
             var events = m.Events.Where(e => e.X < w && e.Y < h && e.Code.Length > 0).Take(255).ToList();
             // The 1581's chunk for this map: the schedules (in the people's order), the lights, the day's light.
@@ -464,7 +482,8 @@ public static class Commodore64Pack
             var mdisk = disks[DiskFor(sectorsGuess, mi)];
             mapDisk.Add(disks.IndexOf(mdisk) + 1);
             var dat = mdisk.AddHidden(driveChunk, dk);
-            var chunk = new List<byte>(new byte[35]);
+            var chunk = new List<byte>(new byte[36]);
+            chunk[35] = (byte)nall;
             chunk[16] = (byte)dat.Track; chunk[17] = (byte)dat.Sector; chunk[18] = (byte)dk; chunk[19] = (byte)(dk >> 8);
             chunk[20] = (byte)Math.Clamp(m.MinutesPerTurn, 0, 60);
             int squaresAt = MapArea + chunk.Count; chunk.AddRange(squares);
@@ -480,10 +499,11 @@ public static class Commodore64Pack
                 chunk.AddRange(new[] { (byte)p.X, (byte)p.Y, (byte)lookOf[p.Picture], (byte)(1 | (f.Item1 ? 2 : 0)), (byte)at, (byte)(at >> 8), (byte)Math.Clamp(f.Item2, 1, 255), (byte)Math.Clamp(f.Item3, 1, 255),
                     (byte)Math.Clamp(f.Item4, 1, 120), (byte)Math.Clamp(f.Item5, 0, 120), (byte)NameIndex(pn) });
             }
+            var codeOf = new Dictionary<string, int>();
             foreach (var e in events)
             {
-                int at = codeAt + code.Count;
-                code.AddRange(e.Code);
+                string same = Convert.ToBase64String(e.Code); // (ten of one thing: their pages once)
+                if (!codeOf.TryGetValue(same, out int at)) { codeOf[same] = at = codeAt + code.Count; code.AddRange(e.Code); }
                 chunk.AddRange(new[] { (byte)e.X, (byte)e.Y, (byte)at, (byte)(at >> 8) });
             }
             chunk.AddRange(code);

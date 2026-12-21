@@ -1245,7 +1245,7 @@ runtalk:
         cmp #9
         beq .trig
         cmp #11
-        beq .hit
+        beq .pg
         cmp #8
         beq .party
         cmp #0
@@ -1264,6 +1264,7 @@ runtalk:
         bne .pn
         jsr joinop
 .pn:    jmp runtalk
+.pg:    inc pageran             ; HIT: a page of the event runs
 .hit:   jmp runtalk             ; the page's commands follow
 .trig:  jsr fetch               ; TRIG u8 trigger, u16 the next page
         sta tsave
@@ -1979,8 +1980,10 @@ settle: nop
         rts
 
 ; the event on the square (px, py) for a trigger (A: 1 stepped on, 4 E / K - Run Event Here); carry set if there was one
-squareevent:
+squareevent:                    ; (carry set: one of its pages ran)
         sta wanttrig
+        lda #0
+        sta pageran
         lda #255                ; no one is talked to
         sta talker
         ldx #0
@@ -2007,7 +2010,10 @@ squareevent:
         sta pc+1
         sta cbase+1
         jsr runtalk
-        jmp afterrun
+        jsr afterrun
+        lda pageran
+        cmp #1
+        rts
 .next:  lda src
         clc
         adc #4
@@ -2146,15 +2152,36 @@ getkey: lda #<mget
         clc
         adc dy
         sta ny
-        lda MAPAREA+10          ; the things there not yet taken
+        lda MAPAREA+12          ; the things there not yet taken
+        sta gend
+        lda #0
+        jsr gets
+        bne .drew
+        lda #<mnothing2
+        ldy #>mnothing2
+        jsr say
+        jmp main
+.drew:  lda #8                  ; By Pickup Item (extra3.s runat)
+        jsr X3+12
+        jsr movepeople
+        jsr drawview
+        jsr drawpeople
+        jmp main
+
+; the things A .. gend of square nx, ny not yet taken, into the pack (those past MAPAREA+12 lie in a container): A = 0 none
+gets:   sta thing
+        asl
+        asl
+        clc
+        adc MAPAREA+10
         sta tp
         lda MAPAREA+11
+        adc #0
         sta tp+1
         lda #0
-        sta thing
         sta gotany
 .t:     lda thing
-        cmp MAPAREA+12
+        cmp gend
         bcs .end
         ldy #0
         lda (tp),y
@@ -2177,9 +2204,12 @@ getkey: lda #<mget
         ldx ncarry
         sta carry,x
         inc ncarry
-        pha
+        lda thing
+        cmp MAPAREA+12
+        bcs .in
         jsr bare
-        pla
+.in:    ldy #3
+        lda (tp),y
         jsr sayname             ; "a lantern"
         inc gotany
 .n:     lda tp
@@ -2191,15 +2221,7 @@ getkey: lda #<mget
 .n2:    inc thing
         bne .t
 .end:   lda gotany
-        bne .drew
-        lda #<mnothing2
-        ldy #>mnothing2
-        jsr say
-        jmp main
-.drew:  jsr movepeople
-        jsr drawview
-        jsr drawpeople
-        jmp main
+        rts
 .full:  lda #<mfull
         ldy #>mfull
         jsr say
@@ -2465,6 +2487,8 @@ mmp:      .scr "mana "
           .byte 0
 thing:    .byte 0
 gotany:   .byte 0
+gend:     .byte 0
+pageran:  .byte 0
 ncarry:   .byte 0
 soff:     .byte 0
 num:      .word 0

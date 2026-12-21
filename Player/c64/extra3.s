@@ -18,6 +18,7 @@ D2EVAL  = $d011                 ; extra2.s: a formula at pc -> xr (xrt: a text)
         jmp x3key               ; a key pressed (A): carry set - it was a Command Key; else A kept
         jmp tybit               ; variable A: its byte in vtext (Y), its bit (A)
         jmp nameptr             ; name A: its 16 letters at src
+        jmp runat               ; the pages of square nx, ny for trigger A (main.s Get: 8)
 
 x3op:   cmp #38
         bne .n
@@ -425,10 +426,8 @@ runhere:
         lda #2
         jsr params
         lda px
-        sta hx
         sta nx
         lda py
-        sta hy
         sta ny
         lda pvh
         bmi .here
@@ -442,7 +441,14 @@ runhere:
         tax
         lda vars,x
         sta ny
-.here:  lda nx                  ; (the events look at the party's square: it stands there meanwhile)
+.here:  lda #4
+; the pages for trigger A of square nx, ny: lastok 1 if one ran
+runat:  sta kk
+        lda px
+        sta hx
+        lda py
+        sta hy
+        lda nx                  ; (the events look at the party's square: it stands there meanwhile)
         sta px
         lda ny
         sta py
@@ -462,7 +468,7 @@ runhere:
         pha
         lda ny
         pha
-        lda #4
+        lda kk
         jsr squareevent
         lda #0
         rol

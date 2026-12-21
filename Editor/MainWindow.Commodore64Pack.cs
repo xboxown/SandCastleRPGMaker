@@ -78,14 +78,16 @@ public partial class MainWindow
             for (int i = 0; i < 256; i++) if ((top[i] >> 24) >= 128) into[i] = top[i];
         }
         // A thing the party can pick up (Get): portable, not solid, not part of the house (walls, doors, furniture, stairs...).
-        bool Takeable(WorldObject? def) => def is not null && def.IsPortable && !def.IsSolid
-            && def.Type is not (ObjectType.Wall or ObjectType.Door or ObjectType.Tile or ObjectType.Roof or ObjectType.Stairs or ObjectType.Window
-                or ObjectType.Bed or ObjectType.Chair or ObjectType.Vehicle or ObjectType.Plant or ObjectType.Trap);
+        bool Takeable(WorldObject? def) => Commodore64Takeable(def);
         var looks = new Dictionary<int, uint[]>();
         var maps = new List<Commodore64Pack.Map>();
         foreach (var world in worlds)
         {
             var layers = world.Layers.Where(l => l.Floor <= 1).ToList();
+            // Containers and books on the ground (the Map Editor's Items): drawn, named; a container opened (U, O), a book picked up or read.
+            var itemsAt = world.Items.Where(i => i.Category is ReferencedItemCategory.Container or ReferencedItemCategory.Book && MapFloors.FloorOfLift(i.Z) == 1).GroupBy(i => (i.X, i.Y)).ToDictionary(g => g.Key, g => g.OrderBy(i => i.Z).ToList());
+            PlaceableItemBase? ItemDef(PlacedItemInstance i) => i.Category == ReferencedItemCategory.Book ? _bookDatabase.Books.FirstOrDefault(b => b.Id == i.ItemId) : _containerDatabase.Containers.FirstOrDefault(c => c.Id == i.ItemId);
+            bool BookTaken(PlacedItemInstance i) => i.Category == ReferencedItemCategory.Book && ItemDef(i) is { CanBePicked: true, IsSolid: false };
             var objectsAt = world.Objects.Where(o => o.ContainerInstanceId < 0).GroupBy(o => (o.X, o.Y)).ToDictionary(g => g.Key, g => g.OrderBy(o => o.Z).ToList());
             var m = new Commodore64Pack.Map
             {
@@ -116,6 +118,15 @@ public partial class MainWindow
                             if (ObjectPicture(o.ObjectId) is { } px) { Over(pic, px); any = true; }
                             var def = _objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId);
                             if (def is not null && (def.IsSolid || def.Type is ObjectType.Wall or ObjectType.Door)) blocked = true;
+                        }
+                    if (itemsAt.TryGetValue((x, y), out var items))
+                        foreach (var i in items)
+                        {
+                            if (!withThings && BookTaken(i) || ItemDef(i) is not { } idef) continue;
+                            k.Append(i.Category == ReferencedItemCategory.Book ? 'b' : 'c').Append(i.ItemId).Append('|');
+                            string? file = DollLook.ItemSprite(i.Category, i.ItemId, _objectDatabase, _bookDatabase, _containerDatabase, _spriteDatabase)?.Frames.FirstOrDefault()?.FilePath;
+                            if (file is not null && File.Exists(file)) { Over(pic, FitInto16(file)); any = true; }
+                            if (idef.IsSolid) blocked = true;
                         }
                     return (k.ToString(), any ? pic : null, blocked);
                 }
@@ -156,6 +167,33 @@ public partial class MainWindow
             // The thing standing there (Look, Search: the one on top, as Windows' Ask For Direction).
             m.NameAt = (x, y) => objectsAt.TryGetValue((x, y), out var there)
                 ? there.Select(o => _objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId)).LastOrDefault(d => d is not null && d.Type is not (ObjectType.Tile or ObjectType.Roof))?.Name : null;
+            var objectName = m.NameAt;
+            m.NameAt = (x, y) => itemsAt.TryGetValue((x, y), out var on) && ItemDef(on[^1]) is { } od ? od.Name : objectName(x, y);
+            m.BoxAt = (x, y) =>
+            {
+                if (!itemsAt.TryGetValue((x, y), out var on) || on.LastOrDefault(i => i.Category == ReferencedItemCategory.Container) is not { } i || ItemDef(i) is not ContainerData data) return null;
+                bool magic = i.IsMagicLockedRuntime ?? data.IsMagicallyLocked, locked = magic || (i.IsLockedRuntime ?? data.IsLocked);
+                string keyName = data.RequiredKeyCategory == ReferencedItemCategory.Object && data.RequiredKeyItemId >= 0 ? _objectDatabase.Objects.FirstOrDefault(d => d.Id == data.RequiredKeyItemId)?.Name ?? "" : "";
+                if (locked && keyName.Length > 0) ItemNumber(keyName, 0, 0);
+                return new Commodore64Pack.Box(data.Id.ToString(), locked, magic, locked ? keyName : "", data.PickLockDifficulty, data.Name);
+            };
+            // What lies in them (a bag in a chest: what is in the bag with it), a stack up to 5 of a kind.
+            void Inside(int x, int y, List<InventoryItemInstance> contents)
+            {
+                foreach (var it in contents)
+                {
+                    if (it.Category == ReferencedItemCategory.Container)
+                        { Inside(x, y, it.Contents.Count > 0 ? it.Contents : _containerDatabase.Containers.FirstOrDefault(c => c.Id == it.ItemId)?.StartingContents ?? new()); continue; }
+                    var def = it.Category == ReferencedItemCategory.Object ? _objectDatabase.Objects.FirstOrDefault(d => d.Id == it.ItemId) : null;
+                    var (ik, ip) = def is null ? (0, 0) : C64Kind(def);
+                    string name = DollLook.ItemName(new ItemReference { Category = it.Category, ItemId = it.ItemId }, _objectDatabase, _bookDatabase, _containerDatabase);
+                    for (int n = 0; n < Math.Clamp(it.Quantity, 1, 5); n++) m.Inside.Add((x, y, name, ik, ip));
+                }
+            }
+            foreach (var ((bx, by), on) in itemsAt)
+                foreach (var i in on)
+                    if (i.Category == ReferencedItemCategory.Container && ItemDef(i) is ContainerData box) Inside(bx, by, i.InstanceId != 0 ? i.Contents : i.OwnContents ?? box.StartingContents);
+                    else if (BookTaken(i)) m.Things.Add((bx, by, ItemDef(i)!.Name, 0, 0));
             foreach (var o in world.Objects.Where(o => o.ContainerInstanceId < 0))
                 if (_objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId) is { } td && Takeable(td)) { var (tk, tp) = C64Kind(td); m.Things.Add((o.X, o.Y, td.Name, tk, tp)); }
             // The people (not the main character): their Idle look facing south; their Talk.
@@ -182,18 +220,15 @@ public partial class MainWindow
                 var (weapon, armour) = C64Gear(who);
                 m.Fighters.Add((hostile, Num(BuiltInStatKind.Hits, 10), Num(BuiltInStatKind.Strength, 10), weapon, armour));
             }
-            // The square events: stepped on (1), stepped off (3), E / K - By Run Event Here (4), Always (5); variable conditions kept.
-            foreach (var ev in world.Events.Where(e => e.Floor <= 1 && e.X >= 0 && e.Y >= 0))
+            // The square events: stepped on (1), stepped off (3), E / K - By Run Event Here (4), Always (5); variable conditions kept. With
+            // them the pages of what stands there (a thing's, a container's): the same, and By Use Item (12: U, O), By Pickup Item (8: G).
+            List<AppleIIgsTalk.EventPage> PagesOf(IEnumerable<BookEventPage> from, bool owner, bool takeable)
             {
                 var pages = new List<AppleIIgsTalk.EventPage>();
-                foreach (var page in ev.EventPages)
+                foreach (var page in from)
                 {
                     var c = page.Conditions;
-                    int trigger = c.TriggerConditionBased switch
-                    {
-                        BookTriggerConditionBased.ByEnter => 1, BookTriggerConditionBased.ByExit => 3,
-                        BookTriggerConditionBased.ByRunEventHere => 4, BookTriggerConditionBased.Always => 5, _ => 0
-                    };
+                    int trigger = Commodore64Trigger(c, owner, takeable);
                     if (trigger == 0) continue;
                     var conds = new List<(int Variable, int Test, int Value, bool Or)>();
                     if (c.ConditionInACondition)
@@ -212,11 +247,27 @@ public partial class MainWindow
                         }
                     pages.Add(new AppleIIgsTalk.EventPage(trigger, -1, 2, conds, page.Commands));
                 }
-                if (pages.Count == 0) continue;
-                ScriptExpression.IIgsSelfSquare = (ev.X, ev.Y); // Self_X, Self_Y
+                return pages;
+            }
+            var pagesAt = new Dictionary<(int X, int Y), List<AppleIIgsTalk.EventPage>>();
+            void PagesAt(int x, int y, List<AppleIIgsTalk.EventPage> more)
+            {
+                if (more.Count == 0) return;
+                if (!pagesAt.TryGetValue((x, y), out var list)) pagesAt[(x, y)] = list = new();
+                list.AddRange(more);
+            }
+            foreach (var ev in world.Events.Where(e => e.Floor <= 1 && e.X >= 0 && e.Y >= 0)) PagesAt(ev.X, ev.Y, PagesOf(ev.EventPages, false, false));
+            foreach (var o in world.Objects.Where(o => o.ContainerInstanceId < 0 && o.X >= 0 && o.Y >= 0))
+                if (_objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId) is { EventPages.Count: > 0 } od) PagesAt(o.X, o.Y, PagesOf(od.EventPages, true, Takeable(od)));
+            foreach (var ((ix, iy), on) in itemsAt)
+                foreach (var i in on)
+                    if (ItemDef(i) is ContainerData { EventPages.Count: > 0 } cd) PagesAt(ix, iy, PagesOf(cd.EventPages, true, false));
+            foreach (var ((ex, ey), pages) in pagesAt)
+            {
+                ScriptExpression.IIgsSelfSquare = (ex, ey); // Self_X, Self_Y
                 AppleIIgsTalk.CompileEvent(pages, Variable, out var code, out _, sound: SoundNumber, world: WorldIndex, env: env);
                 ScriptExpression.IIgsSelfSquare = null;
-                m.Events.Add((ev.X, ev.Y, code));
+                m.Events.Add((ex, ey, code));
             }
             // Ultima 5's combat: the combat map this map's fights use; on a combat map, the Avatar's start (its first party start).
             // The lit lights (Windows: their globes at night - U6GameWindow.Lighting.cs); the minutes a turn (Ultima 5).
@@ -272,6 +323,21 @@ public partial class MainWindow
         return Commodore64Pack.GamePrg(playerPrg, data);
     }
 
+    private static bool Commodore64Takeable(WorldObject? def) => def is not null && def.IsPortable && !def.IsSolid
+        && def.Type is not (ObjectType.Wall or ObjectType.Door or ObjectType.Tile or ObjectType.Roof or ObjectType.Stairs or ObjectType.Window
+            or ObjectType.Bed or ObjectType.Chair or ObjectType.Vehicle or ObjectType.Plant or ObjectType.Trap);
+
+    /// <summary>A page's trigger on the C64 (0: not there): a map event's, or (owner) a thing's own - By Use Item is U or O and its way, By
+    /// Pickup Item G. A thing that can be picked up is gone from its square then: only its By Pickup Item pages are packed.</summary>
+    private static int Commodore64Trigger(BookEventConditions c, bool owner, bool takeable) => takeable
+        ? c.TriggerConditionBased == BookTriggerConditionBased.ByPickupItem ? 8 : 0
+        : c.TriggerConditionBased switch
+        {
+            BookTriggerConditionBased.ByEnter => 1, BookTriggerConditionBased.ByExit => 3,
+            BookTriggerConditionBased.ByRunEventHere => 4, BookTriggerConditionBased.Always => 5,
+            BookTriggerConditionBased.ByUseItem when owner && c.TriggerItemReference is null => 12, _ => 0
+        };
+
     /// <summary>The Command Keys for the C64 (System Settings > Command Keys; the 1581 hands each one's event over when it is pressed). The
     /// template's own Get, Ztats, Enter, Klimb and Hole up, unchanged, are the player's built-in ones - faster; changed by the maker, theirs.</summary>
     private List<(byte Key, string Name, byte[] Code)> Commodore64Keys(Func<List<EventCommand>, byte[]> compile)
@@ -319,6 +385,7 @@ public partial class MainWindow
     private IEnumerable<string> Commodore64EventNotes()
     {
         var missing = new SortedDictionary<string, SortedSet<string>>();
+        var left = new SortedSet<string>();
         void Look(List<EventCommand> commands, string where)
         {
             foreach (var c in commands)
@@ -334,12 +401,28 @@ public partial class MainWindow
             foreach (var ev in w.Events) foreach (var page in ev.EventPages) Look(page.Commands, $"event \"{ev.Name}\" on {w.MapName}");
             foreach (var placed in w.Characters)
                 if (_characterDatabase.Characters.FirstOrDefault(c => c.Id == placed.CharacterId) is { } who) Look(who.TalkCommands, $"{who.Name}'s talk");
+            foreach (int id in w.Objects.Where(o => o.ContainerInstanceId < 0).Select(o => o.ObjectId).Distinct())
+                if (_objectDatabase.Objects.FirstOrDefault(d => d.Id == id) is { EventPages.Count: > 0 } od)
+                    foreach (var page in od.EventPages)
+                    {
+                        Look(page.Commands, $"the object \"{od.Name}\"");
+                        bool takeable = Commodore64Takeable(od);
+                        if (Commodore64Trigger(page.Conditions, true, takeable) == 0) left.Add($"\"{od.Name}\": {(page.Conditions.TriggerItemReference is not null ? "an item used on it" : page.Conditions.TriggerConditionBased)}{(takeable ? " (it can be picked up: only By Pickup Item)" : "")}");
+                    }
+            foreach (int id in w.Items.Where(i => i.Category == ReferencedItemCategory.Container).Select(i => i.ItemId).Distinct())
+                if (_containerDatabase.Containers.FirstOrDefault(c => c.Id == id) is { } box)
+                    foreach (var page in box.EventPages)
+                    {
+                        Look(page.Commands, $"the container \"{box.Name}\"");
+                        if (Commodore64Trigger(page.Conditions, true, false) == 0) left.Add($"\"{box.Name}\": {page.Conditions.TriggerConditionBased}");
+                    }
         }
         foreach (var (ck, common, key) in Commodore64CommandKeys())
         {
             if (key == 0) yield return $"Note: the Command Key {ck.Key} ({ck.Name}): the Commodore 64 has letters, digits, Space and F1 - F8 - it is left out.";
             else if (common is not null) Look(common.Commands, $"Command Key {ck.Key} ({ck.Name})");
         }
+        if (left.Count > 0) yield return $"Note: things' event pages with a trigger the Commodore 64 hasn't - they don't run there: {string.Join("; ", left.Take(6))}{(left.Count > 6 ? $" and {left.Count - 6} more" : "")}.";
         foreach (var (name, at) in missing)
             yield return $"Note: the command \"{name}\" isn't on the Commodore 64: an event stops there ({string.Join(", ", at.Take(3))}{(at.Count > 3 ? $" and {at.Count - 3} more" : "")}).";
     }
