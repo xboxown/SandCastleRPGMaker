@@ -3768,6 +3768,15 @@ static void end_scene(void)
     sceneOn = 0; sceneKeyToken = 0; choiceToken = 0; animActive = 0;
 }
 
+/* A formula that has Self_X or Self_Y in it (ScriptExpression.FillSelf) */
+static int asks_self(const char *f)
+{
+    for (; *f; f++)
+        if ((f[0] | 32) == 's' && (f[1] | 32) == 'e' && (f[2] | 32) == 'l' && (f[3] | 32) == 'f' && f[4] == '_' && ((f[5] | 32) == 'x' || (f[5] | 32) == 'y')) return 1;
+    return 0;
+}
+static int selfOnly;
+
 /* Words with {formula} filled in (a variable's value - any formula in braces). */
 static void scene_words(const char *text, char *out, size_t size)
 {
@@ -3779,7 +3788,7 @@ static void scene_words(const char *text, char *out, size_t size)
         {
             char f[200]; snprintf(f, sizeof f, "%.*s", (int)(close - p - 1), p + 1);
             Value v; char err[120];
-            if (script_eval(f, &v, err, sizeof err)) { n += (size_t)snprintf(out + n, size - n, "%s", value_text_of(v)); if (n >= size) n = size - 1; p = close + 1; continue; }
+            if ((!selfOnly || asks_self(f)) && script_eval(f, &v, err, sizeof err)) { n += (size_t)snprintf(out + n, size - n, "%s", value_text_of(v)); if (n >= size) n = size - 1; p = close + 1; continue; }
         }
         out[n++] = *p++;
     }
@@ -3921,7 +3930,8 @@ static int scene_click(int x, int y)
     return 1;
 }
 
-void u6_scene_words_into(const char *text, char *out, size_t size) { scene_words(text, out, size); }
+/* onlySelf: only the braces with Self_X or Self_Y in them */
+void u6_scene_words_into(const char *text, char *out, size_t size, int onlySelf) { selfOnly = onlySelf; scene_words(text, out, size); selfOnly = 0; }
 
 static int choices_of(const char *text, char out[][128], int max)
 {

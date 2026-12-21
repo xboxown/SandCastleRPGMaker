@@ -48,6 +48,11 @@ public partial class SelectVariableWindow : Window
     {
         var name = SimpleInputWindow.Show(this, "Variable name:", "New Variable", "");
         if (string.IsNullOrWhiteSpace(name)) return;
+        if (ScriptExpression.IsReserved(name)) // Self_X / Self_Y: the engine's own
+        {
+            MessageBox.Show(this, ScriptExpression.ReservedWords, "That name is reserved", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
 
         VariableValueType type;
         if (_allowedTypes.Length == 1)

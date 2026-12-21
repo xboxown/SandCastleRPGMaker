@@ -1644,7 +1644,9 @@ public partial class MainWindow
             int? result = null;
             if (ps.Count > 0)
             {
+                ScriptExpression.IIgsSelfWho = key.StartsWith("c") ? WhereIs(key[1..]) ?? (0xFFFF, 0xFFFF) : null; // Self_X, Self_Y: a character's; a thing's is looked at in play
                 AppleIIgsTalk.CompileEvent(ps, VariableOf, out var code, out _, id => soundIndex.TryGetValue(id, out int sn) ? sn : -1, WorldIndex, WhereIs, talkEnv, name);
+                ScriptExpression.IIgsSelfWho = null;
                 result = pack.Codes.Count;
                 pack.Codes.Add(code);
             }
@@ -1756,7 +1758,9 @@ public partial class MainWindow
                     talk = -1;
                     if (who.TalkCommands.Count > 0)
                     {
+                        ScriptExpression.IIgsSelfWho = WhereIs(who.Id.ToString()) ?? (0xFFFF, 0xFFFF); // Self_X, Self_Y: where they stand
                         AppleIIgsTalk.Compile(who.TalkCommands, VariableOf, out var code, id => soundIndex.TryGetValue(id, out int n) ? n : -1, WorldIndex, WhereIs, talkEnv);
+                        ScriptExpression.IIgsSelfWho = null;
                         talk = pack.Talks.Count;
                         pack.Talks.Add((who.Name, code));
                     }
@@ -1836,7 +1840,9 @@ public partial class MainWindow
             {
                 var pages = IIgsEventPages(ev, out _);
                 if (pages.Count == 0) continue;
+                ScriptExpression.IIgsSelfSquare = (ev.X, ev.Y); // Self_X, Self_Y: its own square
                 AppleIIgsTalk.CompileEvent(pages, VariableOf, out var code, out int mask, id => soundIndex.TryGetValue(id, out int n) ? n : -1, WorldIndex, WhereIs, talkEnv, ev.Name);
+                ScriptExpression.IIgsSelfSquare = null;
                 list.Add((ev.X, ev.Y, code));
                 masks.Add(mask);
             }

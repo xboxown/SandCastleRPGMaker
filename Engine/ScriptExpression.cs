@@ -62,8 +62,25 @@ public static class ScriptExpression
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<IEventExecutionContext, ScriptData> FallbackData = new();
 
+    /// <summary>Self_X and Self_Y (b855): not variables - the square, now, of whatever's event is running (an object, a character, a
+    /// map event). No variable may have these names (upper or lower case alike), and they can't be set.</summary>
+    public static bool IsReserved(string? name) => name is not null && (name.Trim().Equals("Self_X", StringComparison.OrdinalIgnoreCase) || name.Trim().Equals("Self_Y", StringComparison.OrdinalIgnoreCase));
+    /// <summary>Words with every {formula} that has Self_X or Self_Y in it filled in, now - while the event they mean is the one running (a
+    /// message is shown later, one after another). Other braces are left as they are.</summary>
+    public static string FillSelf(string text, IEventExecutionContext context) =>
+        !text.Contains('{') ? text : System.Text.RegularExpressions.Regex.Replace(text, @"\{([^{}]*\bself_[xy]\b[^{}]*)\}", m =>
+        {
+            try { return ScriptValues.Text(Evaluate(m.Groups[1].Value, context)); }
+            catch (ScriptException) { return m.Value; }
+        }, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+    public const string ReservedWords = "Self_X and Self_Y are kept by the engine: they are always the square of the object (or character, or map event) whose event is running. Pick another name for your variable.";
+    private static object ReservedValue(IEventExecutionContext context, string name) =>
+        context is IScriptGameFunctions game && game.TryCall(name.Trim().ToLowerInvariant(), new List<object>(), out var value) ? value : 0.0;
+
     public static object GetVariable(IEventExecutionContext context, string name)
     {
+        if (IsReserved(name)) return ReservedValue(context, name);
         var data = DataOf(context);
         return data.Texts.TryGetValue(name, out var text) ? text : context.GetVariable(name);
     }
@@ -71,6 +88,7 @@ public static class ScriptExpression
     public static void SetVariable(IEventExecutionContext context, string name, object value)
     {
         if (string.IsNullOrWhiteSpace(name)) throw new ScriptException("no variable was picked");
+        if (IsReserved(name)) throw new ScriptException($"{name.Trim()} can't be changed: it is always the square of the object whose event is running");
         var data = DataOf(context);
         if (value is string text && !ScriptValues.TryNumber(text, out _)) { data.Texts[name] = text; return; }
         data.Texts.Remove(name);
@@ -103,6 +121,7 @@ public static class ScriptExpression
         public Name(string text) => Text = text;
         public override object Eval(Env env)
         {
+            if (IsReserved(Text)) return ReservedValue(env.Context, Text);
             if (env.Data.Texts.TryGetValue(Text, out var text)) return text;
             if (env.Data.Arrays.TryGetValue(Text, out var list)) return list;
             if (env.Data.Grids.TryGetValue(Text, out var grid)) return grid;
@@ -385,6 +404,11 @@ public static class ScriptExpression
     /// <summary>A self switch as the Apple IIgs keeps it: a hidden variable of its event and letter.</summary>
     public static string IIgsSelfVariable(string letter) => $"__self_{IIgsSelfScope ?? "talk"}_{letter.Trim().ToUpperInvariant()}";
 
+    /// <summary>The Apple IIgs: what Self_X / Self_Y are in the event being compiled - a map event's own square, a character (their map
+    /// and place; $FFFF: the Avatar); neither: the thing whose event runs, looked at in play (texts.s GSelfX).</summary>
+    [ThreadStatic] public static (int X, int Y)? IIgsSelfSquare;
+    [ThreadStatic] public static (int Map, int Index)? IIgsSelfWho;
+
     public sealed class IIgsNames
     {
         public Func<string, int>? Array, Grid, Stat, Item;
@@ -439,6 +463,14 @@ public static class ScriptExpression
                 code.Add(1); Word(code, (int)Math.Clamp(Math.Round(d), -32768, 32767)); break;
             case Literal l2:
                 TextOp(code, ScriptValues.Text(l2.Value)); break;
+            case Name n when IsReserved(n.Text):
+            {
+                bool x = n.Text.Trim().EndsWith("x", StringComparison.OrdinalIgnoreCase);
+                if (IIgsSelfSquare is { } at) { code.Add(1); Word(code, x ? at.X : at.Y); break; }
+                code.Add(35); code.Add((byte)(IIgsSelfWho is null ? x ? 20 : 21 : x ? 3 : 4));
+                Word(code, IIgsSelfWho?.Map ?? 0xFFFF); Word(code, IIgsSelfWho?.Index ?? 0xFFFF);
+                break;
+            }
             case Name n:
                 if (names?.Array?.Invoke(n.Text) is int ai and >= 0) { code.Add(30); code.Add((byte)ai); break; }
                 if (names?.Grid?.Invoke(n.Text) is int gi and >= 0) { code.Add(31); code.Add((byte)gi); break; }

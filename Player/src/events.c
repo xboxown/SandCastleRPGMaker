@@ -548,6 +548,7 @@ typedef struct Run
     CallFrame *callers; int depth;       /* the lists that called Common Events, innermost last */
     char owner[48];                  /* whose event it is (self switches): "event:3", "char:2", "global" */
     int ownerUid;                    /* an object's placed copy whose event it is (Sleep On Bed "Under") */
+    int selfX, selfY;                /* where that copy was last seen (Self_X, Self_Y: even just destroyed) */
     int effect;                      /* Play Animation running */
     double screenMs, screenTotal; int cameraBack; double camFromX, camFromY, camToX, camToY; int camera; /* Fade Screen / Move Camera running */
     const Cmd *untilCmd; double untilWaited, untilTimeout; /* Wait Until */
@@ -720,6 +721,8 @@ static int branch_true(const Cmd *c)
     return actual == target;
 }
 
+static Run *functionRun; /* whose event a formula is worked out for (below) */
+
 /* "Player", "Activator" (whoever set it off; the player when nobody), or a character's id: the actor (-1 when not here). */
 static int actor_for(const Run *r, const char *who)
 {
@@ -759,12 +762,18 @@ static int build_box(const Run *r, const Cmd *c, DialogBox *box, int withReplies
     }
     if (onMap > 0 && !world_actor_in_sight(onMap)) return 0; /* not in sight: their line isn't shown */
     box->face = speaker >= 0 && !u6_is_u5() ? world_actor_face(speaker) : NULL; /* Ultima 5: no portraits in talk */
-    if (u6_is_u5() && strchr(box->text, '{')) /* Ultima 5: {variables} and {formulas} in its words ("You find {FoundName}.") */
+    if (strchr(box->text, '{')) /* Ultima 5 and 6: {variables} and {formulas} in its words ("You find {FoundName}."); 7 and 8: {Self_X}, {Self_Y} (ScriptExpression.FillSelf) */
     {
-        static char words[8][1200]; static int next;
-        char *w = words[next++ & 7];
-        u6_scene_words_into(box->text, w, sizeof words[0]);
-        box->text = w;
+        static char *words[8]; static int next; /* (dialog_queue copies them) */
+        size_t size = strlen(box->text) + 1200;
+        int k = next++ & 7;
+        free(words[k]);
+        if ((words[k] = (char *)malloc(size)) != NULL)
+        {
+            functionRun = (Run *)r; /* whose event these words are: its Self_X, Self_Y */
+            u6_scene_words_into(box->text, words[k], size, !u6_on());
+            box->text = words[k];
+        }
     }
     box->speakerPlus1 = speaker >= 0 ? world_actor_character(speaker) + 1 : 0; /* who speaks (Ultima 6: their name and portrait in the panel) */
     const char *frame = "", *bg = param(c, "Background");
@@ -1677,6 +1686,29 @@ static const char *stat_value(int characterId, int kind, const char *name)
 }
 
 static Run *functionRun; /* whose event a formula is worked out for */
+static int fireCopy;
+
+/* Self_X, Self_Y (GameTestWindow.SelfSquare, b855): the square, now, of whatever's event is running - an object's placed copy (just
+   destroyed: where it was), a character, a map event; something carried, or an event of nobody's: who set it off, else the player. */
+void events_self_square(int *x, int *y)
+{
+    Run *r = functionRun && functionRun->used ? functionRun : NULL;
+    int uid = r ? r->ownerUid : fireCopy, f;
+    if (uid > 0)
+    {
+        int ox, oy, z;
+        if (world_thing_there(uid)) { world_thing_spot(uid, x, y, &ox, &oy, &z); if (r) { r->selfX = *x; r->selfY = *y; } return; }
+        if (r) { *x = r->selfX; *y = r->selfY; return; }
+    }
+    int who = 0;
+    if (r && !strncmp(r->owner, "event:", 6))
+    {
+        for (int i = 0; i < ownerCount; i++) if (owners[i].isMapEvent && owners[i].eventId == atoi(r->owner + 6)) { *x = owners[i].x; *y = owners[i].y; return; }
+    }
+    else if (r && !strncmp(r->owner, "char:", 5)) who = world_actor_by_character(atoi(r->owner + 5));
+    else if (r && !strcmp(r->owner, "global") && r->activator > 0) who = r->activator;
+    world_actor_cell(who >= 0 ? who : 0, x, y, &f);
+}
 
 /* The game's formula functions (GameTestWindow.GameFunction). */
 int events_game_function(const char *name, const Value *args, int count, Value *out)
@@ -3999,6 +4031,7 @@ static void start_run_as(const List *list, int activator, int byStepping, const 
             memset(r, 0, sizeof *r);
             r->used = 1; r->list = list; r->activator = activator; r->byStepping = byStepping;
             if (owner && !strncmp(owner, "obj:", 4)) r->ownerUid = fireCopy;
+            if (r->ownerUid > 0) { int ox, oy, z; world_thing_spot(r->ownerUid, &r->selfX, &r->selfY, &ox, &oy, &z); }
             if (owner) snprintf(r->owner, sizeof r->owner, "%s", owner);
             else if (activator > 0) snprintf(r->owner, sizeof r->owner, "char:%d", world_actor_character(activator));
             else snprintf(r->owner, sizeof r->owner, "global");

@@ -138,6 +138,18 @@ public partial class U8GameWindow
             ?? _mapCharacters.FirstOrDefault(mc => mc.Character.Name.Equals(text, StringComparison.OrdinalIgnoreCase))?.Character;
     }
 
+    /// <summary>Self_X, Self_Y (b855): the square, now, of whatever's event is running - an object on the map (just destroyed: where it
+    /// was), a character, a map event; something carried, or an event of nobody's: who set it off, else the player.</summary>
+    private (int X, int Y) SelfSquare() => _firingOwner switch
+    {
+        ObjectInstance o => (o.X, o.Y),
+        PlacedItemInstance i => (i.X, i.Y),
+        GameEvent e => (e.X, e.Y),
+        CharacterDefinition c when c == _player || MapCharacterOf(c) is not null => CellOf(c),
+        null when _activator is { } who => CellOf(who.Character),
+        _ => (_playerX, _playerY)
+    };
+
     /// <summary>The game's formula functions.</summary>
     private object? GameFunction(string name, IReadOnlyList<object> args)
     {
@@ -171,6 +183,8 @@ public partial class U8GameWindow
                 var ids = _objects.Objects.Where(o => o.Name.Equals(itemName, StringComparison.OrdinalIgnoreCase)).Select(o => o.Id).ToHashSet();
                 return (double)PartyItems().Where(p => p.Item.Category == ReferencedItemCategory.Object && ids.Contains(p.Item.ItemId)).Sum(p => Math.Max(1, p.Item.Quantity));
             }
+            case "self_x": return (double)SelfSquare().X;
+            case "self_y": return (double)SelfSquare().Y;
             case "hour": return (double)_clock.Hour;
             case "minute": return (double)_clock.Minute;
             case "day": return (double)_clock.Day;

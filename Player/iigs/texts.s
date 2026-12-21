@@ -1399,7 +1399,7 @@ ExGame: lda [TalkPtr],y
         jmp Push
 .got:   stz PTag                ; (a number, unless it says a text)
         lda FnNo
-        cmp #20
+        cmp #22
         bcs .z
         asl a
         tax
@@ -1410,7 +1410,9 @@ ExGame: lda [TalkPtr],y
         lda #0
         jmp Push
 
-GameJump: .dw FnZero,GHp,GMaxHp,TxGX,TxGY,GGold,GFood,GHour,GMinute,GDay,GParty,GDead,GInParty,TxGName,GFacing,GStat,GItems,GFloor,GCombat,GMapName
+GameJump: .dw FnZero,GHp,GMaxHp,TxGX,TxGY,GGold,GFood,GHour,GMinute,GDay,GParty,GDead,GInParty,TxGName,GFacing,GStat,GItems,GFloor,GCombat,GMapName,GSelfX,GSelfY
+GSelfX: jmp SelfSqX             ; Self_X, Self_Y (selfxy.s, the second segment)
+GSelfY: jmp SelfSqY
 GHp:    ldy #C_HP
         lda [WP],y
         rts

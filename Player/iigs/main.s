@@ -2724,6 +2724,7 @@ TryMove:
         .include "sit.s"
         .include "weights.s"    ; the HUD's Weights piece, Ultima 6's equipped limit (b847)
         .include "linetest.s"   ; nothing dropped through a wall (b852)
+        .include "selfxy.s"     ; Self_X, Self_Y (b855)
         .include "eye.s"        ; Peer, Show Map View, Wizard Eye (b849)
         .include "cmds2.s"      ; Ask For Direction, Do Verb, Set Wind, Fire Missile (b850)
         .code1

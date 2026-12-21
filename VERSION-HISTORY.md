@@ -1,6 +1,6 @@
 # Sand Castle RPG Maker - version history
 
-Latest build: **854** (2026-12-20). 433 builds listed, newest first.
+Latest build: **855** (2026-12-20). 434 builds listed, newest first.
 
 Sand Castle RPG Maker is a game maker for classic top-down RPGs. You build the world in the editor and make the game work with event commands, no programming needed, then build it for Windows and a long list of other computers and consoles.
 
@@ -23,6 +23,7 @@ Sand Castle RPG Maker is a game maker for classic top-down RPGs. You build the w
 
 ## December 2026
 
+- **Build 855** (2026-12-20) - Self_X and Self_Y (Ultima 5 to 8, every platform): two numbers that always hold the square of the object whose event is running, for formulas and Show Text
 - **Build 854** (2026-12-20) - PlayStation 2: about four to five times faster (6-8 frames a second to 26-43, measured on the real console) - the PS2's graphics chip draws the world now; USB keyboard and mouse, through a hub or switch too; a crash screen with the Amiga's flashing red frame and the Commodore 64's cursor. Quicker walking and path finding on every platform
 - **Build 853** (2026-12-20) - PlayStation 2: saving and loading work on the real console; saves are compressed (5.2 MB down to about 110 KB) on every platform but Windows and the Apple IIgs; games load in less memory
 - **Build 852** (2026-12-20) - Ultima 6: a cannon fires from itself and the way you chose, traps can be solid and shoot a set direction, dropping through walls refused, and File > Make a Copy for Windows / Apple IIgs

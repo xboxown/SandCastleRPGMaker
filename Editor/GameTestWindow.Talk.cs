@@ -249,7 +249,7 @@ public partial class GameTestWindow
     /// <summary>A Show Text's box, or null when it isn't shown (no text and no replies, narration for a character walking past, a speaker out of sight).</summary>
     private GameMessage? BuildMessage(EventCommand command, List<DialogChoice>? replies = null, Action<int>? onChosen = null)
     {
-        string text = command.Get("Text");
+        string text = ScriptExpression.FillSelf(command.Get("Text"), _execContext); // {Self_X}, {Self_Y}: worked out now, while its event is the one running
         string title = command.Get(DialogBoxBuilder.TitleKey);
         if (string.IsNullOrEmpty(text) && string.IsNullOrEmpty(title) && (replies is null || replies.Count == 0)) return null;
         string key = command.Get("SpeakerId");

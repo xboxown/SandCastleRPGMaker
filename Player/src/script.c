@@ -171,11 +171,22 @@ static void drop(Table *t, const char *name)
     *n = t->items[--t->count];
 }
 
-double script_get_number(const char *name) { Named *n = find(&numbers, name); return n ? n->number : 0; }
-void script_set_number(const char *name, double v) { find_or_add(&numbers, name)->number = v; }
+/* Self_X, Self_Y (ScriptExpression.IsReserved, b855): not variables - the square, now, of whatever's event runs (events.c). 0: neither */
+static int reserved(const char *n)
+{
+    static const char is[] = "self_";
+    for (int i = 0; i < 5; i++) if ((n[i] | 32) != (is[i] | 32)) return 0;
+    return n[6] ? 0 : (n[5] | 32) == 'x' ? 1 : (n[5] | 32) == 'y' ? 2 : 0;
+}
+void events_self_square(int *x, int *y);
+static double self_square(int which) { int x, y; events_self_square(&x, &y); return which == 1 ? x : y; }
+
+double script_get_number(const char *name) { int s = reserved(name); if (s) return self_square(s); Named *n = find(&numbers, name); return n ? n->number : 0; }
+void script_set_number(const char *name, double v) { if (reserved(name)) { game_log("Self_X and Self_Y can't be changed: they are always the square of the object whose event is running."); return; } find_or_add(&numbers, name)->number = v; }
 
 Value script_get(const char *name)
 {
+    if (reserved(name)) return value_number(script_get_number(name));
     Named *t = find(&texts, name);
     if (t) return text_in_place((const char *)t->data);
     return value_number(script_get_number(name));
@@ -183,6 +194,7 @@ Value script_get(const char *name)
 
 void script_set(const char *name, Value v)
 {
+    if (reserved(name)) { script_set_number(name, 0); return; }
     double n;
     if (v.kind == V_TEXT && !text_number(v.s, &n))
     {
@@ -437,6 +449,7 @@ static Value eval(const Node *n)
         case N_LIT: return n->literal;
         case N_NAME:
         {
+            if (reserved(n->name)) return value_number(script_get_number(n->name));
             Named *t = find(&texts, n->name);
             if (t) return text_in_place((const char *)t->data);
             Named *l = find(&lists, n->name);

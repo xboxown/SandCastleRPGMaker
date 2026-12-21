@@ -24,10 +24,19 @@ public partial class VariableEditorWindow : Window
             VariablesListView.SelectedItem = ((List<VariableDefinition>)VariablesListView.ItemsSource).FirstOrDefault(v => v.Id == selected.Id);
     }
 
+    /// <summary>Self_X / Self_Y: the engine's own - said, and not taken.</summary>
+    private bool Reserved(string name)
+    {
+        if (!ScriptExpression.IsReserved(name)) return false;
+        MessageBox.Show(this, ScriptExpression.ReservedWords, "That name is reserved", MessageBoxButton.OK, MessageBoxImage.Information);
+        return true;
+    }
+
     private void NewVariable_Click(object sender, RoutedEventArgs e)
     {
         var name = SimpleInputWindow.Show(this, "Variable name:", "New Variable", "");
         if (string.IsNullOrWhiteSpace(name)) return;
+        if (Reserved(name)) return;
 
         var type = PromptForType(VariableValueType.Integer);
         if (type is null) return;
@@ -48,6 +57,7 @@ public partial class VariableEditorWindow : Window
 
         var name = SimpleInputWindow.Show(this, "Variable name:", "Rename Variable", selected.Name);
         if (string.IsNullOrWhiteSpace(name)) return;
+        if (Reserved(name)) return;
         selected.Name = name.Trim();
         Refresh();
     }
