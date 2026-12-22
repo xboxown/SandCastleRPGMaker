@@ -891,6 +891,7 @@ public partial class MainWindow : Window
         if (IsUltima8) _poseDatabase.EnsureUltima8Poses(); // as the new project was saved
         if (IsUltima5) U5Template.Apply(_systemSettings); // Ultima 5's commands as Common Events on Command Keys (Engine/U5Template.cs)
         if (IsUltima5) U5TemplateMagic.Apply(_systemSettings, _objectDatabase); // the reagents, the spellbook of 48 spells, the spell system (Engine/U5TemplateMagic.cs)
+        _objectDatabase.SyncNextIdAfterLoad(); // (the template's objects took their own ids: a new one must not take one of theirs - issues.odt 2026-12-21)
         if (IsCommodore64) AddC64ArtSet(System.IO.Path.GetDirectoryName(dialog.ProjectFilePath)!); // the C64 art set: tiles, objects, monsters (MainWindow.C64Art.cs)
         SetActiveProject(dialog.ProjectFilePath, dialog.ProjectId, dialog.ProjectName, dialog.Platform, dialog.CreatedAtUtc);
     }
@@ -959,6 +960,7 @@ public partial class MainWindow : Window
             LoadHouses(payload.Houses); // the House Editor's houses (MainWindow.Houses.cs)
             _map = payload.Map;
             RepairC64World(); // build 874's one-picture C64 tileset cut into its tiles (MainWindow.C64Art.cs)
+            RepairC64Ids(); // ... and its things that took the reagents' ids
             if (_map is not null) ShowMapInEditor();
             if (IsUltima8) _poseDatabase.EnsureUltima8Poses(); // an Ultima 8 project: its poses (an earlier one may be missing some)
             SetActiveProject(msrpPath, manifest.ProjectId, manifest.ProjectName, manifest.Platform, manifest.CreatedAtUtc);

@@ -17,6 +17,26 @@ public partial class MainWindow
 
     /// <summary>A project made by build 874 has "C64 World" as one picture of the whole sheet - its maps one 128-pixel tile (issues.odt
     /// 2026-12-21): cut into its 16 x 16 tiles (the empty ones left out), one frame each, and its maps' tiles 16 x 16. Save keeps it.</summary>
+    /// <summary>Builds 874-876 gave the art set's things the ids of the Ultima 5 template's reagents (1, 2, 3...): a Door and Sulfurous Ash
+    /// both 1 - a placed Door was shown and played as the reagent, with no picture (issues.odt 2026-12-21). Each such thing gets an id of
+    /// its own; what is placed with the shared id becomes the art set's thing (the one the palette gave).</summary>
+    private void RepairC64Ids()
+    {
+        if (!IsCommodore64) return;
+        var clashing = _objectDatabase.Objects.Where(o => o.SpriteGroup == "C64 Things" && _objectDatabase.Objects.Count(x => x.Id == o.Id) > 1).ToList();
+        if (clashing.Count == 0) return;
+        int next = _objectDatabase.Objects.Max(o => o.Id) + 1, moved = 0;
+        foreach (var o in clashing)
+        {
+            int old = o.Id;
+            o.Id = next++;
+            foreach (var map in _worlds.Append(_map).Where(m => m is not null).Distinct())
+                foreach (var placed in map!.Objects.Where(p => p.ObjectId == old)) { placed.ObjectId = o.Id; moved++; }
+        }
+        _objectDatabase.SyncNextIdAfterLoad();
+        StatusText.Text = $"{clashing.Count} of the C64 art set's things shared an id with a reagent - each has its own now ({moved} placed on the maps are the art set's things again). Save the project to keep it.";
+    }
+
     private void RepairC64World()
     {
         if (!IsCommodore64) return;
@@ -58,6 +78,7 @@ public partial class MainWindow
             File.Copy(file, dest, true);
         }
         using var art = JsonDocument.Parse(File.ReadAllText(Path.Combine(from, "art.json")));
+        _objectDatabase.SyncNextIdAfterLoad(); _characterDatabase.SyncNextIdAfterLoad(); _factionDatabase.SyncNextIdAfterLoad(); // (after the template's own: no id taken twice)
         SpriteEntry Sprite(string name, string file) => new() { Name = name, FilePath = Path.Combine(to, file), Frames = { new SpriteFrame { FilePath = Path.Combine(to, file) } } };
 
         // The terrain: the map's tileset (Add Map: "C64 World") - one frame a tile, 16 x 16, as every tileset (issues.odt 2026-12-21: one

@@ -45,8 +45,23 @@ public partial class MainWindow
     }
 
     /// <summary>Fills the Characters palette - every character except the main player, each shown in its Idle pose facing down.</summary>
+    private bool _characterPickHooked;
     private void RefreshCharactersPalette()
     {
+        if (!_characterPickHooked)
+        {
+            // Picking a character means placing it (as picking an object does - MainWindow.ObjectPalette.cs PalettePicked): Characters mode,
+            // so the map's click places it (issues.odt 2026-12-21: characters picked, the map still in Objects mode, nothing placed).
+            _characterPickHooked = true;
+            CharactersPaletteListBox.SelectionChanged += (_, _) =>
+            {
+                if (CharactersPaletteListBox.SelectedItem is CharacterPaletteEntry pick && _editMode != EditMode.Character)
+                {
+                    CharacterModeMenuItem_Click(this, new RoutedEventArgs());
+                    StatusText.Text = $"Placing \"{pick.Character.Name}\" - click an empty cell of the map.";
+                }
+            };
+        }
         var selectedId = (CharactersPaletteListBox.SelectedItem as CharacterPaletteEntry)?.Character.Id;
         var entries = _characterDatabase.Characters
             .Where(c => !c.IsTestPlayer)
