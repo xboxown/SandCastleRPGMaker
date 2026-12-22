@@ -169,6 +169,7 @@ public class ObjectKitWindow : Window
             _toolButtons[tool] = b;
             bar.Children.Add(b.Button);
         }
+        bar.Children.Add(new ToggleButtonLike("Variables", "This Object Kit's own variables: its events' pickers show them (the Local tab), and in play every copy has its own.", OpenVariables).Button);
         bar.Children.Add(Sep());
         foreach (var (label, act, tip) in new (string, Action, string)[] {
             ("Undo", Undo, "Ctrl+Z"), ("Redo", Redo, "Ctrl+Y"), ("Cut", Cut, "Ctrl+X"), ("Copy", Copy, "Ctrl+C"), ("Paste", Paste, "Ctrl+V"), ("Delete", DeleteSelected, "Delete"),
@@ -205,7 +206,12 @@ public class ObjectKitWindow : Window
     {
         var panel = new StackPanel();
         panel.Children.Add(Head("This object"));
-        panel.Children.Add(Note("Its name, price, owner (Belongs To), weight, Too Heavy, hit points, defense, sprite and events are set in the Object Editor - its sprite is what it is called and shows in a pack or a shop."));
+        var kitName = new TextBox { Text = _kit.Name, Width = 180 };
+        void Rename() { if (kitName.Text.Trim().Length > 0 && kitName.Text.Trim() != _kit.Name) { _kit.Name = kitName.Text.Trim(); Title = $"Object Kit - {_kit.Name}"; } }
+        kitName.LostFocus += (_, _) => Rename();
+        kitName.KeyDown += (_, e) => { if (e.Key == Key.Enter) { Rename(); e.Handled = true; } };
+        panel.Children.Add(Labeled("Name", kitName));
+        panel.Children.Add(Note("Its price, owner (Belongs To), weight, Too Heavy, hit points, defense, sprite and events are set in the Object Editor - its sprite is what it is called and shows in a pack or a shop. Its own variables: the Variables button."));
         panel.Children.Add(_totals);
         panel.Children.Add(Head("Direction"));
         panel.Children.Add(Note(ProjectSession.IsUltima8 ? "Ultima 8: a layout for each of 8 directions (South: as built). One left empty uses South's." : "A layout for each of 4 directions (South: as built). One left empty uses South's."));
@@ -372,7 +378,8 @@ public class ObjectKitWindow : Window
         if (item is KitEvent ev)
         {
             Snap();
-            new EventEditorWindow(ev.Event, _resources, _variables, _books, _objects, _sprites, _stats, _containers) { Owner = this }.ShowDialog();
+            _kit.LocalVariables ??= new List<VariableDefinition>();
+            new EventEditorWindow(ev.Event, _resources, _variables, _books, _objects, _sprites, _stats, _containers, _kit.LocalVariables) { Owner = this }.ShowDialog();
         }
         else if (item is KitSpawn sp && _characters is not null && _poses is not null)
         {
@@ -766,6 +773,55 @@ public class ObjectKitWindow : Window
         return box;
     }
 
+    // ================= Its own variables =================
+
+    /// <summary>The kit's own variables (WorldObject.LocalVariables): declared here, seen in its events' pickers; in play each copy has its own.</summary>
+    private void OpenVariables()
+    {
+        _kit.LocalVariables ??= new List<VariableDefinition>();
+        var vars = _kit.LocalVariables;
+        var list = new ListBox { Height = 220, Margin = new Thickness(0, 4, 0, 6) };
+        var name = new TextBox { Width = 170, Margin = new Thickness(0, 0, 6, 0) };
+        var type = new ComboBox { Width = 90, ItemsSource = Enum.GetNames<VariableValueType>(), SelectedIndex = 0 };
+        var warn = new TextBlock { Foreground = Brushes.DarkOrange, TextWrapping = TextWrapping.Wrap, FontSize = 11 };
+        void Fill(VariableDefinition? pick = null)
+        {
+            list.ItemsSource = vars.Select(v => $"{v.Name}  ({v.Type})").ToList();
+            if (pick is not null) list.SelectedIndex = vars.IndexOf(pick);
+            warn.Text = vars.Any(v => _variables.Variables.Any(g => g.Name.Equals(v.Name, StringComparison.OrdinalIgnoreCase)))
+                ? "A name that is also in the Variable Editor is that global variable, not the kit's own - give it another name." : "";
+        }
+        list.SelectionChanged += (_, _) => { if (list.SelectedIndex >= 0) { name.Text = vars[list.SelectedIndex].Name; type.SelectedIndex = (int)vars[list.SelectedIndex].Type; } };
+        bool Taken(string n, VariableDefinition? except) => vars.Any(v => v != except && v.Name.Equals(n, StringComparison.OrdinalIgnoreCase));
+        var add = new Button { Content = "Add", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 4, 0) };
+        add.Click += (_, _) =>
+        {
+            string n = name.Text.Trim();
+            if (n.Length == 0 || Taken(n, null)) return;
+            var v = new VariableDefinition { Id = vars.Count == 0 ? 1 : vars.Max(x => x.Id) + 1, Name = n, Type = (VariableValueType)Math.Max(0, type.SelectedIndex) };
+            vars.Add(v); Fill(v);
+        };
+        var change = new Button { Content = "Rename / retype", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 4, 0) };
+        change.Click += (_, _) =>
+        {
+            if (list.SelectedIndex < 0) return;
+            var v = vars[list.SelectedIndex]; string n = name.Text.Trim();
+            if (n.Length == 0 || Taken(n, v)) return;
+            v.Name = n; v.Type = (VariableValueType)Math.Max(0, type.SelectedIndex); Fill(v);
+        };
+        var delete = new Button { Content = "Delete", Padding = new Thickness(8, 2, 8, 2) };
+        delete.Click += (_, _) => { if (list.SelectedIndex >= 0) { vars.RemoveAt(list.SelectedIndex); Fill(); } };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
+        row.Children.Add(name); row.Children.Add(type);
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal };
+        buttons.Children.Add(add); buttons.Children.Add(change); buttons.Children.Add(delete);
+        var panel = new StackPanel { Margin = new Thickness(10) };
+        panel.Children.Add(Note("This Object Kit's own variables. Its events' Set Variable, Set Switch, Conditional Branch and conditions show them in the Local tab. In play every copy of the kit has its own - ten mirrors, ten counts. A name also in the Variable Editor is that global variable instead."));
+        panel.Children.Add(list); panel.Children.Add(row); panel.Children.Add(buttons); panel.Children.Add(warn);
+        Fill();
+        new Window { Title = $"{_kit.Name}: its own variables", Width = 440, Height = 440, Owner = this, WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = panel }.ShowDialog();
+    }
+
     // ================= Small helpers =================
 
     private static ObjectKitLook Clone(ObjectKitLook look) => JsonSerializer.Deserialize<ObjectKitLook>(JsonSerializer.Serialize(look))!;
@@ -815,7 +871,7 @@ public class ObjectKitWindow : Window
 /// </summary>
 public class ObjectKitsListWindow : Window
 {
-    public ObjectKitsListWindow(ObjectDatabase objects, Func<WorldObject, Window> openKit)
+    public ObjectKitsListWindow(ObjectDatabase objects, Func<WorldObject, Window> openKit, Func<WorldObject, int>? placedCopies = null)
     {
         Title = "Object Kits";
         Width = 460; Height = 520;
@@ -842,9 +898,23 @@ public class ObjectKitsListWindow : Window
         var openButton = new Button { Content = "Open...", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 6, 0) };
         openButton.Click += (_, _) => Open();
         var rename = new Button { Content = "Rename", Padding = new Thickness(8, 2, 8, 2) };
-        rename.Click += (_, _) => { if (list.SelectedItem is WorldObject kit && name.Text.Trim().Length > 0) { kit.Name = name.Text.Trim(); Fill(kit); } };
+        WorldObject? renaming = null; // (the kit picked when its name is typed: the list may lose the pick while typing)
+        list.SelectionChanged += (_, _) => { if (list.SelectedItem is WorldObject k) renaming = k; };
+        void DoRename() { if ((list.SelectedItem as WorldObject ?? renaming) is { } kit && name.Text.Trim().Length > 0) { kit.Name = name.Text.Trim(); Fill(kit); } }
+        rename.Click += (_, _) => DoRename();
+        name.KeyDown += (_, e) => { if (e.Key == System.Windows.Input.Key.Enter) { DoRename(); e.Handled = true; } };
+        var delete = new Button { Content = "Delete", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 6, 0) };
+        delete.Click += (_, _) =>
+        {
+            if (list.SelectedItem is not WorldObject kit) return;
+            int copies = placedCopies?.Invoke(kit) ?? 0;
+            string more = copies > 0 ? $"\n\n{copies} cop{(copies == 1 ? "y is" : "ies are")} placed on maps: they show as deleted objects in the Map Editor and are left out of the game." : "";
+            if (MessageBox.Show(this, $"Delete the Object Kit \"{kit.Name}\"?{more}", "Delete Object Kit", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+            objects.Objects.Remove(kit);
+            Fill();
+        };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };
-        buttons.Children.Add(newButton); buttons.Children.Add(openButton);
+        buttons.Children.Add(newButton); buttons.Children.Add(openButton); buttons.Children.Add(delete);
         var naming = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
         naming.Children.Add(name); naming.Children.Add(rename);
         var panel = new DockPanel { Margin = new Thickness(10) };

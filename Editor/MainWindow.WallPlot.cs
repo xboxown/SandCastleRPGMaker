@@ -130,7 +130,8 @@ public partial class MainWindow
     private void ObjectKitsMenuItem_Click(object sender, RoutedEventArgs e)
     {
         new ObjectKitsListWindow(_objectDatabase, kit => new ObjectKitWindow(kit, _objectDatabase, _spriteDatabase, _bookDatabase, _containerDatabase, _resourceDatabase,
-            _variableDatabase, _statDatabase, _characterDatabase, _poseDatabase, _tilesetBitmap, _tileset?.TileWidth ?? 32, _tileset?.TileHeight ?? 32) { Owner = this }) { Owner = this }.ShowDialog();
+            _variableDatabase, _statDatabase, _characterDatabase, _poseDatabase, _tilesetBitmap, _tileset?.TileWidth ?? 32, _tileset?.TileHeight ?? 32) { Owner = this },
+            kit => (_worlds.Count > 0 ? _worlds : _map is null ? new List<MapData>() : new List<MapData> { _map }).Sum(w => w.Objects.Count(o => o.ObjectId == kit.Id))) { Owner = this }.ShowDialog();
         RefreshObjectPalette();
         RefreshAllObjectVisuals();
     }

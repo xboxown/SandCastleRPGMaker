@@ -28,7 +28,9 @@ public partial class EventEditorWindow : Window
     private readonly ResourceDatabase _resources;
     private readonly StatDatabase _stats;
 
-    public EventEditorWindow(GameEvent target, ResourceDatabase resources, VariableDatabase variables, BookDatabase books, ObjectDatabase objects, SpriteDatabase sprites, StatDatabase stats, ContainerDatabase containers)
+    /// <param name="localVariables">An Object Kit's event: the kit's own variables (each copy its own in play) - the pickers' Local tab.</param>
+    public EventEditorWindow(GameEvent target, ResourceDatabase resources, VariableDatabase variables, BookDatabase books, ObjectDatabase objects, SpriteDatabase sprites, StatDatabase stats, ContainerDatabase containers,
+        List<VariableDefinition>? localVariables = null)
     {
         InitializeComponent();
         Title += $" [{BuildInfo.CurrentBuild}]";
@@ -38,6 +40,7 @@ public partial class EventEditorWindow : Window
         NameBox.Text = target.Name;
 
         ConditionsControl.SetDatabases(books, objects, containers, sprites, variables, stats);
+        ConditionsControl.CurrentBookLocalVariables = localVariables ?? new List<VariableDefinition>();
 
         // Never headless - an event with zero pages/conditions is impossible
         // by design, so guarantee at least one page exists, same rule as
@@ -52,7 +55,7 @@ public partial class EventEditorWindow : Window
         {
             ResourceDatabase = resources,
             Variables = variables,
-            CurrentBookLocalVariables = new List<VariableDefinition>(), // map events have no "book" to scope local variables to - global variables only, for now
+            CurrentBookLocalVariables = localVariables ?? new List<VariableDefinition>(), // map events: global variables only; an Object Kit's: its own too
             Books = books,
             Objects = objects,
             Sprites = sprites,
