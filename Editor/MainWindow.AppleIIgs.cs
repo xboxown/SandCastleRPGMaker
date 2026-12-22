@@ -1263,7 +1263,10 @@ public partial class MainWindow
         // Talk: each character's Talk commands made into the IIgs's talk code once (Engine/AppleIIgsTalk.cs); variables and switches by name.
         var variableIndex = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         foreach (var v in _variableDatabase.Variables) variableIndex.TryAdd(v.Name, variableIndex.Count);
-        int VariableOf(string name) { if (!variableIndex.TryGetValue(name, out int n)) variableIndex[name] = n = variableIndex.Count; return n; }
+        // (an Object Kit copy's event, ScriptScope set round it: a name not in the Variable Editor is that copy's own variable)
+        var iigsGlobals = new HashSet<string>(_variableDatabase.Variables.Select(v => v.Name), StringComparer.OrdinalIgnoreCase);
+        ScriptScope.IsGlobal = iigsGlobals.Contains;
+        int VariableOf(string name) { name = ScriptScope.Map(name); if (!variableIndex.TryGetValue(name, out int n)) variableIndex[name] = n = variableIndex.Count; return n; }
         var talkOf = new Dictionary<int, int>();
         var design = _systemSettings.Ultima6.Hud;
         var portraitPiece = design.First(HudPieceKind.Portrait) ?? design.First(HudPieceKind.Panel);
@@ -1849,11 +1852,13 @@ public partial class MainWindow
             }
             foreach (var ev in world.Events.Where(e => e.Floor == floor && e.X >= 0 && e.Y >= 0 && e.X < world.Width && e.Y < world.Height))
             {
+                ScriptScope.Current = ev.KitBodyId > 0 ? $"kit{world.Id}_{ev.KitBodyId}" : null; // an Object Kit copy's event: its variables are its own
                 var pages = IIgsEventPages(ev, out _);
-                if (pages.Count == 0) continue;
+                if (pages.Count == 0) { ScriptScope.Current = null; continue; }
                 ScriptExpression.IIgsSelfSquare = (ev.X, ev.Y); // Self_X, Self_Y: its own square
                 AppleIIgsTalk.CompileEvent(pages, VariableOf, out var code, out int mask, id => soundIndex.TryGetValue(id, out int n) ? n : -1, WorldIndex, WhereIs, talkEnv, ev.Name);
                 ScriptExpression.IIgsSelfSquare = null;
+                ScriptScope.Current = null;
                 list.Add((ev.X, ev.Y, code));
                 masks.Add(mask);
             }
