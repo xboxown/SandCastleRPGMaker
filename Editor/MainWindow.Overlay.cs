@@ -80,6 +80,42 @@ public partial class MainWindow
         return filled;
     }
 
+    /// <summary>
+    /// issues.odt 2026-12-21: an overlay kit's shore painted over grass kept the grass under it, showing through its see-through pixels.
+    /// Every square of the kit's in the box that touches something else (an edge, a corner) gets as its ground the kit's "ground
+    /// round it" if it has one, else the ground most of its neighbours outside the kit have (the water beside the shore) - never
+    /// the kit's own terrain. Squares inside the kit (all round it) keep theirs. One step back (Undo) takes it away.
+    /// </summary>
+    private void GroundUnderShore(TileKit kit, int x0, int y0, int x1, int y1)
+    {
+        if (_map is null || !IsUltima6 || _currentFloor > 1 || _map.OverlayLayer() is not { } over) return;
+        var ground = _map.Layers[0];
+        var terrain = kit.OwnTiles().Concat(TileKitAlso(kit)).ToHashSet();
+        x0 = Math.Max(0, x0); y0 = Math.Max(0, y0); x1 = Math.Min(_map.Width - 1, x1); y1 = Math.Min(_map.Height - 1, y1);
+        bool Kit(int x, int y) => x >= 0 && y >= 0 && x < _map.Width && y < _map.Height && terrain.Contains(over.GetTile(x, y, _map.Width));
+        var changes = new List<(int X, int Y, int Tile)>();
+        for (int y = y0; y <= y1; y++)
+            for (int x = x0; x <= x1; x++)
+            {
+                if (!Kit(x, y)) continue;
+                var count = new Dictionary<int, int>();
+                bool edge = false;
+                for (int dy = -1; dy <= 1; dy++)
+                    for (int dx = -1; dx <= 1; dx++)
+                    {
+                        int nx = x + dx, ny = y + dy;
+                        if ((dx == 0 && dy == 0) || nx < 0 || ny < 0 || nx >= _map.Width || ny >= _map.Height || Kit(nx, ny)) continue;
+                        edge = true;
+                        int g = ground.GetTile(nx, ny, _map.Width);
+                        if (g >= 0 && over.GetTile(nx, ny, _map.Width) < 0) count[g] = count.GetValueOrDefault(g) + (dx == 0 || dy == 0 ? 2 : 1); // (side by side counts double)
+                    }
+                if (!edge) continue; // inside the kit: its own tile covers the ground
+                int pick = kit.GroundTile >= 0 ? kit.GroundTile : count.Count > 0 ? count.OrderByDescending(kv => kv.Value).First().Key : -1;
+                if (pick >= 0 && ground.GetTile(x, y, _map.Width) != pick) changes.Add((x, y, pick));
+            }
+        foreach (var (x, y, t) in changes) { SetTileUndoable(ground, x, y, t); RefreshCellVisual(x, y); }
+    }
+
     private void ApplyOverlayMenu()
     {
         if (_overlayMenuItem is null)

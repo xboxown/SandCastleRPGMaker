@@ -274,6 +274,7 @@ public partial class MainWindow
         kit.Restamp(x0, y0, x1, y1, MountainTileAt, SetMountainTile, Inside, TileKitAlso(kit));
         foreach (var other in _objectDatabase.TileKits.Where(k => k != kit && k.CountsAlso.Contains(kit.Id)))
             other.Restamp(x0, y0, x1, y1, MountainTileAt, SetMountainTile, Inside, TileKitAlso(other));
+        if (_kitOnOverlay && !erase) GroundUnderShore(kit, x0 - 2, y0 - 2, x1 + 2, y1 + 2); // the shore over the water beside it, not the grass that was there (MainWindow.Overlay.cs)
         if (_kitOnOverlay && !erase) FillGroundUnderOverlay(x0 - 1, y0 - 1, x1 + 1, y1 + 1, kit.GroundTile); // no black under the shore (MainWindow.Overlay.cs)
         if (kit.Kind == TileKitKind.Cliff) DrawHeights();
         StatusText.Text = erase
