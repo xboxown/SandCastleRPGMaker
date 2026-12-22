@@ -171,6 +171,9 @@ public class WorldObject
     public ProjectileSettings Projectile { get; set; } = new();
     public BedrollSettings Bedroll { get; set; } = new();
     public LiquidContainerSettings Liquid { get; set; } = new();
+    /// <summary>Type Custom: its Object Kit - the pieces, tiles, events and spawn points glued into it (Engine/ObjectKitModel.cs).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public ObjectKitSettings? Kit { get; set; }
 
     /// <summary>A liquid source (Exult's well, water trough): a liquid container used on it is filled with this liquid (a liquid Food's id). -1 = not a source.</summary>
     public int LiquidSourceId { get; set; } = -1;

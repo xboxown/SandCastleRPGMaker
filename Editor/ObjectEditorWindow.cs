@@ -27,6 +27,10 @@ public partial class ObjectEditorWindow : Window
     /// <summary>The map's cell size (the Staircase Designer and staircase previews draw on it).</summary>
     public int TileWidth { get; init; } = 32;
     public int TileHeight { get; init; } = 32;
+    /// <summary>For the Object Kit (type Custom): spawn points need the characters and poses; floor tiles the map's tileset.</summary>
+    public CharacterDatabase? KitCharacters { get; init; }
+    public PoseDatabase? KitPoses { get; init; }
+    public System.Windows.Media.Imaging.BitmapSource? KitTileset { get; init; }
     private readonly BookDatabase _books;
     private readonly ContainerDatabase _containers;
     private readonly VariableDatabase _variables;
@@ -210,9 +214,10 @@ public partial class ObjectEditorWindow : Window
         var combo = new ComboBox { Width = 220, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 8, 0, 6) };
         // Ultima 6 has no roofs (what can't be seen is black): the Roof type can't be chosen there.
         combo.ItemsSource = ObjectTypes.All.Select(t => new ComboBoxItem { Content = ObjectTypes.Name(t),
-            IsEnabled = !(ProjectSession.IsUltima6 && t == ObjectType.Roof) && !(!ProjectSession.IsUltima6 && t == ObjectType.Vehicle),
+            IsEnabled = !(ProjectSession.IsUltima6 && t == ObjectType.Roof) && !(!ProjectSession.IsUltima6 && t == ObjectType.Vehicle) && !(ProjectSession.IsUltima5 && t == ObjectType.Custom),
             ToolTip = ProjectSession.IsUltima6 && t == ObjectType.Roof ? "Not in Ultima 6: no roofs - what the avatar can't see is black."
-                : !ProjectSession.IsUltima6 && t == ObjectType.Vehicle ? "Ultima 6 mode only: Ultima 7 and 8 build vehicles in the Vehicles tab (houses that move)." : null }).ToList();
+                : !ProjectSession.IsUltima6 && t == ObjectType.Vehicle ? "Ultima 6 mode only: Ultima 7 and 8 build vehicles in the Vehicles tab (houses that move)."
+                : ProjectSession.IsUltima5 && t == ObjectType.Custom ? "Not in Ultima 5: its plain 2D world has no Object Kits (Ultima 6, 7 and 8)." : null }).ToList();
         combo.SelectedIndex = 0;
         var description = Note(TypeDescription(ObjectTypes.All[0]));
         combo.SelectionChanged += (_, _) => description.Text = TypeDescription(ObjectTypes.All[Math.Max(0, combo.SelectedIndex)]);

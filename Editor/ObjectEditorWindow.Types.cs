@@ -39,6 +39,7 @@ public partial class ObjectEditorWindow
             case ObjectType.CraftingStation: BuildCrafting(obj); return true;
             case ObjectType.MusicalInstrument: BuildInstrument(obj); return true;
             case ObjectType.Kite: BuildKite(obj); return true;
+            case ObjectType.Custom: BuildObjectKit(obj); return true;
             case ObjectType.Vehicle: BuildRide(obj); return true;
             case ObjectType.Explosive: BuildExplosive(obj); return true;
             case ObjectType.Bedroll: BuildBedroll(obj); return true;
@@ -75,6 +76,7 @@ public partial class ObjectEditorWindow
         ObjectType.Tool => "Double-click it, then click what to use it on: a plant that needs this tool to harvest, a crafting station whose recipe needs it, or anything whose By Tool Used event wants it (Ultima VII's hammer on an anvil, scythe on wheat).",
         ObjectType.CraftingStation => "An anvil, a millstone, a spinning wheel, an oven. Double-click it (or use a tool on it) and it makes the first recipe the party has the ingredients for: they're used up, the work plays out, and what it makes appears on the station (Exult's millstone).",
         ObjectType.MusicalInstrument => "Double-click to play: one of its tunes plays and notes float up. Carried ones (a lute) can be played from the backpack. Or tick Music box: it opens and plays until it's closed.",
+        ObjectType.Custom => "Ultima 6, 7 and 8: build it in its Object Kit from other objects glued together freely - with floor tiles, books, containers, other Object Kits, events and spawn points. One body: its pieces keep their own nature (a door opens, a chest is filled) but never come apart; its hit points, defense and weight are its own plus every piece's, its own Too Heavy rules them all; picked up it is one thing in the pack.",
         ObjectType.Kite => "Double-click it outdoors: it really goes up, floors above the ground and out of reach from there, stays up for its time and comes back down.",
         ObjectType.Projectile => "A fireball, a lightning bolt, a dart: shot by a trap, it flies across the map as a real object and hurts the first one it meets (it can explode). Too heavy to pick up.",
         ObjectType.Weapon => "A sword, a bow, a magic staff: wielded in its slot (or a hand) to fight, as Exult's weapons - hand to hand, thrown or ranged; firing ammo, using up charges, or thrown itself; with a damage type, powers (sleep, poison...) and the way its wielder strikes.",
@@ -745,6 +747,22 @@ public partial class ObjectEditorWindow
         body.Children.Add(Labeled("Player's pose while playing (a Character Editor pose)", pose));
         body.Children.Add(Check("Music box: double-click opens it and its tune plays round and round; double-click again closes it and the music stops", () => m.MusicBox, v => m.MusicBox = v));
         body.Children.Add(SpritePicker("Open look (a music box; its own sprite above is the closed look)", () => (m.OpenSprite.SpriteGroup, m.OpenSprite.SpriteName), (g, n) => { m.OpenSprite.SpriteGroup = g; m.OpenSprite.SpriteName = n; }));
+    }
+
+    /// <summary>Custom: the Object Kit (ObjectKitWindow) - its pieces glued freely, its events and spawn points.</summary>
+    private void BuildObjectKit(WorldObject obj)
+    {
+        var body = Group("Object Kit");
+        var (w, h, d, n) = ObjectKitWindow.Totals(obj, _db, _books, _containers);
+        body.Children.Add(new TextBlock { Text = n == 0 ? "Nothing glued in yet." : $"{n} piece{(n == 1 ? "" : "s")} glued in. The whole body: weight {w:0.##}, hit points {h}, defense {d} (its own numbers above plus every piece's).", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
+        body.Children.Add(new TextBlock { Text = "Its sprite (above) is what it is called and how it shows in a pack or a shop; on the map you see its pieces. Destroyed, its On Destroy event decides what happens (every container in it spills).", TextWrapping = TextWrapping.Wrap, FontSize = 11, Opacity = 0.75, Margin = new Thickness(0, 0, 0, 6) });
+        var open = new Button { Content = "Open Object Kit...", Padding = new Thickness(10, 3, 10, 3), HorizontalAlignment = HorizontalAlignment.Left };
+        open.Click += (_, _) =>
+        {
+            new ObjectKitWindow(obj, _db, _sprites, _books, _containers, _resources, _variables, _stats, KitCharacters, KitPoses, KitTileset, TileWidth, TileHeight) { Owner = this }.ShowDialog();
+            ShowCurrent();
+        };
+        body.Children.Add(open);
     }
 
     private void BuildKite(WorldObject obj)

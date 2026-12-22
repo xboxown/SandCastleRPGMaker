@@ -2837,7 +2837,8 @@ public partial class MainWindow : Window
         // The Object Editor edits the project's own objects in place - saved with the project.
         new ObjectEditorWindow(_objectDatabase, _spriteDatabase, _resourceDatabase, _bookDatabase, _containerDatabase, _variableDatabase, _statDatabase)
         {
-            Owner = this, TileWidth = _tileset?.TileWidth ?? 32, TileHeight = _tileset?.TileHeight ?? 32
+            Owner = this, TileWidth = _tileset?.TileWidth ?? 32, TileHeight = _tileset?.TileHeight ?? 32,
+            KitCharacters = _characterDatabase, KitPoses = _poseDatabase, KitTileset = _tilesetBitmap
         }.ShowDialog();
         RefreshObjectPalette();
         RefreshAllObjectVisuals();

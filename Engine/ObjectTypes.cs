@@ -93,7 +93,12 @@ public enum ObjectType
     // ---- Added in build 766 ----
 
     /// <summary>Ultima 6 mode (list item 64): a ship, a skiff, a raft, a balloon, a horse - one object boarded with Use: it carries the party on land, water or through the air, its looks turning the way it goes.</summary>
-    Vehicle
+    Vehicle,
+
+    // ---- Added in build 887 ----
+
+    /// <summary>Ultima 6, 7 and 8: an object built in its Object Kit from other objects glued together freely - one body with its own name, price, weight, look and events (Engine/ObjectKitModel.cs).</summary>
+    Custom
 }
 
 public static class ObjectTypes
@@ -107,7 +112,7 @@ public static class ObjectTypes
         ObjectType.Potion, ObjectType.BreakableGlass, ObjectType.Spellbook, ObjectType.UseableObject, ObjectType.Lever,
         ObjectType.Stairs, ObjectType.Clock, ObjectType.Tool, ObjectType.CraftingStation,
         ObjectType.MusicalInstrument, ObjectType.Explosive, ObjectType.Bedroll, ObjectType.Reagent, ObjectType.Table,
-        ObjectType.LiquidContainer, ObjectType.Projectile, ObjectType.Weapon, ObjectType.Armor, ObjectType.Kite, ObjectType.Vehicle
+        ObjectType.LiquidContainer, ObjectType.Projectile, ObjectType.Weapon, ObjectType.Armor, ObjectType.Kite, ObjectType.Vehicle, ObjectType.Custom
     };
 
     public static string Name(ObjectType type) => type switch
@@ -122,6 +127,7 @@ public static class ObjectTypes
         ObjectType.MusicalInstrument => "Musical Instrument",
         ObjectType.Table => "Table / Surface",
         ObjectType.LiquidContainer => "Liquid Container",
+        ObjectType.Custom => "Custom (Object Kit)",
         _ => type.ToString()
     };
 
