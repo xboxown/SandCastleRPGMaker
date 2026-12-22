@@ -39,6 +39,8 @@ int script_eval(const char *formula, Value *out, char *error, int size);
 /* Variables: a text that doesn't read as a number is kept as a text, anything else as a number (by name, as the engine). */
 Value script_get(const char *name);
 double script_get_number(const char *name);
+void script_scope(const char *scope);                       /* an Object Kit copy's event: its variables are the copy's own ("" none) */
+void script_scope_globals(int (*isGlobal)(const char *name)); /* the Variable Editor's names: global inside Object Kits too */
 void script_set(const char *name, Value v);
 void script_set_number(const char *name, double v);
 

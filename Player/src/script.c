@@ -181,13 +181,27 @@ static int reserved(const char *n)
 void events_self_square(int *x, int *y);
 static double self_square(int which) { int x, y; events_self_square(&x, &y); return which == 1 ? x : y; }
 
-double script_get_number(const char *name) { int s = reserved(name); if (s) return self_square(s); Named *n = find(&numbers, name); return n ? n->number : 0; }
-void script_set_number(const char *name, double v) { if (reserved(name)) { game_log("Self_X and Self_Y can't be changed: they are always the square of the object whose event is running."); return; } find_or_add(&numbers, name)->number = v; }
+/* An Object Kit copy's event (ScriptScope, b889): every variable it names that isn't the Variable Editor's is the copy's own -
+   "__kitN_name". events.c sets the scope before each command of such a run, and tells which names are global. */
+static char kitScope[24];
+static int (*kitGlobal)(const char *name);
+void script_scope(const char *scope) { snprintf(kitScope, sizeof kitScope, "%s", scope ? scope : ""); }
+void script_scope_globals(int (*isGlobal)(const char *name)) { kitGlobal = isGlobal; }
+static const char *scoped(const char *name, char *buf, size_t size)
+{
+    if (!kitScope[0] || !name || !name[0] || (name[0] == '_' && name[1] == '_') || (kitGlobal && kitGlobal(name))) return name;
+    snprintf(buf, size, "__%s_%s", kitScope, name);
+    return buf;
+}
+
+double script_get_number(const char *name) { int s = reserved(name); if (s) return self_square(s); char own[96]; Named *n = find(&numbers, scoped(name, own, sizeof own)); return n ? n->number : 0; }
+void script_set_number(const char *name, double v) { char own[96]; name = reserved(name) ? name : scoped(name, own, sizeof own); if (reserved(name)) { game_log("Self_X and Self_Y can't be changed: they are always the square of the object whose event is running."); return; } find_or_add(&numbers, name)->number = v; }
 
 Value script_get(const char *name)
 {
     if (reserved(name)) return value_number(script_get_number(name));
-    Named *t = find(&texts, name);
+    char own[96];
+    Named *t = find(&texts, scoped(name, own, sizeof own));
     if (t) return text_in_place((const char *)t->data);
     return value_number(script_get_number(name));
 }
@@ -196,15 +210,17 @@ void script_set(const char *name, Value v)
 {
     if (reserved(name)) { script_set_number(name, 0); return; }
     double n;
+    char own[96];
+    const char *key = scoped(name, own, sizeof own);
     if (v.kind == V_TEXT && !text_number(v.s, &n))
     {
-        Named *t = find_or_add(&texts, name);
+        Named *t = find_or_add(&texts, key);
         free(t->data);
         t->data = owned_copy(v.s);
         return;
     }
-    Named *t = find(&texts, name);
-    if (t) { free(t->data); drop(&texts, name); }
+    Named *t = find(&texts, key);
+    if (t) { free(t->data); drop(&texts, key); }
     script_set_number(name, value_number_of(v));
 }
 

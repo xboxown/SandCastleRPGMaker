@@ -117,7 +117,15 @@ typedef struct Thing
     int stage; double grow;                          /* a plant: its stage, the game minutes grown towards the next */
     int liquid;                                      /* a liquid container: what it holds (a liquid Food's id, -1: empty) */
     cJSON *steps;                                    /* a designed staircase: its steps for its facing */
+    int kitBody, kitIndex, fineX, fineY;             /* a piece of an Object Kit's body (its InstanceId; 0 none), its place in it, its pixels past offX / offY (b889) */
 } Thing;
+
+/* Object Kits in play (b889 - Engine/ObjectKitBuilder.cs): each Custom object on the map is kept apart (its "anchor": never drawn,
+   in nobody's way) and its pieces are things marked with its InstanceId (Thing.kitBody); its floor tiles are drawn over the ground. */
+typedef struct KitTile { int body, tile, x, y, floor, gone; } KitTile;
+static KitTile *kitTiles; static int kitTileCount;
+typedef struct KitAnchor { cJSON *json; int instanceId, objectId, gone, hp, hpSet; } KitAnchor;
+static KitAnchor *kitAnchors; static int kitAnchorCount;
 
 typedef struct Body { int left, top, width, depth, z, height, table; } Body; /* table: Ultima 6's table - never climbed onto (b846) */
 
@@ -1095,7 +1103,8 @@ int world_build(cJSON *root)
         t->solid = d->solid && !(d->type == T_DOOR && t->open);
         t->solidOffX = turned ? d->solidOffY : d->solidOffX; t->solidOffY = turned ? d->solidOffX : d->solidOffY;
         t->hangs = flag(o, "HangsOnWall"); t->staysPut = flag(o, "StaysPut");
-        if (is_u6() && !t->hangs) t->offX = t->offY = 0; /* Ultima 6: things in the middle of their squares, as the Apple IIgs (U6OnWholeSquares, b862) */
+        t->kitBody = num(o, "KitBodyId", 0); t->kitIndex = num(o, "KitIndex", 0); t->fineX = num(o, "FineX", 0); t->fineY = num(o, "FineY", 0);
+        if (is_u6() && !t->hangs && !t->kitBody) t->offX = t->offY = 0; /* Ultima 6: things in the middle of their squares, as the Apple IIgs (U6OnWholeSquares, b862) - an Object Kit's pieces where they were glued */
         t->elevates = d->elevates; t->liesUnder = flag(o, "LiesUnder"); t->wallSetPiece = flag(o, "WallSetPiece"); t->vehicle = num(o, "VehicleStateId", 0) > 0 ? num(o, "VehicleStateId", 0) : 0;
         t->homeFloor = floor_of(t->z < 0 ? 0 : t->z);
         if (t->sizeX < 1) t->sizeX = 1;
@@ -1120,10 +1129,28 @@ int world_build(cJSON *root)
         t->sizeX = num(data, "SizeX", 1); t->sizeY = num(data, "SizeY", 1); t->sizeZ = num(data, "SizeZ", 1);
         t->solid = flag(data, "IsSolid"); t->solidOffX = num(data, "SolidOffsetX", 0); t->solidOffY = num(data, "SolidOffsetY", 0);
         t->hangs = flag(o, "HangsOnWall"); t->staysPut = flag(o, "StaysPut");
-        if (is_u6() && !t->hangs) t->offX = t->offY = 0; /* Ultima 6: things in the middle of their squares, as the Apple IIgs (U6OnWholeSquares, b862) */
+        t->kitBody = num(o, "KitBodyId", 0); t->kitIndex = num(o, "KitIndex", 0); t->fineX = num(o, "FineX", 0); t->fineY = num(o, "FineY", 0);
+        if (is_u6() && !t->hangs && !t->kitBody) t->offX = t->offY = 0; /* Ultima 6: things in the middle of their squares, as the Apple IIgs (U6OnWholeSquares, b862) - an Object Kit's pieces where they were glued */
         t->elevates = flag(data, "AllowElevation"); t->liesUnder = flag(o, "LiesUnder");
         t->homeFloor = floor_of(t->z < 0 ? 0 : t->z);
         add_thing_body(t);
+    }
+    /* Object Kits: their anchors and floor tiles (their pieces are among the things above, marked with their body) */
+    {
+        free(kitTiles); kitTiles = NULL; kitTileCount = 0; free(kitAnchors); kitAnchors = NULL; kitAnchorCount = 0;
+        cJSON *kt = get(map, "KitTiles"), *ka = get(map, "KitAnchors"), *k;
+        kitTiles = (KitTile *)calloc((size_t)cJSON_GetArraySize(kt) + 1, sizeof(KitTile));
+        cJSON_ArrayForEach(k, kt) kitTiles[kitTileCount++] = (KitTile){ num(k, "BodyId", 0), num(k, "Tile", -1), num(k, "X", 0), num(k, "Y", 0), num(k, "Floor", 1), 0 };
+        kitAnchors = (KitAnchor *)calloc((size_t)cJSON_GetArraySize(ka) + 1, sizeof(KitAnchor));
+        cJSON_ArrayForEach(k, ka)
+        {
+            KitAnchor *a = &kitAnchors[kitAnchorCount++];
+            a->json = k; a->instanceId = num(k, "InstanceId", 0); a->objectId = num(k, "ObjectId", -1);
+            if (cJSON_IsNumber(get(k, "HitPointsRuntime")) && num(k, "HitPointsRuntime", -1) >= 0) { a->hp = num(k, "HitPointsRuntime", 0); a->hpSet = 1; }
+        }
+        int pieces = 0;
+        for (int i = 0; i < thingCount; i++) pieces += things[i].kitBody != 0;
+        if (kitAnchorCount) { char line[96]; snprintf(line, sizeof line, "DBG kits: %d anchors, %d pieces, %d tiles", kitAnchorCount, pieces, kitTileCount); game_log(line); }
     }
     /* Upper floors' painted tiles: slabs one lift thick under their floor's height (BuildFloorSlabs). */
     ensure_bodies(slabsPainted + peopleMost); /* (stairs took a box a step) */
@@ -3451,6 +3478,8 @@ static void draw_world_once(uint32_t *pixels, uint32_t ms)
                 blit_box(tile_picture_at(floors[1][y * mapW + x], x, y, ms), x * tileW - cx, y * tileH - cy, tileW, tileH);
                 if (overlay && overlay[y * mapW + x] >= 0) blit_box(tile_picture_at(overlay[y * mapW + x], x, y, ms), x * tileW - cx, y * tileH - cy, tileW, tileH); /* the overlay over it */
             }
+    for (int k = 0; !u8View && k < kitTileCount; k++) /* Object Kits' floor tiles: over the ground, under everything standing there */
+        if (!kitTiles[k].gone && kitTiles[k].floor == 1 && kitTiles[k].tile >= 0) blit_box(tile_picture(kitTiles[k].tile, ms), kitTiles[k].x - cx, kitTiles[k].y - cy, tileW, tileH);
     if (u6View) sight_wall_ground(pixels);
 
     WORLD_MARK(0)
@@ -3563,8 +3592,8 @@ static void draw_world_once(uint32_t *pixels, uint32_t ms)
         if (t->def && t->def->type == T_DOOR && t->open && !doorMove && t->def->doorOpening == 3 && !t->def->open) continue; /* faded away, with nothing left */
         if (!pic) { if (!t->fixedFrame) frame_sound(t->uid, ls, ms, t->x * tileW + tileW / 2.0, t->y * tileH + tileH / 2.0); continue; }
         int qw = (pic->width + UNIT - 1) / UNIT * UNIT, qh = (pic->height + UNIT - 1) / UNIT * UNIT;
-        int left = t->x * tileW + (tileW - qw) / 2 + t->offX * UNIT - t->z * LIFT_SHIFT;
-        int top = (t->y + 1) * tileH - qh + t->offY * UNIT - t->z * LIFT_SHIFT;
+        int left = t->x * tileW + (tileW - qw) / 2 + t->offX * UNIT - t->z * LIFT_SHIFT + t->fineX; /* (fineX / fineY: an Object Kit's piece exactly where it was glued) */
+        int top = (t->y + 1) * tileH - qh + t->offY * UNIT - t->z * LIFT_SHIFT + t->fineY;
         if (!t->fixedFrame) frame_sound(t->uid, ls, ms, left + qw / 2.0, top + qh / 2.0); /* its frame sounds from its picture's middle */
         int doorClipOn = 0, doorClipL = 0, doorClipT = 0, doorOpacity = 0;
         if (t->def && t->def->type == T_DOOR)
@@ -5174,12 +5203,12 @@ static void set_cover(const Thing *bed, int turnedDown)
 }
 static int asleep_in_bed_look(int actor)
 {
-    if (actor < 0 || actor > npcCount || !seats[actor].uid || !seats[actor].bed) return 0;
+    if (!seats || actor < 0 || actor > npcCount || !seats[actor].uid || !seats[actor].bed) return 0; /* (no one has sat down yet on this map: none made) */
     const Thing *t = thing_by_uid(seats[actor].uid);
     return t && t->sleptIn;
 }
 
-static int someone_on(int uid) { for (int a = 0; a <= npcCount; a++) if (seats[a].uid == uid) return 1; return 0; }
+static int someone_on(int uid) { for (int a = 0; seats && a <= npcCount; a++) if (seats[a].uid == uid) return 1; return 0; }
 
 /* Not Exult (which lets you): a chair or bed someone is sitting or lying on, or walking to, is too heavy to move. */
 int world_thing_occupied(int uid)

@@ -114,6 +114,8 @@ public partial class MainWindow : Window
         BuildToolIcons(); // the editors as icons after Zoom (MainWindow.Toolbar.cs)
         SortToolsMenu(); // the Tools menu's editors from A to Z (MainWindow.Toolbar.cs)
         Title += $" [{BuildInfo.CurrentBuild}]";
+        PlayerPack.KitSizes = (objects, map) => ObjectKitSizes.For(objects, _spriteDatabase, _bookDatabase, _containerDatabase,
+            Sheet(map.Tileset.TilesetSpriteName)?.Bitmap ?? _tilesetBitmap, map.Tileset.TileWidth, map.Tileset.TileHeight); // Object Kits in the C player's pack
         PreviewKeyDown += MainWindow_PreviewKeyDown;
         InitZoom();
         InitFloors();

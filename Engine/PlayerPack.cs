@@ -22,6 +22,9 @@ public static class PlayerPack
 {
     public const int FormatVersion = 1;
 
+    /// <summary>The Object Kits' picture sizes for a map (the editor sets it: Editor/ObjectKitPicture.cs) - each Custom object is built into its body as the pack is made.</summary>
+    public static Func<ObjectDatabase, MapData, ObjectKitBuilder.Sizes>? KitSizes { get; set; }
+
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = false };
 
     public static void Export(string folder, ManifestPayload project, BookDatabase books, SpriteDatabase sprites, ResourceDatabase? resources = null, VideoDatabase? videos = null, Func<string, string>? richText = null)
@@ -33,6 +36,7 @@ public static class PlayerPack
             if (map is not null)
             {
                 HouseBuilder.BuildInto(map, game.Houses);
+                if (KitSizes is { } kitSizes) ObjectKitBuilder.BuildInto(map, game.Objects, kitSizes(game.Objects, map)); // Object Kits: each Custom object's body (the C player builds one again where it is put down)
                 WallSets.SplitInto(map, game.Objects, map.Tileset.TileWidth, map.Tileset.TileHeight);
                 // Ultima 6 / 5: things stand on whole squares (the player drops their nudges, world.c) - one lying on another (a deed on a
                 // table) on the other's square (Engine/U6Squares.cs, b868), as Windows and the Apple IIgs.

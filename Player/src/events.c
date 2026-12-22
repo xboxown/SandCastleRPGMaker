@@ -51,10 +51,13 @@ typedef struct Owner
     Page *pages; int pageCount;
     List talk;
     int eventId;                /* a map event's Id */
+    int kitBody;                /* part of an Object Kit's body (its InstanceId; 0 none): its variables are the copy's own */
     cJSON *data;                /* the character's (or item's) own data */
 } Owner;
 
 static Owner *owners; static int ownerCount;
+static int is_global_variable(const char *name);
+static char nextScope[24]; /* the scope the next run starts with (an Object Kit copy's event) */
 static int fire_pages(Owner *o, int just, int activator, int byStepping);
 static Owner *event_at(int x, int y, int floor);
 
@@ -289,7 +292,7 @@ void events_load(void)
     cJSON_ArrayForEach(e, events)
     {
         Owner *o = &owners[ownerCount++];
-        o->name = str(e, "Name"); o->isMapEvent = 1; o->eventId = num(e, "Id", 0); o->data = e;
+        o->name = str(e, "Name"); o->isMapEvent = 1; o->eventId = num(e, "Id", 0); o->data = e; o->kitBody = num(e, "KitBodyId", 0);
         o->x = num(e, "X", 0); o->y = num(e, "Y", 0); o->floor = num(e, "Floor", 1);
         o->characterId = -1;
         read_pages(o, get(e, "EventPages"));
@@ -341,6 +344,7 @@ void events_load(void)
     cJSON *defs = get(get(project, "Variables"), "Variables");
     varDefs = (VarDef *)calloc((size_t)(cJSON_GetArraySize(defs) + 1), sizeof(VarDef));
     cJSON_ArrayForEach(e, defs) varDefs[varDefCount++] = (VarDef){ num(e, "Id", -1), num(e, "Type", 0), str(e, "Name") };
+    script_scope_globals(is_global_variable);
     /* System Settings > Conversations: the replies under the main character, as Exult. */
     cJSON *conversation = get(get(project, "Settings"), "Conversation");
     dialog_set_replies_apart(flag(conversation, "RepliesUnderMainCharacter"), world_actor_face(0));
@@ -547,6 +551,7 @@ typedef struct Run
     Loop loops[16]; int loopCount;
     CallFrame *callers; int depth;       /* the lists that called Common Events, innermost last */
     char owner[48];                  /* whose event it is (self switches): "event:3", "char:2", "global" */
+    char scope[24];                  /* an Object Kit copy's event: "kitN" - its variables are the copy's own (script_scope) */
     int ownerUid;                    /* an object's placed copy whose event it is (Sleep On Bed "Under") */
     int selfX, selfY;                /* where that copy was last seen (Self_X, Self_Y: even just destroyed) */
     int effect;                      /* Play Animation running */
@@ -3752,7 +3757,15 @@ static void unlock_door(int uid, cJSON *door, const char *record)
 }
 
 /* EventCommandInterpreter.Run: on from r->pc till the list ends or something waits (2000 steps a frame at most: a long loop goes on next frame). */
-static void continue_run(Run *r)
+static void continue_run_core(Run *r);
+static void continue_run(Run *r) { continue_run_core(r); script_scope(""); }
+static int is_global_variable(const char *name)
+{
+    for (int i = 0; i < varDefCount; i++) if (varDefs[i].name && !strcmp(varDefs[i].name, name)) return 1;
+    return 0;
+}
+
+static void continue_run_core(Run *r)
 {
     int guard = 0;
     functionRun = r;
@@ -3767,6 +3780,7 @@ static void continue_run(Run *r)
         if (pin >= 0) { r->pc = r->returns[pin][1]; r->returnCount = pin; continue; }
 
         const Cmd *c = &l->cmds[r->pc];
+        script_scope(r->scope); /* (an Object Kit copy's variables are its own - set for every command) */
         switch (c->type)
         {
             case C_End: case C_ReturnFromCommon:
@@ -4038,6 +4052,7 @@ static void start_run_as(const List *list, int activator, int byStepping, const 
             r->doll = dollContext;
             if (dollContext) lastDoll = dollContext;
             r->finished = nextFinished; nextFinished = NULL;
+            snprintf(r->scope, sizeof r->scope, "%s", nextScope); nextScope[0] = 0;
             continue_run(r);
             return;
         }
@@ -4095,7 +4110,12 @@ static int fire_pages_core(Owner *o, int just, int activator, int byStepping)
             if (cJSON_IsObject(want) && num(want, "ItemId", -1) >= 0 && (num(want, "Category", -1) != combineCategory || num(want, "ItemId", -1) != combineItemId)) continue;
         }
         if (u6_on() && trigger == T_ALWAYS && just != T_ALWAYS) continue; /* Ultima 6: an Always page isn't an answer to another trigger, as the Apple IIgs (b862: a cannon's Always page ran in place of its Use page) */
-        if (!conditions_met(c, just, *fired, -1)) continue;
+        char kit[24] = "";
+        if (o->kitBody > 0) snprintf(kit, sizeof kit, "kit%d", o->kitBody);
+        script_scope(kit);
+        int met = conditions_met(c, just, *fired, -1);
+        script_scope("");
+        if (!met) continue;
         (*fired)++;
         if (p->list.count > 0)
         {
@@ -4110,6 +4130,7 @@ static int fire_pages_core(Owner *o, int just, int activator, int byStepping)
             /* Nothing open covers the scene (GameTestWindow.CloseGumpsForEvent): not for a paperdoll's own events, not from
                inside another event, not for a container's "closed" event. */
             if (!world_u8() && !u6_on() && !dollContext && !executingDepth && !(just == 9 && gumps_box_open()) /* 9: By Enter - a container's "closed" */) gumps_close_for_event(); /* Ultima 7 only */
+            snprintf(nextScope, sizeof nextScope, "%s", kit);
             start_run_as(&p->list, activator, byStepping, key);
             return 1;
         }
