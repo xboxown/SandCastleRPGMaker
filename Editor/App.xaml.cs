@@ -13,6 +13,8 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
+        SafeTextAutomation.Install(); // the crashes of 2026-12-22: text boxes without UI Automation's text ranges (b902)
+        EditorGuard.Install(this); // the editor's guard: strain watched, errors fought off, a save countdown (b902)
         DispatcherUnhandledException += (_, args) =>
         {
             // A bug while a game runs: error 900 in the game's error paperdoll, and the game goes on (it can be saved or loaded) - unless it keeps happening.
@@ -53,7 +55,9 @@ public partial class App : Application
                 GameDataException.ShowPlain(GameErrors.Unexpected, args.Exception.Message, null, game?.Title ?? "Game");
                 args.Handled = true;
                 Shutdown();
+                return;
             }
+            EditorGuard.UiError(args); // the editor itself: caught and fought off, a countdown if it keeps coming (b902)
         };
         bool isGame;
         string msrpPath;

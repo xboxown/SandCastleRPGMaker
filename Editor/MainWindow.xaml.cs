@@ -1080,6 +1080,10 @@ public partial class MainWindow : Window
     }
 
     /// <summary>Saves the open project (.msrp and its .sdbx files). False if there is none or saving failed (the reason was already shown).</summary>
+    /// <summary>The editor guard's save (EditorGuard): File > Save.</summary>
+    internal bool GuardSave() => SaveProject();
+    internal string? ProjectFolder => _currentProjectFolder;
+
     private bool SaveProject()
     {
         if (_currentProjectFilePath is null || _currentProjectId is null || _currentProjectFolder is null) return false;
