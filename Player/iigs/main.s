@@ -1,6 +1,7 @@
 ; Sandcastle RPG Maker - the Apple IIgs player (Ultima 6 Apple IIgs mode).
 ; A GS/OS S16 application in 65816 assembly (assembled by asm816.py). GS/OS and an accelerator required.
 ;
+; Version 83 (b895): Object Kits' bodies after the hit's spark (kit.s).
 ; Version 73 (b806): the crosshairs sprite after the walking looks (walk.s), the verbs' cursor drawn with it (verbs.s).
 ; Version 72 (b761): characters' walking looks after the factions' pairs (walk.s).
 ; Version 71 (b750): liquid givers 8 bytes (name, liquid, milking sound, bark); words 122-126 (pouring, milking).
@@ -781,7 +782,7 @@ ParseData:
         bne .bad
         ldy #4
         lda [DataPtr],y
-        cmp #82
+        cmp #83
         beq .known
 .bad:   sec
         rts
@@ -2734,6 +2735,7 @@ TryMove:
         .include "senses.s"     ; what monsters see, wandering (b863)
         .include "fight2.s"     ; the hit's spark, the grid's cursor, readying, Move of a stack (b868)
         .include "cmds2.s"      ; Ask For Direction, Do Verb, Set Wind, Fire Missile (b850)
+        .include "kit.s"        ; Object Kits as one body (b895)
         .code1
 
 ; The Disk Swap screen's sound, loaded now if it is here (it can't come from a disk that isn't in).

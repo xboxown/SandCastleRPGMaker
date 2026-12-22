@@ -409,6 +409,7 @@ PickCell:
 .isget: lda Kind
         cmp #3
         bne .np
+        jsr KitGetFold          ; a piece of an Object Kit: the whole body folded into its first piece (kit.s)
         jsr ObjFlags
         and #2                  ; can be taken
         beq .np

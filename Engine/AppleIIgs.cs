@@ -434,7 +434,7 @@ public static class SuperHiRes
 /// </summary>
 public sealed class AppleIIgsGamePack
 {
-    public const ushort Version = 82;
+    public const ushort Version = 83;
     public ushort[] Palette { get; set; } = new ushort[16];
     /// <summary>The 24-bit pictures reduced into it (the editor's Colour Preview and the check; not written).</summary>
     public AppleIIgsPreviewData? Preview { get; set; }
@@ -738,6 +738,20 @@ public sealed class AppleIIgsGamePack
     public List<(int Name, int Liquid, int Sound, int Bark)> LiquidGivers { get; } = new();
     /// <summary>Things that can be broken (break.s): name, hit points, defense, destroyed sound, flags (1 a container: its things fall out).</summary>
     public List<(int Name, int Hp, int Defense, int Sound, int Flags)> Breakables { get; } = new();
+    /// <summary>
+    /// Version 83 (kit.s): Object Kits' bodies - each copy on a map. Its pieces are objects of the map (Obj: the object's number;
+    /// Dx, Dy: its square from the first piece's), its events the map's (Map, Event: its number in that map's events). Lifted, the
+    /// first piece's record becomes the kit itself (Sprite, Name, Icon; Takeable: its Too Heavy) and the rest are hidden; put
+    /// down, the first piece gets back its own (RepSprite, RepName, RepIcon, RepOther, RepFlags) and every piece and event is
+    /// placed round it. A blow on any piece is a blow on the body (break.s: the kit's name's hit points - the whole body's).
+    /// </summary>
+    public List<IIgsKitBody> Kits { get; } = new();
+    public sealed class IIgsKitBody
+    {
+        public int Sprite, Name, Icon, Takeable, RepSprite, RepName, RepIcon, RepOther, RepFlags;
+        public List<(int Obj, int Dx, int Dy)> Pieces { get; } = new();
+        public List<(int Map, int Event, int Dx, int Dy)> Events { get; } = new();
+    }
     /// <summary>The spell system in use (spellsys.s; Engine/SpellSystem.cs): style, on-cast code, after-cast code, the Cast line, the
     /// no-fetish line, uses mana (1), SpellCast's variable ($FFFF none); the fetishes (names); the recipes (ingredient name, spell, used up).</summary>
     /// <summary>Each action's key (AppleIIgsTalk.IIgsKeyActions; actkeys.s): the IIgs's key code, 0 Ultima 6's own.</summary>
@@ -1223,6 +1237,17 @@ public sealed class AppleIIgsGamePack
         w.Write((ushort)Math.Min(Hearing.Count, 32)); // version 81: who hears its enemies, how far in squares (senses.s)
         foreach (var (hn, far) in Hearing.Take(32)) { w.Write((ushort)hn); w.Write((ushort)Math.Clamp(far, 1, 100)); }
         w.Write((ushort)SparkSprite); // version 82: the hit's spark (fight2.s)
+        // version 83: Object Kits' bodies (kit.s) - u16 count, each: u16 pieces, events, kit sprite, name, icon, takeable, the first
+        // piece's own sprite, name, icon, other, flags; then each piece u16 object, i16 dx, dy; each event u16 map, event, i16 dx, dy
+        var kits = Kits.Where(k => k.Pieces.Count > 0).Take(20).ToList(); // (kit.s: 20 bodies, 12 pieces and 6 events each)
+        w.Write((ushort)kits.Count);
+        foreach (var k in kits)
+        {
+            var ps = k.Pieces.Take(12).ToList(); var es = k.Events.Take(6).ToList();
+            foreach (int v in new[] { ps.Count, es.Count, k.Sprite, k.Name, k.Icon, k.Takeable, k.RepSprite, k.RepName, k.RepIcon, k.RepOther, k.RepFlags }) w.Write((ushort)v);
+            foreach (var (o, dx, dy) in ps) { w.Write((ushort)(_objectPlace is { } pl && o >= 0 && o < pl.Length ? pl[o] : o)); w.Write((short)dx); w.Write((short)dy); } // (the objects were written top to bottom)
+            foreach (var (km, ke, kx, ky) in es) { w.Write((ushort)km); w.Write((ushort)ke); w.Write((short)kx); w.Write((short)ky); }
+        }
         return ms.ToArray();
     }
 

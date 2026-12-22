@@ -271,6 +271,7 @@ PrintSaid:
 
 ; The prompt on a new line.
 PromptLine:
+        jsr KitSettle           ; an Object Kit put down (or not taken): its body unfolded where it lies (kit.s)
         jsr NewLine
         lda #Prompt
         jsr PrintMine

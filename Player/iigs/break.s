@@ -85,7 +85,17 @@ Div3:
         rts
 
 ; A blow of A at the object at ItemPtr: what happens written. Carry set: it broke.
-BreakHit:
+BreakHit:                       ; (a piece of an Object Kit: the blow on its whole body - kit.s)
+        sta KbDmg
+        jsr KitBreakRedirect
+        lda KbDmg
+        jsr BreakHit0
+        php
+        jsr KitBreakAfter
+        plp
+        rts
+KbDmg:  .dw 0
+BreakHit0:
         sta BrDmg
         lda ItemPtr
         sta BrRec

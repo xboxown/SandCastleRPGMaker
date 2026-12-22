@@ -156,6 +156,7 @@ ChangeMap:
         sta SchPtr+2
         lda MapTab+MT_SN,x
         sta SchCount
+        jsr KitEvSync           ; its Object Kits' events where their bodies lie now (kit.s)
         lda CurMap              ; its objects: flags' top 4 bits
         asl a
         asl a

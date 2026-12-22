@@ -893,6 +893,10 @@ public partial class MainWindow
                 if (pack.Breakables.All(b => b.Name != pack.NameOf(bo.Name))) pack.Breakables.Add((pack.NameOf(bo.Name), bo.HitPoints, bo.Defense, BrSnd(bo.DestroyedSoundResourceId), 0));
             foreach (var bc in _containerDatabase.Containers.Where(c => c.Destructible && !c.IsBodyContainer && c.RequiredKeyItemId < 0))
                 if (pack.Breakables.All(b => b.Name != pack.NameOf(bc.Name))) pack.Breakables.Add((pack.NameOf(bc.Name), Math.Max(1, bc.HitPoints), bc.Defense, BrSnd(bc.DestructibleSoundResourceId), 1));
+            // Object Kits (kit.s): the whole body's hit points and defense, under the kit's name - a blow on any piece is a blow on it
+            foreach (var kd in _objectDatabase.Objects.Where(o => o.Type == ObjectType.Custom && o.Kit is not null && !o.CannotBeDestroyed))
+                if (ObjectKitBuilder.Totals(kd, _objectDatabase, _bookDatabase, _containerDatabase) is { Hits: > 0 } kt && pack.Breakables.All(b => b.Name != pack.NameOf(kd.Name)))
+                    pack.Breakables.Add((pack.NameOf(kd.Name), kt.Hits, kt.Defense, BrSnd(kd.DestroyedSoundResourceId), 0));
         }
         // Wands, scrolls and potions: known (their spells made) before the spells are finished.
         foreach (var od in _objectDatabase.Objects.Where(o => o.Type is ObjectType.UseableObject or ObjectType.Potion)) SpecialOf(od);
@@ -1029,6 +1033,15 @@ public partial class MainWindow
         // Levers, switches, buttons: their links (Map Editor > Link) become objects' numbers once every map's objects are in (lever.s).
         var instanceAt = new Dictionary<(MapData, int), int>();
         var pendingLevers = new List<(MapData World, ObjectInstance Instance, WorldObject Def, int At, int Other, bool On)>();
+        // Object Kits (kit.s): each body's pieces as their objects are made, its events as they are compiled (map number, body).
+        var kitPieces = new Dictionary<(int Map, int Body), (MapData World, List<(int Obj, int X, int Y)> Pieces)>();
+        var kitEvents = new List<(int Map, int Body, int Event, int X, int Y)>();
+        int kitMapNo = 0;
+        void KitPieceAt(MapData world, int map, int body, int obj, int x, int y)
+        {
+            if (!kitPieces.TryGetValue((map, body), out var k)) kitPieces[(map, body)] = k = (world, new List<(int, int, int)>());
+            k.Pieces.Add((obj, x, y));
+        }
         void AddMapObjects(MapData world, int bits, int floor = 1)
         {
             foreach (var instance in world.Objects.Where(o => o.ContainerInstanceId < 0))
@@ -1119,6 +1132,7 @@ public partial class MainWindow
               finally
               {
                 if (objects.Count > objAt && instance.InstanceId > 0) instanceAt[(world, instance.InstanceId)] = objAt;
+                if (instance.KitBodyId != 0 && objects.Count > objAt) KitPieceAt(world, bits >> 12, instance.KitBodyId, objAt, instance.X, instance.Y); // an Object Kit's piece (kit.s)
                 // A piece of a vehicle: the vehicle (its footprint, settings), the piece's role and its turned looks.
                 if (instance.VehicleStateId != 0 && objects.Count > objAt) VehiclePiece(world, instance, objAt, bits >> 12);
               }
@@ -1859,6 +1873,7 @@ public partial class MainWindow
                 AppleIIgsTalk.CompileEvent(pages, VariableOf, out var code, out int mask, id => soundIndex.TryGetValue(id, out int n) ? n : -1, WorldIndex, WhereIs, talkEnv, ev.Name);
                 ScriptExpression.IIgsSelfSquare = null;
                 ScriptScope.Current = null;
+                if (ev.KitBodyId > 0) kitEvents.Add((kitMapNo, ev.KitBodyId, list.Count, ev.X, ev.Y)); // an Object Kit's event (kit.s): its number here
                 list.Add((ev.X, ev.Y, code));
                 masks.Add(mask);
             }
@@ -1920,7 +1935,7 @@ public partial class MainWindow
             }
             return pages;
         }
-        pack.Events.AddRange(MapEvents(start, pack.EventMasks));
+        { int before = pack.Events.Count; int had = kitEvents.Count; kitMapNo = 0; pack.Events.AddRange(MapEvents(start, pack.EventMasks)); for (int k = had; k < kitEvents.Count; k++) kitEvents[k] = kitEvents[k] with { Event = kitEvents[k].Event + before }; }
         // Ultima 6 leveling (Leveling Editor): rising by themselves or only earned; its events (When Run Leveling Event
         // calls one: built into the caller); the variables they read; characters' ids by name.
         if (!_systemSettings.Ultima6.UseUltima7Leveling)
@@ -1961,7 +1976,7 @@ public partial class MainWindow
             AddMapObjects(world, mi << 12);
             MapEggs(world, 1, mi);
             other.Characters.AddRange(MapCharacters(world, other.Schedules, 1, mi));
-            other.Events.AddRange(MapEvents(world, other.EventMasks));
+            kitMapNo = mi; other.Events.AddRange(MapEvents(world, other.EventMasks));
             pack.OtherMaps.Add(other);
         }
         foreach (var ((wi, f), mi) in floorMap.OrderBy(kv => kv.Value))
@@ -1971,7 +1986,7 @@ public partial class MainWindow
             AddMapObjects(world, mi << 12, f);
             MapEggs(world, f, mi);
             other.Characters.AddRange(MapCharacters(world, other.Schedules, f, mi));
-            other.Events.AddRange(MapEvents(world, other.EventMasks, f));
+            kitMapNo = mi; other.Events.AddRange(MapEvents(world, other.EventMasks, f));
             pack.OtherMaps.Add(other);
         }
         // Music: each map's ambient sounds by the time of day, its zones' own (a Cave: silence), the combat music, the talk music.
@@ -2615,6 +2630,26 @@ public partial class MainWindow
         }
         // Spare objects (gone, no name) that Give Item fills in at play.
         for (int i = 0; i < 48; i++) objects.Add((0xFFFF, 0xFFFF, 0, 32, 0xFFFF, 0xFFFF, 0xFFFF, -1));
+        // Object Kits' bodies (kit.s): each copy - its pieces from the first one's square, its events, the kit's own look and name,
+        // the first piece's own fields (given back when the body is put down).
+        foreach (var ((kMap, kBody), (kWorld, kPieces)) in kitPieces)
+        {
+            var anchor = kWorld.KitAnchors.FirstOrDefault(a => a.InstanceId == kBody);
+            var kd = anchor is null ? null : _objectDatabase.Objects.FirstOrDefault(o => o.Id == anchor.ObjectId);
+            if (kd is null || kPieces.Count == 0) continue;
+            var ks = ObjectLooks.SpriteFor(kd, ObjectLooks.DefaultState(kd), _spriteDatabase);
+            string? kf = ks?.Frames.FirstOrDefault()?.FilePath;
+            var (rx, ry) = (kPieces[0].X, kPieces[0].Y);
+            var rep = objects[kPieces[0].Obj];
+            var body = new AppleIIgsGamePack.IIgsKitBody
+            {
+                Sprite = LookOf(ks, kf) is int kn and >= 0 ? kn : rep.Sprite, Name = pack.NameOf(kd.Name), Icon = IconLookOf(ks, kf), Takeable = kd.IsPortable ? 1 : 0,
+                RepSprite = rep.Sprite, RepName = rep.Name, RepIcon = rep.Icon, RepOther = rep.Other, RepFlags = rep.Flags
+            };
+            foreach (var (po, px, py) in kPieces) body.Pieces.Add((po, px - rx, py - ry));
+            foreach (var ke in kitEvents.Where(e => e.Map == kMap && e.Body == kBody)) body.Events.Add((kMap, ke.Event, ke.X - rx, ke.Y - ry));
+            pack.Kits.Add(body);
+        }
         pack.Objects.AddRange(objects);
         foreach (var (so, sq) in stackCounts.OrderBy(kv => kv.Key)) pack.Quantities.Add((so, sq));
         // What stacks and how many in one stack (Get joins a carried stack - Windows TryCombineIntoContents / MostInStack).
