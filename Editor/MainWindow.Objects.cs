@@ -69,6 +69,9 @@ public partial class MainWindow
     private BitmapSource? ObjectIcon(WorldObject obj, ObjectInstance? instance = null)
     {
         var state = instance is null ? ObjectLooks.DefaultState(obj) : ObjectLooks.StartState(obj, instance);
+        if (obj.Type == ObjectType.Custom && obj.Kit is not null // an Object Kit: all its pieces, for the way this copy faces (ObjectKitPicture)
+            && ObjectKitPicture.Render(obj, state.Facing, _objectDatabase, _spriteDatabase, _bookDatabase, _containerDatabase, _tilesetBitmap, _tileset?.TileWidth ?? 32, _tileset?.TileHeight ?? 32).Bitmap is { } kitPicture)
+            return kitPicture;
         if (StairLook.PoseOf(obj, _objectDatabase, state.Facing) is { } stairPose) // a designed staircase: all its steps, for this copy's pose
             return StairLook.Bitmap(stairPose, _spriteDatabase, _tileset?.TileWidth ?? 32, _tileset?.TileHeight ?? 32, landings: false); // landing tiles: drawn with their floor (PlaceLandingVisuals)
         if (WallLook.PoseOf(obj, _objectDatabase, state.Facing) is { } wallPose) // a wall set (Wall Designer): all its pieces, for the way this copy runs
