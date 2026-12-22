@@ -77,6 +77,10 @@ public class TileKitWindow : Window
 
     private int _shape = 255;
     private bool _refreshing;
+    /// <summary>A tile walkable or not (Tile Properties) - the Map Editor's (b901: Blocks walking).</summary>
+    public Action<int, bool>? SetTileWalkable { get; init; }
+    private readonly CheckBox _blocksBox = new() { Content = "Blocks walking (a cliff's face: whole squares, as Ultima 6)", Margin = new Thickness(0, 2, 0, 4),
+        ToolTip = "Ticked: this slot's tiles cannot be walked on (their Tile Properties Walkable is turned off). Tick the cliff face; leave the grass on top and below walkable." };
     private Point? _dragStart;
     private Rectangle? _dragBox;
     private const int SheetZoom = 2;
@@ -150,6 +154,16 @@ public class TileKitWindow : Window
         rightTop.Children.Add(new TextBlock { Text = "Tiles (the map's tilesheets)", FontWeight = FontWeights.Bold });
         rightTop.Children.Add(_sheetBox);
         rightTop.Children.Add(_slotInfo);
+        rightTop.Children.Add(_blocksBox);
+        _blocksBox.Click += (_, _) =>
+        {
+            if (_refreshing || Kit is not { } kit) return;
+            bool on = _blocksBox.IsChecked == true;
+            kit.BlockingShapes.Remove(_shape);
+            if (on) kit.BlockingShapes.Add(_shape);
+            foreach (int t in kit.Pieces.FirstOrDefault(p => p.Shape == _shape)?.Tiles ?? new()) if (t >= 0) SetTileWalkable?.Invoke(t, !on);
+            BuildSlots();
+        };
         rightTop.Children.Add(Note("Click a tile below to add it to the slot. Click a tile here to take it out."));
         rightTop.Children.Add(_slotTiles);
         rightTop.Children.Add(_autoFill);
@@ -284,6 +298,7 @@ public class TileKitWindow : Window
         RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
         stack.Children.Add(image);
         if (tiles is { Count: > 1 }) stack.Children.Add(new TextBlock { Text = $"x{tiles.Count}", VerticalAlignment = VerticalAlignment.Bottom, FontSize = 10 });
+        if (kit.BlockingShapes.Contains(shape)) stack.Children.Add(new TextBlock { Text = "blocks", Foreground = Brushes.Red, FontWeight = FontWeights.Bold, VerticalAlignment = VerticalAlignment.Bottom, FontSize = 10, Margin = new Thickness(3, 0, 0, 0) });
         bool needed = kit.NeededShapes.Contains(shape) && (tiles is null || tiles.Count == 0);
         var border = new Border
         {
@@ -313,6 +328,12 @@ public class TileKitWindow : Window
     {
         _slotTiles.Children.Clear();
         _slotInfo.Text = Kit is { } kit ? TileKit.ShapeName(kit.Kind, _shape) : "Make a kit first (New).";
+        _refreshing = true;
+        _blocksBox.IsEnabled = Kit is not null;
+        _blocksBox.IsChecked = Kit?.BlockingShapes.Contains(_shape) == true;
+        _refreshing = false;
+        if (Kit is { } bk && bk.BlockingShapes.Contains(_shape)) // a tile just added to a blocking slot blocks too
+            foreach (int t in bk.Pieces.FirstOrDefault(p => p.Shape == _shape)?.Tiles ?? new()) if (t >= 0) SetTileWalkable?.Invoke(t, false);
         var tiles = SlotTiles(false);
         if (tiles is null) return;
         foreach (int t in tiles.ToList())

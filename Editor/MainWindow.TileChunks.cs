@@ -102,6 +102,7 @@ public partial class MainWindow
 
     private void MarkChunk(int x, int y)
     {
+        BlockedPixel(x, y); // Show blocked squares (b901)
         var key = (x / EditorChunkCells, y / EditorChunkCells);
         if (_deferChunks) _dirtyChunks.Add(key);
         else RebuildChunk(key);

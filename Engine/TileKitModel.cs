@@ -38,6 +38,9 @@ public class TileKit
     public List<int> CountsAlso { get; set; } = new();
     /// <summary>The slots: a shape (MountainKit's neighbour bits; a road: only N, E, S, W) and its tiles. Level is always 1.</summary>
     public List<MountainPiece> Pieces { get; set; } = new();
+    /// <summary>The slots that cannot be walked on - a cliff's face (b901): their tiles' Tile Properties Walkable is turned off
+    /// (on every platform, as Ultima 6 / Savage Empire cliffs: the picture gives the height, whole squares block).</summary>
+    public List<int> BlockingShapes { get; set; } = new();
 
     public static readonly int[] RoadShapes = Enumerable.Range(0, 16).Select(i =>
         ((i & 1) != 0 ? MountainKit.N : 0) | ((i & 2) != 0 ? MountainKit.E : 0) | ((i & 4) != 0 ? MountainKit.S : 0) | ((i & 8) != 0 ? MountainKit.W : 0)).ToArray();
@@ -120,6 +123,6 @@ public class TileKit
     public TileKit Clone() => new()
     {
         Id = Id, Name = Name, Kind = Kind, Layout = Layout, Overlay = Overlay, GroundTile = GroundTile, CountsAlso = CountsAlso.ToList(),
-        Pieces = Pieces.Select(p => p.Clone()).ToList()
+        Pieces = Pieces.Select(p => p.Clone()).ToList(), BlockingShapes = BlockingShapes.ToList()
     };
 }

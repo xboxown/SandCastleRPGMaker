@@ -1727,6 +1727,8 @@ public partial class MainWindow : Window
 
         // The floors below the picked one, darkened (MainWindow.Floors.cs).
         DrawLowerFloorTiles();
+        _blockedImage = null; // gone with MapCanvas.Children.Clear() above
+        Dispatcher.BeginInvoke(DrawBlockedSquares, System.Windows.Threading.DispatcherPriority.Background); // Show blocked squares (b901)
 
         // Paint the picked floor's tiles (used after Load Map, and on changing floor).
         var ground = _map.LayerForFloor(_currentFloor);

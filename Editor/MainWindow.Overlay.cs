@@ -1,3 +1,4 @@
+using System.Windows.Media;
 using System.Windows;
 using System.Windows.Controls;
 using SandcastleRpgMaker.Engine;
@@ -116,8 +117,61 @@ public partial class MainWindow
         foreach (var (x, y, t) in changes) { SetTileUndoable(ground, x, y, t); RefreshCellVisual(x, y); }
     }
 
+    // ---------- Show blocked squares (b901): a red tint over every square that cannot be walked on - where the party stops ----------
+    private MenuItem? _blockedMenuItem;
+    private System.Windows.Controls.Image? _blockedImage;
+    private System.Windows.Media.Imaging.WriteableBitmap? _blockedBitmap;
+
+    private bool CellBlocked(int x, int y)
+    {
+        if (_map is null || _tileset is null) return false;
+        bool blocked = false;
+        foreach (var layer in new[] { _map.LayerForFloor(_currentFloor), _currentFloor == 1 ? _map.OverlayLayer() : null })
+        {
+            int t = layer?.GetTile(x, y, _map.Width) ?? -1;
+            if (t < 0) continue;
+            blocked = !_tilePropertiesDatabase.GetOrCreate(_tileset.SheetNameOf(t), TileSheets.Local(t)).Walkable; // the top tile's rule (the overlay over the ground)
+        }
+        return blocked;
+    }
+
+    private void DrawBlockedSquares()
+    {
+        if (_blockedImage is not null) { MapCanvas.Children.Remove(_blockedImage); _blockedImage = null; _blockedBitmap = null; }
+        if (_blockedMenuItem?.IsChecked != true || _map is null || _tileset is null) return;
+        var bmp = new System.Windows.Media.Imaging.WriteableBitmap(_map.Width, _map.Height, 96, 96, PixelFormats.Bgra32, null);
+        var px = new int[_map.Width * _map.Height];
+        for (int y = 0; y < _map.Height; y++)
+            for (int x = 0; x < _map.Width; x++)
+                if (CellBlocked(x, y)) px[y * _map.Width + x] = unchecked((int)0x80FF0000);
+        bmp.WritePixels(new Int32Rect(0, 0, _map.Width, _map.Height), px, _map.Width * 4, 0);
+        _blockedBitmap = bmp;
+        _blockedImage = new System.Windows.Controls.Image { Source = bmp, Width = _map.Width * CellW, Height = _map.Height * CellH, Stretch = Stretch.Fill, IsHitTestVisible = false };
+        RenderOptions.SetBitmapScalingMode(_blockedImage, BitmapScalingMode.NearestNeighbor);
+        Panel.SetZIndex(_blockedImage, 900);
+        MapCanvas.Children.Add(FlatOnMap(_blockedImage));
+    }
+
+    private void BlockedPixel(int x, int y)
+    {
+        if (_blockedBitmap is null || _map is null || x < 0 || y < 0 || x >= _map.Width || y >= _map.Height) return;
+        var one = new[] { CellBlocked(x, y) ? unchecked((int)0x80FF0000) : 0 };
+        _blockedBitmap.WritePixels(new Int32Rect(x, y, 1, 1), one, 4, 0);
+    }
+
+    private void ApplyBlockedMenu()
+    {
+        if (_blockedMenuItem is not null) return;
+        _blockedMenuItem = new MenuItem { Header = "Show blocked squares", IsCheckable = true,
+            ToolTip = "A red tint over every square that cannot be walked on (Tile Properties > Walkable off): exactly where the party stops - a cliff's top and bottom." };
+        _blockedMenuItem.Click += (_, _) => { DrawBlockedSquares(); StatusText.Text = _blockedMenuItem.IsChecked ? "Red: squares that cannot be walked on." : "Blocked squares hidden."; };
+        DrawMenu.Items.Add(new Separator());
+        DrawMenu.Items.Add(_blockedMenuItem);
+    }
+
     private void ApplyOverlayMenu()
     {
+        ApplyBlockedMenu();
         if (_overlayMenuItem is null)
         {
             _overlayMenuItem = new MenuItem { Header = "Paint on the overlay (over the ground)", IsCheckable = true,

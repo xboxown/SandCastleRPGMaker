@@ -151,8 +151,13 @@ public partial class MainWindow
             for (int slot = 0; slot < names.Count; slot++)
                 if (Sheet(names[slot]) is { } sheet) sheets.Add(new MountainKitWindow.SheetInfo(names[slot], slot, sheet.Bitmap, sheet.Columns, sheet.Rows));
         }
-        new TileKitWindow(_objectDatabase, sheets, TileSource, _tileset?.TileWidth ?? 16, _tileset?.TileHeight ?? 16, PickedTileKit?.Id ?? -1) { Owner = this }.ShowDialog();
+        new TileKitWindow(_objectDatabase, sheets, TileSource, _tileset?.TileWidth ?? 16, _tileset?.TileHeight ?? 16, PickedTileKit?.Id ?? -1)
+        {
+            Owner = this,
+            SetTileWalkable = (t, walkable) => { if (_tileset is not null) _tilePropertiesDatabase.GetOrCreate(_tileset.SheetNameOf(t), TileSheets.Local(t)).Walkable = walkable; }
+        }.ShowDialog();
         RefreshTileKitList();
+        DrawBlockedSquares(); // a kit's Blocks walking may have changed (b901)
     }
 
     // ---------- Mouse ----------
