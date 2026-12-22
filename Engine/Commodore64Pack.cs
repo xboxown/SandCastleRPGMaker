@@ -190,6 +190,7 @@ public static class Commodore64Pack
         public List<string> PeopleNames = new();
         /// <summary>The experience each is worth, killed - in People's order.</summary>
         public List<int> PeopleExperience = new();
+        public List<int> PeopleDexterity = new(); // (after the people's records: Join gives it to the party member - their blows land by it)
         /// <summary>Ultima 5's combat (Maps tab): the map its fights move to (its place in the list; -1: none); on a combat map, where
         /// the Avatar starts (its first party start square).</summary>
         public int CombatMap = -1, CombatStartX, CombatStartY;
@@ -597,7 +598,7 @@ public static class Commodore64Pack
             chunk[20] = (byte)Math.Clamp(m.MinutesPerTurn, 0, 60);
             int squaresAt = MapArea + chunk.Count; chunk.AddRange(squares);
             int peopleAt = MapArea + chunk.Count;
-            int eventsAt = peopleAt + people.Count * 11;
+            int eventsAt = peopleAt + people.Count * 12;
             int codeAt = eventsAt + events.Count * 4;
             var code = new List<byte>();
             foreach (var (p, f, pn, pi) in people)
@@ -609,6 +610,7 @@ public static class Commodore64Pack
                 chunk.AddRange(new[] { (byte)p.X, (byte)p.Y, (byte)lookOf[p.Picture], (byte)(1 | (f.Item1 ? 2 : 0)), (byte)at, (byte)(at >> 8), (byte)Math.Clamp(f.Item2, 1, 255), (byte)Math.Clamp(f.Item3, 1, 255),
                     (byte)Math.Clamp(f.Item4, 1, 120), (byte)Math.Clamp(f.Item5, 0, 120), (byte)NameIndex(pn, worth <= 0 ? 0 : worth <= 255 ? 11 : 12, worth <= 255 ? worth : Math.Min(255, worth / 10)) });
             }
+            foreach (var (_, _, _, pi) in people) chunk.Add((byte)Math.Clamp(pi < m.PeopleDexterity.Count ? m.PeopleDexterity[pi] : 10, 1, 255)); // their dexterities
             var codeOf = new Dictionary<string, int>();
             foreach (var e in events)
             {

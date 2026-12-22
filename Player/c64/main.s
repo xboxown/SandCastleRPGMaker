@@ -3824,14 +3824,17 @@ partyfight:
 .fb33298:
         lda ny
         cmp maph
-        bcs .nx
-        ldy nx
+        bcc .fbmh
+        jmp .nx
+.fbmh:  ldy nx
         ldx ny
         jsr tileat
         tax
         lda flags,x
         and #1
-        bne .nx
+        beq .fbd1
+        jmp .nx
+.fbd1:
         lda nx
         ldy ny
         jsr someone
@@ -3844,9 +3847,20 @@ partyfight:
         jmp .nx
 .strike:
         stx foe
-        jsr random              ; about 5 in 8 land, as the Avatar's
-        cmp #160
-        bcs .nx
+        ldx pm                  ; it lands: a roll under 128 + 4 x its dexterity (31 at most; 8: 5 in 8)
+        lda ptdex,x
+        cmp #31
+        bcc .d
+        lda #31
+.d:     asl
+        asl
+        adc #128
+        sta bw
+        jsr random
+        cmp bw
+        bcc .lands
+        jmp .nx
+.lands:
         ldx pm
         lda ptwpn,x
         sta bw
@@ -3950,6 +3964,7 @@ ptwpn:    .fill MAXPARTY
 ptarm:    .fill MAXPARTY
 ptlvl:    .fill MAXPARTY
 ptexp:    .fill MAXPARTY          ; (in 50s)
+ptdex:    .fill MAXPARTY          ; (Join: from the map's list after the people)
 ptslot:   .fill MAXPARTY
 talker:   .byte 255
 jflag:    .byte 0
@@ -3997,64 +4012,9 @@ xdput:  ldx TWO81                ; a second 1581 with this disk in it: that one 
 .one:   cmp xdcur
         bne .other
         jmp .ok
-.other: sta xdwant
-.ask:   lda #2                  ; (the border red while it waits)
-        sta $d020
-        lda DATA+143            ; the words for disk xdwant: past the lines of the ones before
-        sta xp
-        lda DATA+144
-        sta xp+1
-        ldx xdwant
-.skip:  dex
-        beq .say
-.sk1:   ldy #0                  ; a line (or the end of a disk's: an empty one)
-        lda (xp),y
-        pha
-.sk2:   lda (xp),y
-        iny
-        cmp #0
-        bne .sk2
-        jsr xpadd
-        pla
-        bne .sk1
-        jmp .skip
-.say:   ldy #0
-        lda (xp),y
-        beq .key
-        lda xp
-        ldy xp+1
-        jsr say
-        ldy #0
-.sl:    lda (xp),y
-        iny
-        cmp #0
-        bne .sl
-        jsr xpadd
-        jmp .say
-.key:   jsr GETIN
-        beq .key
-        lda #0
-        sta $d020
-        sta BITMAP+$14          ; (a disk that couldn't be read leaves nothing to match)
-        jsr xhead
-        sei
-        lda #$35                ; (the RAM under the kernal)
-        sta $01
-        lda BITMAP+$14          ; the header's ID (bytes $16, $17: sent from its third byte)
-        ldx BITMAP+$15
-        ldy #$36
-        sty $01
-        cli
-        cmp #$44                ; "D"
-        bne .again
-        txa
-        sec
-        sbc #$30
-        cmp xdwant
-        beq .in
-.again: jmp .ask
-.in:    sta xdcur
-        jsr xclean
+.other: sta xdwant              ; asked for (dswap.s, from the disk in the drive - every disk of the game has it)
+        lda #$d9
+        jmp callpart
 .ok:    rts
 ; the disk's header and directory into the view's bitmap (drawn anew after: a Save must not lose the map)
 xhead:  lda #<xdreq
@@ -4175,7 +4135,7 @@ xloose: sta xdir
 NLOOSE = 10                      ; (89 bytes at most: SV+4 .. SVEND)
 svlo:   .byte <px, <curmap, <hour, <ncarry, <nparty, <npeople, <dfac, <xnosave, <ride, 0
 svhi:   .byte >px, >curmap, >hour, >ncarry, >nparty, >npeople, >dfac, >xnosave, >ride, 0
-svlen:  .byte 2, 1, 6, 1, MAXPARTY*9+1, 1, 1, 1, 3, 20
+svlen:  .byte 2, 1, 6, 1, MAXPARTY*10+1, 1, 1, 1, 3, 20
 
 xmsav:  .scr "saving..."
         .byte 0

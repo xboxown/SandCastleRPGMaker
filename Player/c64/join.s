@@ -24,7 +24,28 @@
         lda #<mpfull
         ldy #>mpfull
         jmp say
-.j2:    ldy nparty
+.j2:    lda MAPAREA+3           ; its dexterity: the map's list after the people's records (11 bytes each); 10 for one not from it
+        sta dst
+        lda MAPAREA+4
+        sta dst+1
+        ldy MAPAREA+2
+        beq .jd
+.jm:    lda dst
+        clc
+        adc #11
+        sta dst
+        bcc .jn
+        inc dst+1
+.jn:    dey
+        bne .jm
+.jd:    lda #10
+        cpx MAPAREA+2
+        bcs .js
+        txa
+        tay
+        lda (dst),y
+.js:    ldy nparty
+        sta ptdex,y
         lda pename,x
         sta ptname,y
         lda pelook,x
@@ -93,6 +114,8 @@
         bcs .last
         lda ptname,y
         sta ptname-1,y
+        lda ptdex,y
+        sta ptdex-1,y
         lda ptlook,y
         sta ptlook-1,y
         lda pthp,y

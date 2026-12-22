@@ -47,7 +47,7 @@ with open('c64/extra4syms.s', 'w') as f:
     for v, k in zip(lines[0::2], lines[1::2]):
         if '.' not in k and k not in have: f.write(f'{k} = ${v}\n')
 EOP
-for m in magic1 magic2 magic3 magic4 magic5 magic6 magic7 ztats ready camp useitem haggle rise join ride scene create drive9 tshoot; do
+for m in magic1 magic2 magic3 magic4 magic5 magic6 magic7 ztats ready camp useitem haggle rise join ride scene create drive9 tshoot dswap; do
   "$PY" c64/asm6502.py c64/$m.s --raw -o ../Editor/Runtimes/C64/$m.bin || exit 1
   "$PY" -c "import os,sys; n=os.path.getsize('../Editor/Runtimes/C64/$m.bin'); most=768 if '$m' in ('ztats','ready','camp','useitem','rise','scene') else 512; sys.exit('$m.bin is %d bytes - more than %d' % (n, most) if n > most else 0)" || exit 1
 done
