@@ -2,8 +2,9 @@
 ; Vitals.cs). The portrait view's stats show the Avatar's numbers as they are now (the editor marks a built-in stat's
 ; value "~" and a letter: A hit points, C strength... Z the next level's experience). Experience over the Leveling
 ; Editor's step for its level: a level (hit points a level more, up to the most), "Avatar is now level 2!".
-; R Rest: not in combat mode, not with foes near; "How many hours?" 0-9: the time goes on, hit points and mana back
-; (an eighth of the most an hour).
+; R Rest: not in combat mode, not with foes near; "How many hours?" 0-9: the time goes on; those who ate heal (half the
+; hit points they miss and up to half again) once every 12 hours, as Windows (U6GameWindow.U6Levels.cs Sleep). Magic
+; points don't come back by resting (Restore Mana does that).
 
 W_NEWLEVEL = 40
 W_REST     = 41
