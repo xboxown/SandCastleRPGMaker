@@ -202,18 +202,34 @@ static int can_combine(int category, int itemId)
     return d && (is_bundle(num(d, "Type", 0)) || flag(d, "IsStackable"));
 }
 
+/* Its own Weight - an Object Kit (Custom, 39): the whole body's, its own plus every piece's (ItemWeights.OwnWeight, b889). */
+static double def_weight(cJSON *d, int depth)
+{
+    double w = dbl(d, "Weight");
+    if (num(d, "Type", 0) != 39 || depth > 16) return w;
+    cJSON *looks = get(get(d, "Kit"), "Looks"), *look = get(looks, "South"), *p;
+    if (!look && looks) look = looks->child;
+    cJSON_ArrayForEach(p, get(look, "Pieces"))
+    {
+        int kind = num(p, "Kind", 0);
+        cJSON *pd = def_of(kind == 0 ? CAT_OBJECT : kind == 1 ? CAT_BOOK : CAT_CONTAINER, num(p, "Id", -1));
+        if (pd) w += def_weight(pd, depth + 1);
+    }
+    return w;
+}
+
 /* ItemWeights.WeightOf: its Weight times how many, plus what's inside (unless a bag of holding). */
 static double weight_of(const Item *it)
 {
     cJSON *d = def_of(it->category, it->itemId);
-    double w = dbl(d, "Weight") * (it->quantity > 0 ? it->quantity : 1);
+    double w = def_weight(d, 0) * (it->quantity > 0 ? it->quantity : 1);
     if (it->category == CAT_CONTAINER && !flag(d, "ExtradimensionalStorage"))
         for (int i = 0; i < it->count; i++) w += weight_of(it->contents[i]);
     return w;
 }
 
 double items_weight_of(const Item *it) { return it ? weight_of(it) : 0; }
-double items_own_weight(int category, int itemId) { return dbl(def_of(category, itemId), "Weight"); }
+double items_own_weight(int category, int itemId) { return def_weight(def_of(category, itemId), 0); }
 
 /* ResolveContentsVolume: its Volume times how many. */
 static double volume_of(const Item *it) { return dbl(def_of(it->category, it->itemId), "Volume") * it->quantity; }

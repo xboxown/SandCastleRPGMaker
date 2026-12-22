@@ -47,6 +47,8 @@ void events_log_once(int key, const char *text);
 #include "../third_party/cJSON.h"
 void events_run_commands(cJSON *commands, int actor);
 int events_object_event(int uid, int trigger, int activator);
+int events_kit_event(int objectId, int trigger, int uid); /* an Object Kit's own pages, for its body */
+void events_kit_gone(int body);                            /* its events gone with it (broken) */
 
 /* The game clock (Exult's: from System Settings > Clock). */
 int events_hour(void);

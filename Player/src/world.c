@@ -59,7 +59,7 @@ void game_log(const char *line);
 enum { T_JUNK, T_TILE, T_WALL, T_DOOR, T_LIGHT, T_AMMO, T_MONEY, T_CHAIR, T_BED, T_TRAP, T_KEY, T_LOCKPICK, T_WINDOW, T_PLANT, T_KEYCHAIN,
        T_SEXTANT, T_MAP, T_FOOD, T_POTION, T_GLASS, T_SPELLBOOK, T_USEABLE, T_LEVER, T_STAIRS, T_ROOF, T_CLOCK, T_TOOL, T_STATION,
        T_INSTRUMENT, T_EXPLOSIVE, T_BEDROLL, T_REAGENT, T_TABLE, T_LIQUID };
-enum { T_KITE = 37, T_VEHICLE = 38 }; /* ObjectType.Kite, ObjectType.Vehicle (Ultima 6: one object - U6GameWindow.Ride.cs) */
+enum { T_KITE = 37, T_VEHICLE = 38, T_CUSTOM = 39 }; /* ObjectType.Kite, ObjectType.Vehicle (Ultima 6: one object - U6GameWindow.Ride.cs) */
 static int rideUid; /* Ultima 6: the vehicle boarded (its thing), 0 none */
 enum { DIR_N, DIR_NE, DIR_E, DIR_SE, DIR_S, DIR_SW, DIR_W, DIR_NW };
 static const char *DIR_NAMES[8] = { "North", "NorthEast", "East", "SouthEast", "South", "SouthWest", "West", "NorthWest" };
@@ -118,6 +118,7 @@ typedef struct Thing
     int liquid;                                      /* a liquid container: what it holds (a liquid Food's id, -1: empty) */
     cJSON *steps;                                    /* a designed staircase: its steps for its facing */
     int kitBody, kitIndex, fineX, fineY;             /* a piece of an Object Kit's body (its InstanceId; 0 none), its place in it, its pixels past offX / offY (b889) */
+    int kitOf;                                       /* a Custom object lifted off its body: that body (built again where it is put down) */
 } Thing;
 
 /* Object Kits in play (b889 - Engine/ObjectKitBuilder.cs): each Custom object on the map is kept apart (its "anchor": never drawn,
@@ -126,6 +127,7 @@ typedef struct KitTile { int body, tile, x, y, floor, gone; } KitTile;
 static KitTile *kitTiles; static int kitTileCount;
 typedef struct KitAnchor { cJSON *json; int instanceId, objectId, gone, hp, hpSet; } KitAnchor;
 static KitAnchor *kitAnchors; static int kitAnchorCount;
+static int kitNextBody; /* the next number for a body built anew in play */
 
 typedef struct Body { int left, top, width, depth, z, height, table; } Body; /* table: Ultima 6's table - never climbed onto (b846) */
 
@@ -1140,17 +1142,19 @@ int world_build(cJSON *root)
         free(kitTiles); kitTiles = NULL; kitTileCount = 0; free(kitAnchors); kitAnchors = NULL; kitAnchorCount = 0;
         cJSON *kt = get(map, "KitTiles"), *ka = get(map, "KitAnchors"), *k;
         kitTiles = (KitTile *)calloc((size_t)cJSON_GetArraySize(kt) + 1, sizeof(KitTile));
-        cJSON_ArrayForEach(k, kt) kitTiles[kitTileCount++] = (KitTile){ num(k, "BodyId", 0), num(k, "Tile", -1), num(k, "X", 0), num(k, "Y", 0), num(k, "Floor", 1), 0 };
+        cJSON_ArrayForEach(k, kt) kitTiles[kitTileCount++] = (KitTile){ num(k, "BodyId", 0), num(k, "Tile", -1), num(k, "X", 0), num(k, "Y", 0), num(k, "Floor", 1), flag(k, "KitGone") };
         kitAnchors = (KitAnchor *)calloc((size_t)cJSON_GetArraySize(ka) + 1, sizeof(KitAnchor));
         cJSON_ArrayForEach(k, ka)
         {
             KitAnchor *a = &kitAnchors[kitAnchorCount++];
-            a->json = k; a->instanceId = num(k, "InstanceId", 0); a->objectId = num(k, "ObjectId", -1);
+            a->json = k; a->instanceId = num(k, "InstanceId", 0); a->objectId = num(k, "ObjectId", -1); a->gone = flag(k, "KitGone"); /* (broken in a game since saved) */
             if (cJSON_IsNumber(get(k, "HitPointsRuntime")) && num(k, "HitPointsRuntime", -1) >= 0) { a->hp = num(k, "HitPointsRuntime", 0); a->hpSet = 1; }
         }
         int pieces = 0;
-        for (int i = 0; i < thingCount; i++) pieces += things[i].kitBody != 0;
-        if (kitAnchorCount) { char line[96]; snprintf(line, sizeof line, "DBG kits: %d anchors, %d pieces, %d tiles", kitAnchorCount, pieces, kitTileCount); game_log(line); }
+        for (int i = 0; i < thingCount; i++) { pieces += things[i].kitBody != 0; if (things[i].instanceId > kitNextBody) kitNextBody = things[i].instanceId; }
+        for (int i = 0; i < kitAnchorCount; i++) if (kitAnchors[i].instanceId > kitNextBody) kitNextBody = kitAnchors[i].instanceId;
+        kitNextBody += 100000; /* (a body built anew in play: a number no thing has) */
+        if (kitAnchorCount) { char line[96]; snprintf(line, sizeof line, "World: %d Object Kits (%d pieces, %d floor tiles).", kitAnchorCount, pieces, kitTileCount); game_log(line); }
     }
     /* Upper floors' painted tiles: slabs one lift thick under their floor's height (BuildFloorSlabs). */
     ensure_bodies(slabsPainted + peopleMost); /* (stairs took a box a step) */
@@ -1848,8 +1852,10 @@ static void u8_player_update(int dx, int dy, double seconds)
    the avatar in the middle of its own; free - the step goes on to its middle even if the key is let go; taken - it only turns. */
 static double u6StepLeft; static int u6StepDx, u6StepDy;
 static int u6_whole_squares(void) { return is_u6() && !is_u5() && !u8View; }
+static void kit_build_loose(void);
 void world_update(int dx, int dy, double seconds)
 {
+    kit_build_loose(); /* an Object Kit put down: its body built round it again */
     double wasX = player.px, wasY = player.py;
     int wholeStep = 0;
     if (u6_whole_squares() && !world_walking(0) && seconds > 0)
@@ -6143,6 +6149,192 @@ void world_draw_sprite(uint32_t *pixels, const Sprite *sprite, double x, double 
 
 /* The project's id of a character (a copy placed again: the character it's a copy of). */
 int world_character_source(int characterId) { return characterId >= 0 ? characterId % COPY_STEP : characterId; }
+
+/* ---------------- Object Kits' bodies (b889 - Engine/ObjectKitBuilder.cs) ---------------- */
+
+int world_thing_kit_body(int uid) { Thing *t = thing_by_uid(uid); return t && !t->gone ? t->kitBody : 0; }
+static KitAnchor *kit_anchor(int body)
+{
+    for (int i = 0; i < kitAnchorCount; i++) if (kitAnchors[i].instanceId == body && !kitAnchors[i].gone) return &kitAnchors[i];
+    return NULL;
+}
+int world_kit_object(int body) { KitAnchor *a = kit_anchor(body); return a ? a->objectId : -1; }
+int world_kit_hp(int body, int initial) { KitAnchor *a = kit_anchor(body); if (!a) return 0; if (!a->hpSet) { a->hp = initial; a->hpSet = 1; } return a->hp; }
+void world_kit_set_hp(int body, int hp)
+{
+    KitAnchor *a = kit_anchor(body);
+    if (!a) return;
+    a->hp = hp; a->hpSet = 1;
+    if (cJSON_GetObjectItem(a->json, "HitPointsRuntime")) cJSON_ReplaceItemInObject(a->json, "HitPointsRuntime", cJSON_CreateNumber(hp)); else cJSON_AddNumberToObject(a->json, "HitPointsRuntime", hp);
+}
+/* The body's pieces on the map now (their uids): at most max. */
+int world_kit_pieces(int body, int *uids, int max)
+{
+    int n = 0;
+    for (int i = 0; i < thingCount && n < max; i++) if (!things[i].gone && things[i].kitBody == body) uids[n++] = things[i].uid;
+    return n;
+}
+/* The body gone for good (broken): its floor tiles and its anchor - kept so in a save (the pieces go by world_thing_remove). */
+void world_kit_gone(int body)
+{
+    cJSON *tiles = cJSON_GetObjectItem(get(get(gameJson, "Project"), "Map"), "KitTiles"), *k;
+    for (int i = 0; i < kitTileCount; i++) if (kitTiles[i].body == body) kitTiles[i].gone = 1;
+    cJSON_ArrayForEach(k, tiles) if (num(k, "BodyId", 0) == body && !cJSON_GetObjectItem(k, "KitGone")) cJSON_AddBoolToObject(k, "KitGone", 1);
+    KitAnchor *a = kit_anchor(body);
+    if (a) { a->gone = 1; if (!cJSON_GetObjectItem(a->json, "KitGone")) cJSON_AddBoolToObject(a->json, "KitGone", 1); }
+}
+
+/* Lifted and put down (U*GameWindow.ObjectKits.cs LiftKitBody / BuildLooseKits): a piece grabbed lifts the whole body - its pieces,
+   tiles and events go, its Custom object is put where the body was and is what is dragged, carried, packed; wherever a Custom object
+   lies on the map again its body is built round it (world_update), its pieces' states (a chest's contents, a door, a light) as they were. */
+typedef struct KitKept { int body, index, open, locked, lit; Item *box; } KitKept;
+static KitKept *kitKept; static int kitKeptCount, kitKeptCap;
+void events_kit_gone(int body);
+void events_kit_add(cJSON *event, int body, int x, int y, int floor);
+int gumps_dragged_map_thing(void);
+Item *items_unpark(int uid, int category, int itemId, int quantity);
+void items_repark(int uid, Item *item);
+
+int world_kit_lift(int body)
+{
+    KitAnchor *a = kit_anchor(body);
+    if (!a) return -1;
+    int pieces[256], n = world_kit_pieces(body, pieces, 256);
+    for (int i = 0; i < n; i++)
+    {
+        Thing *t = thing_by_uid(pieces[i]);
+        if (kitKeptCount == kitKeptCap) { kitKeptCap = kitKeptCap ? kitKeptCap * 2 : 32; kitKept = (KitKept *)realloc(kitKept, sizeof(KitKept) * (size_t)kitKeptCap); }
+        KitKept *k = &kitKept[kitKeptCount++];
+        k->body = body; k->index = t->kitIndex; k->open = t->open; k->locked = t->locked; k->lit = t->lit;
+        k->box = t->category == 5 ? items_unpark(t->uid, t->category, t->itemId, t->quantity) : NULL; /* a chest's contents go with the body */
+        world_thing_remove(pieces[i]);
+    }
+    for (int i = 0; i < kitTileCount; i++) if (kitTiles[i].body == body) kitTiles[i].gone = 1;
+    events_kit_gone(body);
+    a->gone = 1;
+    if (!cJSON_GetObjectItem(a->json, "KitGone")) cJSON_AddBoolToObject(a->json, "KitGone", 1);
+    int z = num(a->json, "Z", 0);
+    int uid = world_thing_put(4, a->objectId, 1, num(a->json, "X", 0), num(a->json, "Y", 0), floor_of(z < 0 ? 0 : z));
+    Thing *t = thing_by_uid(uid);
+    if (!t) return -1;
+    t->offX = num(a->json, "OffsetX", 0); t->offY = num(a->json, "OffsetY", 0); t->fineX = num(a->json, "FineX", 0); t->fineY = num(a->json, "FineY", 0);
+    t->z = z; t->homeFloor = floor_of(z < 0 ? 0 : z); t->facing = num(a->json, "Facing", DIR_S) & 7;
+    t->kitOf = body; t->hp = a->hp; t->hpSet = a->hpSet;
+    if (t->body >= 0) thing_box(t, &bodies[t->body]);
+    { char line[96]; snprintf(line, sizeof line, "Object Kit: body %d lifted (%d pieces), its object at (%d,%d)", body, n, t->x, t->y); game_log(line); }
+    return uid;
+}
+
+typedef struct KitMade { int uid, kx, ky, qw, qh; } KitMade;
+typedef struct KitPainted { int tile, kx, ky; } KitPainted;
+
+/* The layout's pieces made (an Object Kit inside: its own, flattened into this body), their corners in the kit's pixels (raised by their lift). */
+static void kit_make(cJSON *kit, int facing, int ox, int oy, int lift, int z0, int floor, KitMade *made, int *n, KitPainted *painted, int *pn, cJSON **events, int (*evAt)[2], int *en, int depth)
+{
+    static const char *dirs[8] = { "North", "NorthEast", "East", "SouthEast", "South", "SouthWest", "West", "NorthWest" };
+    cJSON *looks = get(get(kit, "Kit"), "Looks"), *look = get(looks, dirs[facing & 7]), *p;
+    if (!look) look = get(looks, "South");
+    if (!look || depth > 8) return;
+    cJSON_ArrayForEach(p, get(look, "Tiles")) if (*pn < 256) painted[(*pn)++] = (KitPainted){ num(p, "Tile", -1), ox + num(p, "X", 0), oy + num(p, "Y", 0) };
+    cJSON_ArrayForEach(p, get(look, "Events")) if (*en < 64) { events[*en] = get(p, "Event"); evAt[*en][0] = ox + num(p, "X", 0); evAt[*en][1] = oy + num(p, "Y", 0); (*en)++; }
+    cJSON_ArrayForEach(p, get(look, "Pieces"))
+    {
+        int kind = num(p, "Kind", 0), id = num(p, "Id", -1), pl = num(p, "Lift", 0), f = num(p, "Facing", DIR_S) & 7;
+        int kx = ox + num(p, "X", 0) - pl * LIFT_SHIFT, ky = oy + num(p, "Y", 0) - pl * LIFT_SHIFT;
+        if (kind == 0) { const ObjectDef *d = def_of(id); if (d && d->type == T_CUSTOM) { cJSON *inner = object_json_of(id); if (inner) kit_make(inner, f, kx, ky, lift + pl, z0, floor, made, n, painted, pn, events, evAt, en, depth + 1); continue; } }
+        if (*n >= 256) break;
+        int uid = world_thing_put(kind == 0 ? 4 : kind == 1 ? 3 : 5, id, 1, 0, 0, floor);
+        Thing *t = thing_by_uid(uid);
+        if (!t) continue;
+        t->facing = f; t->z = z0 + lift + pl;
+        if (kind == 0 && t->def && t->def->type == T_DOOR && cJSON_IsBool(get(p, "StartsOpen"))) t->open = cJSON_IsTrue(get(p, "StartsOpen"));
+        const Sprite *s = look_of(t);
+        const Picture *pic = s && s->frameCount ? frame_picture(&s->frames[0]) : NULL;
+        int qw = pic ? (pic->width + UNIT - 1) / UNIT * UNIT : tileW, qh = pic ? (pic->height + UNIT - 1) / UNIT * UNIT : tileH;
+        made[(*n)++] = (KitMade){ uid, kx, ky, qw, qh };
+    }
+}
+
+/* A Custom object lying on the map: its body built round it (as Engine/ObjectKitBuilder.cs Expand). */
+static void kit_build(int anchorUid)
+{
+    Thing *a = thing_by_uid(anchorUid);
+    cJSON *kit = a ? object_json_of(a->itemId) : NULL;
+    if (!kit) return;
+    int body = a->kitOf ? a->kitOf : ++kitNextBody, kitId = a->itemId, facing = a->facing, hp = a->hp, hpSet = a->hpSet;
+    int ax = a->x, ay = a->y, aox = a->offX, aoy = a->offY, afx = a->fineX, afy = a->fineY, az = a->z, onFloor = floor_of(az < 0 ? 0 : az);
+    world_thing_remove(anchorUid);
+    static KitMade made[256]; static KitPainted painted[256]; static cJSON *events[64]; static int evAt[64][2];
+    int n = 0, pn = 0, en = 0;
+    kit_make(kit, facing, 0, 0, 0, az, onFloor, made, &n, painted, &pn, events, evAt, &en, 0);
+    if (!n && !pn) return;
+    int l = 1 << 30, t0 = 1 << 30, r = -(1 << 30), b = -(1 << 30);
+    for (int i = 0; i < n; i++) { if (made[i].kx < l) l = made[i].kx; if (made[i].ky < t0) t0 = made[i].ky; if (made[i].kx + made[i].qw > r) r = made[i].kx + made[i].qw; if (made[i].ky + made[i].qh > b) b = made[i].ky + made[i].qh; }
+    for (int i = 0; i < pn; i++) { if (painted[i].kx < l) l = painted[i].kx; if (painted[i].ky < t0) t0 = painted[i].ky; if (painted[i].kx + tileW > r) r = painted[i].kx + tileW; if (painted[i].ky + tileH > b) b = painted[i].ky + tileH; }
+    int W = (r - l + UNIT - 1) / UNIT * UNIT, H = (b - t0 + UNIT - 1) / UNIT * UNIT;
+    /* where the Map Editor draws the copy: centred on its cell, standing on its bottom edge, raised by its lift */
+    double left = ax * tileW + (tileW - W) / 2.0 + aox * UNIT + afx - az * LIFT_SHIFT, top = (ay + 1) * tileH - H + aoy * UNIT + afy - az * LIFT_SHIFT;
+    for (int i = 0; i < n; i++)
+    {
+        Thing *p = thing_by_uid(made[i].uid);
+        if (!p) continue;
+        double vx = left - l + made[i].kx, vy = top - t0 + made[i].ky;
+        double gx = vx + p->z * LIFT_SHIFT - (tileW - made[i].qw) / 2.0, gy = vy + p->z * LIFT_SHIFT + made[i].qh - tileH;
+        int cx = (int)floor(gx / tileW), cy = (int)floor(gy / tileH), rx = (int)floor(gx - cx * tileW + 0.5), ry = (int)floor(gy - cy * tileH + 0.5);
+        p->x = cx; p->y = cy; p->offX = rx / UNIT; p->offY = ry / UNIT; p->fineX = rx % UNIT; p->fineY = ry % UNIT;
+        p->kitBody = body; p->kitIndex = i; p->staysPut = 1; p->homeFloor = onFloor;
+        for (int k = 0; k < kitKeptCount; k++)
+            if (kitKept[k].body == body && kitKept[k].index == i)
+            {
+                p->open = kitKept[k].open; p->locked = kitKept[k].locked; p->lit = kitKept[k].lit;
+                if (kitKept[k].box) items_repark(p->uid, kitKept[k].box);
+                kitKept[k] = kitKept[--kitKeptCount];
+                break;
+            }
+        if (p->body >= 0) thing_box(p, &bodies[p->body]);
+    }
+    /* its floor tiles and events where they were put; its anchor kept (a save has it) */
+    kitTiles = (KitTile *)realloc(kitTiles, sizeof(KitTile) * (size_t)(kitTileCount + pn + 1));
+    for (int i = 0; i < pn; i++) kitTiles[kitTileCount++] = (KitTile){ body, painted[i].tile, (int)floor(left - l + painted[i].kx + 0.5), (int)floor(top - t0 + painted[i].ky + 0.5), onFloor, 0 };
+    for (int i = 0; i < en; i++) if (events[i]) events_kit_add(events[i], body, (int)floor((left - l + evAt[i][0] + tileW / 2.0) / tileW), (int)floor((top - t0 + evAt[i][1] + tileH / 2.0) / tileH), onFloor);
+    KitAnchor *keep = NULL;
+    for (int i = 0; i < kitAnchorCount; i++) if (kitAnchors[i].instanceId == body) keep = &kitAnchors[i];
+    if (!keep)
+    {
+        cJSON *list = get(get(get(gameJson, "Project"), "Map"), "KitAnchors");
+        if (!list) { list = cJSON_CreateArray(); cJSON_AddItemToObject(get(get(gameJson, "Project"), "Map"), "KitAnchors", list); }
+        cJSON *e = cJSON_CreateObject();
+        cJSON_AddNumberToObject(e, "InstanceId", body); cJSON_AddNumberToObject(e, "ObjectId", kitId);
+        cJSON_AddItemToArray(list, e);
+        kitAnchors = (KitAnchor *)realloc(kitAnchors, sizeof(KitAnchor) * (size_t)(kitAnchorCount + 1));
+        keep = &kitAnchors[kitAnchorCount++];
+        memset(keep, 0, sizeof *keep);
+        keep->json = e; keep->instanceId = body; keep->objectId = kitId;
+    }
+    keep->gone = 0; keep->hp = hp; keep->hpSet = hpSet;
+    cJSON_DeleteItemFromObject(keep->json, "KitGone");
+    cJSON_DeleteItemFromObject(keep->json, "X"); cJSON_AddNumberToObject(keep->json, "X", ax);
+    cJSON_DeleteItemFromObject(keep->json, "Y"); cJSON_AddNumberToObject(keep->json, "Y", ay);
+    cJSON_DeleteItemFromObject(keep->json, "OffsetX"); cJSON_AddNumberToObject(keep->json, "OffsetX", aox);
+    cJSON_DeleteItemFromObject(keep->json, "OffsetY"); cJSON_AddNumberToObject(keep->json, "OffsetY", aoy);
+    cJSON_DeleteItemFromObject(keep->json, "Z"); cJSON_AddNumberToObject(keep->json, "Z", az);
+    cJSON_DeleteItemFromObject(keep->json, "Facing"); cJSON_AddNumberToObject(keep->json, "Facing", facing);
+    settle_all();
+    { char line[200]; int len = snprintf(line, sizeof line, "Object Kit: body %d built at (%d,%d):", body, ax, ay);
+      for (int i = 0; i < n && len < 180; i++) { Thing *p = thing_by_uid(made[i].uid); if (p) len += snprintf(line + len, sizeof line - (size_t)len, " (%d,%d +%d,%d f%d,%d)", p->x, p->y, p->offX, p->offY, p->fineX, p->fineY); }
+      game_log(line); }
+}
+
+/* Every Custom object lying on the map without its body (put down, dropped from a pack): its body built round it. */
+static void kit_build_loose(void);
+void world_kit_settle(void) { kit_build_loose(); }
+static void kit_build_loose(void)
+{
+    int dragged = gumps_dragged_map_thing();
+    for (int i = 0; i < thingCount; i++)
+        if (!things[i].gone && things[i].def && things[i].def->type == T_CUSTOM && !things[i].kitBody && things[i].uid != dragged)
+            kit_build(things[i].uid);
+}
 
 /* ---------------- Things struck and broken (Attack Object) ---------------- */
 

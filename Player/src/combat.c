@@ -1486,10 +1486,68 @@ static int first_strike(int uid)
 }
 
 static void explode(int uid, cJSON *def, int byPlayer);
+static void thing_word(int uid, const char *id, const char *bark);
+int world_thing_kit_body(int uid); int world_kit_object(int body); int world_kit_hp(int body, int initial); void world_kit_set_hp(int body, int hp);
+int world_kit_pieces(int body, int *uids, int max); void world_kit_gone(int body);
+#define TYPE_CUSTOM 39 /* ObjectType.Custom: an Object Kit */
+
+/* An Object Kit's whole body: its own hit points and defense plus every piece's (South's layout; an Object Kit inside with all of its own). */
+static void kit_totals(cJSON *kit, int *hits, int *defense, int depth)
+{
+    *hits += num(kit, "HitPoints", 0); *defense += num(kit, "Defense", 0);
+    cJSON *looks = get(get(kit, "Kit"), "Looks"), *look = get(looks, "South"), *p;
+    if (!look && looks) look = looks->child;
+    if (depth > 16) return;
+    cJSON_ArrayForEach(p, get(look, "Pieces"))
+    {
+        if (num(p, "Kind", 0) != 0) continue; /* books and containers: no hit points */
+        cJSON *d = object_def(num(p, "Id", -1));
+        if (!d) continue;
+        if (num(d, "Type", 0) == TYPE_CUSTOM) kit_totals(d, hits, defense, depth + 1);
+        else { *hits += num(d, "HitPoints", 0); *defense += num(d, "Defense", 0); }
+    }
+}
+
+/* A blow on any piece of an Object Kit is a blow on the whole body (U*GameWindow.ObjectKits.cs StrikeKitBody): broken, every
+   container of it spills, its pieces go, and its own By Destroy event runs. */
+static void strike_kit(int uid, int body, int damage, int striker, int byPlayer)
+{
+    int kitId = world_kit_object(body);
+    cJSON *kit = object_def(kitId);
+    if (!kit) return;
+    int hits = 0, defense = 0;
+    kit_totals(kit, &hits, &defense, 0);
+    if (flag(kit, "CannotBeDestroyed") || hits <= 0) { thing_word(uid, "NoEffect", "no effect"); return; }
+    if (defense > 0) damage -= 1 + rnd(defense);
+    if (damage <= 0) { thing_word(uid, "NoDamage", "no damage"); return; }
+    int hp = world_kit_hp(body, hits) - damage;
+    world_kit_set_hp(body, hp);
+    if (flag(get(settingsJson, "Combat"), "ShowHitNumbers")) { char t[16]; snprintf(t, sizeof t, "-%d", damage); world_bark_thing(uid, t, 1000); }
+    (void)striker; (void)byPlayer;
+    if (hp > 0) return;
+    if (uid == playerThing) playerThing = -1;
+    events_kit_event(kitId, 4 /* By Destroy Item */, uid);
+    int pieces[256], n = world_kit_pieces(body, pieces, 256);
+    for (int i = 0; i < n; i++)
+    {
+        int tc, ti, tq, tx, ty, tin, fl = world_thing_floor(pieces[i]);
+        world_thing_info(pieces[i], &tc, &ti, &tq, &tx, &ty, &tin);
+        Item *box = tc == CAT_CONTAINER ? items_unpark(pieces[i], tc, ti, tq) : NULL;
+        world_thing_remove(pieces[i]);
+        if (box) items_spill(box, tx, ty, fl);
+    }
+    world_kit_gone(body);
+    events_kit_gone(body);
+    char line[160];
+    snprintf(line, sizeof line, "\"%s\" breaks apart.", str(kit, "Name"));
+    game_log(line);
+    if (u6_on()) u6_say(u6_wordf("BreaksApart", str(kit, "Name"), NULL));
+}
 
 /* The blow lands on an object (Game_object::reduce_health). */
 static void strike_object(int uid, cJSON *def, int damage, int striker, int byPlayer)
 {
+    if (world_thing_kit_body(uid)) { strike_kit(uid, world_thing_kit_body(uid), damage, striker, byPlayer); return; } /* a piece of an Object Kit */
     int type = num(def, "Type", 0);
     if (u8_on()) events_object_event(uid, 21 /* By Got Hit (Ultima 8) */, striker > 0 ? striker : -1);
     if (type == TYPE_EXPLOSIVE && flag(get(def, "Explosive"), "ExplodesWhenStruck")) { explode(uid, def, striker <= 0 && byPlayer); return; }
@@ -1566,6 +1624,7 @@ void combat_strike_thing(int uid, int striker)
     int str3 = stat(striker, K_STRENGTH, 10) / 3, damage = (str3 > 0 ? 1 + rnd(str3) : 0) + 1; /* + 1: bare hands */
     int tc, ti, tq, tx, ty, tin;
     world_thing_info(uid, &tc, &ti, &tq, &tx, &ty, &tin);
+    if (world_thing_kit_body(uid)) { strike_kit(uid, world_thing_kit_body(uid), damage, striker == 0 ? -1 : striker, striker == 0); return; } /* a piece of an Object Kit (a book or chest too) */
     if (tc == CAT_OBJECT)
     {
         cJSON *def = object_def(ti);

@@ -948,7 +948,16 @@ static int start_drag(const Target *t)
     memset(&drag, 0, sizeof drag);
     if (t->kind == T_THING)
     {
-        int x, y, instance;
+        int x, y, instance, uid = t->uid;
+        if (world_thing_kit_body(uid)) /* a piece of an Object Kit: the whole body is lifted, as one thing (world_kit_lift) */
+        {
+            int body = world_thing_kit_body(uid);
+            if (!world_reachable_thing(uid)) { gumps_refuse(P_BLOCKED, "You can't reach that from here."); return 0; }
+            if (!items_can_lift(4, world_kit_object(body))) { gumps_refuse(P_TOO_HEAVY, "That's too heavy to move."); return 0; }
+            uid = world_kit_lift(body);
+            if (uid < 0) return 0;
+            ((Target *)t)->uid = uid;
+        }
         world_thing_info(t->uid, &drag.category, &drag.itemId, &drag.quantity, &x, &y, &instance);
         if (!u6_can_drag(x, y)) { memset(&drag, 0, sizeof drag); return 0; } /* Ultima 6: only from the next square */
         if (!items_can_lift(drag.category, drag.itemId)) { gumps_refuse(P_TOO_HEAVY, "That's too heavy to move."); return 0; }
@@ -1522,7 +1531,7 @@ void gumps_mouse_up(int x, int y)
     if (movingDoll >= 0) { movingDoll = -1; return; }
     if (!pressing) return;
     pressing = 0;
-    if (dragging) { dragging = 0; drop_asking(); return; }
+    if (dragging) { dragging = 0; drop_asking(); world_kit_settle(); return; } /* (an Object Kit put down: its body built at once) */
     click_released(&pressed);
 }
 
@@ -1962,6 +1971,13 @@ static void u6_drag_done(void) { memset(&drag, 0, sizeof drag); ghost = NULL; }
 int gumps_u6_get(int characterId, int uid)
 {
     if (!world_thing_there(uid)) { u6_note("It isn't there any more."); return 0; }
+    if (world_thing_kit_body(uid)) /* a piece of an Object Kit: the whole body, as one thing (world_kit_lift) */
+    {
+        int body = world_thing_kit_body(uid);
+        if (!items_can_lift(4, world_kit_object(body))) { u6_note("That's too heavy to lift."); return 0; }
+        uid = world_kit_lift(body);
+        if (uid < 0) return 0;
+    }
     memset(&drag, 0, sizeof drag);
     int x, y, instance;
     world_thing_info(uid, &drag.category, &drag.itemId, &drag.quantity, &x, &y, &instance);
@@ -1971,6 +1987,7 @@ int gumps_u6_get(int characterId, int uid)
     int category = drag.category, itemId = drag.itemId;
     int ok = drop_on_character(characterId);
     u6_drag_done();
+    world_kit_settle(); /* an Object Kit that couldn't be taken: its body built again at once */
     if (ok) events_fire_item(category, itemId, TR_PICKUP); /* By Pickup Item */
     return ok;
 }

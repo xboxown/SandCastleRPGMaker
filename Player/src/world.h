@@ -242,6 +242,10 @@ void world_thing_remove(int uid);
 int world_thing_put(int category, int itemId, int quantity, int x, int y, int onFloor);
 /* Where a placed thing is exactly: its cell, its offsets within it, its lift. */
 void world_thing_spot(int uid, int *x, int *y, int *offX, int *offY, int *z);
+int world_thing_kit_body(int uid);  /* a piece of an Object Kit: its body (0 none) */
+int world_kit_object(int body);     /* the body's Custom object (its Object Kit) */
+int world_kit_lift(int body);
+void world_kit_settle(void);       /* every Object Kit lying on the map without its body: built round it */       /* the whole body lifted: its Custom object's uid, put where it was (-1 none) */
 /* drag.cc "put back the rest": a copy of a thing (even one since picked up), so many of it, exactly at that spot. Its uid (-1: none). */
 int world_thing_copy_at(int fromUid, int quantity, int x, int y, int offX, int offY, int z);
 int world_pose_length(int actor, const char *pose);

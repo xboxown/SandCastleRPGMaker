@@ -296,6 +296,7 @@ void events_load(void)
         o->x = num(e, "X", 0); o->y = num(e, "Y", 0); o->floor = num(e, "Floor", 1);
         o->characterId = -1;
         read_pages(o, get(e, "EventPages"));
+        if (flag(e, "KitGone")) o->pageCount = 0; /* its Object Kit broken or lifted (a game saved since) - as if gone */
     }
     cJSON_ArrayForEach(e, characters)
     {
@@ -4413,6 +4414,55 @@ void events_run_commands(cJSON *commands, int actor)
 }
 
 /* An object's own pages for something that happened to one placed copy of it (By Use, By Enter when someone sits...). 1 if a page with commands ran. */
+/* An Object Kit's own pages (its Custom object - not on the map, its pieces are): fired for its body (uid: one of its pieces, still there). */
+int events_kit_event(int objectId, int trigger, int uid)
+{
+    if (trigger == 4) conditions_record_item("destroyed", 4, objectId);
+    for (int i = 0; i < ownerCount; i++)
+    {
+        Owner *o = &owners[i];
+        if (o->itemCategory != CAT_OBJECT || o->itemId != objectId) continue;
+        fireCopy = uid;
+        int ran = fire_pages(o, trigger, -1, 0);
+        fireCopy = 0;
+        return ran;
+    }
+    return 0;
+}
+
+/* An Object Kit's body built again (put down): its event, at its new square - the map's own (a save keeps it). */
+void events_kit_add(cJSON *event, int body, int x, int y, int floor)
+{
+    cJSON *map = get(get((cJSON *)world_json(), "Project"), "Map"), *list = get(map, "Events");
+    if (!list) { list = cJSON_CreateArray(); cJSON_AddItemToObject(map, "Events", list); }
+    cJSON *e = cJSON_Duplicate(event, 1);
+    int id = 1; cJSON *k;
+    cJSON_ArrayForEach(k, list) if (num(k, "Id", 0) >= id) id = num(k, "Id", 0) + 1;
+    cJSON_DeleteItemFromObject(e, "Id"); cJSON_AddNumberToObject(e, "Id", id);
+    cJSON_DeleteItemFromObject(e, "X"); cJSON_AddNumberToObject(e, "X", x);
+    cJSON_DeleteItemFromObject(e, "Y"); cJSON_AddNumberToObject(e, "Y", y);
+    cJSON_DeleteItemFromObject(e, "Floor"); cJSON_AddNumberToObject(e, "Floor", floor);
+    cJSON_DeleteItemFromObject(e, "KitBodyId"); cJSON_AddNumberToObject(e, "KitBodyId", body);
+    cJSON_AddItemToArray(list, e);
+    owners = (Owner *)realloc(owners, sizeof(Owner) * (size_t)(ownerCount + 1));
+    Owner *o = &owners[ownerCount++];
+    memset(o, 0, sizeof *o);
+    o->name = str(e, "Name"); o->isMapEvent = 1; o->eventId = id; o->data = e; o->kitBody = body;
+    o->x = x; o->y = y; o->floor = floor; o->characterId = -1;
+    read_pages(o, get(e, "EventPages"));
+}
+
+/* The body's events gone with it (broken): kept so in a save. */
+void events_kit_gone(int body)
+{
+    for (int i = 0; i < ownerCount; i++)
+        if (owners[i].isMapEvent && owners[i].kitBody == body)
+        {
+            owners[i].pageCount = 0;
+            if (owners[i].data && !cJSON_GetObjectItem(owners[i].data, "KitGone")) cJSON_AddBoolToObject(owners[i].data, "KitGone", 1);
+        }
+}
+
 int events_object_event(int uid, int trigger, int activator)
 {
     int objectId = world_thing_object_id(uid);
