@@ -1625,6 +1625,21 @@ void combat_strike_thing(int uid, int striker)
     int tc, ti, tq, tx, ty, tin;
     world_thing_info(uid, &tc, &ti, &tq, &tx, &ty, &tin);
     if (world_thing_kit_body(uid)) { strike_kit(uid, world_thing_kit_body(uid), damage, striker == 0 ? -1 : striker, striker == 0); return; } /* a piece of an Object Kit (a book or chest too) */
+    if (tc == CAT_BOOK) /* a book marked Destructible: a blow destroys it - its By Destroyed page (the spring cleaning, b899) */
+    {
+        cJSON *bd = NULL, *b;
+        cJSON_ArrayForEach(b, get(get((cJSON *)world_json(), "Books"), "Books")) if (num(b, "Id", -2) == ti) bd = b;
+        if (!bd || !flag(bd, "Destructible")) { thing_word(uid, "NoEffect", "no effect"); return; }
+        world_sound_at_thing(num(bd, "DestructibleSoundResourceId", -1), uid);
+        if (uid == playerThing) playerThing = -1;
+        world_thing_remove(uid);
+        char line[160];
+        snprintf(line, sizeof line, "\"%s\" is destroyed.", str(bd, "Name"));
+        game_log(line);
+        if (u6_on()) u6_say(u6_wordf("BreaksApart", str(bd, "Name"), NULL));
+        events_fire_item(CAT_BOOK, ti, 4);
+        return;
+    }
     if (tc == CAT_OBJECT)
     {
         cJSON *def = object_def(ti);
@@ -1650,6 +1665,7 @@ void combat_strike_thing(int uid, int striker)
     int spilled = box ? items_count_in(box, -1, -1) : 0;
     world_thing_remove(uid);
     items_spill(box, tx, ty, fl);
+    events_fire_item(CAT_CONTAINER, ti, 4); /* its By Container Broken (the spring cleaning, b899) */
     char line[160];
     if (spilled > 0) snprintf(line, sizeof line, "\"%s\" breaks apart - %d thing%s fall%s out.", str(data, "Name"), spilled, spilled == 1 ? "" : "s", spilled == 1 ? "s" : "");
     else snprintf(line, sizeof line, "\"%s\" breaks apart.", str(data, "Name"));

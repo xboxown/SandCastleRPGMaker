@@ -1908,6 +1908,7 @@ public partial class MainWindow
                     BookTriggerConditionBased.ByNotHavingAnItem => (6, 1),
                     BookTriggerConditionBased.ByDropItem => (7, 2),
                     BookTriggerConditionBased.ByPickupItem => (8, 2),
+                    BookTriggerConditionBased.ByPutDown when owner => (7, 2), // an object itself put down: the IIgs's own By Drop (ownev.s - b899)
                     BookTriggerConditionBased.ByRunEventHere when !owner => (9, 2), // Run Event Here (cmds2.s, b851)
                     _ => (0, 0)
                 };

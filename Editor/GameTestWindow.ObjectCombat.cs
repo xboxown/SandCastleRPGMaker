@@ -79,6 +79,16 @@ public partial class GameTestWindow
             StrikeObject(placedObject, objectDefinition, (str3 > 0 ? 1 + Rng.Next(str3) : 0) + 1, byPlayer ? null : MapCharacterOf(striker), byPlayer); // doors, junk, chairs...
             return;
         }
+        // A book marked Destructible (the spring cleaning, b899): a blow destroys it - its By Destroyed page runs.
+        if (entity is PlacedItemInstance { Category: ReferencedItemCategory.Book } bookItem && BookDef(bookItem.ItemId) is { Destructible: true } bookDef)
+        {
+            if (bookDef.DestructibleSoundResourceId >= 0) SoundPlayback.TryPlay(_resources, bookDef.DestructibleSoundResourceId);
+            if (_itemVisuals.Remove(bookItem, out var bookVisual)) { UnregisterWorldAnimator(bookVisual); GameCanvas.Children.Remove(bookVisual); }
+            _map.Items.Remove(bookItem);
+            StatusText.Text = $"\"{EffectiveBookName(bookDef)}\" is destroyed.";
+            TryFireEventPages(bookDef, bookDef.EventPages, BookTriggerConditionBased.ByDestroyItem, bookDef.Id, $"\"{EffectiveBookName(bookDef)}\" is destroyed.");
+            return;
+        }
         // Exult effective_hps: a locked chest with a key of its own can't be broken (only quality 0 has hit points).
         if (entity is not PlacedItemInstance { Category: ReferencedItemCategory.Container } container
             || ContainerDef(container.ItemId) is not { } data
@@ -128,6 +138,7 @@ public partial class GameTestWindow
         }
         _map.Items.Remove(container);
         _containerHp.Remove(container);
+        TryFireEventPages(data, data.EventPages, BookTriggerConditionBased.ByDestroyItem, data.Id, $"\"{data.Name}\" is broken."); // By Container Broken (the spring cleaning, b899)
 
         foreach (var item in spilled)
         {

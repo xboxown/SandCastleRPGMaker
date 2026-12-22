@@ -1058,7 +1058,7 @@ public partial class ObjectEditorWindow : Window
         _conditions.CurrentBookId = obj.Id;
         _conditions.CurrentBookLocalVariables = obj.LocalVariables;
         _conditions.SetDatabases(_books, _db, _containers, _sprites, _variables, _stats);
-        _conditions.ApplyTriggerLabels(TriggerLabels(obj.Type), TriggersLeftOut(obj.Type));
+        _conditions.ApplyOwnTriggers(ObjectTriggers(obj)); // the object type's own triggers (the spring cleaning)
         _conditions.Conditions = obj.EventPages[0].Conditions;
 
         var debug = new Button { Content = "Debug", Padding = new Thickness(10, 4, 10, 4) };
@@ -1102,6 +1102,37 @@ public partial class ObjectEditorWindow : Window
         if (ProjectSession.IsUltima8) { labels[BookTriggerConditionBased.ByLook] = "By Look (a single click)"; labels[BookTriggerConditionBased.ByGotHit] = "By Got Hit"; }
         if (type is ObjectType.Ammo or ObjectType.Projectile) labels[BookTriggerConditionBased.ByHitTarget] = "By Hitting Target (a character or an object)";
         return labels;
+    }
+
+    /// <summary>
+    /// An object's own triggers (the spring cleaning, issues.odt 2026-12-22): Always, Use, Item Combined To It, Item Dropped On It; its
+    /// type's own (a door's After Open...); picked up / put down / pushed when it can be moved; a tool used on it for plants, crafting
+    /// stations and liquid givers; broken for what breaks; equipped for weapons and armour; hitting a target for ammo and projectiles;
+    /// Look and Got Hit in Ultima 8.
+    /// </summary>
+    private static List<(BookTriggerConditionBased Trigger, string Label)> ObjectTriggers(WorldObject obj)
+    {
+        var type = obj.Type;
+        var labels = TriggerLabels(type);
+        var list = new List<(BookTriggerConditionBased, string)> { (BookTriggerConditionBased.Always, "Always") };
+        void Add(BookTriggerConditionBased t, string fallback) { if (list.All(x => x.Item1 != t)) list.Add((t, labels.TryGetValue(t, out var l) ? l : fallback)); }
+        Add(BookTriggerConditionBased.ByUseItem, "By Use (double-click)");
+        foreach (var own in BaseTriggerLabels(type).Keys) Add(own, OwnerTriggers.Words(own)); // its type's own (a door's After Open...)
+        Add(BookTriggerConditionBased.ByCombineItem, "By Item Combined To It");
+        Add(BookTriggerConditionBased.ByDropItem, "By Item Dropped On It (put on top)");
+        if (obj.IsPortable && type is not (ObjectType.Door or ObjectType.Wall or ObjectType.Window or ObjectType.Roof))
+        {
+            Add(BookTriggerConditionBased.ByPickupItem, "By Picked Up");
+            Add(BookTriggerConditionBased.ByPutDown, "By Put Down");
+            Add(BookTriggerConditionBased.ByPushed, "By Pushed / Moved");
+        }
+        if (type is ObjectType.Plant or ObjectType.CraftingStation || obj.LiquidSourceId >= 0) Add(BookTriggerConditionBased.ByTradeItem, "By Tool Used On It");
+        if (type is ObjectType.Door or ObjectType.Window or ObjectType.BreakableGlass or ObjectType.Explosive || obj.HitPoints > 0 && !obj.CannotBeDestroyed)
+            Add(BookTriggerConditionBased.ByDestroyItem, "By Destroyed");
+        if (type is ObjectType.Weapon or ObjectType.Armor) { Add(BookTriggerConditionBased.ByEquip, "By Equipped (readied)"); Add(BookTriggerConditionBased.ByUnEquip, "By Unequipped (put away)"); }
+        if (type is ObjectType.Ammo or ObjectType.Projectile) Add(BookTriggerConditionBased.ByHitTarget, "By Hitting Target (a character or an object)");
+        if (ProjectSession.IsUltima8) { Add(BookTriggerConditionBased.ByLook, "By Look (a single click)"); Add(BookTriggerConditionBased.ByGotHit, "By Got Hit"); }
+        return list;
     }
 
     /// <summary>The triggers that mean nothing for a type, left out of its list.</summary>

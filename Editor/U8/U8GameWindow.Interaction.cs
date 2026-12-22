@@ -59,6 +59,8 @@ public partial class U8GameWindow
     private sealed record CloseButtonTag;
     /// <summary>Entity is a PlacedItemInstance or an ObjectInstance.</summary>
     private sealed record MapEntityTarget(object Entity) : InteractionTarget;
+    /// <summary>An empty square whose map event has a By Use page (the spring cleaning, b899): double-clicked, that page runs.</summary>
+    private sealed record MapCellTarget(int X, int Y) : InteractionTarget;
     private sealed record PlayerTarget : InteractionTarget;
     /// <summary>SlotKey is an EquipmentSlot (built-in) or an int (a custom slot's Id), as TryGetEquippedInstanceId understands it. Used for both empty and occupied slots.</summary>
     private sealed record SlotTarget(OpenPaperdollGump Gump, object SlotKey) : InteractionTarget;
@@ -305,6 +307,9 @@ public partial class U8GameWindow
         if (hitObject is not null) return new MapEntityTarget(hitObject);
         // Identifying the player is only ever the fallback when nothing else was found there - a book sharing the player's tile is still clickable.
         if ((cellX == _playerX && cellY == _playerY) || IsPointOverPlayer(world)) return new PlayerTarget();
+        // An empty square with a map event that answers Use: it is something to double-click (By Use on this square).
+        if (EventAt(cellX, cellY, _playerZ) is { } usable && usable.EventPages.Any(p => p.Conditions.TriggerConditionBased == BookTriggerConditionBased.ByUseItem && p.Commands.Count > 0))
+            return new MapCellTarget(cellX, cellY);
         return null;
     }
 
@@ -404,6 +409,10 @@ public partial class U8GameWindow
         if (PlayerKnockedOut) { StatusText.Text = "You are unconscious."; return; } // can identify, but not use or talk
         switch (target)
         {
+            case MapCellTarget cell: // a map event's By Use page (Use on this square)
+                if (Math.Max(Math.Abs(cell.X - _playerX), Math.Abs(cell.Y - _playerY)) > 2) { Refuse(MousePointerKind.Blocked, CantReachMessage); return; }
+                if (EventAt(cell.X, cell.Y, _playerZ) is { } used) TryFireEventPages(used, used.EventPages, BookTriggerConditionBased.ByUseItem, selfBookId: -1, $"\"{used.Name}\" used.");
+                break;
             case MapEntityTarget { Entity: PlacedItemInstance item } when _map.Items.Contains(item):
                 if (!IsReachable(item)) { Refuse(MousePointerKind.Blocked, CantReachMessage); return; } // Game_window::double_clicked: !is_grabable -> flash "blocked"
                 if (TryAttackInCombatMode(item)) return; // combat mode: attack it (unless it's an unlocked container or a body)
@@ -955,7 +964,8 @@ public partial class U8GameWindow
         PlayDropSound();
         TilesUnderDropped(item, obj); // By Item Dropped On It: the tiles under it, what it rests on, the map event there
         var (category, itemId) = PayloadIdentity(origin);
-        FireDragTrigger(category, itemId, BookTriggerConditionBased.ByDropItem);
+        if (obj is not null && origin is MapObjectOrigin && DefinitionOf(obj) is { } movedDef) FireObjectEvent(obj, movedDef, BookTriggerConditionBased.ByPushed); // moved on the map: By Pushed / Moved (b899)
+        else FireDragTrigger(category, itemId, BookTriggerConditionBased.ByDropItem);
         // Only something that genuinely left a character's own inventory is a "no longer having it" transition - a map-to-map move never was "had".
         if (origin is SlotOrigin or BackpackOrigin) FireGlobalInventoryStateTrigger(BookTriggerConditionBased.ByNotHavingAnItem);
         RefreshAfterMove();
@@ -1125,6 +1135,7 @@ public partial class U8GameWindow
             RemoveFromSource(origin);
             PlayNavigateSound(data.NavigateSoundResourceId);
             StatusText.Text = $"You put \"{name}\" into \"{data.Name}\".";
+            TryFireEventPages(data, data.EventPages, BookTriggerConditionBased.ByItemPutIn, data.Id, $"\"{data.Name}\": something put in."); // By Item Put In (b899)
             RefreshAfterMove();
             return true;
         }
@@ -1134,6 +1145,7 @@ public partial class U8GameWindow
         container.Contents.Add(item); // appended = on top of the pile, as Exult's add() appends to the chain
         PlayNavigateSound(data.NavigateSoundResourceId);
         StatusText.Text = $"You put \"{name}\" into \"{data.Name}\".";
+        TryFireEventPages(data, data.EventPages, BookTriggerConditionBased.ByItemPutIn, data.Id, $"\"{data.Name}\": something put in."); // By Item Put In (b899)
         RefreshAfterMove();
         return true;
     }
@@ -1352,6 +1364,7 @@ public partial class U8GameWindow
                 break;
             case ContainerOrigin c:
                 c.Container.Contents.Remove(c.Item);
+                TryFireEventPages(c.Data, c.Data.EventPages, BookTriggerConditionBased.ByItemTakenOut, c.Data.Id, $"\"{c.Data.Name}\": something taken out."); // By Item Taken Out (b899)
                 break;
             case DollItemOrigin d:
                 if (d.State.Parts.TryGetValue(d.PartId, out var dollPart)) dollPart.Items.Remove(d.Item);
@@ -1366,6 +1379,8 @@ public partial class U8GameWindow
         foreach (var slot in character.EquippedSlots.Where(kv => kv.Value == item.InstanceId).Select(kv => kv.Key).ToList()) { character.EquippedSlots.Remove(slot); wasEquipped = true; }
         foreach (var slot in character.CustomEquippedSlots.Where(kv => kv.Value == item.InstanceId).Select(kv => kv.Key).ToList()) { character.CustomEquippedSlots.Remove(slot); wasEquipped = true; }
         if (wasEquipped) { RecordPersonItem("unequip", character, item); FireCharacterEvent(character, BookTriggerConditionBased.ByUnEquip); }
+        if (wasEquipped && item.Category == ReferencedItemCategory.Object && ObjectDef(item.ItemId) is { } offDef) // its own By Unequipped (b899)
+            TryFireEventPages(item, offDef.EventPages, BookTriggerConditionBased.ByUnEquip, -1, $"\"{offDef.Name}\" put away.");
         foreach (var gump in _openPaperdolls.Where(g => g.Character == character && g.SelectedInstanceId == item.InstanceId)) gump.SelectedInstanceId = null;
     }
 
@@ -1597,6 +1612,15 @@ public partial class U8GameWindow
     /// <summary>By Pickup Item / By Drop Item - fired at the same moments Book Preview fires them (drag start past the threshold; a completed drop on the map). Books and Containers are the categories with event pages.</summary>
     private void FireDragTrigger(ReferencedItemCategory category, int itemId, BookTriggerConditionBased trigger)
     {
+        // An object itself (the spring cleaning, b899): By Picked Up; dropped: By Put Down (its By Item Dropped On It is something put on it).
+        // Moved by the Move verb (Ultima 6's push): By Pushed / Moved instead - the drop says so (_pushingObject).
+        if (category == ReferencedItemCategory.Object)
+        {
+            if (ObjectDef(itemId) is not { } objectDef || _pushingObject && trigger == BookTriggerConditionBased.ByPickupItem) return;
+            var own = trigger == BookTriggerConditionBased.ByDropItem ? (_pushingObject ? BookTriggerConditionBased.ByPushed : BookTriggerConditionBased.ByPutDown) : trigger;
+            TryFireEventPages(objectDef, objectDef.EventPages, own, -1, $"\"{objectDef.Name}\" fired ({own}).");
+            return;
+        }
         if (category == ReferencedItemCategory.Container)
         {
             var containerData = ContainerDef(itemId);

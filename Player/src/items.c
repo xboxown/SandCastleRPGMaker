@@ -352,6 +352,7 @@ static void equip(Carrier *k, Item *it, int key)
     if (k->slotCount < 64) k->slots[k->slotCount++] = (Slot){ key, it->instanceId };
     conditions_record_person_item("equip", k->characterId, it->category, it->itemId);
     events_fire_character(k->characterId, TR_EQUIP);
+    if (it->category == 4) events_fire_item(4, it->itemId, TR_EQUIP); /* its own By Equipped (the spring cleaning, b899) */
     events_fire_map(TR_HAVING);
 }
 
@@ -364,7 +365,7 @@ static void remove_from_character(Carrier *k, Item *it)
     int was = 0;
     for (int i = 0; i < k->slotCount; i++)
         if (k->slots[i].instanceId == it->instanceId) { k->slots[i] = k->slots[--k->slotCount]; i--; was = 1; }
-    if (was) { conditions_record_person_item("unequip", k->characterId, it->category, it->itemId); events_fire_character(k->characterId, TR_UNEQUIP); }
+    if (was) { conditions_record_person_item("unequip", k->characterId, it->category, it->itemId); events_fire_character(k->characterId, TR_UNEQUIP); if (it->category == 4) events_fire_item(4, it->itemId, TR_UNEQUIP); }
 }
 
 static double carried_weight(const Carrier *k)
@@ -1503,7 +1504,7 @@ void items_restore(const ItemPlace *from, Item *it)
 void items_detach_done(const ItemPlace *from, int category, int itemId)
 {
     if (from->holder || from->characterId < 0) return;
-    if (from->slotKey >= 0) { conditions_record_person_item("unequip", from->characterId, category, itemId); events_fire_character(from->characterId, TR_UNEQUIP); }
+    if (from->slotKey >= 0) { conditions_record_person_item("unequip", from->characterId, category, itemId); events_fire_character(from->characterId, TR_UNEQUIP); if (category == 4) events_fire_item(4, itemId, TR_UNEQUIP); }
     events_fire_map(TR_NOT_HAVING);
 }
 

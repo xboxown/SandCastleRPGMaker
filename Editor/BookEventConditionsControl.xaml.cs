@@ -103,6 +103,28 @@ public partial class BookEventConditionsControl : UserControl
     /// don't need it"). Book/Map events don't call this, so their own
     /// dropdown stays exactly as it was.
     /// </summary>
+    /// <summary>
+    /// The owner's own list (OwnerTriggers, the spring cleaning): these triggers, with these names, in this order. A page already on a
+    /// trigger left out keeps it - shown on that page as "(not offered here any more)" - so nothing that works stops working.
+    /// </summary>
+    public void ApplyOwnTriggers(IEnumerable<(BookTriggerConditionBased Trigger, string Label)> offered)
+    {
+        _offered = offered.ToList();
+        RebuildOwnTriggers();
+        if (_conditions is not null) LoadFromModel();
+    }
+
+    private List<(BookTriggerConditionBased Trigger, string Label)>? _offered;
+
+    private void RebuildOwnTriggers()
+    {
+        if (_offered is null) return;
+        var items = _offered.Select(o => EnumChoice<BookTriggerConditionBased>.WithExplicitLabel(o.Trigger, o.Label)).ToList();
+        if (_conditions is { } c && _offered.All(o => o.Trigger != c.TriggerConditionBased))
+            items.Add(EnumChoice<BookTriggerConditionBased>.WithExplicitLabel(c.TriggerConditionBased, OwnerTriggers.Words(c.TriggerConditionBased) + " (not offered here any more)"));
+        TriggerConditionBasedCombo.ItemsSource = items;
+    }
+
     public void ExcludeTriggerTypes(params BookTriggerConditionBased[] excluded)
     {
         var current = Conditions?.TriggerConditionBased;
@@ -258,6 +280,7 @@ public partial class BookEventConditionsControl : UserControl
         else
         {
             IsEnabled = true;
+            RebuildOwnTriggers(); // (an owner's own list: a page on a trigger left out keeps it)
             SelectValue(TriggerConditionBasedCombo, _conditions.TriggerConditionBased);
             SelectValue(CycleConditionCombo, _conditions.CycleCondition);
             CycleTimesBox.Text = _conditions.CycleSpecificTimes.ToString();

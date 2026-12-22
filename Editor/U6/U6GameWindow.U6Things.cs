@@ -72,7 +72,12 @@ public partial class U6GameWindow
         {
             foreach (var it in list)
             {
-                if (it.Contents.Remove(item)) return true;
+                if (it.Contents.Remove(item))
+                {
+                    if (it.Category == ReferencedItemCategory.Container && ContainerDef(it.ItemId) is { } bagData) // By Item Taken Out (the spring cleaning, b899)
+                        TryFireEventPages(bagData, bagData.EventPages, BookTriggerConditionBased.ByItemTakenOut, bagData.Id, $"\"{bagData.Name}\": something taken out.");
+                    return true;
+                }
                 if (Walk(it.Contents)) return true;
             }
             return false;

@@ -924,6 +924,21 @@ static void click_released(const Target *t)
         return;
     }
     if (t->kind == T_DOLL_BODY) { lastClick.kind = T_NONE; return; }
+    if (t->kind == T_NONE && !u6_hud()) /* an empty square double-clicked: its map event's By Use page (the spring cleaning, b899) */
+    {
+        static int emptyX = -1, emptyY = -1; static double emptyAt = -1e9;
+        int cx, cy, cf, px, py, pf;
+        world_screen_cell(mouseX, mouseY, &cx, &cy, &cf);
+        world_player_cell(&px, &py, &pf);
+        double nowMs = (double)platform_ticks();
+        if (cx == emptyX && cy == emptyY && nowMs - emptyAt < DOUBLE_CLICK_MS && nowMs >= emptyAt)
+        {
+            emptyX = -1;
+            if (abs(cx - px) <= 2 && abs(cy - py) <= 2) events_use_square(cx, cy);
+            else gumps_refuse(P_BLOCKED, "You can't reach that from here.");
+        }
+        else { emptyX = cx; emptyY = cy; emptyAt = nowMs; }
+    }
     if (t->kind == T_GUMP || t->kind == T_NONE) { lastClick.kind = T_NONE; return; }
     if (lastClick.kind != T_NONE && same_target(&lastClick, t) && sinceClick < DOUBLE_CLICK_MS)
     {
@@ -1019,8 +1034,11 @@ static void put_back(Item *it, const ItemPlace *from)
     else items_restore(from, it);
 }
 
+static Item *landingInto; /* the container a thing is being put into (landed: no "taken out" for a move inside it) */
 static void landed(Item *it, const ItemPlace *from)
 {
+    if (from && from->holder && from->holder != landingInto && items_category(from->holder) == 5) /* out of a container: its By Item Taken Out (b899) */
+        events_fire_item(5, items_item_id(from->holder), 29);
     if (drag.dollState) { dolls_item_taken(drag.dollState, drag.dollPart, drag.item); return; } /* taken out of a paperdoll's slot: By Taken Out */
     if (drag.fromMap) world_thing_remove(drag.uid);
     else items_detach_done(from, drag.category, drag.itemId); /* what was dragged: the item itself may already be joined to another stack */
@@ -1063,7 +1081,10 @@ static int drop_into(Item *bag, int atSpot, double x, double y)
     char name[96];
     snprintf(name, sizeof name, "%s", items_name(drag.category, drag.itemId));
     if (!items_put_into(bag, it, atSpot, x, y)) { refused(items_refusal()); put_back(it, &from); return 0; }
+    landingInto = bag;
     landed(NULL, &from);
+    landingInto = NULL;
+    if (from.holder != bag && items_category(bag) == 5) events_fire_item(5, items_item_id(bag), 28); /* its By Item Put In (the spring cleaning, b899) */
     cJSON *data = container_def(items_item_id(bag));
     sound_play(num(data, "NavigateSoundResourceId", -1));
     char line[200];
@@ -1273,7 +1294,7 @@ static int drop_on_map(void)
         world_thing_add_quantity(stack, items_quantity(it));
         items_free(it);
         sound_play(num(get(get(project(), "Settings"), "Sounds"), "DropOnMapSoundId", -1));
-        events_fire_item(drag.category, drag.itemId, TR_DROP);
+        events_fire_item(drag.category, drag.itemId, drag.category == 4 ? (drag.fromMap ? 31 : 30) : TR_DROP); /* an object: By Pushed / Moved, By Put Down (b899) */
         traps_dropped(stack, drag.category, drag.itemId); /* By Item Dropped On It */
         return 1;
     }
@@ -1311,7 +1332,7 @@ static int drop_on_map(void)
         put = newUid;
     }
     sound_play(num(get(get(project(), "Settings"), "Sounds"), "DropOnMapSoundId", -1));
-    events_fire_item(drag.category, drag.itemId, TR_DROP);
+    events_fire_item(drag.category, drag.itemId, drag.category == 4 ? (drag.fromMap ? 31 : 30) : TR_DROP); /* an object: By Pushed / Moved, By Put Down (b899) */
     if (put && world_thing_there(put)) traps_dropped(put, drag.category, drag.itemId); /* By Item Dropped On It: tiles under it, what it rests on, the cell's event */
     return 1;
 }

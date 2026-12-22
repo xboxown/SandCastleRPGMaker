@@ -20,6 +20,8 @@ namespace SandcastleRpgMaker.Editor;
 public partial class U8GameWindow
 {
     private ObjectKitBuilder.Sizes? _kitSizes;
+    /// <summary>The Move verb at work (Ultima 6's push - a pick-up and a put-down): the object's own By Pushed / Moved fires, not Picked Up / Put Down.</summary>
+    private bool _pushingObject;
     private ObjectKitBuilder.Sizes KitSizes => _kitSizes ??= ObjectKitSizes.For(_objects, _sprites, _books, _containers, _tilesetBitmap, _tileWidth, _tileHeight);
 
     /// <summary>Game start (before the pictures are made): every Object Kit's body on the map; the Variable Editor's names stay global inside them.</summary>

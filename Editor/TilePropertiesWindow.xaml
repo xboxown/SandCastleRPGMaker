@@ -41,7 +41,7 @@
                 </DockPanel>
             </TabItem>
 
-            <TabItem Header="Event">
+            <TabItem Header="Event" Visibility="Collapsed"> <!-- (the spring cleaning, 2026-12-22: no engine runs a tile's events - a Tile object or a map event does) -->
                 <DockPanel Margin="10,10,10,0">
                     <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
                         <Button x:Name="TileEventDebugButton" Content="Debug" Padding="10,4" Click="TileEventDebugButton_Click"/>

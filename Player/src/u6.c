@@ -1645,6 +1645,8 @@ static void pick_map_cell(int cx, int cy, int givenActor, int givenUid)
             break;
         case 7: /* Use */
             if (actor == 0 && world_riding()) { end_verb(); set_focus(FOCUS_MAP); world_u6_leave(); break; } /* off the vehicle (LeaveVehicle) */
+            if (actor < 0 && !uid && next_to(controlled_actor(), cx, cy, 1) && events_use_square(cx, cy)) /* an empty square's map event: By Use (the spring cleaning, b899) */
+            { char line[200]; snprintf(line, sizeof line, "%s%s", prompt, name); u6_say(line); end_verb(); set_focus(FOCUS_MAP); break; }
             if (actor >= 0 || !uid) { finish(name, word("NotPossible"), NULL); break; }
             if (!next_to(controlled_actor(), cx, cy, 1)) { finish(name, word("OutOfRange"), NULL); break; }
             { char line[200]; snprintf(line, sizeof line, "%s%s", prompt, name); u6_say(line); }

@@ -4414,6 +4414,20 @@ void events_run_commands(cJSON *commands, int actor)
 }
 
 /* An object's own pages for something that happened to one placed copy of it (By Use, By Enter when someone sits...). 1 if a page with commands ran. */
+/* Use on an empty square (the spring cleaning, b899): its map event's By Use page runs. 1 when it had one. */
+int events_use_square(int x, int y)
+{
+    int px, py, floor;
+    world_player_cell(&px, &py, &floor);
+    Owner *o = event_at(x, y, floor);
+    if (!o || !o->pageCount) return 0;
+    int has = 0;
+    for (int i = 0; i < o->pageCount; i++) if (num(o->pages[i].cond, "TriggerConditionBased", 0) == 2 /* By Use */ && o->pages[i].list.count) has = 1;
+    if (!has) return 0;
+    fire_pages(o, 2, -1, 0);
+    return 1;
+}
+
 /* An Object Kit's own pages (its Custom object - not on the map, its pieces are): fired for its body (uid: one of its pieces, still there). */
 int events_kit_event(int objectId, int trigger, int uid)
 {

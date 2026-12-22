@@ -957,8 +957,11 @@ public partial class GameTestWindow : Window
     {
         if (slotKey is EquipmentSlot builtin) character.EquippedSlots[builtin] = instanceId;
         else if (slotKey is int customId) character.CustomEquippedSlots[customId] = instanceId;
-        if (character.Inventory.FirstOrDefault(i => i.InstanceId == instanceId) is { } putOn) RecordPersonItem("equip", character, putOn);
+        var putOnItem = character.Inventory.FirstOrDefault(i => i.InstanceId == instanceId);
+        if (putOnItem is { } putOn) RecordPersonItem("equip", character, putOn);
         FireCharacterEvent(character, BookTriggerConditionBased.ByEquip);
+        if (putOnItem is { Category: ReferencedItemCategory.Object } worn && ObjectDef(worn.ItemId) is { } wornDef) // its own By Equipped (b899)
+            TryFireEventPages(worn, wornDef.EventPages, BookTriggerConditionBased.ByEquip, -1, $"\"{wornDef.Name}\" readied.");
     }
 
     private static void RemoveEquippedInstanceId(CharacterDefinition character, object slotKey)

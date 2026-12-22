@@ -41,6 +41,7 @@ public partial class EventEditorWindow : Window
 
         ConditionsControl.SetDatabases(books, objects, containers, sprites, variables, stats);
         ConditionsControl.CurrentBookLocalVariables = localVariables ?? new List<VariableDefinition>();
+        ConditionsControl.ApplyOwnTriggers(OwnerTriggers.MapEvent(ProjectSession.IsUltima6)); // a map event's own triggers (the spring cleaning)
 
         // Never headless - an event with zero pages/conditions is impossible
         // by design, so guarantee at least one page exists, same rule as

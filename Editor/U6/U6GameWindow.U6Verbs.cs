@@ -376,6 +376,16 @@ public partial class U6GameWindow
                     LeaveVehicle();
                     break;
                 }
+                // An empty square with a map event that answers Use (By Use on this square - the spring cleaning, b899).
+                if (thing is null && NextTo(_player, cx, cy) && EventAt(cx, cy, _playerZ) is { } usedHere
+                    && usedHere.EventPages.Any(p => p.Conditions.TriggerConditionBased == BookTriggerConditionBased.ByUseItem && p.Commands.Count > 0))
+                {
+                    U6Say(_hudPrompt + name);
+                    EndHudVerb();
+                    SetHudFocus(HudFocus.Map);
+                    TryFireEventPages(usedHere, usedHere.EventPages, BookTriggerConditionBased.ByUseItem, selfBookId: -1, $"\"{usedHere.Name}\" used.");
+                    break;
+                }
                 if (thing is null or CharacterDefinition) { FinishHudVerb(name, W("NotPossible")); break; }
                 if (thing is PlacedCharacter bodyPlaced && _mapCharacters.FirstOrDefault(m => m.Placement == bodyPlaced) is { } body && IsDead(body.Character))
                 {
@@ -651,6 +661,13 @@ public partial class U6GameWindow
 
     /// <summary>Move on the map: picked up and put down where it goes (too heavy, someone on it: the engine says why).</summary>
     private bool MoveThingTo(object thing, (int X, int Y) cell)
+    {
+        _pushingObject = thing is ObjectInstance; // its own By Pushed / Moved (the spring cleaning, b899)
+        try { return MoveThingToCore(thing, cell); }
+        finally { _pushingObject = false; }
+    }
+
+    private bool MoveThingToCore(object thing, (int X, int Y) cell)
     {
         if (!PickUp(Actor, thing)) return false;
         var carried = Actor.Inventory.LastOrDefault();

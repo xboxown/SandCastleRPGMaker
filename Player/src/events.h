@@ -48,6 +48,7 @@ void events_log_once(int key, const char *text);
 void events_run_commands(cJSON *commands, int actor);
 int events_object_event(int uid, int trigger, int activator);
 int events_kit_event(int objectId, int trigger, int uid); /* an Object Kit's own pages, for its body */
+int events_use_square(int x, int y);                       /* Use on an empty square: its map event's By Use page (1: it had one) */
 void events_kit_gone(int body);                            /* its events gone with it (broken) */
 
 /* The game clock (Exult's: from System Settings > Clock). */

@@ -59,7 +59,72 @@ public enum BookTriggerConditionBased
     ByRunEventHere,
 
     // ---- Character events, the Ultima 6 engine's modes: this character landed a blow (a gremlin steals, a vampire drains) ----
-    ByStrike
+    ByStrike,
+
+    // ---- Added in build 899 (the trigger lists' spring cleaning, issues.odt 2026-12-22) ----
+    /// <summary>A container: something was put into it.</summary>
+    ByItemPutIn,
+    /// <summary>A container: something was taken out of it.</summary>
+    ByItemTakenOut,
+    /// <summary>An object itself was put down (dropped on the map). (Its own By Pickup Item: picked up.)</summary>
+    ByPutDown,
+    /// <summary>An object was pushed or moved on the map.</summary>
+    ByPushed
+}
+
+/// <summary>
+/// Each owner's own trigger list (the spring cleaning, issues.odt 2026-12-22): only what the engines can fire for it - Ultima 8's own
+/// triggers only in Ultima 8, Run Event Here only in Ultima 5 / 6. The editors offer these; a page already on another keeps it.
+/// </summary>
+public static class OwnerTriggers
+{
+    private static (BookTriggerConditionBased, string) T(BookTriggerConditionBased t, string label) => (t, label);
+
+    /// <summary>A map event (an Object Kit's event too): an invisible square.</summary>
+    public static List<(BookTriggerConditionBased Trigger, string Label)> MapEvent(bool ultima6Engine)
+    {
+        var list = new List<(BookTriggerConditionBased, string)>
+        {
+            T(BookTriggerConditionBased.Always, "Always"),
+            T(BookTriggerConditionBased.ByEnter, "By Enter (stepped on)"),
+            T(BookTriggerConditionBased.ByStay, "By Stay (standing on it)"),
+            T(BookTriggerConditionBased.ByExit, "By Exit (stepped off)"),
+            T(BookTriggerConditionBased.ByUseItem, "By Use (Use on this square)"),
+            T(BookTriggerConditionBased.ByDropItem, "By Item Dropped Here"),
+            T(BookTriggerConditionBased.ByHavingAnItem, "By Having An Item (the party has it)"),
+            T(BookTriggerConditionBased.ByNotHavingAnItem, "By Not Having An Item"),
+        };
+        if (ultima6Engine) list.Add(T(BookTriggerConditionBased.ByRunEventHere, "By Run Event Here (Ultima 5 / 6 command keys)"));
+        return list;
+    }
+
+    public static List<(BookTriggerConditionBased Trigger, string Label)> Book() => new()
+    {
+        T(BookTriggerConditionBased.Always, "Always"),
+        T(BookTriggerConditionBased.ByUseItem, "By Use (opened)"),
+        T(BookTriggerConditionBased.ByAfterReadItem, "By After Read (closed after reading)"),
+        T(BookTriggerConditionBased.ByPickupItem, "By Picked Up"),
+        T(BookTriggerConditionBased.ByDropItem, "By Put Down"),
+        T(BookTriggerConditionBased.ByDestroyItem, "By Destroyed (a Destructible book)"),
+    };
+
+    public static List<(BookTriggerConditionBased Trigger, string Label)> Container() => new()
+    {
+        T(BookTriggerConditionBased.Always, "Always"),
+        T(BookTriggerConditionBased.ByUseItem, "By Use (opened)"),
+        T(BookTriggerConditionBased.ByAfterReadItem, "By After Open Container"),
+        T(BookTriggerConditionBased.ByEnter, "By After Close Container"),
+        T(BookTriggerConditionBased.ByStay, "By After Picklock Container"),
+        T(BookTriggerConditionBased.ByExit, "By Failed Picklock Container"),
+        T(BookTriggerConditionBased.ByItemPutIn, "By Item Put In"),
+        T(BookTriggerConditionBased.ByItemTakenOut, "By Item Taken Out"),
+        T(BookTriggerConditionBased.ByPickupItem, "By Picked Up"),
+        T(BookTriggerConditionBased.ByDropItem, "By Put Down"),
+        T(BookTriggerConditionBased.ByDestroyItem, "By Container Broken"),
+    };
+
+    /// <summary>The words a trigger's own name reads as ("ByAfterReadItem": "By After Read Item").</summary>
+    public static string Words(BookTriggerConditionBased t) => System.Text.RegularExpressions.Regex.Replace(t.ToString(), "(?<=[a-z])(?=[A-Z])", " ");
 }
 
 /// <summary>What By Hitting Target waits for.</summary>
