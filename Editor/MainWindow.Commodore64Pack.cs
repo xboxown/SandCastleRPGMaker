@@ -545,7 +545,8 @@ public partial class MainWindow
             n => { var more = new D81Disk(Commodore64Build.DiskFileName(_currentProjectName ?? "GAME") + " " + n, "D" + n); _c64MoreDisks.Add(more); return more; },
             n => _systemSettings.Ultima6.Hud.DiskSwap.Message.Replace("{0}", n.ToString()).Replace("{$}", _systemSettings.Ultima6.Hud.DiskSwap.NameOf(n, _currentProjectName ?? "Disk")), extra3: extra3, extra4: extra4, commandKeys: keys, movesThings: Commodore64Uses(EventCommandType.MoveObject), bankSongs: bankIds.Select(id => SongOf(id)!.Compile()).ToList(), changes: changes, knownSpells: known,
             hunger: player?.Survival is { CanGetHungry: true } sv ? (sv.FoodUsedPerHourMax, sv.HungryAtOrBelow, sv.StarvingChancePercent, sv.StarvingDamage) : default,
-            levels: system is null ? null : (system.LevelExperience, system.HitsPerLevel, system.MostHits, system.StatCap), poisonMost: player?.Survival.PoisonDamageMax ?? 2, pictures: c64Pictures, windWords: new List<string> { U6Words.Of(_systemSettings.Ultima6, "NoWind"), U6Words.Of(_systemSettings.Ultima6, "IntoTheWind") });
+            levels: system is null ? null : (system.LevelExperience, system.HitsPerLevel, system.MostHits, system.StatCap), poisonMost: player?.Survival.PoisonDamageMax ?? 2, pictures: c64Pictures, fields: Commodore64Spells().SelectMany(s => s.Spell.Effects).Where(e => e.Kind == MagicEffectKind.CreateField).Select(e => _objectDatabase.Objects.FirstOrDefault(o => o.Id == e.ThingId)).Where(o => o is not null).DistinctBy(o => o!.Id)
+                .Select(o => (Key: "field" + o!.Id, Picture: ObjectPicture(o.Id), Name: o.Name, Blocked: o.IsSolid)).Where(f => f.Picture is not null).Select(f => (f.Key, f.Picture!, f.Name, f.Blocked)).ToList(), windWords: new List<string> { U6Words.Of(_systemSettings.Ultima6, "NoWind"), U6Words.Of(_systemSettings.Ultima6, "IntoTheWind") });
         return Commodore64Pack.GamePrg(playerPrg, data);
     }
 
@@ -668,18 +669,18 @@ public partial class MainWindow
         MagicEffectKind.Teleport => (0xF3, 5), MagicEffectKind.CreateItem => (0xF3, 6), MagicEffectKind.Locate => (0xF3, 7), MagicEffectKind.Tremor => (0xF3, 8), MagicEffectKind.Peer => (0xF3, 9),
         MagicEffectKind.CommonEvent => (0xF3, 10), MagicEffectKind.RestoreMana => (0xF3, 11),
         MagicEffectKind.Resurrect => (0xDE, 1), MagicEffectKind.RevealInvisible => (0xDE, 2), MagicEffectKind.Clone => (0xDE, 3),
-        MagicEffectKind.DestroyField => (0xDB, 1), MagicEffectKind.WizardEye => (0xDB, 2), MagicEffectKind.Mark => (0xDB, 3), MagicEffectKind.Recall => (0xDB, 4), _ => (0, 0)
+        MagicEffectKind.DestroyField => (0xDB, 1), MagicEffectKind.WizardEye => (0xDB, 2), MagicEffectKind.Mark => (0xDA, 1), MagicEffectKind.Recall => (0xDA, 2), MagicEffectKind.CreateField => (0xDB, 5), _ => (0, 0)
     };
 
     private List<(byte Key, string Name, byte[] Code)> Commodore64Magic(List<SpellDefinition> spells, Func<string, int, int, int> itemNumber, bool cTaken, Func<int, byte[]?> common)
     {
         var parts = new List<(byte, string, byte[])>();
         byte[]? Part(int n) { string p = Path.Combine(C64RuntimeFolder, $"magic{n}.bin"); return File.Exists(p) ? File.ReadAllBytes(p) : null; }
-        if (Enumerable.Range(1, 6).Any(n => Part(n) is null)) throw new InvalidOperationException("The magic's parts (Runtimes\\C64\\magic1-6.bin) are missing - reinstall the editor.");
+        if (Enumerable.Range(1, 7).Any(n => Part(n) is null)) throw new InvalidOperationException("The magic's parts (Runtimes\\C64\\magic1-7.bin) are missing - reinstall the editor.");
         const string code = Commodore64Pack.CodePart;
         var cast = Part(1)!;
         if (!cTaken) parts.Add(((byte)'C', code, cast));
-        parts.Add((0xF1, code, cast)); parts.Add((0xF2, code, Part(2)!)); parts.Add((0xF3, code, Part(3)!)); parts.Add((0xF4, code, Part(4)!)); parts.Add((0xDE, code, Part(5)!)); parts.Add((0xDB, code, Part(6)!));
+        parts.Add((0xF1, code, cast)); parts.Add((0xF2, code, Part(2)!)); parts.Add((0xF3, code, Part(3)!)); parts.Add((0xF4, code, Part(4)!)); parts.Add((0xDE, code, Part(5)!)); parts.Add((0xDB, code, Part(6)!)); parts.Add((0xDA, code, Part(7)!));
         // The index: 5 bits a letter of its words (In Lor: I L), then a page of 6 records of 40 bytes (magic1.s).
         var index = new byte[256]; index[0] = (byte)spells.Count;
         var eventAt = new Dictionary<int, byte>();
@@ -715,7 +716,7 @@ public partial class MainWindow
                         if (_objectDatabase.Objects.FirstOrDefault(o => o.Id == effect.ThingId) is not { } made) continue;
                         var (k, pw) = C64Kind(made); value = itemNumber(made.Name, k, pw);
                     }
-                    else if (effect.Kind == MagicEffectKind.DestroyField) // the field's kind (its name's number; 255: none chosen - only Create Field's)
+                    else if (effect.Kind is MagicEffectKind.DestroyField or MagicEffectKind.CreateField) // the field's kind (its name's number; 255: none chosen - only Create Field's)
                         value = _objectDatabase.Objects.FirstOrDefault(o => o.Id == effect.ThingId) is { } fk ? itemNumber(fk.Name, 0, 0) : 255;
                     else if (effect.Kind == MagicEffectKind.CommonEvent)
                     {
@@ -828,7 +829,7 @@ public partial class MainWindow
             else if (common is not null) Look(common.Commands, $"Command Key {ck.Key} ({ck.Name})");
         }
         var noEffect = Commodore64Spells().Where(s => s.Spell.Effects.Any(e => Commodore64Effect(e.Kind).Part == 0)).Select(s => s.Spell.Name).ToList();
-        if (noEffect.Count > 0) yield return $"Note: these spells have an effect the Commodore 64 doesn't do yet (summon, create field...): {string.Join(", ", noEffect)}.";
+        if (noEffect.Count > 0) yield return $"Note: these spells have an effect the Commodore 64 doesn't do yet (summon...): {string.Join(", ", noEffect)}.";
         if (worked.Count > 0) yield return $"Note: the Commodore 64 needs typed numbers there (no formula or variable; an object, not a container or a book) - left out: {string.Join("; ", worked.Take(6))}{(worked.Count > 6 ? $" and {worked.Count - 6} more" : "")}.";
         if (left.Count > 0) yield return $"Note: things' event pages with a trigger the Commodore 64 hasn't - they don't run there: {string.Join("; ", left.Take(6))}{(left.Count > 6 ? $" and {left.Count - 6} more" : "")}.";
         foreach (var (name, at) in missing)

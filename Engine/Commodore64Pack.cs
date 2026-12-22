@@ -363,7 +363,7 @@ public static class Commodore64Pack
         List<(string Name, int Kind, int Power, bool Ready)>? startItems = null, byte[]? extra = null, List<(string Name, int Kind, int Power)>? itemNames = null,
         int startHour = 6, List<(int Minute, int Level)>? lightSteps = null, byte[]? extra2 = null,
         Func<int, D81Disk>? anotherDisk = null, Func<int, string>? swapWords = null, bool everyMapOnItsOwnDisk = false,
-        List<byte[]>? bankSongs = null, byte[]? extra3 = null, List<(byte Key, string Name, byte[] Code)>? commandKeys = null, byte[]? extra4 = null, bool movesThings = false, List<Change>? changes = null, ulong knownSpells = 0, (int PerHour, int HungryAt, int Chance, int Damage) hunger = default, (List<int> Needs, int Hits, int Most, int Cap)? levels = null, int poisonMost = 2, List<byte[]>? pictures = null, List<string>? windWords = null)
+        List<byte[]>? bankSongs = null, byte[]? extra3 = null, List<(byte Key, string Name, byte[] Code)>? commandKeys = null, byte[]? extra4 = null, bool movesThings = false, List<Change>? changes = null, ulong knownSpells = 0, (int PerHour, int HungryAt, int Chance, int Damage) hunger = default, (List<int> Needs, int Hits, int Most, int Cap)? levels = null, int poisonMost = 2, List<byte[]>? pictures = null, List<string>? windWords = null, List<(string Key, uint[] Picture, string Name, bool Blocked)>? fields = null)
     {
         var names = new List<string>();
         var kindOf = new Dictionary<int, (int Kind, int Power)>();
@@ -520,7 +520,7 @@ public static class Commodore64Pack
                         int bare = Special(gk0 + (gb0 ? "|B" : ""), gpic0, gb0 ? 1 : 0, null), on = Special($"move|{mv.Key}|{gk0}", pic, (blocked ? 1 : 0) | 32, mv.Name);
                         if (bare >= 0 && on >= 0) { other[on] = bare; if (mv.Picture is not null) movable.TryAdd(mv.Key, (mv.Picture, blocked, mv.Name)); squares[y * w + x] = (byte)on; continue; }
                     }
-                    if (movesThings && !blocked) { var (gk1, gpic1, gb1) = (m.Ground ?? m.Square)(x, y); if (!gb1 && gk1 == k) grounds[k] = (gpic1, grounds.TryGetValue(k, out var gc) ? gc.Count + 1 : 1); }
+                    if ((movesThings || fields?.Count > 0) && !blocked) { var (gk1, gpic1, gb1) = (m.Ground ?? m.Square)(x, y); if (!gb1 && gk1 == k) grounds[k] = (gpic1, grounds.TryGetValue(k, out var gc) ? gc.Count + 1 : 1); }
                     if (!byKey.TryGetValue(k, out int index))
                     {
                         if (tiles.Count >= 256) throw new InvalidOperationException("More than 256 different squares (tiles with what stands on them) in the game - the Commodore 64 holds 256.");
@@ -683,6 +683,7 @@ public static class Commodore64Pack
                 if (v.Deed.Length > 0) locks[ti] = (NameIndex(v.Deed), 0);
             }
         }
+        foreach (var f in fields ?? new()) movable.TryAdd(f.Key, (f.Picture, f.Blocked, f.Name)); // Create Field's fields: on the grounds too (magic6.s)
         // Push: each movable thing on each open ground of the game (the commonest first), while the 256 tiles last - a thing isn't
         // moved onto a ground it has no tile for ("Won't budge").
         foreach (var (gk, g) in grounds.OrderByDescending(g => g.Value.Count))
