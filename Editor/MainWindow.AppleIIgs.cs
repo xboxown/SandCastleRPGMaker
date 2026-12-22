@@ -576,9 +576,13 @@ public partial class MainWindow
         var worldList = (_worlds.Count > 0 ? _worlds : new List<MapData> { first }).Take(AppleIIgsLimits.MaxMaps)
             .Select(m =>
             {
-                if (m.Houses.Count == 0 && m.SpawnPoints.Count == 0) return m;
+                if (m.Houses.Count == 0 && m.SpawnPoints.Count == 0 && !m.Objects.Any(o => ObjectKitBuilder.IsKit(o, _objectDatabase))) return m;
                 var copy = System.Text.Json.JsonSerializer.Deserialize<MapData>(System.Text.Json.JsonSerializer.Serialize(m))!;
                 HouseBuilder.BuildInto(copy, ProjectSession.Houses);
+                // Object Kits: each one's pieces, floor tiles, events and spawn points as the map's own (the Apple IIgs: placed as they
+                // were glued - not yet one body that is lifted, struck and carried as a whole)
+                ObjectKitBuilder.BuildInto(copy, _objectDatabase, ObjectKitSizes.For(_objectDatabase, _spriteDatabase, _bookDatabase, _containerDatabase,
+                    Sheet(copy.Tileset.TilesetSpriteName)?.Bitmap ?? _tilesetBitmap, copy.Tileset.TileWidth, copy.Tileset.TileHeight));
                 return copy;
             }).ToList();
         using var onTables = new WholeSquares(worldList, _objectDatabase); // a deed on a table stays on it (Engine/U6Squares.cs)

@@ -31,9 +31,11 @@ public partial class MainWindow
         {
             if (item.Header as string == "Staircase Designer...") item.Visibility = stairs;
             if (item.Header as string == "Mountain Kits...") item.Visibility = u5;
+            if (item.Header as string == "Object Kits...") item.Visibility = u5; // (Ultima 5: no Object Kits)
         }
         if (_toolButtons.TryGetValue("Staircase Designer", out var sb)) sb.Visibility = stairs;
         if (_toolButtons.TryGetValue("Mountain Kits", out var mb)) mb.Visibility = u5;
+        if (_toolButtons.TryGetValue("Object Kits", out var ob)) ob.Visibility = u5;
         // Ultima 5 (every machine; the user, issues.odt 2026-12-21): no Houses tab, no Tile Kits, no Free Placement - Mode: no Houses, no
         // Tile Plot, no Free Placement (Zones stay). Ultima 6, 7 and 8 keep them. What a project already has stays.
         foreach (var hidden in new System.Windows.UIElement?[] { _housesTab, _tileKitsTab, _houseModeItem, _tilePlotModeItem, FreeModeMenuItem, _onMapHousesTab })

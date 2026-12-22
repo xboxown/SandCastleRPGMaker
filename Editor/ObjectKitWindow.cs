@@ -807,3 +807,54 @@ public class ObjectKitWindow : Window
         }
     }
 }
+
+/// <summary>
+/// Tools > Object Kits: the project's Object Kits (objects of type Custom) in a list - New makes one, Open opens its Object Kit
+/// (the free-paint gluing window), its name is changed here; its price, owner, weight, sprite, hit points and events are the
+/// Object Editor's. Not in Ultima 5 mode (MainWindow.ApplyUltima5Tools).
+/// </summary>
+public class ObjectKitsListWindow : Window
+{
+    public ObjectKitsListWindow(ObjectDatabase objects, Func<WorldObject, Window> openKit)
+    {
+        Title = "Object Kits";
+        Width = 460; Height = 520;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        var list = new ListBox { DisplayMemberPath = nameof(WorldObject.Name), Margin = new Thickness(0, 4, 0, 6) };
+        var name = new TextBox { Width = 220, Margin = new Thickness(0, 0, 6, 0) };
+        void Fill(WorldObject? pick = null)
+        {
+            list.ItemsSource = objects.Objects.Where(o => o.Type == ObjectType.Custom).OrderBy(o => o.Name).ToList();
+            if (pick is not null) list.SelectedItem = pick;
+        }
+        list.SelectionChanged += (_, _) => name.Text = (list.SelectedItem as WorldObject)?.Name ?? "";
+        void Open() { if (list.SelectedItem is WorldObject kit) { openKit(kit).ShowDialog(); Fill(kit); } }
+        list.MouseDoubleClick += (_, _) => Open();
+        var newButton = new Button { Content = "New Object Kit", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 6, 0) };
+        newButton.Click += (_, _) =>
+        {
+            var kit = objects.CreateNew();
+            kit.Type = ObjectType.Custom; kit.TypeChosen = true; kit.Name = $"Object Kit {objects.Objects.Count(o => o.Type == ObjectType.Custom)}";
+            kit.Kit = new ObjectKitSettings();
+            Fill(kit);
+            Open();
+        };
+        var openButton = new Button { Content = "Open...", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 6, 0) };
+        openButton.Click += (_, _) => Open();
+        var rename = new Button { Content = "Rename", Padding = new Thickness(8, 2, 8, 2) };
+        rename.Click += (_, _) => { if (list.SelectedItem is WorldObject kit && name.Text.Trim().Length > 0) { kit.Name = name.Text.Trim(); Fill(kit); } };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal };
+        buttons.Children.Add(newButton); buttons.Children.Add(openButton);
+        var naming = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
+        naming.Children.Add(name); naming.Children.Add(rename);
+        var panel = new DockPanel { Margin = new Thickness(10) };
+        var top = new StackPanel();
+        top.Children.Add(new TextBlock { Text = "Objects built from other objects glued together (Ultima 6, 7 and 8). Their price, owner, weight, sprite, hit points and events are set in the Object Editor; they are placed on maps in Objects mode.", TextWrapping = TextWrapping.Wrap, FontSize = 11, Opacity = 0.75, Margin = new Thickness(0, 0, 0, 6) });
+        top.Children.Add(buttons);
+        DockPanel.SetDock(top, Dock.Top);
+        DockPanel.SetDock(naming, Dock.Bottom);
+        panel.Children.Add(top); panel.Children.Add(naming); panel.Children.Add(list);
+        Content = panel;
+        Fill();
+    }
+}

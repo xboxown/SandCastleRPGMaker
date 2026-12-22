@@ -126,6 +126,15 @@ public partial class MainWindow
         _wallDoorCombo.SelectedItem = list.FirstOrDefault(o => o.Id == keep) ?? list.FirstOrDefault();
     }
 
+    /// <summary>Tools > Object Kits: the project's Custom objects - new ones, their Object Kit window (ObjectKitWindow.cs).</summary>
+    private void ObjectKitsMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        new ObjectKitsListWindow(_objectDatabase, kit => new ObjectKitWindow(kit, _objectDatabase, _spriteDatabase, _bookDatabase, _containerDatabase, _resourceDatabase,
+            _variableDatabase, _statDatabase, _characterDatabase, _poseDatabase, _tilesetBitmap, _tileset?.TileWidth ?? 32, _tileset?.TileHeight ?? 32) { Owner = this }) { Owner = this }.ShowDialog();
+        RefreshObjectPalette();
+        RefreshAllObjectVisuals();
+    }
+
     private void WallKitsMenuItem_Click(object sender, RoutedEventArgs e)
     {
         // Kits are saved with the project's objects (as the Wall Designer's sets).
