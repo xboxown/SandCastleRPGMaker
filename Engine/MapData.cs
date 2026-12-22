@@ -212,6 +212,8 @@ public class MapData
     public List<PlacedHouse> Houses { get; set; } = new();
     /// <summary>In play: the Custom objects (Object Kits) whose bodies are on this map - kept apart, never drawn nor in anyone's way: their pieces are (ObjectKitBuilder).</summary>
     public List<ObjectInstance> KitAnchors { get; set; } = new();
+    /// <summary>In play: Object Kits' floor tiles where their bodies lie (map pixels) - drawn under everything standing there; they go with the body.</summary>
+    public List<KitTilePlaced> KitTiles { get; set; } = new();
 
     /// <summary>In play: the vehicles built from plotted ones - where each is now, and which way it faces (saved with a game).</summary>
     public List<VehicleState> VehicleStates { get; set; } = new();

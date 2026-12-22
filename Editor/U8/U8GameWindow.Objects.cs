@@ -134,6 +134,7 @@ public partial class U8GameWindow
             GameCanvas.Children.Add(visual);
             _objectVisuals[instance] = visual;
         }
+        AddAllKitTiles(); // Object Kits' floor tiles (*.ObjectKits.cs)
     }
 
     /// <summary>An open door is drawn at its open position (Object Editor), hanging from its hinge.</summary>

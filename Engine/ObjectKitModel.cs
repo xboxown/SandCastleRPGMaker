@@ -68,6 +68,16 @@ public class KitTile
     public int Y { get; set; }
 }
 
+/// <summary>In play: an Object Kit's floor tile on the map - its body, the tileset's tile, its corner in map pixels, its floor.</summary>
+public class KitTilePlaced
+{
+    public int BodyId { get; set; }
+    public int Tile { get; set; }
+    public int X { get; set; }
+    public int Y { get; set; }
+    public int Floor { get; set; } = 1;
+}
+
 /// <summary>An event put in with Event mode: hidden in play, part of the object - it fires for this copy, with this copy's own variables.</summary>
 public class KitEvent
 {

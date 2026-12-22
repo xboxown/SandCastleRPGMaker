@@ -93,6 +93,8 @@ public static class ObjectKitBuilder
         var look = kit.Kit.LookFor(facing);
         int tw = sizes.TileWidth, th = sizes.TileHeight;
         int floor = MapFloors.FloorOfLift(anchor.Z);
+        foreach (var t in look.Tiles) // its floor tiles: where they were painted, under everything
+            map.KitTiles.Add(new KitTilePlaced { BodyId = anchor.InstanceId, Tile = t.Tile, X = (int)Math.Round(ox + t.X), Y = (int)Math.Round(oy + t.Y), Floor = floor });
         foreach (var p in look.Pieces)
         {
             int z = anchor.Z + lift + p.Lift;
@@ -186,6 +188,7 @@ public static class ObjectKitBuilder
         map.Items.RemoveAll(i => i.KitBodyId == bodyId);
         map.Events.RemoveAll(e => e.KitBodyId == bodyId);
         map.SpawnPoints.RemoveAll(s => s.KitBodyId == bodyId);
+        map.KitTiles.RemoveAll(t => t.BodyId == bodyId);
     }
 
     /// <summary>The Custom object a piece is part of (or the thing itself when it is none).</summary>

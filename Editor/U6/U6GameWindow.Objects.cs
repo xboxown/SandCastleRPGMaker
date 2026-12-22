@@ -151,6 +151,7 @@ public partial class U6GameWindow
             GameCanvas.Children.Add(visual);
             _objectVisuals[instance] = visual;
         }
+        AddAllKitTiles(); // Object Kits' floor tiles (*.ObjectKits.cs)
     }
 
     /// <summary>An open door as it stays open (DoorMotion.ApplyOpen): at its open position, hanging from its hinge - or slid away, or faded.</summary>

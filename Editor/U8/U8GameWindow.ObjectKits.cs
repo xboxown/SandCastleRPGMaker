@@ -1,5 +1,7 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using SandcastleRpgMaker.Engine;
 
 namespace SandcastleRpgMaker.Editor;
@@ -52,8 +54,34 @@ public partial class U8GameWindow
         return anchor;
     }
 
+    private readonly Dictionary<int, List<UIElement>> _kitTileVisuals = new();
+
+    /// <summary>The body's floor tiles: just over the ground, under everything standing there.</summary>
+    private void AddKitTiles(int body)
+    {
+        if (_tilesetBitmap is null || _tileWidth <= 0 || _tileHeight <= 0) return;
+        var list = new List<UIElement>();
+        int cols = Math.Max(1, _tilesetBitmap.PixelWidth / _tileWidth);
+        foreach (var t in _map.KitTiles.Where(t => t.BodyId == body))
+        {
+            int col = t.Tile % cols, row = t.Tile / cols;
+            if (t.Tile < 0 || (row + 1) * _tileHeight > _tilesetBitmap.PixelHeight) continue;
+            var image = new Image { Source = new CroppedBitmap(_tilesetBitmap, new Int32Rect(col * _tileWidth, row * _tileHeight, _tileWidth, _tileHeight)), Width = _tileWidth, Height = _tileHeight, IsHitTestVisible = false };
+            RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
+            Canvas.SetLeft(image, t.X); Canvas.SetTop(image, t.Y);
+            Panel.SetZIndex(image, 1);
+            GameCanvas.Children.Add(image);
+            list.Add(image);
+        }
+        _kitTileVisuals[body] = list;
+    }
+
+    /// <summary>Every body's floor tiles (the game's first pictures).</summary>
+    private void AddAllKitTiles() { foreach (var anchor in _map.KitAnchors) AddKitTiles(anchor.InstanceId); }
+
     private void RemoveKitVisuals(int body)
     {
+        if (_kitTileVisuals.Remove(body, out var tiles)) foreach (var t in tiles) GameCanvas.Children.Remove(t);
         foreach (var o in _map.Objects.Where(o => o.KitBodyId == body).ToList())
             if (_objectVisuals.Remove(o, out var gone)) { UnregisterWorldAnimator(gone); GameCanvas.Children.Remove(gone); }
         foreach (var i in _map.Items.Where(i => i.KitBodyId == body).ToList())
@@ -73,6 +101,7 @@ public partial class U8GameWindow
 
     private void AddKitVisuals(int body)
     {
+        AddKitTiles(body);
         foreach (var piece in _map.Objects.Where(o => o.KitBodyId == body).ToList())
         {
             _map.Objects.Remove(piece);
