@@ -109,6 +109,7 @@ public partial class MainWindow
         bool Takeable(WorldObject? def) => Commodore64Takeable(def);
         var looks = new Dictionary<int, uint[]>();
         var boardedOf = new Dictionary<int, uint[]?>();
+        var waysOf = new Dictionary<int, uint[][]?>();
         var maps = new List<Commodore64Pack.Map>();
         // What events change on the maps, known before anything is compiled: the things put there (packed from the start, hidden) and the ones
         // taken away (each a thing of its map, with its own bit).
@@ -268,7 +269,13 @@ public partial class MainWindow
                 if (!boardedOf.TryGetValue(def.Id, out var boarded)) boardedOf[def.Id] = boarded = def.Ride.Mounted.Concat(def.Ride.Idle).Select(LinkPicture).FirstOrDefault(p => p is not null) ?? standing;
                 string deed = def.Ride.DeedObjectId >= 0 ? _objectDatabase.Objects.FirstOrDefault(d => d.Id == def.Ride.DeedObjectId)?.Name ?? "" : "";
                 if (deed.Length > 0) ItemNumber(deed, 0, 0);
-                return new Commodore64Pack.Vehicle(def.Id.ToString(), standing, boarded!, def.Name, def.Ride.Kind switch { MovementKind.Sea => def.Ride.Sails ? 4 : 2, MovementKind.Air => 3, _ => 1 }, deed, def.IsSolid);
+                // Its four ways (Object Editor > Vehicle > Mounted: south, north, east, west) - as N, E, S, W; one picture for all: one look.
+                if (!waysOf.TryGetValue(def.Id, out var ways))
+                {
+                    var four = new[] { 1, 2, 0, 3 }.Select(i => LinkPicture(def.Ride.Mounted[i])).ToArray();
+                    waysOf[def.Id] = ways = four.All(p => p is not null) && four.Skip(1).Any(p => !p!.SequenceEqual(four[0]!)) ? four.Select(p => (uint[])p!.Clone()).ToArray() : null;
+                }
+                return new Commodore64Pack.Vehicle(def.Id.ToString(), standing, boarded!, def.Name, def.Ride.Kind switch { MovementKind.Sea => def.Ride.Sails ? 4 : 2, MovementKind.Air => 3, _ => 1 }, deed, def.IsSolid, ways);
             };
             m.WaterAt = (x, y) =>
             {

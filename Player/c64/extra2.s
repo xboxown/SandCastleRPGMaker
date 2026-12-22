@@ -27,7 +27,7 @@ dvw     = 22                    ; the view: 22 x 22 cells
         jmp eval                ; $D011: a formula at pc -> xr, xrt (extra3.s)
         jmp d2map               ; $D014: the map small (extra4.s view)
         jmp d2world             ; $D017: the world commands (extra3.s; op kk)
-        jmp d2sail              ; $D01A: a ship with sails steps nx, ny: A 0 yes, 1 calm, 2 into the wind
+        jmp d2ride              ; $D01A: a vehicle steps to nx, ny (tmp: the square's flags): A 0 yes (its look turned that way), 1 no, 2 calm, 3 into the wind
         jmp d2wind              ; $D01D: the wind now: A 0-7 (N, NE ... NW: where it blows from), 8 calm
         jmp d2init              ; $D020: at the start - RIDECHK into page 2
 
@@ -94,13 +94,30 @@ d2wind: lda hour                ; h3 = days * 8 + hour / 3
         rts
 .calm:  lda #8
         rts
-d2sail: jsr d2wind
-        cmp #8
+d2ride: lda ridek
+        and #127
+        sta wkind
+        cmp #3                  ; in the air: anywhere
+        beq .ok
+        lda tmp
+        ldx wkind
+        cpx #1
         bne .w
-        lda #1
+        and #1                  ; on land: where one walks
+        bne .no
+        beq .ok
+.w:     and #1+8+16             ; on water (blocked and 16, not locked)
+        eor #1+16
+        bne .no
+        cpx #4                  ; with sails: the wind
+        bne .ok
+        jsr d2wind
+        cmp #8
+        bne .wd
+        lda #2
         rts
-.w:     tax
-        lda nx                  ; the step
+.wd:    tax
+        lda nx
         sec
         sbc px
         beq .y
@@ -112,10 +129,34 @@ d2sail: jsr d2wind
         beq .ok
         cmp wfy,x
         beq .into
-.ok:    lda #0
+.ok:    lda ridek               ; four looks (bit 7): the one for the way - N, E, S, W
+        bpl .z
+        ldx #1
+        lda nx
+        sec
+        sbc px
+        beq .v
+        bpl .t
+        ldx #3
+        bne .t
+.v:     ldx #0
+        lda ny
+        sec
+        sbc py
+        bmi .t
+        ldx #2
+.t:     txa
+        clc
+        adc ridel
+        adc #33
+        sta SCREEN+$3f8
+.z:     lda #0
         rts
-.into:  lda #2
+.no:    lda #1
         rts
+.into:  lda #3
+        rts
+wkind:  .byte 0
 wfx:    .byte 0, 1, 1, 1, 0, 255, 255, 255
 wfy:    .byte 255, 255, 0, 1, 1, 1, 0, 255
 wnkon:   .byte $b1, $79, $37, $9e
@@ -131,28 +172,16 @@ d2init: ldx #rideend-ridecode-1
 ; the vehicle's step, in page 2 (here's copy): A (tmp) the square's flags, Y ridek - A not 0: not that way (said)
 ridecode:
         .logical RIDECHK
-        cpy #3                  ; in the air: anywhere
-        beq .z
-        lda tmp
-        cpy #1
-        bne .w
-        and #1                  ; on land: where one walks
-        rts
-.w:     and #1+8+16             ; on water (blocked and 16, not locked)
-        eor #1+16
-        bne .x
-        cpy #4                  ; with sails: the wind
-        bne .x
-        ldx #<$d01a
+        ldx #<$d01a             ; the step (d2ride, in the music bank)
         ldy #>$d01a
         jsr dbank
-        cmp #0
-        beq .x
+        cmp #2
+        bcc .x                  ; 0 yes, 1 no ("Blocked!")
         asl                     ; its words (DATA+217: no wind, DATA+219: into the wind - wrapped), not "Blocked!": the way, a turn
         tax
-        lda DATA+215,x
+        lda DATA+213,x
         sta tptr
-        lda DATA+216,x
+        lda DATA+214,x
         sta tptr+1
         pla
         pla
@@ -168,8 +197,7 @@ ridecode:
         jsr saytext
         jsr aturn
         jmp main
-.x:     rts
-.z:     lda #0
+.x:     cmp #0                  ; (the main program reads Z: not 0 - no)
         rts
         .endlogical
 rideend:

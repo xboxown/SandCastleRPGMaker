@@ -61,11 +61,16 @@
         bne .say
 .free:  lda name                ; aboard: its square bare, the party out of sight, the hero its look
         jsr iteminfo
-        lda ipow
+        lda ipow                ; (bit 7: four looks, N E S W - into ridek)
+        and #127
         sta ridel
         lda ikind
         sec
         sbc #12
+        sta ridek
+        lda ipow
+        and #128
+        ora ridek
         sta ridek
         lda name
         clc

@@ -176,7 +176,7 @@ public static class Commodore64Pack
     /// now (There) or gone; Door: "Open", "Closed", "Locked", "Unlocked"; else the square shows Look.</summary>
     public sealed record Change(int Map, int X, int Y, int Thing = -1, bool There = false, string? Door = null, (string Key, uint[]? Picture, bool Blocked, bool Stops, string? Name)? Look = null);
 
-    public sealed record Vehicle(string Key, uint[] Picture, uint[] Boarded, string Name, int Kind, string Deed, bool Blocked);
+    public sealed record Vehicle(string Key, uint[] Picture, uint[] Boarded, string Name, int Kind, string Deed, bool Blocked, uint[][]? Ways = null); // Ways: its looks going N, E, S, W (else Boarded alone)
 
     public sealed class Map
     {
@@ -418,7 +418,7 @@ public static class Commodore64Pack
         var allPeople = maps.SelectMany(m => m.People).ToList();
         // The vehicles of every map: their boarded looks among the people's, each on every ground it can be left on (after the maps).
         var vehicles = maps.Where(m => m.VehicleAt is not null).SelectMany(m => Enumerable.Range(0, m.Height).SelectMany(y => Enumerable.Range(0, m.Width).Select(x => m.VehicleAt!(x, y)))).Where(v => v is not null).Select(v => v!).DistinctBy(v => v.Key).ToList();
-        allPeople.InsertRange(0, vehicles.Select(v => (0, 0, v.Boarded, (byte[]?)null)));
+        allPeople.InsertRange(0, vehicles.SelectMany(v => v.Ways is { Length: 4 } w ? w : new[] { v.Boarded }).Select(p => (0, 0, p, (byte[]?)null)));
         var waters = new Dictionary<string, (uint[]? Picture, int Count)>();
         var (multi1, multi2) = SharedColours(allPeople.Select(p => p.Picture).Prepend(avatar ?? new uint[256]));
         var looks = new List<(byte[] Data, int Own)>();
@@ -676,7 +676,9 @@ public static class Commodore64Pack
                 tiles.Add(Tile(pic)); flags.Add((byte)((v.Blocked || waters.ContainsKey(gk) ? 1 : 0) | 32)); tileNames.Add(255);
             }
             int vn = NameIndex(v.Name);
-            kindOf[vn] = (12 + v.Kind, lookOf.TryGetValue(v.Boarded, out int vl) ? vl : 0);
+            kindOf[vn] = (12 + v.Kind, v.Ways is { Length: 4 } ways && ways.All(lookOf.ContainsKey) && Enumerable.Range(0, 4).All(i => lookOf[ways[i]] == lookOf[ways[0]] + i)
+                ? lookOf[ways[0]] | 128 // its four looks, together (ride.s, extra2.s d2ride)
+                : lookOf.TryGetValue(v.Ways?[0] ?? v.Boarded, out int vl) ? vl : 0);
             foreach (var (k, ti) in byKey.Where(b => b.Key.StartsWith($"ride|{v.Key}|")).ToList())
             {
                 tileNames[ti] = (byte)vn;
