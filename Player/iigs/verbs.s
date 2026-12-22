@@ -795,9 +795,10 @@ MoveName:
 
 ; Move is over: the cursors gone, the map and the grid as they are now.
 MoveDone:
+        stz Mode
+        jsr TgCheck             ; a bag's By Item Put In / Taken Out, a thing's By Pushed / Moved (ownev.s - b900)
         lda #$FFFF
         sta MoveIdx
-        stz Mode
         jsr DrawView
         jsr RefreshInventory
         jmp PromptLine
@@ -848,6 +849,7 @@ MapFirst:
         sta ItemPtr+2
         jsr IndexOf
         sta MoveIdx
+        jsr TgSnap              ; where it was (ownev.s: put in / taken out / pushed - b900)
         lda PenX
         clc
         adc SpaceW
@@ -1018,6 +1020,7 @@ GridVerb:
         sta ItemPtr+2
         jsr IndexOf
         sta MoveIdx
+        jsr TgSnap              ; where it was (ownev.s - b900)
         jsr MoveAsk             ; a stack: how many (fight2.s)
         bcc MoveWhere
         rts

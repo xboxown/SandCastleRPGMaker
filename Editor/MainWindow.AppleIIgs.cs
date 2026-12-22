@@ -891,6 +891,8 @@ public partial class MainWindow
             foreach (var bo in _objectDatabase.Objects.Where(o => o.HitPoints > 0 && !o.CannotBeDestroyed && ObjectTypes.CanBeBroken(o.Type) && o.Type is not ObjectType.Explosive
                          && !(o.Type == ObjectType.Door && (o.Door.RequiredKeyItemId >= 0 || o.Door.MagicallyLocked))))
                 if (pack.Breakables.All(b => b.Name != pack.NameOf(bo.Name))) pack.Breakables.Add((pack.NameOf(bo.Name), bo.HitPoints, bo.Defense, BrSnd(bo.DestroyedSoundResourceId), 0));
+            foreach (var bb in _bookDatabase.Books.Where(b => b.Destructible)) // a Destructible book: one blow destroys it (Windows - b899)
+                if (pack.Breakables.All(b => b.Name != pack.NameOf(bb.Name))) pack.Breakables.Add((pack.NameOf(bb.Name), 1, 0, BrSnd(bb.DestructibleSoundResourceId), 0));
             foreach (var bc in _containerDatabase.Containers.Where(c => c.Destructible && !c.IsBodyContainer && c.RequiredKeyItemId < 0))
                 if (pack.Breakables.All(b => b.Name != pack.NameOf(bc.Name))) pack.Breakables.Add((pack.NameOf(bc.Name), Math.Max(1, bc.HitPoints), bc.Defense, BrSnd(bc.DestructibleSoundResourceId), 1));
             // Object Kits (kit.s): the whole body's hit points and defense, under the kit's name - a blow on any piece is a blow on it
@@ -1909,6 +1911,11 @@ public partial class MainWindow
                     BookTriggerConditionBased.ByDropItem => (7, 2),
                     BookTriggerConditionBased.ByPickupItem => (8, 2),
                     BookTriggerConditionBased.ByPutDown when owner => (7, 2), // an object itself put down: the IIgs's own By Drop (ownev.s - b899)
+                    BookTriggerConditionBased.ByEquip when owner => (20, 2), // readied (wear.s - b900)
+                    BookTriggerConditionBased.ByUnEquip when owner => (21, 2), // put away
+                    BookTriggerConditionBased.ByItemTakenOut when owner => (23, 2), // a container: something taken out of it (ownev.s MvCheck - b900)
+                    BookTriggerConditionBased.ByItemPutIn when owner => (24, 2), // something put into it
+                    BookTriggerConditionBased.ByPushed when owner => (25, 2), // moved across the map by the Move verb
                     BookTriggerConditionBased.ByRunEventHere when !owner => (9, 2), // Run Event Here (cmds2.s, b851)
                     _ => (0, 0)
                 };
@@ -1967,6 +1974,9 @@ public partial class MainWindow
             if (OwnEvents(od.EventPages, "o" + od.Id, od.Name, od) is int oc) pack.ObjEvents.Add((pack.NameOf(od.Name), oc));
         foreach (var cd in _containerDatabase.Containers.Where(c => c.EventPages.Any(pg => pg.Commands.Count > 0)))
             if (OwnEvents(cd.EventPages, "k" + cd.Id, cd.Name) is int kc) pack.ObjEvents.Add((pack.NameOf(cd.Name), kc));
+        // Books' own events too (b900): Use (opened), Picked Up, Put Down, Destroyed.
+        foreach (var bd in _bookDatabase.Books.Where(b => b.EventPages.Any(pg => pg.Commands.Count > 0)))
+            if (OwnEvents(bd.EventPages, "b" + bd.Id, bd.Name) is int bkc) pack.ObjEvents.Add((pack.NameOf(bd.Name), bkc));
         // The other maps: their cells, objects, characters and events (each map its own file, MAP.n).
         for (int mi = 1; mi < worldList.Count; mi++)
         {

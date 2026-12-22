@@ -593,3 +593,99 @@ FName:    .dw 0
 UseRec:   .dd 0
 SelfRec:  .dd 0
 UseHit:   .dw 0
+
+; The Move verb (b900, the spring cleaning): where the moved thing was (TgSnap - ItemPtr its record, A its index), then when the
+; move is over (TgCheck): out of a bag - the bag's By Item Taken Out (23); into one - its By Item Put In (24); across the map
+; (on the map before and after, elsewhere now) - its own By Pushed / Moved (25), as Windows.
+T_TAKENOUT = 23
+T_PUTIN = 24
+T_PUSHED = 25
+TgSnap:
+        pha
+        sta TgIdx
+        ldy #6
+        lda [ItemPtr],y
+        sta TgF
+        ldy #14
+        lda [ItemPtr],y
+        sta TgB
+        lda [ItemPtr]
+        sta TgX
+        ldy #2
+        lda [ItemPtr],y
+        sta TgY
+        pla
+        rts
+
+TgCheck:
+        lda TgIdx
+        cmp #$FFFF
+        bne .go
+        rts
+.go:    lda MoveIdx             ; what moved (a stack's part: the new one, against where the stack was)
+        cmp #$FFFF
+        bne .idx
+        lda TgIdx
+.idx:   jsr ObjAt
+        lda #$FFFF
+        sta TgIdx
+        sta TgOld
+        sta TgNew
+        lda TgF                 ; the bag it was in
+        and #256
+        beq .o
+        lda TgB
+        sta TgOld
+.o:     ldy #6                  ; the bag it is in now
+        lda [ItemPtr],y
+        sta T4
+        and #256
+        beq .n
+        ldy #14
+        lda [ItemPtr],y
+        sta TgNew
+.n:     lda TgOld
+        cmp TgNew
+        beq .same
+        lda TgOld
+        cmp #$FFFF
+        beq .in
+        jsr ObjAt
+        ldy #8
+        lda [ItemPtr],y
+        ldx #T_TAKENOUT
+        jsr ObjEvQueue
+.in:    lda TgNew
+        cmp #$FFFF
+        beq .run
+        jsr ObjAt
+        ldy #8
+        lda [ItemPtr],y
+        ldx #T_PUTIN
+        jsr ObjEvQueue
+        bra .run
+.same:  lda TgF                 ; on the map before and now, and elsewhere: pushed
+        ora T4
+        and #64+256
+        bne .out
+        lda [ItemPtr]
+        cmp TgX
+        bne .push
+        ldy #2
+        lda [ItemPtr],y
+        cmp TgY
+        beq .out
+.push:  ldy #8
+        lda [ItemPtr],y
+        ldx #T_PUSHED
+        jsr ObjEvQueue
+.run:   jsr RunQueue
+.out:   rts
+
+TgIdx:  .dw $FFFF
+TgF:    .dw 0
+TgB:    .dw 0
+TgX:    .dw 0
+TgY:    .dw 0
+TgOld:  .dw 0
+TgNew:  .dw 0
