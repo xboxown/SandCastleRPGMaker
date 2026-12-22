@@ -558,6 +558,9 @@ xinit:  lda #<xrti
         sta sbank+1
         lda #$36
         sta $01
+        ldx #<$d020             ; the vehicles' step into page 2 (extra2.s d2init - now it is there)
+        ldy #>$d020
+        jsr dbank
         lda $0314               ; the SID player in the interrupt (the kernal's after it)
         sta soldirq
         lda $0315

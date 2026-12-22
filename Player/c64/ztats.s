@@ -33,6 +33,13 @@ ztats:  lda #<DATA+18
         sta num+1
         jsr putnum
         jsr statsay
+        ldx #<$d01d             ; the wind (extra2.s d2wind)
+        ldy #>$d01d
+        jsr dbank
+        tax
+        lda wlo,x
+        ldy whi,x
+        jsr say
         lda #0                  ; HP hits/most
         ldx #<mhp
         ldy #>mhp
@@ -270,3 +277,24 @@ mfood:    .scr "food "
           .byte 0
 mpoison:  .scr "poisoned!"
           .byte 0
+; the wind's words (where it blows from) - one page
+mwn:    .scr "wind: n"
+        .byte 0
+mwne:   .scr "wind: ne"
+        .byte 0
+mwe:    .scr "wind: e"
+        .byte 0
+mwse:   .scr "wind: se"
+        .byte 0
+mws:    .scr "wind: s"
+        .byte 0
+mwsw:   .scr "wind: sw"
+        .byte 0
+mww:    .scr "wind: w"
+        .byte 0
+mwnw:   .scr "wind: nw"
+        .byte 0
+mwc:    .scr "calm"
+        .byte 0
+wlo:    .byte <mwn, <mwne, <mwe, <mwse, <mws, <mwsw, <mww, <mwnw, <mwc
+whi:    .byte >mwn, >mwne, >mwe, >mwse, >mws, >mwsw, >mww, >mwnw, >mwc

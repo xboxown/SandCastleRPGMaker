@@ -5,7 +5,7 @@
 ; and I J K L); a blocked square: the border flashes. Build: Player/build_c64.sh
 
 DATA    = $3800
-flags   = DATA+217              ; each tile's flags (256; right after the header - Commodore64Pack.cs)
+flags   = DATA+221              ; each tile's flags (256; right after the header - Commodore64Pack.cs)
 EXTRA   = $0334                 ; extra.s: the event commands past main.s's own, the light, dungeons, disks, the SID player ($0334-$0F7F)
 X4      = $b900                 ; extra4.s: doors, the last event commands (the map area ends there)
 X3      = $6800                 ; extra3.s: Command Keys, the later event commands (after the looks are copied)
@@ -225,17 +225,14 @@ main:   ldx #$ff                ; (a command that took over from an event left i
         jsr tileat
         tax
         lda flags,x
-        ldy ridek               ; aboard: over water only, or anywhere (ride.s)
-        cpy #3
-        beq .over
-        cpy #2
-        bne .walk
-        and #1+8+16             ; (water: blocked and 16, not locked)
-        eor #1+16
+        ldy ridek               ; aboard: land, water, air, sails and the wind (RIDECHK: extra2.s, copied to page 2)
+        beq .walk
+        sta tmp
+        jsr RIDECHK
         jmp .way
 .walk:  and #1
 .way:   bne .blocked
-.over:  lda nx
+        lda nx
         ldy ny
         jsr someone             ; someone standing there: no step - but the party's own (out of a fight): they swap
         bcc .free
@@ -1831,6 +1828,9 @@ clocktick:
         sta hour
         sta mday
         sta mday+1
+        inc dayn                ; (the days: the wind's own, as Windows - the hour of the game)
+        bne .n
+        inc dayn+1
 .n:     dec tsave
         bne .m
 .d:     rts
@@ -3965,6 +3965,7 @@ tmp2:     .byte 0
 hour:     .byte 6
 minute:   .byte 0
 mday:     .word 0
+dayn:     .word 0                 ; the days gone by (saved with the clock)
 mpt:      .byte 1
 hasdrv:   .byte 0
 dark:     .byte 0
@@ -4117,6 +4118,7 @@ xsel:   cmp cursel
         bne .w
         rts
 TWO81   = $02fe
+RIDECHK = $02a7                 ; a vehicle's step (extra2.s d2init copies it there)
 cursel: .byte 8
 d9disk: .byte 0                 ; the disk in drive 9 (2 or more; 0: none)
 xdcur:  .byte 1                 ; the disk in the drive (the first: the boot disk)
@@ -4173,7 +4175,7 @@ xloose: sta xdir
 NLOOSE = 10                      ; (89 bytes at most: SV+4 .. SVEND)
 svlo:   .byte <px, <curmap, <hour, <ncarry, <nparty, <npeople, <dfac, <xnosave, <ride, 0
 svhi:   .byte >px, >curmap, >hour, >ncarry, >nparty, >npeople, >dfac, >xnosave, >ride, 0
-svlen:  .byte 2, 1, 4, 1, MAXPARTY*9+1, 1, 1, 1, 3, 20
+svlen:  .byte 2, 1, 6, 1, MAXPARTY*9+1, 1, 1, 1, 3, 20
 
 xmsav:  .scr "saving..."
         .byte 0

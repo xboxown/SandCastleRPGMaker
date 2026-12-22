@@ -268,7 +268,7 @@ public partial class MainWindow
                 if (!boardedOf.TryGetValue(def.Id, out var boarded)) boardedOf[def.Id] = boarded = def.Ride.Mounted.Concat(def.Ride.Idle).Select(LinkPicture).FirstOrDefault(p => p is not null) ?? standing;
                 string deed = def.Ride.DeedObjectId >= 0 ? _objectDatabase.Objects.FirstOrDefault(d => d.Id == def.Ride.DeedObjectId)?.Name ?? "" : "";
                 if (deed.Length > 0) ItemNumber(deed, 0, 0);
-                return new Commodore64Pack.Vehicle(def.Id.ToString(), standing, boarded!, def.Name, def.Ride.Kind switch { MovementKind.Sea => 2, MovementKind.Air => 3, _ => 1 }, deed, def.IsSolid);
+                return new Commodore64Pack.Vehicle(def.Id.ToString(), standing, boarded!, def.Name, def.Ride.Kind switch { MovementKind.Sea => def.Ride.Sails ? 4 : 2, MovementKind.Air => 3, _ => 1 }, deed, def.IsSolid);
             };
             m.WaterAt = (x, y) =>
             {
@@ -545,7 +545,7 @@ public partial class MainWindow
             n => { var more = new D81Disk(Commodore64Build.DiskFileName(_currentProjectName ?? "GAME") + " " + n, "D" + n); _c64MoreDisks.Add(more); return more; },
             n => _systemSettings.Ultima6.Hud.DiskSwap.Message.Replace("{0}", n.ToString()).Replace("{$}", _systemSettings.Ultima6.Hud.DiskSwap.NameOf(n, _currentProjectName ?? "Disk")), extra3: extra3, extra4: extra4, commandKeys: keys, movesThings: Commodore64Uses(EventCommandType.MoveObject), bankSongs: bankIds.Select(id => SongOf(id)!.Compile()).ToList(), changes: changes, knownSpells: known,
             hunger: player?.Survival is { CanGetHungry: true } sv ? (sv.FoodUsedPerHourMax, sv.HungryAtOrBelow, sv.StarvingChancePercent, sv.StarvingDamage) : default,
-            levels: system is null ? null : (system.LevelExperience, system.HitsPerLevel, system.MostHits, system.StatCap), poisonMost: player?.Survival.PoisonDamageMax ?? 2, pictures: c64Pictures);
+            levels: system is null ? null : (system.LevelExperience, system.HitsPerLevel, system.MostHits, system.StatCap), poisonMost: player?.Survival.PoisonDamageMax ?? 2, pictures: c64Pictures, windWords: new List<string> { U6Words.Of(_systemSettings.Ultima6, "NoWind"), U6Words.Of(_systemSettings.Ultima6, "IntoTheWind") });
         return Commodore64Pack.GamePrg(playerPrg, data);
     }
 

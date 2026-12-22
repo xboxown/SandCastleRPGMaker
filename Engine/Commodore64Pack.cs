@@ -200,7 +200,7 @@ public static class Commodore64Pack
         /// <summary>What lies in the containers of this map (U, O and a way): the container's square, the thing.</summary>
         public List<(int X, int Y, string Name, int Kind, int Power)> Inside = new();
         public Func<int, int, Box?>? BoxAt;
-        /// <summary>A vehicle on a square (Player/c64/ride.s): 1 on land, 2 on water, 3 in the air; its picture there, its look boarded, its deed.</summary>
+        /// <summary>A vehicle on a square (Player/c64/ride.s): 1 on land, 2 on water, 3 in the air, 4 on water with sails (the wind); its picture there, its look boarded, its deed.</summary>
         public Func<int, int, Vehicle?>? VehicleAt;
         /// <summary>Water (Tile Properties), nothing on it that blocks: boats go there.</summary>
         public Func<int, int, bool>? WaterAt;
@@ -363,7 +363,7 @@ public static class Commodore64Pack
         List<(string Name, int Kind, int Power, bool Ready)>? startItems = null, byte[]? extra = null, List<(string Name, int Kind, int Power)>? itemNames = null,
         int startHour = 6, List<(int Minute, int Level)>? lightSteps = null, byte[]? extra2 = null,
         Func<int, D81Disk>? anotherDisk = null, Func<int, string>? swapWords = null, bool everyMapOnItsOwnDisk = false,
-        List<byte[]>? bankSongs = null, byte[]? extra3 = null, List<(byte Key, string Name, byte[] Code)>? commandKeys = null, byte[]? extra4 = null, bool movesThings = false, List<Change>? changes = null, ulong knownSpells = 0, (int PerHour, int HungryAt, int Chance, int Damage) hunger = default, (List<int> Needs, int Hits, int Most, int Cap)? levels = null, int poisonMost = 2, List<byte[]>? pictures = null)
+        List<byte[]>? bankSongs = null, byte[]? extra3 = null, List<(byte Key, string Name, byte[] Code)>? commandKeys = null, byte[]? extra4 = null, bool movesThings = false, List<Change>? changes = null, ulong knownSpells = 0, (int PerHour, int HungryAt, int Chance, int Damage) hunger = default, (List<int> Needs, int Hits, int Most, int Cap)? levels = null, int poisonMost = 2, List<byte[]>? pictures = null, List<string>? windWords = null)
     {
         var names = new List<string>();
         var kindOf = new Dictionary<int, (int Kind, int Power)>();
@@ -666,7 +666,7 @@ public static class Commodore64Pack
         // A vehicle on each ground it can be left on (land: open ground; water; air: both), the commonest first, while the 256 tiles last; its deed.
         foreach (var v in vehicles)
         {
-            foreach (var (gk, g) in (v.Kind == 2 ? waters : v.Kind == 1 ? grounds : grounds.Concat(waters)).OrderByDescending(g => g.Value.Count).Take(24))
+            foreach (var (gk, g) in (v.Kind is 2 or 4 ? waters : v.Kind == 1 ? grounds : grounds.Concat(waters)).OrderByDescending(g => g.Value.Count).Take(24))
             {
                 string k = $"ride|{v.Key}|{gk}";
                 if (g.Picture is null || byKey.ContainsKey(k) || !byKey.TryGetValue(gk, out int bareAt) || tiles.Count >= 256) continue;
@@ -696,11 +696,11 @@ public static class Commodore64Pack
                 tiles.Add(Tile(pic)); flags.Add((byte)((mv.Blocked ? 1 : 0) | 32)); tileNames.Add((byte)NameIndex(mv.Name));
             }
         var me = SpriteShared(avatar ?? new uint[256], multi1, multi2);
-        var o = new List<byte>(new byte[217]);
+        var o = new List<byte>(new byte[221]);
         o[214] = (byte)avatarIndex;
         int picsAt = Base + o.Count + 256; // (after the flags)
         o[215] = (byte)picsAt; o[216] = (byte)(picsAt >> 8);
-        int flagsAt = Base + o.Count; o.AddRange(flags); o.AddRange(new byte[256 - flags.Count]); // 256: any tile number reads a flag; right after the header (main.s flags = DATA+217)
+        int flagsAt = Base + o.Count; o.AddRange(flags); o.AddRange(new byte[256 - flags.Count]); // 256: any tile number reads a flag; right after the header (main.s flags = DATA+221)
         o.AddRange(savesAt.Skip(12 + (commandKeys?.Count ?? 0) * 4)); // the pictures' table
         int tilesAt = Base + o.Count; foreach (var t in tiles) o.AddRange(t);
         int spriteAt = Base + o.Count; o.AddRange(me.Data);
@@ -786,6 +786,14 @@ public static class Commodore64Pack
             ushort ek2 = MapKey(key, 251);
             var ex2 = disk.AddHidden(extra2, ek2);
             head[107] = (byte)ex2.Track; head[108] = (byte)ex2.Sector; head[109] = (byte)ek2; head[110] = (byte)(ek2 >> 8);
+        }
+        // The wind's words (System Settings > Ultima 6 > Words: No wind, Into the wind) - said when a ship with sails can't go (extra2.s ridecode).
+        var winds = windWords ?? new List<string> { "No wind!", "Thou canst not sail into the wind!" };
+        for (int i = 0; i < 2; i++)
+        {
+            Word(217 + i * 2, Base + o.Count);
+            foreach (char ch in (i < winds.Count ? winds[i] : "").Take(120)) o.Add((byte)(ch is >= 'A' and <= 'Z' ? ch + 32 : ch is >= ' ' and <= '~' ? ch : '?')); // (ASCII, as saytext wraps it)
+            o.Add(0);
         }
         return o.ToArray();
     }

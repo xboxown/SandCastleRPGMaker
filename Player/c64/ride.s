@@ -26,7 +26,7 @@
         lda ikind
         cmp #13
         bcc .no
-        cmp #16
+        cmp #17
         bcc .veh
 .no:    ldx #0
 .say:   jsr words

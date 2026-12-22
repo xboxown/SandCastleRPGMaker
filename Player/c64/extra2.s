@@ -27,6 +27,152 @@ dvw     = 22                    ; the view: 22 x 22 cells
         jmp eval                ; $D011: a formula at pc -> xr, xrt (extra3.s)
         jmp d2map               ; $D014: the map small (extra4.s view)
         jmp d2world             ; $D017: the world commands (extra3.s; op kk)
+        jmp d2sail              ; $D01A: a ship with sails steps nx, ny: A 0 yes, 1 calm, 2 into the wind
+        jmp d2wind              ; $D01D: the wind now: A 0-7 (N, NE ... NW: where it blows from), 8 calm
+        jmp d2init              ; $D020: at the start - RIDECHK into page 2
+
+; ---- the wind (U6GameWindow.U6Hud.cs HudWindOwn, Wind.cs SailsRefuse): the game's hour / 3 times 2654435761, its top byte, mod 10 -
+; 0 calm, else the way (mod 8) it blows from; three hours alike. A ship with sails never sails into it (the way it blows from, or half of it).
+d2wind: lda hour                ; h3 = days * 8 + hour / 3
+        ldx #0
+.d3:    cmp #3
+        bcc .h
+        sbc #3
+        inx
+        bne .d3
+.h:     stx wnk
+        lda dayn
+        sta wnh
+        lda dayn+1
+        sta wnh+1
+        ldx #3
+.x8:    asl wnh
+        rol wnh+1
+        dex
+        bne .x8
+        lda wnh
+        clc
+        adc wnk
+        sta wnh
+        bcc .k
+        inc wnh+1
+.k:     ldx #3                  ; wnp = 0; wnk = 2654435761 ($9E3779B1)
+        lda #0
+.z:     sta wnp,x
+        lda wnkon,x
+        sta wnk,x
+        lda #0
+        dex
+        bpl .z
+        ldy #16
+.b:     lsr wnh+1
+        ror wnh
+        bcc .s
+        clc
+        ldx #0
+.a:     lda wnp,x
+        adc wnk,x
+        sta wnp,x
+        inx
+        txa
+        eor #4
+        bne .a
+.s:     asl wnk
+        rol wnk+1
+        rol wnk+2
+        rol wnk+3
+        dey
+        bne .b
+        lda wnp+3                ; mod 10
+.m10:   cmp #10
+        bcc .r
+        sbc #10
+        bcs .m10
+.r:     cmp #0
+        beq .calm
+        and #7
+        rts
+.calm:  lda #8
+        rts
+d2sail: jsr d2wind
+        cmp #8
+        bne .w
+        lda #1
+        rts
+.w:     tax
+        lda nx                  ; the step
+        sec
+        sbc px
+        beq .y
+        cmp wfx,x
+        beq .into
+.y:     lda ny
+        sec
+        sbc py
+        beq .ok
+        cmp wfy,x
+        beq .into
+.ok:    lda #0
+        rts
+.into:  lda #2
+        rts
+wfx:    .byte 0, 1, 1, 1, 0, 255, 255, 255
+wfy:    .byte 255, 255, 0, 1, 1, 1, 0, 255
+wnkon:   .byte $b1, $79, $37, $9e
+wnk:     .fill 4
+wnp:     .fill 4
+wnh:     .word 0
+d2init: ldx #rideend-ridecode-1
+.c:     lda ridecode,x
+        sta RIDECHK,x
+        dex
+        bpl .c
+        rts
+; the vehicle's step, in page 2 (here's copy): A (tmp) the square's flags, Y ridek - A not 0: not that way (said)
+ridecode:
+        .logical RIDECHK
+        cpy #3                  ; in the air: anywhere
+        beq .z
+        lda tmp
+        cpy #1
+        bne .w
+        and #1                  ; on land: where one walks
+        rts
+.w:     and #1+8+16             ; on water (blocked and 16, not locked)
+        eor #1+16
+        bne .x
+        cpy #4                  ; with sails: the wind
+        bne .x
+        ldx #<$d01a
+        ldy #>$d01a
+        jsr dbank
+        cmp #0
+        beq .x
+        asl                     ; its words (DATA+217: no wind, DATA+219: into the wind - wrapped), not "Blocked!": the way, a turn
+        tax
+        lda DATA+215,x
+        sta tptr
+        lda DATA+216,x
+        sta tptr+1
+        pla
+        pla
+        jsr saydir
+        ldy #0
+.l:     lda (tptr),y
+        beq .e
+        iny
+        bne .l
+.e:     sty slen
+        lda #0
+        sta slen+1
+        jsr saytext
+        jsr aturn
+        jmp main
+.x:     rts
+.z:     lda #0
+        rts
+        .endlogical
+rideend:
 
 ; ---- the world commands. WORLD u8 n, n x u8 (a change: DATA+181's table - map, x, y, tile, thing): Change Tile, Create / Delete
 ; Object, Set Door State, worked out by the packer; only those of this map are made. thing 255: the square itself (kept with the
