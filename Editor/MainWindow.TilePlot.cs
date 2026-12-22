@@ -269,7 +269,16 @@ public partial class MainWindow
             changed++;
             x0 = Math.Min(x0, x); y0 = Math.Min(y0, y); x1 = Math.Max(x1, x); y1 = Math.Max(y1, y);
         }
-        if (changed == 0) return;
+        if (changed == 0)
+        {
+            // Painted over the kit's own squares (a shore painted before build 897): nothing new, but its ground is put right.
+            if (_kitOnOverlay && !erase && cells.Count > 0)
+            {
+                GroundUnderShore(kit, cells.Min(c => c.X) - 2, cells.Min(c => c.Y) - 2, cells.Max(c => c.X) + 2, cells.Max(c => c.Y) + 2);
+                StatusText.Text = "The ground under the shore put right.";
+            }
+            return;
+        }
         bool Inside(int x, int y) => _map.WrapsAround || IsInsideMap(x, y);
         kit.Restamp(x0, y0, x1, y1, MountainTileAt, SetMountainTile, Inside, TileKitAlso(kit));
         foreach (var other in _objectDatabase.TileKits.Where(k => k != kit && k.CountsAlso.Contains(kit.Id)))
