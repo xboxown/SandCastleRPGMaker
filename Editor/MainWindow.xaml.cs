@@ -645,6 +645,7 @@ public partial class MainWindow : Window
             {
                 props.Preset = label; // the tile keeps its own name (Rename...)
                 props.Walkable = walkable;
+                props.IsWater = label == "Water"; // ships sail on it, sea creatures swim in it (b903)
                 StatusText.Text = $"Tile #{tileIndex}: set to \"{label}\" ({(walkable ? "walkable" : "blocked")}).";
             };
             propertiesMenu.Items.Add(presetItem);
@@ -945,6 +946,7 @@ public partial class MainWindow : Window
             _poseDatabase = payload.Poses;
             _poseDatabase.EnsureBuiltInPoses(); // repairs a project saved by an earlier build whose PoseDatabase predates the full 11-pose set
             _tilePropertiesDatabase = payload.TileProperties;
+            foreach (var tileProps in _tilePropertiesDatabase.ByTileKey.Values) tileProps.WaterPresetIsWater(); // the Water preset is water (b903)
             _currencyDatabase = payload.Currencies;
             _videoDatabase = payload.Videos ?? new VideoDatabase();
             VideoStore.Load(System.IO.Path.Combine(folder, "videos.sdbx"), manifest.ProjectId, _videoDatabase, System.IO.Path.Combine(extractRoot, "videos")); // none before videos existed

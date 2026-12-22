@@ -16,7 +16,7 @@ public static class TilePropertiesSerializer
     {
         var db = JsonSerializer.Deserialize<TilePropertiesDatabase>(File.ReadAllText(path), Options)
                ?? throw new InvalidDataException($"Could not parse tile properties file: {path}");
-        foreach (var props in db.ByTileKey.Values) props.MovePresetOffName(); // picking a preset no longer renames the tile
+        foreach (var props in db.ByTileKey.Values) { props.MovePresetOffName(); props.WaterPresetIsWater(); } // picking a preset no longer renames the tile
         return db;
     }
 }

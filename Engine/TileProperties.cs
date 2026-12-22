@@ -76,6 +76,10 @@ public class TileTypeProperties
 
     public bool Walkable { get; set; } = true;
 
+    /// <summary>The Water preset is water (b903): it only turned walking off, so ships could never sail on it - the user's boat,
+    /// issues.odt 2026-12-22. Projects made that way are put right when loaded.</summary>
+    public void WaterPresetIsWater() { if (Preset == "Water") IsWater = true; }
+
     /// <summary>Water: sea creatures (Character Editor > Moves on: Sea) swim here - and only here. Land walkers go by Walkable (deep water: not walkable).</summary>
     public bool IsWater { get; set; }
     /// <summary>A ramp or stairs (Ultima 6 / 5): walking between ground heights that differ by one is allowed here (Ultima6tile.txt T2).</summary>

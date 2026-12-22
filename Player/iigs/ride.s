@@ -21,7 +21,15 @@ RideUse:
 .deed:  lda SpRec+26            ; its deed, carried by the party?
         cmp #$FFFF
         beq .go
+        ldx ItemPtr             ; the boat's record, kept: CountItem walks the things with ItemPtr (b903 - boarded at
+        phx                     ; the wrong place, the user's issues.odt 2026-12-22)
+        ldx ItemPtr+2
+        phx
         jsr CountItem
+        plx
+        stx ItemPtr+2
+        plx
+        stx ItemPtr
         cmp #0
         bne .go
         lda SpRec+28            ; its words: a Show Text of their own (a code - any length, paged; b852)
