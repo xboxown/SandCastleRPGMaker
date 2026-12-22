@@ -407,6 +407,32 @@ public partial class MainWindow
                 new AppleIIgsTalk.EventPage(1, -1, 2, new(), new() { new EventCommand { Type = EventCommandType.ChangeHp, Parameters = { ["C64Trap"] =
                     $"{Math.Clamp(Math.Min(d.Trap.DamageMin, d.Trap.DamageMax), 0, 200)},{Math.Clamp(Math.Max(d.Trap.DamageMin, d.Trap.DamageMax), 0, 200)},{d.Trap.Ailment switch { TrapAilment.Poisoned => 1, TrapAilment.Asleep => 2, TrapAilment.Paralyzed => 4, _ => 0 }}" } } })
             };
+            // A shooting trap (Object Editor > Trap > Shooting; U6GameWindow.Projectiles.cs FireTrap): its missile from its square the way it shoots -
+            // stepped on it, or (line of fire) stepping onto a square in its range ahead of it (tshoot.s). Once only: a hidden switch.
+            foreach (var o in world.Objects.Concat(put).Where(o => o.ContainerInstanceId < 0 && o.X >= 0 && o.Y >= 0))
+            {
+                if (_objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId) is not { Type: ObjectType.Trap, Trap.Kind: TrapKind.Shooting } st) continue;
+                var (sdx, sdy) = st.Trap.ShootsToward(o.Facing) switch
+                {
+                    SpriteDirection.North => (0, -1), SpriteDirection.NorthEast => (1, -1), SpriteDirection.East => (1, 0), SpriteDirection.SouthEast => (1, 1),
+                    SpriteDirection.South => (0, 1), SpriteDirection.SouthWest => (-1, 1), SpriteDirection.West => (-1, 0), _ => (-1, -1)
+                };
+                int reach = Math.Clamp((st.Trap.RangeTiles + 1) / 2, 1, 30);
+                var missile = _objectDatabase.Objects.FirstOrDefault(d => d.Id == st.Trap.ProjectileObjectId);
+                int least = missile is not null ? missile.Projectile.DamageMin : st.Trap.DamageMin, most = missile is not null ? missile.Projectile.DamageMax : st.Trap.DamageMax;
+                int ail = st.Trap.Ailment switch { TrapAilment.Poisoned => 1, TrapAilment.Asleep => 2, TrapAilment.Paralyzed => 4, _ => 0 };
+                var fire = new EventCommand { Type = EventCommandType.ChangeHp, IndentLevel = st.Trap.OneShot ? 1 : 0, Parameters = { ["C64Shoot"] =
+                    $"{o.X},{o.Y},{sdx},{sdy},{reach},{Math.Clamp(Math.Min(least, most), 0, 200)},{Math.Clamp(Math.Max(least, most), 0, 200)},{ail}" } };
+                var commands = new List<EventCommand>();
+                string once = $"_shot{world.Id}_{o.X}_{o.Y}";
+                if (st.Trap.OneShot) commands.Add(new EventCommand { Type = EventCommandType.ConditionalBranchSwitch, Parameters = { ["SwitchName"] = once, ["Value"] = "False" } });
+                if (st.Trap.OneShot) commands.Add(new EventCommand { Type = EventCommandType.SetSwitch, IndentLevel = 1, Parameters = { ["SwitchName"] = once, ["Value"] = "True" } });
+                commands.Add(fire);
+                if (st.Trap.OneShot) commands.Add(new EventCommand { Type = EventCommandType.EndBranch });
+                var page = new AppleIIgsTalk.EventPage(1, -1, 2, new(), commands);
+                if (st.Trap.TriggeredBy == TrapTrigger.StepOn) PagesAt(o.X, o.Y, new() { page });
+                else for (int k = 1; k <= reach; k++) { int lx = o.X + sdx * k, ly = o.Y + sdy * k; if (lx >= 0 && ly >= 0 && lx < world.Width && ly < world.Height) PagesAt(lx, ly, new() { page }); }
+            }
             foreach (var ((ix, iy), on) in itemsAt)
                 foreach (var i in on)
                     if (ItemDef(i) is ContainerData { EventPages.Count: > 0 } cd) PagesAt(ix, iy, PagesOf(cd.EventPages, true, false));
@@ -479,7 +505,7 @@ public partial class MainWindow
         if (system is not null) { LevelPart(0xFA, U6LevelEvent.WhenEarned); LevelPart(0xFE, U6LevelEvent.WhenRested, U6LevelEvent.WhenRestedEach); }
         // The player's own keys the 1581 hands over (Z, R, H - unless the maker has them), a thing carried used (its own event), haggling.
         byte[] Own(string part) => File.Exists(Path.Combine(C64RuntimeFolder, part + ".bin")) ? File.ReadAllBytes(Path.Combine(C64RuntimeFolder, part + ".bin")) : throw new InvalidOperationException($"The player's part {part}.bin (Runtimes\\C64) is missing - reinstall the editor.");
-        foreach (var (k, at, part) in new[] { ('Z', 0xF6, "ztats"), ('H', 0xF7, "camp"), ('R', 0xF8, "ready"), ('\0', 0xF5, "useitem"), ('\0', 0xF9, "haggle"), ('\0', 0xFB, "rise"), ('\0', 0xFC, "join"), ('\0', 0xFD, "ride"), ('\0', 0xDF, "scene"), ('\0', 0xCE, "create"), ('\0', 0xCC, "drive9") })
+        foreach (var (k, at, part) in new[] { ('Z', 0xF6, "ztats"), ('H', 0xF7, "camp"), ('R', 0xF8, "ready"), ('\0', 0xF5, "useitem"), ('\0', 0xF9, "haggle"), ('\0', 0xFB, "rise"), ('\0', 0xFC, "join"), ('\0', 0xFD, "ride"), ('\0', 0xDF, "scene"), ('\0', 0xCE, "create"), ('\0', 0xCC, "drive9"), ('\0', 0xDC, "tshoot") })
         {
             var bytes = Own(part);
             if (k != '\0' && keys.All(x => x.Item1 != (byte)k)) keys.Add(((byte)k, Commodore64Pack.CodePart, bytes));

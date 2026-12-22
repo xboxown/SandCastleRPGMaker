@@ -897,6 +897,12 @@ public sealed class AppleIIgsTalk
                 continue;
             }
             if (Extra?.C64World is not null && SceneInWords(cmd)) continue;
+            if (cmd.Type == EventCommandType.ChangeHp && cmd.Get("C64Shoot") is { Length: > 0 } shot) // a shooting trap fires (the packer's own command): EXT 71
+            {
+                var v = shot.Split(',').Select(int.Parse).ToList();
+                B(Ext); B(71); B(v.Count); foreach (int n in v) W(n & 0xFFFF);
+                continue;
+            }
             if (cmd.Type == EventCommandType.ChangeHp && cmd.Get("C64Trap") is { Length: > 0 } trap) // a trap stepped on (the packer's own command): EXT 69
             {
                 B(Ext); B(69); foreach (var n in trap.Split(',')) B(int.Parse(n));

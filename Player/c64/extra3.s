@@ -73,6 +73,8 @@ x3ext:
 .fb268:
         cmp #70                 ; SCENE in words n, n x u16 (scene.s, from the disk)
         beq scenep
+        cmp #71                 ; SHOOT n, n x u16: a shooting trap fires (tshoot.s)
+        beq shootp
 .no:    jmp X4                  ; extra4.s
 .go:    lda exthi,x
         pha
@@ -83,9 +85,13 @@ namein: lda #6
         sta pvl
         lda #$df
         jmp x3key
-scenep: jsr fetch
+scenep: lda #$df
+        bne partp
+shootp: lda #$dc
+partp:  pha
+        jsr fetch
         jsr params
-        lda #$df
+        pla
         jmp callpart
 trapop: jsr fetch
         sta kk
