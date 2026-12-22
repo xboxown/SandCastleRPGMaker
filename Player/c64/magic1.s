@@ -15,6 +15,8 @@ MX      = $6ff1                 ; the target's square
 MY      = $6ff2
 
 WHY     = $6ff3
+PTMP    = $c4ea                 ; a party member's magic points (join.s)
+CASTER  = $c4ef                 ; who casts (whocast.s): 255 the Avatar, else the party member
 
 * = $6d00
         lda #<mcast
@@ -124,7 +126,7 @@ gotbook: jsr typeword
         jsr rb
         sta mk
         ldy #10
-        jsr avatarstat
+        jsr cstat
         cmp mk
         ldx #3
         bcc .bad
@@ -132,7 +134,7 @@ gotbook: jsr typeword
         jsr rb
         sta mk
         ldy #14
-        jsr avatarstat
+        jsr cstat
         cmp mk
         ldx #4
         bcs .reag
@@ -171,7 +173,14 @@ gotbook: jsr typeword
 .sn:    ldx mi
         dex
         bpl .s
-        ldy #14
+        ldx CASTER              ; a party member's own
+        bmi .av
+        lda PTMP,x
+        sec
+        sbc mk
+        sta PTMP,x
+        jmp .paid
+.av:    ldy #14
         jsr avatarstat
         sec
         sbc mk
@@ -180,11 +189,21 @@ gotbook: jsr typeword
         lda (src),y
         sbc #0
         sta (src),y
-        ldx #255                ; paid: its target, its effects (magic4.s)
+.paid:  ldx #255                ; paid: its target, its effects (magic4.s)
         beq .fb0183
         jmp bad
 .fb0183:
 
+; the caster's level (Y 10) or magic points (Y 14): the Avatar's numbers, or the party member's
+cstat:  ldx CASTER
+        bpl .m
+        jmp avatarstat
+.m:     cpy #10
+        bne .p
+        lda ptlvl,x
+        rts
+.p:     lda PTMP,x
+        rts
 ; reagent X of the spell: its name's number (Z: none)
 reagent:
         txa

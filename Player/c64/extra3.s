@@ -572,7 +572,7 @@ verb:   jsr fetch
 .att:   jmp attackkey
 .talk:  jmp talkkey
 .get:   jmp getkey
-.cast:  lda #$f1
+.cast:  lda #$d8                 ; (whocast.s, then the cast)
         jmp x3key
 
 blen:   .byte 0

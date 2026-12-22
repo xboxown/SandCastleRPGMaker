@@ -19,7 +19,7 @@ public partial class MainWindow
         using var onTables = new WholeSquares(worlds, _objectDatabase); // (MainWindow.AppleIIgs.cs)
         var player = PlayerCharacter();
         var variables = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        int Variable(string name) { if (!variables.TryGetValue(name, out int n)) variables[name] = n = Math.Min(119, variables.Count); return n; } // 120 on the C64 (more: refused below - they shared one before b859)
+        int Variable(string name) { if (!variables.TryGetValue(name, out int n)) variables[name] = n = Math.Min(116, variables.Count); return n; } // 117 on the C64 (the last 3 of its 120 keep the party's magic points, b886) (more: refused below - they shared one before b859)
         int WorldIndex(int id) => worlds.FindIndex(w => w.Id == id);
         // The talks' and events' items and stats as the C64 has them (extra.s): an item's name number (shared with the packer),
         // the Avatar's numbers 0 hits, 1 most, 2 STR, 3 DEX, 4 INT, 5 level, 6 exp, 7 mana.
@@ -370,6 +370,8 @@ public partial class MainWindow
                 var (weapon, armour) = C64Gear(who);
                 m.Fighters.Add((hostile, Num(BuiltInStatKind.Hits, 10), Num(BuiltInStatKind.Strength, 10), weapon, armour));
                 m.PeopleDexterity.Add(Num(BuiltInStatKind.Dexterity, 10));
+                m.PeopleMana.Add(Num(BuiltInStatKind.Mana, 0));
+                m.PeopleLevel.Add(Num(BuiltInStatKind.Level, 1));
             }
             // The square events: stepped on (1), stepped off (3), E / K - By Run Event Here (4), Always (5); variable conditions kept. With
             // them the pages of what stands there (a thing's, a container's): the same, and By Use Item (12: U, O), By Pickup Item (8: G).
@@ -531,7 +533,7 @@ public partial class MainWindow
         if (spells.Count > 0) keys.AddRange(Commodore64Magic(spells.Select(s => s.Spell).ToList(), ItemNumber, keys.Any(k => k.Item1 == (byte)'C'),
             id => { if (_systemSettings.CommonEvents.FirstOrDefault(c => c.Id == id) is not { Commands.Count: > 0 } ce) return null; AppleIIgsTalk.Compile(ce.Commands, Variable, out var code, sound: SoundNumber, world: WorldIndex, who: Who, env: env); return code; }));
         ScriptExpression.C64Text = null;
-        if (variables.Count > 120) throw new InvalidOperationException($"The game uses {variables.Count} variables and switches in its events - the Commodore 64 holds 120.");
+        if (variables.Count > 117) throw new InvalidOperationException($"The game uses {variables.Count} variables and switches in its events - the Commodore 64 holds 117.");
         // The Avatar's numbers for Ztats: hits, most hits, strength, dexterity, intelligence, level, experience, mana.
         int Stat(BuiltInStatKind kind) => player is not null && _statDatabase.Stats.FirstOrDefault(st => st.Kind == kind) is { } sd && player.StatValues.TryGetValue(sd.Id, out var v) && int.TryParse(v, out int n) ? n : 0;
         int hits = Stat(BuiltInStatKind.Hits);
@@ -689,7 +691,9 @@ public partial class MainWindow
         if (Enumerable.Range(1, 7).Any(n => Part(n) is null)) throw new InvalidOperationException("The magic's parts (Runtimes\\C64\\magic1-7.bin) are missing - reinstall the editor.");
         const string code = Commodore64Pack.CodePart;
         var cast = Part(1)!;
-        if (!cTaken) parts.Add(((byte)'C', code, cast));
+        byte[] who = File.ReadAllBytes(Path.Combine(C64RuntimeFolder, "whocast.bin")); // "Who casts?" (with a party), then the cast
+        if (!cTaken) parts.Add(((byte)'C', code, who));
+        parts.Add((0xD8, code, who));
         parts.Add((0xF1, code, cast)); parts.Add((0xF2, code, Part(2)!)); parts.Add((0xF3, code, Part(3)!)); parts.Add((0xF4, code, Part(4)!)); parts.Add((0xDE, code, Part(5)!)); parts.Add((0xDB, code, Part(6)!)); parts.Add((0xDA, code, Part(7)!));
         // The index: 5 bits a letter of its words (In Lor: I L), then a page of 6 records of 40 bytes (magic1.s).
         var index = new byte[256]; index[0] = (byte)spells.Count;

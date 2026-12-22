@@ -190,7 +190,9 @@ public static class Commodore64Pack
         public List<string> PeopleNames = new();
         /// <summary>The experience each is worth, killed - in People's order.</summary>
         public List<int> PeopleExperience = new();
-        public List<int> PeopleDexterity = new(); // (after the people's records: Join gives it to the party member - their blows land by it)
+        public List<int> PeopleDexterity = new();
+        public List<int> PeopleMana = new();
+        public List<int> PeopleLevel = new(); // (after the magic points: Join gives it - the circles they can cast) // (after the dexterities: Join gives it - a party member casts with it) // (after the people's records: Join gives it to the party member - their blows land by it)
         /// <summary>Ultima 5's combat (Maps tab): the map its fights move to (its place in the list; -1: none); on a combat map, where
         /// the Avatar starts (its first party start square).</summary>
         public int CombatMap = -1, CombatStartX, CombatStartY;
@@ -598,7 +600,7 @@ public static class Commodore64Pack
             chunk[20] = (byte)Math.Clamp(m.MinutesPerTurn, 0, 60);
             int squaresAt = MapArea + chunk.Count; chunk.AddRange(squares);
             int peopleAt = MapArea + chunk.Count;
-            int eventsAt = peopleAt + people.Count * 12;
+            int eventsAt = peopleAt + people.Count * 14;
             int codeAt = eventsAt + events.Count * 4;
             var code = new List<byte>();
             foreach (var (p, f, pn, pi) in people)
@@ -611,6 +613,8 @@ public static class Commodore64Pack
                     (byte)Math.Clamp(f.Item4, 1, 120), (byte)Math.Clamp(f.Item5, 0, 120), (byte)NameIndex(pn, worth <= 0 ? 0 : worth <= 255 ? 11 : 12, worth <= 255 ? worth : Math.Min(255, worth / 10)) });
             }
             foreach (var (_, _, _, pi) in people) chunk.Add((byte)Math.Clamp(pi < m.PeopleDexterity.Count ? m.PeopleDexterity[pi] : 10, 1, 255)); // their dexterities
+            foreach (var (_, _, _, pi) in people) chunk.Add((byte)Math.Clamp(pi < m.PeopleMana.Count ? m.PeopleMana[pi] : 0, 0, 255)); // their magic points
+            foreach (var (_, _, _, pi) in people) chunk.Add((byte)Math.Clamp(pi < m.PeopleLevel.Count ? m.PeopleLevel[pi] : 1, 1, 8)); // their levels
             var codeOf = new Dictionary<string, int>();
             foreach (var e in events)
             {

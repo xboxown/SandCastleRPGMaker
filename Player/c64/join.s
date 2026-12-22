@@ -5,6 +5,7 @@
         .include "extra3syms.s"
         .include "extra4syms.s"
 
+PTMP    = $c4ea                 ; the party members' magic points (variables 117-119's place: saved with them)
 * = $6d00
 ; join (A = 1) or leave (A = 0): the one talked to (talker)
         ldx talker
@@ -38,14 +39,37 @@
         inc dst+1
 .jn:    dey
         bne .jm
-.jd:    lda #10
+.jd:    lda #1                  ; (then its magic points, its level: the lists after the dexterities)
+        sta jlv
+        lda #10
+        sta jdx
+        lda #0
+        sta jmn
         cpx MAPAREA+2
         bcs .js
         txa
         tay
         lda (dst),y
+        sta jdx
+        tya
+        clc
+        adc MAPAREA+2
+        tay
+        lda (dst),y
+        sta jmn
+        tya
+        clc
+        adc MAPAREA+2
+        tay
+        lda (dst),y
+        sta jlv
 .js:    ldy nparty
+        lda jdx
         sta ptdex,y
+        lda jmn
+        sta PTMP,y
+        lda jlv
+        sta ptlvl,y
         lda pename,x
         sta ptname,y
         lda pelook,x
@@ -59,8 +83,6 @@
         sta ptwpn,y
         lda pearm,x
         sta ptarm,y
-        lda #1
-        sta ptlvl,y
         lda #0
         sta ptexp,y
         txa
@@ -116,6 +138,8 @@
         sta ptname-1,y
         lda ptdex,y
         sta ptdex-1,y
+        lda PTMP,y
+        sta PTMP-1,y
         lda ptlook,y
         sta ptlook-1,y
         lda pthp,y
@@ -150,3 +174,6 @@ mleaves:  .scr "leaves us."
           .byte 0
 mpfull:   .scr "party is full."
           .byte 0
+jdx:    .byte 0
+jmn:    .byte 0
+jlv:    .byte 1
