@@ -67,9 +67,11 @@ public partial class MainWindow
                 string pk = $"{group}/{name}/{cx}/{cy}/{cw}/{ch}";
                 if (c64PicAt.TryGetValue(pk, out int known)) return known;
                 var sp = _spriteDatabase.Groups.FirstOrDefault(g => g.Name == group)?.Sprites.FirstOrDefault(s => s.Name == name) ?? _spriteDatabase.Groups.SelectMany(g => g.Sprites).FirstOrDefault(s => s.Name == name);
-                if (sp?.Frames.FirstOrDefault()?.FilePath is not { } file || !File.Exists(file) || c64Pictures.Count >= 64) return -1;
-                c64Pictures.Add(Commodore64Pack.Picture(FitPicture(file, cw * 8, ch * 8), cx, cy, cw, ch));
-                return c64PicAt[pk] = c64Pictures.Count - 1;
+                var files = sp?.Frames.Select(f => f.FilePath).Where(File.Exists).Take(8).ToList() ?? new();
+                if (files.Count == 0 || c64Pictures.Count + files.Count > 64) return -1;
+                int first = c64Pictures.Count;
+                foreach (var file in files) c64Pictures.Add(Commodore64Pack.Picture(FitPicture(file, cw * 8, ch * 8), cx, cy, cw, ch)); // (an animation: each frame streamed from the 1581 in turn)
+                return c64PicAt[pk] = first | files.Count << 16;
             },
             ViewSize = _systemSettings.Ultima6.Hud.First(HudPieceKind.GameView) is { } gvp ? (gvp.Width, gvp.Height) : (176, 176),
             Common = id => _systemSettings.CommonEvents.FirstOrDefault(c => c.Id == id)?.Commands,
@@ -354,7 +356,7 @@ public partial class MainWindow
                 // Its portrait (Character Editor > Face) at the view's top left while it talks: 7 x 8 cells (scene.s).
                 var talkWith = who.TalkCommands;
                 if (talkWith.Count > 0 && who.FaceSpriteName.Length > 0 && env.C64Picture!(who.FaceSpriteGroup, who.FaceSpriteName, 0, 0, 7, 8) is int face and >= 0)
-                    talkWith = new List<EventCommand> { new() { Type = EventCommandType.Comment, Parameters = { ["C64Portrait"] = face.ToString() } } }.Concat(talkWith).ToList();
+                    talkWith = new List<EventCommand> { new() { Type = EventCommandType.Comment, Parameters = { ["C64Portrait"] = (face & 0xFFFF).ToString() } } }.Concat(talkWith).ToList();
                 if (who.TalkCommands.Count > 0) { AppleIIgsTalk.Compile(talkWith, Variable, out var code, sound: SoundNumber, world: WorldIndex, who: Who, env: env); talk = code; }
                 m.People.Add((placed.X, placed.Y, pic, talk));
                 m.PeopleNames.Add(who.Name);

@@ -353,6 +353,7 @@ public sealed class AppleIIgsTalk
     }
     private int SceneName(string name) => name.Trim().Length == 0 ? 0xFFFF : Extra?.NameOf?.Invoke("scene:" + name.Trim()) ?? 0xFFFF;
     /// <summary>The Commodore 64's scenes are words in its text area (EXT 70, Player/c64/scene.s): the view black, the words, a choice's key, the Avatar's name.</summary>
+    private readonly Dictionary<string, (int X, int Y, int W, int H)> _c64Named = new(StringComparer.OrdinalIgnoreCase);
     private bool SceneInWords(EventCommand cmd)
     {
         void Op(params int[] values) { B(Ext); B(70); B(values.Length); foreach (int v in values) W(v); }
@@ -361,7 +362,10 @@ public sealed class AppleIIgsTalk
             case EventCommandType.U6SceneBegin: Op(0); return true;
             case EventCommandType.U6SceneText: SayWords(cmd.Get("Text")); return true;
             case EventCommandType.U6SceneWaitKey: if (cmd.Get("Prompt").Trim().Length > 0) SayWords(cmd.Get("Prompt")); Op(1); return true;
-            case EventCommandType.U6SceneRemove: if (cmd.Get("Name").Trim().Length == 0) Op(2); return true;
+            case EventCommandType.U6SceneRemove:
+                if (cmd.Get("Name").Trim().Length == 0) Op(2);
+                else if (_c64Named.TryGetValue(cmd.Get("Name").Trim(), out var nr)) Op(8, nr.X, nr.Y, nr.W, nr.H); // that picture's cells black
+                return true;
             case EventCommandType.U6SceneEnd: Op(3); return true;
             case EventCommandType.U6ScenePicture:
             {
@@ -374,10 +378,13 @@ public sealed class AppleIIgsTalk
                 int cx = Math.Clamp((int)Math.Round((leftAt + px * k) / 8), 0, 21), cy = Math.Clamp((int)Math.Round((top + py * k) / 8), 0, 21);
                 int cw = Math.Clamp((int)Math.Round(pw * k / 8), 1, 22 - cx), ch = Math.Clamp((int)Math.Round(ph * k / 8), 1, 22 - cy);
                 int pic = Extra?.C64Picture?.Invoke(cmd.Get("SpriteGroup"), cmd.Get("SpriteName"), cx, cy, cw, ch) ?? -1;
-                if (pic < 0) Unsupported.Add("Scene Picture (a sprite with no picture)"); else Op(7, pic);
+                if (pic < 0) { Unsupported.Add("Scene Picture (a sprite with no picture)"); return true; }
+                Op(7, pic & 0xFFFF, Math.Max(1, pic >> 16)); // its first frame; how many (an animated one plays while the scene waits for a key)
+                if (cmd.Get("Name").Trim() is { Length: > 0 } pn) _c64Named[pn] = (cx, cy, cw, ch);
+
                 return true;
             }
-            case EventCommandType.Comment when cmd.Get("C64Portrait") is { Length: > 0 } face: Op(7, int.Parse(face)); return true;
+            case EventCommandType.Comment when cmd.Get("C64Portrait") is { Length: > 0 } face: Op(7, int.Parse(face), 1); return true;
             case EventCommandType.U6SetGender: return true; // (no he / she in the Commodore 64's words: the answer stays in its variable)
             case EventCommandType.U6SceneChoice:
             {

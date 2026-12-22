@@ -12,15 +12,21 @@
         beq wipe
         bcc wait
         cmp #4
-        bcc over
-        beq choice
-        cmp #7
-        bne .nm
+        bcs .h
+        jmp over
+.h:     bne .n7
+        jmp choice
+.n7:    cmp #7
+        bne .n8
         jmp picture
+.n8:    cmp #8
+        bne .nm
+        jmp blackout
 .nm:    jmp name
 
 ; 0: the view black, nobody on it, then 2: the words away
 begin:  sta $d015
+        sta ANIMN
         ldx #24
 .r:     lda rowcllo,x
         sta col
@@ -46,12 +52,33 @@ wipe:   lda #TXBOT-TXTOP
         dec cnt
         bne .l
         rts
-; 1: a key
-wait:   jsr GETIN
-        beq wait
-        rts
+; 1: a key - an animated picture plays meanwhile (its frames from the 1581 in turn)
+wait:   lda ANIMN
+        cmp #2
+        bcc .k
+        lda #0
+        sta frame
+.f:     lda ANIM1
+        clc
+        adc frame
+        sta pvl+1
+        jsr show
+        jsr GETIN
+        bne .x
+        inc frame
+        lda frame
+        cmp ANIMN
+        bcc .f
+        lda #0
+        sta frame
+        beq .f
+.k:     jsr GETIN
+        beq .k
+.x:     rts
 ; 3: the hero back (the event's end draws the rest)
-over:   lda #1
+over:   lda #0
+        sta ANIMN
+        lda #1
         sta $d015
         rts
 ; 4: variable, how many, their letters: a number or a letter picks one
@@ -114,6 +141,14 @@ name:   cmp #6
 ; width, height, then its bitmap rows, its screen rows (the colours 01 and 10), its colour rows (11). Nobody stands over it.
 picture:
         lda #0
+        sta ANIMN
+        lda pvl+2               ; how many frames: an animation (wait plays it)
+        cmp #2
+        bcc show
+        sta ANIMN
+        lda pvl+1
+        sta ANIM1
+show:   lda #0
         sta $d015
         lda pvl+1
         asl
@@ -215,4 +250,39 @@ pcx:    .byte 0
 pcy:    .byte 0
 pcw:    .byte 0
 pch:    .byte 0
+; 8: the cells x, y, w, h black (Remove of a named picture)
+blackout:
+        lda pvl+2
+        sta row
+.r:     ldx row
+        lda rowcllo,x
+        clc
+        adc pvl+1
+        sta col
+        lda rowclhi,x
+        adc #0
+        sta col+1
+        lda col
+        sta dst
+        lda col+1
+        sec
+        sbc #>(COLOUR-SCREEN)
+        sta dst+1
+        ldy pvl+3
+        dey
+        lda #0
+.c:     sta (col),y
+        sta (dst),y
+        dey
+        bpl .c
+        inc row
+        lda row
+        sec
+        sbc pvl+2
+        cmp pvl+4
+        bcc .r
+        rts
+frame:  .byte 0
+ANIM1   = $02f8                 ; the animated picture: its first frame, how many (page 2's last bytes)
+ANIMN   = $02fd
 cnt:    .byte 0
