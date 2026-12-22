@@ -4062,16 +4062,17 @@ xsel:   cmp cursel
         sta cursel
         jsr busup
         lda busfree
-        ora #$08                ; ATN low
+        ora #$08                ; ATN low ~5 ms (the drives' dcount: ~2 ms of it)
+        ldy #4
         jsr .hold
-        lda busfree
+        lda busfree             ; free ~2.6 ms (both drives at drecv within microseconds) - b885: 8 ms a switch, was 26
+        ldy #2
         jsr .hold
         lda cursel
         jsr csend
         cli
 .x:     rts
 .hold:  sta $dd00
-        ldy #10
 .w:     dex
         bne .w
         dey
