@@ -146,6 +146,7 @@ public partial class U6GameWindow
             var visual = BuildObjectVisual(instance, animators);
             foreach (var animator in animators) RegisterWorldAnimator(visual, animator);
             ApplyZToVisual(visual, instance.X, instance.Y, instance.Z, instance.OffsetX, instance.OffsetY);
+            ApplyKitFine(visual, instance.FineX, instance.FineY); // (an Object Kit's piece: exactly where it was glued)
             ShiftOpenDoor(instance, visual);
             GameCanvas.Children.Add(visual);
             _objectVisuals[instance] = visual;
@@ -536,6 +537,7 @@ public partial class U6GameWindow
     /// <summary>A blow at a placed object (Game_object::reduce_health). <paramref name="byPlayer"/> false: nobody's doing (an explosion nobody lit) - no crime.</summary>
     private void StrikeObject(ObjectInstance instance, WorldObject obj, int damage, MapCharacter? attacker = null, bool byPlayer = true)
     {
+        if (instance.KitBodyId != 0) { StrikeKitBody(instance, damage, attacker, byPlayer); return; } // a piece of an Object Kit: the whole body takes it (U6GameWindow.ObjectKits.cs)
         var visual = VisualOf(instance);
         if (obj.Type == ObjectType.Explosive && obj.Explosive.ExplodesWhenStruck) { Explode(instance, obj, attacker is null && byPlayer); return; } // a struck powder keg goes off
         if (obj.Type == ObjectType.Window && instance.IsSpentRuntime) { U6Say(W("NoEffect")); return; } // already broken

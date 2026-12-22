@@ -58,6 +58,20 @@ public static class SpellRoles
 }
 
 /// <summary>The state of one running command list: where each loop is (by its opening line), and how deep the Common Event calls go.</summary>
+/// <summary>
+/// Whose variables a command uses (Object Kit, the user 2026-12-21): an event of an Object Kit copy runs with its copy's scope, and
+/// every variable it names that isn't one of the Variable Editor's (IsGlobal) is that copy's own - "endless mirrors, each its own".
+/// The interpreter sets Current before every command of a run; the game's variable store maps each name through Map.
+/// </summary>
+public static class ScriptScope
+{
+    [ThreadStatic] public static string? Current;
+    /// <summary>The Variable Editor's names (the game sets it): those stay global inside an Object Kit too.</summary>
+    public static Func<string, bool>? IsGlobal;
+    public static string Map(string name) =>
+        Current is { } scope && !string.IsNullOrEmpty(name) && !name.StartsWith("__", StringComparison.Ordinal) && IsGlobal?.Invoke(name) != true ? $"__{scope}_{name}" : name;
+}
+
 public sealed class ScriptRunState
 {
     public sealed class LoopState
@@ -71,6 +85,8 @@ public sealed class ScriptRunState
     public ScriptRunState? Parent { get; init; }
     /// <summary>The event's own run - the same for every Common Event it calls: what a character it moved belongs to till it's over.</summary>
     public ScriptRunState Root => Parent?.Root ?? this;
+    /// <summary>An Object Kit copy's event (and the Common Events it calls): its variables are this copy's own - ScriptScope.</summary>
+    public string? VariableScope { get; init; }
 
     public LoopState Loop(EventCommand opener)
     {
@@ -149,7 +165,7 @@ public static class ScriptRuntime
                     _ => a
                 };
                 // A text that reads as a number still stays a text when asked for one.
-                if (cmd.Get("Operation") is "Join" or "Part" or "Upper case" or "Lower case" or "Trim" or "Replace" or "Number to text") data.Texts[Name("Variable")] = ScriptValues.Text(result);
+                if (cmd.Get("Operation") is "Join" or "Part" or "Upper case" or "Lower case" or "Trim" or "Replace" or "Number to text") data.Texts[ScriptScope.Map(Name("Variable"))] = ScriptValues.Text(result);
                 else Set("Variable", result);
                 break;
             }

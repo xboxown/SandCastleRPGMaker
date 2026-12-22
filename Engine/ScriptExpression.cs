@@ -82,7 +82,8 @@ public static class ScriptExpression
     {
         if (IsReserved(name)) return ReservedValue(context, name);
         var data = DataOf(context);
-        return data.Texts.TryGetValue(name, out var text) ? text : context.GetVariable(name);
+        string own = ScriptScope.Map(name); // (an Object Kit copy's own)
+        return data.Texts.TryGetValue(own, out var text) ? text : context.GetVariable(name);
     }
 
     public static void SetVariable(IEventExecutionContext context, string name, object value)
@@ -90,8 +91,9 @@ public static class ScriptExpression
         if (string.IsNullOrWhiteSpace(name)) throw new ScriptException("no variable was picked");
         if (IsReserved(name)) throw new ScriptException($"{name.Trim()} can't be changed: it is always the square of the object whose event is running");
         var data = DataOf(context);
-        if (value is string text && !ScriptValues.TryNumber(text, out _)) { data.Texts[name] = text; return; }
-        data.Texts.Remove(name);
+        string own = ScriptScope.Map(name); // (an Object Kit copy's own)
+        if (value is string text && !ScriptValues.TryNumber(text, out _)) { data.Texts[own] = text; return; }
+        data.Texts.Remove(own);
         context.SetVariable(name, ScriptValues.Number(value));
     }
 
@@ -122,7 +124,7 @@ public static class ScriptExpression
         public override object Eval(Env env)
         {
             if (IsReserved(Text)) return ReservedValue(env.Context, Text);
-            if (env.Data.Texts.TryGetValue(Text, out var text)) return text;
+            if (env.Data.Texts.TryGetValue(ScriptScope.Map(Text), out var text)) return text; // (an Object Kit copy's own)
             if (env.Data.Arrays.TryGetValue(Text, out var list)) return list;
             if (env.Data.Grids.TryGetValue(Text, out var grid)) return grid;
             return env.Context.GetVariable(Text);

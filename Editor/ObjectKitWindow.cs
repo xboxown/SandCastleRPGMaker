@@ -564,7 +564,7 @@ public class ObjectKitWindow : Window
         var (x, y) = PosOf(item);
         var size = item is KitPiece p ? SizeOf(p) : new Size(_tileW, _tileH);
         int lift = item is KitPiece lp ? lp.Lift * LiftPixels : 0;
-        return new Rect(x, y - lift, size.Width, size.Height);
+        return new Rect(x - lift, y - lift, size.Width, size.Height); // (a lift raises it up and left, as the game draws it)
     }
 
     private static int LiftPixels => ProjectSession.IsUltima6 ? 0 : 4; // (Ultima 7 and 8: a lift is drawn 4 pixels up)
@@ -610,7 +610,7 @@ public class ObjectKitWindow : Window
         if (kit.Kit is null || depth > 8) return Rect.Empty;
         var look = kit.Kit.LookFor(facing);
         var r = Rect.Empty;
-        foreach (var p in look.Pieces) r.Union(new Rect(new Point(p.X, p.Y - p.Lift * LiftPixels), SizeOf(p)));
+        foreach (var p in look.Pieces) r.Union(new Rect(new Point(p.X - p.Lift * LiftPixels, p.Y - p.Lift * LiftPixels), SizeOf(p)));
         foreach (var t in look.Tiles) r.Union(new Rect(t.X, t.Y, _tileW, _tileH));
         return r;
     }
@@ -644,7 +644,7 @@ public class ObjectKitWindow : Window
 
     private void DrawPiece(KitPiece p, int ox, int oy, int depth)
     {
-        int x = ox + p.X, y = oy + p.Y - p.Lift * LiftPixels;
+        int x = ox + p.X - p.Lift * LiftPixels, y = oy + p.Y - p.Lift * LiftPixels;
         if (p.Kind == KitPieceKind.Object && _objects.Objects.FirstOrDefault(o => o.Id == p.Id) is { Type: ObjectType.Custom, Kit: not null } inner && depth < 8)
         {
             var look = inner.Kit.LookFor(p.Facing);
@@ -682,26 +682,9 @@ public class ObjectKitWindow : Window
         _ => _containers.Containers.FirstOrDefault(c => c.Id == id)?.Name ?? "(deleted container)"
     };
 
-    /// <summary>The whole body: its own numbers plus every piece's (South's layout), an Object Kit piece with all of its own.</summary>
-    public static (double Weight, int Hits, int Defense, int Pieces) Totals(WorldObject kit, ObjectDatabase objects, BookDatabase books, ContainerDatabase containers, int depth = 0)
-    {
-        double w = kit.Weight; int h = kit.HitPoints, d = kit.Defense, n = 0;
-        if (kit.Kit is null || depth > 16) return (w, h, d, n);
-        foreach (var p in kit.Kit.LookFor(SpriteDirection.South).Pieces)
-        {
-            n++;
-            switch (p.Kind)
-            {
-                case KitPieceKind.Object when objects.Objects.FirstOrDefault(o => o.Id == p.Id) is { } obj:
-                    if (obj.Type == ObjectType.Custom) { var (iw, ih, id, inn) = Totals(obj, objects, books, containers, depth + 1); w += iw; h += ih; d += id; n += inn; }
-                    else { w += obj.Weight; h += obj.HitPoints; d += obj.Defense; }
-                    break;
-                case KitPieceKind.Book when books.Books.FirstOrDefault(b => b.Id == p.Id) is { } book: w += book.Weight; break;
-                case KitPieceKind.Container when containers.Containers.FirstOrDefault(c => c.Id == p.Id) is { } box: w += box.Weight; break;
-            }
-        }
-        return (w, h, d, n);
-    }
+    /// <summary>The whole body: its own numbers plus every piece's (Engine/ObjectKitBuilder.cs).</summary>
+    public static (double Weight, int Hits, int Defense, int Pieces) Totals(WorldObject kit, ObjectDatabase objects, BookDatabase books, ContainerDatabase containers) =>
+        ObjectKitBuilder.Totals(kit, objects, books, containers);
 
     private void ShowTotals()
     {

@@ -418,11 +418,11 @@ public class BookEventPreviewExecutionContext : IEventExecutionContext, IDialogC
     // A switch is a Boolean variable (Control Switches picks one): one value, so Control Switches,
     // Control Variables, Conditional Branch and every "In A Condition" (reply conditions too) agree.
     public bool GetSwitch(string name) => GetVariable(name) != 0;
-    public void SetSwitch(string name, bool value) => _variables[name] = value ? 1 : 0;
-    public double GetVariable(string name) => _variables.TryGetValue(name, out var v) ? v : 0;
+    public void SetSwitch(string name, bool value) => _variables[ScriptScope.Map(name)] = value ? 1 : 0;
+    public double GetVariable(string name) => _variables.TryGetValue(ScriptScope.Map(name), out var v) ? v : 0; // (ScriptScope: an Object Kit copy's own)
     /// <summary>Every number variable and switch set so far (Game Test's Script Data window).</summary>
     public IReadOnlyDictionary<string, double> Variables => _variables;
-    public void SetVariable(string name, double value) => _variables[name] = value;
+    public void SetVariable(string name, double value) => _variables[ScriptScope.Map(name)] = value;
     /// <summary>Whether anything has set this variable yet (a paperdoll control then shows it, rather than its own start).</summary>
-    public bool HasVariable(string name) => _variables.ContainsKey(name);
+    public bool HasVariable(string name) => _variables.ContainsKey(ScriptScope.Map(name));
 }

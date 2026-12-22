@@ -86,6 +86,9 @@ public class InventoryItemInstance : IHasContainerContents, IHasDollState
     public int FrameRuntime { get; set; }
     /// <summary>Which way it faces (a chair turned east stays turned east in a backpack and when put back down) - Exult keeps an object's frame wherever it goes.</summary>
     public SpriteDirection FacingRuntime { get; set; } = SpriteDirection.South;
+    /// <summary>A Custom object (Object Kit) carried: its pieces' states, to build it again as it was when it is put down.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? KitStateRuntime { get; set; }
     /// <summary>Hit points left once struck (-1 = untouched) - damage goes with it.</summary>
     public int HitPointsRuntime { get; set; } = -1;
     /// <summary>A keychain's keys, a useable object's charges left, a liquid container's liquid - they go with it (see ObjectInstance).</summary>

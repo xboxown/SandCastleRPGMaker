@@ -21,7 +21,9 @@ public static class ItemWeights
     {
         ReferencedItemCategory.Book => books.Books.FirstOrDefault(b => b.Id == itemId)?.Weight ?? 0,
         ReferencedItemCategory.Container => containers.Containers.FirstOrDefault(c => c.Id == itemId)?.Weight ?? 0,
-        ReferencedItemCategory.Object => objects.Objects.FirstOrDefault(o => o.Id == itemId)?.Weight ?? 0,
+        ReferencedItemCategory.Object => objects.Objects.FirstOrDefault(o => o.Id == itemId) is { } obj
+            ? obj.Type == ObjectType.Custom && obj.Kit is not null ? ObjectKitBuilder.Totals(obj, objects, books, containers).Weight : obj.Weight // (an Object Kit: the whole body)
+            : 0,
         _ => 0
     };
 

@@ -455,6 +455,13 @@ public partial class U6GameWindow
         if (PlayerKnockedOut) return false; // can't pick anything up while unconscious
         DragOrigin? origin = null;
         UIElement? source = null;
+        // A piece of an Object Kit: the whole body is lifted, as one thing (U6GameWindow.ObjectKits.cs).
+        if (session.Target is MapEntityTarget { Entity: var kitPiece } && ObjectKitBuilder.BodyOf(kitPiece) != 0)
+        {
+            if (!IsReachable(kitPiece)) { Refuse(MousePointerKind.RedX, CantReachMessage); return false; }
+            if (LiftKitBody(kitPiece) is not { } anchor) return false;
+            session.Target = new MapEntityTarget(anchor);
+        }
         switch (session.Target)
         {
             case MapEntityTarget { Entity: PlacedItemInstance item } when _map.Items.Contains(item):
@@ -1406,7 +1413,7 @@ public partial class U6GameWindow
                 return new InventoryItemInstance
                 {
                     InstanceId = nextInstanceId(), Category = ReferencedItemCategory.Object, ItemId = o.Obj.ObjectId, Quantity = Math.Max(1, o.Obj.Quantity),
-                    FacingRuntime = o.Obj.Facing, IsLitRuntime = o.Obj.IsLitRuntime, BurnLeftRuntime = o.Obj.BurnLeftRuntime,
+                    FacingRuntime = o.Obj.Facing, IsLitRuntime = o.Obj.IsLitRuntime, BurnLeftRuntime = o.Obj.BurnLeftRuntime, KitStateRuntime = o.Obj.KitStateRuntime,
                     IsSpentRuntime = o.Obj.IsSpentRuntime, FrameRuntime = o.Obj.FrameRuntime, HitPointsRuntime = o.Obj.HitPointsRuntime,
                     KeyIdsRuntime = o.Obj.KeyIdsRuntime, ChargesRuntime = o.Obj.ChargesRuntime, LiquidIdRuntime = o.Obj.LiquidIdRuntime,
                     DollRuntime = o.Obj.DollRuntime, // its paperdoll as it is (the tape still in the radio)
@@ -1457,7 +1464,7 @@ public partial class U6GameWindow
             return new ObjectInstance
             {
                 ObjectId = item.ItemId, Quantity = Math.Max(1, item.Quantity),
-                Facing = item.FacingRuntime, IsLitRuntime = item.IsLitRuntime, BurnLeftRuntime = item.BurnLeftRuntime,
+                Facing = item.FacingRuntime, IsLitRuntime = item.IsLitRuntime, BurnLeftRuntime = item.BurnLeftRuntime, KitStateRuntime = item.KitStateRuntime,
                 IsSpentRuntime = item.IsSpentRuntime, FrameRuntime = item.FrameRuntime, HitPointsRuntime = item.HitPointsRuntime,
                 KeyIdsRuntime = item.KeyIdsRuntime, ChargesRuntime = item.ChargesRuntime, LiquidIdRuntime = item.LiquidIdRuntime,
                 DollRuntime = item.DollRuntime, BelongsToId = item.BelongsToId,
@@ -1513,6 +1520,7 @@ public partial class U6GameWindow
     /// <summary>After any successful move, every view is rebuilt from the data - the map's stacking layout and every open gump - so no view can be left showing a stale copy.</summary>
     private void RefreshAfterMove()
     {
+        BuildLooseKits(); // an Object Kit put down: its body built round it again (U6GameWindow.ObjectKits.cs)
         RefreshStackingVisuals();
         SyncChairBacks(); // a chair's back follows its chair
         foreach (var gump in _openPaperdolls.ToList()) RefreshPaperdollGump(gump);

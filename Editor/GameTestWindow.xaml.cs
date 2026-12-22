@@ -174,6 +174,7 @@ public partial class GameTestWindow : Window
         _variables = variables;
         _stats = stats;
         LeaveOutDeletedThings();
+        BuildKitBodies(); // Object Kits: each Custom object's body (GameTestWindow.ObjectKits.cs)
 
         _execContext = new BookEventPreviewExecutionContext(_resources, selfBookId: -1);
         _execContext.SpellExists = name => _objects.Objects.Any(o => o.Type == ObjectType.Spellbook && o.Spellbook.Spells.Any(s => s.Name.Trim().Equals(name.Trim(), StringComparison.OrdinalIgnoreCase))); // Cast Spell: else a Common Event of that name
@@ -437,6 +438,7 @@ public partial class GameTestWindow : Window
                 };
             }
             PositionQuantizedVisual(visual, instance.X, instance.Y, quantW, quantH, instance.OffsetX, instance.OffsetY);
+            ApplyKitFine(visual, instance.FineX, instance.FineY); // (an Object Kit's piece: exactly where it was glued)
             Panel.SetZIndex(visual, ComputeDepthZIndex(instance.X + 0.5, instance.Y + 0.5, instance.Z));
             GameCanvas.Children.Add(visual);
             _itemVisuals[instance] = visual;
@@ -2171,6 +2173,7 @@ public partial class GameTestWindow : Window
         {
 
         var trace = new List<string>();
+        string? kitScope = KitScopeOf(owner); // an Object Kit copy's event: its variables are the copy's own (ScriptScope)
         foreach (var page in pages)
         {
             if (!SteppedOnByAllowed(owner, page.Conditions, justOccurred)) continue; // By Enter / Stay / Exit: not someone this page answers to
@@ -2179,7 +2182,10 @@ public partial class GameTestWindow : Window
             context.GameConditionEvaluator = EvaluateGameCondition; // a Complex Condition's Game Condition
             context.UntilConditionStillMet = UntilStillGoing(page.Conditions); // Until Condition Met: until its conditions are met
 
-            if (BookEventConditionEvaluator.Evaluate(page.Conditions, context, trace))
+            ScriptScope.Current = kitScope;
+            bool holds = BookEventConditionEvaluator.Evaluate(page.Conditions, context, trace);
+            ScriptScope.Current = null;
+            if (holds)
             {
                 counts[page] = (counts.TryGetValue(page, out var cc) ? cc : 0) + 1;
                 if (page.Commands.Count > 0)
@@ -2189,8 +2195,8 @@ public partial class GameTestWindow : Window
                     CloseGumpsForEvent(justOccurred); // nothing open covers the scene (the user's rule, Ultima 7)
                     var previousOwner = _firingOwner;
                     _firingOwner = owner; // whose event this is (Sleep On Bed: "the bed under this")
-                    try { EventCommandInterpreter.Run(page.Commands, _execContext, trace); }
-                    finally { _firingOwner = previousOwner; }
+                    try { EventCommandInterpreter.Run(page.Commands, _execContext, trace, state: kitScope is null ? null : new ScriptRunState { VariableScope = kitScope }); }
+                    finally { _firingOwner = previousOwner; ScriptScope.Current = null; }
                     StatusText.Text = firedStatusMessage;
                     return true;
                 }

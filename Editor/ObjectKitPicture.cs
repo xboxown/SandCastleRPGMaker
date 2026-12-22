@@ -20,7 +20,7 @@ public static class ObjectKitPicture
         Collect(kit, facing, 0, 0, 0, objects, sprites, books, containers, tileset, tileW, tileH, draws);
         if (draws.Count == 0) return (null, Int32Rect.Empty);
         int l = draws.Min(d => d.X), t = draws.Min(d => d.Y), r = draws.Max(d => d.X + d.Bmp.PixelWidth), b = draws.Max(d => d.Y + d.Bmp.PixelHeight);
-        int w = Math.Clamp(r - l, 1, 4096), h = Math.Clamp(b - t, 1, 4096);
+        var (w, h) = SpriteSizing.Quantize(Math.Clamp(r - l, 1, 4096), Math.Clamp(b - t, 1, 4096)); // (whole 8-pixel units, as every picture is placed: never stretched - the rest is empty at its right and bottom)
         var visual = new DrawingVisual();
         using (var dc = visual.RenderOpen())
             foreach (var (bmp, x, y) in draws) dc.DrawImage(bmp, new Rect(x - l, y - t, bmp.PixelWidth, bmp.PixelHeight));
@@ -43,7 +43,7 @@ public static class ObjectKitPicture
             if (Tile(tileset, tile.Tile, tileW, tileH) is { } bmp) draws.Add((bmp, ox + tile.X, oy + tile.Y));
         foreach (var p in look.Pieces)
         {
-            int x = ox + p.X, y = oy + p.Y - p.Lift * LiftPixels;
+            int x = ox + p.X - p.Lift * LiftPixels, y = oy + p.Y - p.Lift * LiftPixels; // (a lift raises it up and left, as the game draws it)
             switch (p.Kind)
             {
                 case KitPieceKind.Object when objects.Objects.FirstOrDefault(o => o.Id == p.Id) is { } obj:
@@ -71,5 +71,36 @@ public static class ObjectKitPicture
         var crop = new CroppedBitmap(tileset, new Int32Rect(col * tileW, row * tileH, tileW, tileH));
         crop.Freeze();
         return crop;
+    }
+}
+
+/// <summary>The Object Kit builder's picture sizes in a Windows game: as the Map Editor draws them (ObjectKitPicture, SpriteSizing).</summary>
+public static class ObjectKitSizes
+{
+    public static ObjectKitBuilder.Sizes For(ObjectDatabase objects, SpriteDatabase sprites, BookDatabase? books, ContainerDatabase? containers,
+        BitmapSource? tileset, int tileW, int tileH)
+    {
+        var boxes = new Dictionary<(int, SpriteDirection), (int, int, int, int)>();
+        return new ObjectKitBuilder.Sizes
+        {
+            TileWidth = tileW, TileHeight = tileH, LiftPixels = ObjectKitPicture.LiftPixels,
+            Box = (kit, facing) =>
+            {
+                if (boxes.TryGetValue((kit.Id, facing), out var known)) return known;
+                var (_, box) = ObjectKitPicture.Render(kit, facing, objects, sprites, books, containers, tileset, tileW, tileH);
+                return boxes[(kit.Id, facing)] = box.IsEmpty ? (0, 0, tileW, tileH) : (box.X, box.Y, box.Width, box.Height);
+            },
+            Piece = p =>
+            {
+                BitmapSource? bmp = p.Kind switch
+                {
+                    KitPieceKind.Object => objects.Objects.FirstOrDefault(o => o.Id == p.Id) is { } obj && ObjectLooks.SpriteFor(obj, ObjectLooks.DefaultState(obj) with { Facing = p.Facing }, sprites) is { } sprite
+                        && (sprite.Frames.Count > 0 ? sprite.Frames[0].FilePath : sprite.FilePath) is { Length: > 0 } path ? FrameCache.Get(path) : null,
+                    KitPieceKind.Book => books?.Books.FirstOrDefault(b => b.Id == p.Id) is { } book ? SolidSizeEditor.LoadSpriteFrame(sprites, book.SpriteGroup, book.SpriteName) : null,
+                    _ => containers?.Containers.FirstOrDefault(c => c.Id == p.Id) is { } box ? SolidSizeEditor.LoadSpriteFrame(sprites, box.SpriteGroup, box.SpriteName) : null
+                };
+                return bmp is null ? (tileW, tileH) : SpriteSizing.Quantize(bmp.PixelWidth, bmp.PixelHeight);
+            }
+        };
     }
 }

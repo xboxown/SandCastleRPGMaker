@@ -134,6 +134,7 @@ public static class EventCommandInterpreter
             }
 
             var cmd = commands[i];
+            ScriptScope.Current = state.Root.VariableScope; // (an Object Kit copy's variables are its own - set for every command)
             switch (cmd.Type)
             {
                 case EventCommandType.End:

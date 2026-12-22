@@ -297,6 +297,20 @@ public class ObjectInstance : IHasDollState
     public SpriteDirection Facing { get; set; } = SpriteDirection.South;
     /// <summary>In play: the vehicle (VehicleState.Id) this is a piece of; 0 = none.</summary>
     public int VehicleStateId { get; set; }
+    /// <summary>In play: a piece of an Object Kit's body - the InstanceId of the Custom object it is part of (0: none). It acts with the whole (ObjectKitBuilder).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int KitBodyId { get; set; }
+    /// <summary>In play: the piece's place in its body (ObjectKitBuilder) - its state is kept by it while the body is carried.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int KitIndex { get; set; }
+    /// <summary>Pixels past OffsetX / OffsetY (0-7): an Object Kit's pieces sit exactly where they were glued.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int FineX { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int FineY { get; set; }
+    /// <summary>A Custom object (Object Kit) taken off the map: its pieces' states (open, locked, lit, contents, hit points), to build it again as it was.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? KitStateRuntime { get; set; }
 
     /// <summary>Map Editor overrides of the object's starting state (null = as the Object Editor says).</summary>
     public bool? StartsOpen { get; set; }

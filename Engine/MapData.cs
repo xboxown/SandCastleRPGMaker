@@ -210,6 +210,8 @@ public class MapData
 
     /// <summary>Houses plotted on this map (Map Editor > Houses), each linked to its house; built into real pieces as a game starts (HouseBuilder).</summary>
     public List<PlacedHouse> Houses { get; set; } = new();
+    /// <summary>In play: the Custom objects (Object Kits) whose bodies are on this map - kept apart, never drawn nor in anyone's way: their pieces are (ObjectKitBuilder).</summary>
+    public List<ObjectInstance> KitAnchors { get; set; } = new();
 
     /// <summary>In play: the vehicles built from plotted ones - where each is now, and which way it faces (saved with a game).</summary>
     public List<VehicleState> VehicleStates { get; set; } = new();
@@ -329,6 +331,17 @@ public class MapData
 /// <summary>One item (Weapon/Armor/Item/Book) placed as a physical object on a map cell - the map-placement counterpart to ItemReference, which already generalizes "a pointer to one specific item somewhere in the project" the same way.</summary>
 public class PlacedItemInstance : IHasContainerContents
 {
+    /// <summary>In play: a piece of an Object Kit's body - the InstanceId of the Custom object it is part of (0: none). It acts with the whole (ObjectKitBuilder).</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int KitBodyId { get; set; }
+    /// <summary>In play: the piece's place in its body (ObjectKitBuilder) - its state is kept by it while the body is carried.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int KitIndex { get; set; }
+    /// <summary>Pixels past OffsetX / OffsetY (0-7): an Object Kit's pieces sit exactly where they were glued.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int FineX { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int FineY { get; set; }
     public ReferencedItemCategory Category { get; set; } = ReferencedItemCategory.Book;
     public int ItemId { get; set; }
     /// <summary>Who this placed copy belongs to (Map Editor, right-click > Belongs to): the baker's flour sack, the weaver's thread basket. Over the editor's Belong To; -1 = as the editor says.</summary>
@@ -472,6 +485,9 @@ public enum EggCriteria
 /// </summary>
 public class SpawnPoint
 {
+    /// <summary>In play: part of an Object Kit's body (its InstanceId; 0: none) - it goes wherever the object goes.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int KitBodyId { get; set; }
     public int Id { get; set; }
     public int X { get; set; }
     public int Y { get; set; }

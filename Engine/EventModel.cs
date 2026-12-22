@@ -216,6 +216,9 @@ public class EventCommandPage
 /// </summary>
 public class GameEvent
 {
+    /// <summary>In play: part of an Object Kit's body (its InstanceId; 0: none) - hidden, it goes wherever the object goes, and its variables are that copy's own.</summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int KitBodyId { get; set; }
     public int Id { get; set; }
     public string Name { get; set; } = "New Event";
     public int X { get; set; }
