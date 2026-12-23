@@ -248,7 +248,7 @@ worldturn:
 ; ---- Fight (ext.s XtFightCmd / FightTurn): FIGHTTAB - pairs of owner codes (who, whom); a character of this map in it
 ; strikes its target in reach, steps toward it, or runs when badly hurt (under 3 HP); the target dead or gone: the pair (and
 ; the target's own) dropped. The one struck fights back.
-FT_N = 8
+; (FT_N: the core's)
 ; EXT 47 FIGHT attacker target (10 bytes)
 xtfight:
         jsr readwho2
@@ -721,7 +721,7 @@ FLTAB:  .fill FL_N*8
 FLF:    .fill 4
 FLX:    .byte 0
 
-FIGHTTAB: .fill FT_N*4
+; (FIGHTTAB: in the core - m65ov.s - overlay 21 starts fights too)
 FTA:    .word 0
 FTT:    .word 0
 FTX:    .byte 0

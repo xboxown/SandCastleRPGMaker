@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b988** (2026-12-21) - MEGA65 Ultima 6: factions at war - Change Faction Relationship between two factions, and characters near the Avatar attacking someone of a faction theirs thinks badly of.
 - **b987** (2026-12-21) - MEGA65 Ultima 6: vehicles - take the controls with Use (deeds checked), drive with the arrows (turning, everything aboard moving along, land / sea / air), wheels and sounds, and the Drive / Stop / Speed / Travel Vehicle commands.
 - **b986** (2026-12-21) - MEGA65 Ultima 6: weather - rain, storms, snow and hail over the view, each map's own weather, hourly changes and Change Weather.
 - **b985** (2026-12-21) - MEGA65 Ultima 6: music - Play Music (looping), Stop Music, Set Volume and Resume, on channels of its own so sounds play over it.

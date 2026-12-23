@@ -383,6 +383,12 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   7 frames (stopped rolling after half a second; Travel Vehicle a side at a time), +9 op 37 (drive, stop, speed, travel);
   wheels' moving looks; start / moving (looping) / stop sounds through overlay 24's new +18 / +21; the formulas' op 28 (a
   vehicle travelling). NOT TRIED: no vehicle in the test copies. Checked: Use on a torch still passes through to it.
+- b988: FACTIONS AT WAR (facwar.s) - overlay 21: +3 EXT 49 FACREL (how one faction thinks of another: set / add / take away,
+  0-100, FWOV), +6 the scan each other world turn from the idle loop (each character within 10 of the Avatar, awake and
+  alive, looks within 6 for one whose faction its own thinks badly enough of - its band attacks - and fights it). The fight
+  table moved into the core (m65ov.s) so overlay 21 starts fights as Fight does. GAME.DAT's facwar part has a mark now
+  ("facwar", 58 - the IIgs writer's Marks too). TRIED: EXT 49 between factions 2 and 3, the event on ("War set."); the
+  game ran on with the scan. A war itself: not tried (the demo's characters are all one name, so one faction).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

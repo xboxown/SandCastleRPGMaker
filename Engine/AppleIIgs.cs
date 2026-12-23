@@ -1268,6 +1268,7 @@ public sealed class AppleIIgsGamePack
             w.Write((ushort)lp.Sprite); w.Write((ushort)lp.Key); w.Write((ushort)(lp.Argb == 0 ? 0xFFFF : Math.Max(0, SuperHiRes.Nearest(Palette, lp.Argb, false))));
             var words = new byte[32]; var t = Ascii(lp.Text, 31); Array.Copy(t, words, t.Length); w.Write(words);
         }
+        Marks["facwar"] = (int)ms.Position; // (the MEGA65 finds factions at war by it - b988)
         w.Write((ushort)Math.Clamp(FacDefault, 0, 100));
         w.Write((ushort)Math.Min(FacPairs.Count, 64));
         foreach (var (fv, ft, fval) in FacPairs.Take(64)) { w.Write((ushort)fv); w.Write((ushort)ft); w.Write((ushort)Math.Clamp(fval, 0, 100)); }

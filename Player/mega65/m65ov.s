@@ -144,6 +144,8 @@ DBGL:   .fill 32
 OVN:    .byte 0
 OVA:    .byte 0
 OVTGT:  .word 0
+FT_N = 8
+FIGHTTAB: .fill FT_N*4          ; fights: pairs of owner codes (who, whom) - overlay 12 (Fight), 21 (factions at war)
 DRVV:   .byte $ff               ; the vehicle being driven (overlay 26; $FF none)
 VAUTO:  .byte $ff               ; the one travelling by itself
 VAUTOT: .word $ffff             ; its template (the formulas' op 28)

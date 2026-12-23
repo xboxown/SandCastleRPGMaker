@@ -1357,6 +1357,14 @@ idle:   lda $d011               ; a frame: the raster's top bit falling
         sta OVA
         lda #20
         jsr ovcall
+        lda #<(OV+6)            ; factions at war look round (overlay 21)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #21
+        jsr ovcall
         lda #6
         jsr people
         bcs .o
