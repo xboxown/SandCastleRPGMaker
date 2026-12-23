@@ -149,8 +149,17 @@ gridpicked:
         sta OVA
         lda #36
         jsr ovcall
-        bcc .nsp2               ; a special thing (overlay 36: DROPREC the picked)
-        rts
+        bcs .spd2               ; a special thing (overlay 36: DROPREC the picked; 37 kegs, windows)
+        lda #<(OV+0)
+        sta OVTGT
+        lda #>(OV+0)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #37
+        jsr ovcall
+        bcc .nsp2
+.spd2:  rts
 .nsp2:  ldx #3
 .f2:    lda OBJREC,x
         sta FP32,x
@@ -841,8 +850,17 @@ pickcell:
         sta OVA
         lda #36
         jsr ovcall
+        bcs .spd
+        lda #<(OV+0)
+        sta OVTGT
+        lda #>(OV+0)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #37
+        jsr ovcall
         bcc .nsp
-        rts
+.spd:   rts
 .nsp:   jsr objflags            ; a special ($Dxxx): a bed? (overlay 23)
         ldz #11
         lda [FP32],z

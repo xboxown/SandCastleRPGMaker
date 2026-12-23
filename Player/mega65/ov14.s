@@ -14,6 +14,30 @@ H_DESTROYED = 1
         jmp keyon               ; +6 a key or lockpick (DROPREC) on the door / container DEFP (keys.s KeyOn)
         jmp xtpick              ; +9 EXT 4 PICK
         jmp xtpickv             ; +12 EXT 65 PICKV - the door a variable holds (its number)
+        jmp breakquiet          ; +15 DROPREC struck by A (a blast - overlay 37): only if it breaks
+
+breakquiet:
+        sta BRQ
+        ldx #3
+.c:     lda DROPREC,x
+        sta BRREC,x
+        dex
+        bpl .c
+        jsr brrec
+        ldz #6
+        lda [FP32],z
+        and #32+64
+        bne .o
+        inz
+        lda [FP32],z
+        and #1
+        bne .o
+        jsr brkind
+        bcc .o
+        lda BRQ
+        jsr breakhit
+.o:     rts
+BRQ:    .byte 0
 
 ; ---- keys and lockpicks (keys.s): a key (flag 512) whose code (+10) fits the door's (+14) / container's (+10) locks or
 ; unlocks it ("Unlocked." / "Locked."; another: "The key doesn't fit."); a lockpick (1024) on a locked one: Dexterity against
@@ -598,7 +622,24 @@ roll1:  sta EXC
 ; a blow of A at BRREC: what happens written; carry set - it broke
 breakhit:
         sta BRDMG
-        jsr brrec
+        jsr brrec               ; a powder keg struck: it goes off, if set so (overlay 37)
+        ldx #3
+.kq:    lda FP32,x
+        sta DROPREC,x
+        dex
+        bpl .kq
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #37
+        jsr ovcall
+        bcc .nk
+        clc
+        rts
+.nk:    jsr brrec
         ldz #6                  ; gone, carried, inside: no effect
         lda [FP32],z
         and #32+64
@@ -687,6 +728,21 @@ breakhit:
         ldz #2
         lda [FP32],z
         sta BRY
+        ldx #3                  ; a window that stays broken, glass that leaves its shards (overlay 37)
+.wb:    lda FP32,x
+        sta DROPREC,x
+        dex
+        bpl .wb
+        lda #<(OV+3)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #37
+        jsr ovcall
+        bcs .said
+        jsr brrec
         ldz #6                  ; gone
         lda [FP32],z
         ora #32

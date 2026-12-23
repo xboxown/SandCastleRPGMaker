@@ -260,6 +260,7 @@ PDY:    .byte 0
 LASTOK: .byte 1
 ITEMCAST: .word 0               ; a wand's / scroll's / potion's number + 1 waiting for its target (overlay 36 - 17)
 ITEMKIND: .byte 0
+KGN:    .byte 0                 ; powder kegs' fuses burning (overlay 37's table; a new map forgets them)
 RINGON: .byte 0                 ; the keychain is the key being used (overlay 6 - 14)
 RINGN:  .byte 0                 ; the keychain's keys (their codes: 32 at most - travel.s RingKeys)
 RINGKEYS: .fill 64                 ; the last command that can fail worked (hist.s LastOk: EXT commands but HIST, ACT)

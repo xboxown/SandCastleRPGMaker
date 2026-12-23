@@ -1220,7 +1220,17 @@ drawview:
         sta OVA
         lda #25
         jsr ovcall
-.nw:    jsr pnany               ; an open panel: drawn again over the view (hudlive.s LiveOverView)
+.nw:    lda KGN                 ; powder kegs' fuses (overlay 37)
+        beq .nkg
+        lda #<(OV+9)
+        sta OVTGT
+        lda #>(OV+9)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #37
+        jsr ovcall
+.nkg:   jsr pnany               ; an open panel: drawn again over the view (hudlive.s LiveOverView)
         bcc .npv
         lda #<OV
         sta OVTGT

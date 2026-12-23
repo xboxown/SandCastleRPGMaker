@@ -510,6 +510,13 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   goes onto it, the core's RINGKEYS; on a door or chest - overlay 14's keyon - whichever key on it fits, "It's not on the
   keyring."). The under-a-roof check (look.s UnderRoof - objects with Other $FFFD). TRIED (the torch made each kind): sextant -
   "122 North, 143 West."; clock - " 6:00am"; Use on a torch unchanged. Wands, potions, maps, the keychain: not tried.
+- b1006: SPECIAL THINGS, part 2 - overlay 37 (keg.s, window.s): powder kegs (Use lights the fuse - its lit look, fuse sound,
+  "You light the fuse of {0}!"; the core's KGN, the idle loop runs overlay 37 +9 while fuses burn; burnt down: gone, its blast,
+  everyone within reach hurt - the Avatar, the party, the map's characters - through overlay 7's hurt, breakable things struck
+  through overlay 14's new +15, other kegs lit for a moment; struck - overlay 14's breakhit - it goes off if set so; a new map
+  forgets the fuses), windows (Use opens / shuts the shutters: looks, sounds; broken - overlay 14 asks overlay 37 +3 - it stays
+  with its broken look) and breakable glass (its shards where it stood). TRIED: the torch as a keg - "You light the fuse of
+  Torch!", then "Torch explodes!", Andrew beside it hurt (killed). Windows, glass: not tried.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

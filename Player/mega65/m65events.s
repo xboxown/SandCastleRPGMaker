@@ -29,6 +29,7 @@ eventsinit:
         sta QN
         sta EVRUN
         sta MODE
+        sta KGN                 ; the fuses burning on the map left behind (keg.s)
         rts
 
 ; A = trigger, X, Y = the cell (QEALL set: every event)
