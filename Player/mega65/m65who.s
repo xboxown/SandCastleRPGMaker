@@ -4,7 +4,7 @@
 C_FLAGS = 6
 C_HP    = 16
 C_MAXHP = 18
-M_AVSTATS = 60
+M_AVSTATS = 15
 WP     = $c4                    ; the record ([WP],z)
 W_PRESSKEY = 37                 ; GAME.DAT's word: press a key (the Avatar dead)
 

@@ -3,8 +3,8 @@
 ; whole; at the bottom the area scrolls up a line (the DMA, a column of 8 pixels at a time) and the last line gets the HUD's own
 ; picture back. Colours as the IIgs's numbers (0-15, $FF the brightest), each the MEGA65 palette's nearest (INFO + 1100).
 LINE_H = 10
-M_WORDS = 32
-M_NAMES = 36
+M_WORDS = 8
+M_NAMES = 9
 TP32   = $d8                    ; a text in the attic RAM ([TP32],z)
 STRT   = $dc                    ; a table in bank 0 ((STRT),y)
 GLY    = $de                    ; a glyph in bank 0 ((GLY),y)
@@ -58,6 +58,7 @@ textinit:
         clc
         adc #LINE_H-2
         sta PENY
+        jsr coltabinit          ; the colours words ask for ([COLOR=...], scenes)
         lda #M_WORDS
         ldx #<WORDP
         ldy #>WORDP
@@ -360,7 +361,10 @@ waitkey:
 
 ; the next line; at the bottom the area scrolls up a line (talk.s NewLine)
 newline:
-        inc DBGNL               ; (test counters)
+        lda LOGON               ; (a line being caught: nothing on the screen)
+        beq .go
+        rts
+.go:    inc DBGNL               ; (test counters)
         lda SAYON               ; a Show Text filling the area: a key first (talk.s SayText - a screenful, then the key)
         beq .nl
         inc SAYPG
@@ -517,7 +521,10 @@ scrolltext:
 ; words from TP32: the text (a C string; \1 word \2 a keyword - the keyword colour; \n a new line), word by word, each
 ; wrapped whole (talk.s SayText). (Z: the place in the text - kept apart from the drawing, which uses Z.)
 saytext:
-        lda TXTCOL
+        lda LOGON               ; a line being caught (EXT 40 LOG): into LOGBUF, not on the screen (ext.s LogText)
+        beq .show
+        jmp logtext
+.show:  lda TXTCOL
         jsr setcolor
 .w:     ldz #0                  ; a word: up to a space, \n, a mark or the end, into WBUF (X letters)
         ldx #0
@@ -613,7 +620,58 @@ promptline:
         lda #'>'
         jmp drawch
 
+; COLTAB = GAME.DAT's colour slots (each the IIgs palette's nearest: 0-15) - talk.s ColTab
+coltabinit:
+        lda #M_COLOURS
+        jsr part
+        ldz #0
+        lda [P32],z
+        cmp #65
+        bcc .n
+        lda #64
+.n:     sta T3
+        ldx #0
+        ldz #2
+.l:     cpx T3
+        beq .x
+        lda [P32],z
+        and #15
+        sta COLTAB,x
+        inz
+        inz
+        inx
+        bra .l
+.x:     rts
+COLTAB: .fill 64
+
+; the words at TP32 added to LOGBUF (marks left out: \3 and its number, the others below 6; \n a space)
+logtext:
+        ldz #0
+.l:     lda [TP32],z
+        beq .e
+        inz
+        cmp #3
+        bne .n3
+        inz
+        bra .l
+.n3:    cmp #6
+        bcc .l
+        cmp #10
+        bne .add
+        lda #' '
+.add:   ldx LOGLEN
+        cpx #250
+        bcs .l
+        sta LOGBUF,x
+        inc LOGLEN
+        bra .l
+.e:     clc
+        rts
+
 STRN:   .word 0
+LOGON:  .byte 0
+LOGLEN: .byte 0
+LOGBUF: .fill 256
 DBGNL:  .byte 0
 DBGWK:  .byte 0
 DBGKEY: .byte 0

@@ -9,7 +9,7 @@ T_ARRIVE = 5
 T_HAVE  = 6
 T_DROP  = 7
 T_PICK  = 8
-M_EVENTS = 56
+M_EVENTS = 14
 EVW    = $d4                    ; the event being looked at ([EVW],z)
 
 ; the first map's events: EVPTR, EVCOUNT

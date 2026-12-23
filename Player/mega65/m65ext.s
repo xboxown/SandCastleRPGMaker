@@ -6,8 +6,18 @@ HISTW  = $cc                    ; an entry ((HISTW),y)
 t_ext:  ldz #1
         lda [TALKW],z
         cmp #52
-        bne .x51
+        bne .x40
         jmp xthist
+.x40:   cmp #40                 ; LOG (overlay 2)
+        bne .x45
+        lda #2
+        jsr ovload
+        jmp OV+0
+.x45:   cmp #45                 ; SCENE (overlay 2)
+        bne .x51
+        lda #2
+        jsr ovload
+        jmp OV+3
 .x51:   cmp #51
         bne .x
         lda #0

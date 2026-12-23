@@ -2,7 +2,7 @@
 ; Engine/AppleIIgsTalk.cs's code at TALKP, TPC the place. (b915: the core - END, SAY, ASK and the typed reply, JUMP, SETV, IFV,
 ; the pages' TRIG / ITEM / HIT; the rest ported in the next builds - an op not ported yet ends the code.)
 TALKW  = $d0                    ; TALKP + TPC ([TALKW],z)
-M_VARS = 40
+M_VARS = 10
 
 ; the game's variables (GAME.DAT: how many, then their starting values) into VARS
 varsinit:

@@ -15,7 +15,7 @@ public partial class MainWindow
     /// <summary>GAME.DAT's parts, in this order, their offsets at INFO + 800 (4 bytes each; the IIgs writer's Marks).</summary>
     public static readonly string[] M2MarkOrder = { "tiles", "map", "avatar", "sprites", "font", "objects", "characters", "hud", "words",
         "names", "variables", "talks", "sounds", "swap", "events", "avatarstats", "schedules",
-        "levelling", "start", "slots", "spells", "books", "items", "summons", "codes", "charevents", "objevents", "ambient", "music", "weather", "vehicles", "levels", "charids", "textvars", "dials", "specials", "eggs", "bodies", "wraps", "traps", "lights", "levers", "modes", "tempzones", "doors", "joiners", "wornmagic", "responses", "hands", "factions", "money", "liquids", "breakables", "spellsys", "texts", "daynight" };
+        "levelling", "start", "slots", "spells", "books", "items", "summons", "codes", "charevents", "objevents", "ambient", "music", "weather", "vehicles", "levels", "charids", "textvars", "dials", "specials", "eggs", "bodies", "wraps", "traps", "lights", "levers", "modes", "tempzones", "doors", "joiners", "wornmagic", "responses", "hands", "factions", "money", "liquids", "breakables", "spellsys", "texts", "daynight", "colours" };
 
     internal List<(uint Address, byte[] Data)> MakeMega65Data(List<string> problems)
     {
@@ -83,7 +83,8 @@ public partial class MainWindow
         W32(4, (uint)game.Length);
         W16(8, maps.Count); W16(10, pack.ArgbTiles.Count); W16(12, pack.ArgbSprites.Count); W16(14, palette.Count);
         for (int i = 0; i < palette.Count; i++) { info[16 + i * 3] = (byte)(palette[i] >> 16); info[17 + i * 3] = (byte)(palette[i] >> 8); info[18 + i * 3] = (byte)palette[i]; }
-        for (int i = 0; i < M2MarkOrder.Length; i++) W32(800 + i * 4, pack.Marks.TryGetValue(M2MarkOrder[i], out int mk) ? (uint)mk : 0xFFFFFFFF);
+        // GAME.DAT's parts and sub-parts: their offsets at INFO + 3072 (Player/mega65/m65marks.s: the same order; room for 256).
+        for (int i = 0; i < M2MarkOrder.Length; i++) W32(3072 + i * 4, pack.Marks.TryGetValue(M2MarkOrder[i], out int mk) ? (uint)mk : 0xFFFFFFFF);
         // the view and the text area (the HUD's), the start
         W16(1024, pack.View.X & ~7); W16(1026, pack.View.Y); W16(1028, pack.View.Columns); W16(1030, pack.View.Rows);
         W16(1032, pack.TextArea.X & ~7); W16(1034, pack.TextArea.Y); W16(1036, pack.TextArea.Width); W16(1038, pack.TextArea.Height);

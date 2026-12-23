@@ -1253,6 +1253,7 @@ public sealed class AppleIIgsGamePack
         w.Write((ushort)Math.Min(HudAlts.Count, 4));
         foreach (var alt in HudAlts.Take(4)) w.Write(alt);
         // The colours the words ask for, as the palette's nearest (AppleIIgsTalk.Colours; talk.s ColTab).
+        Marks["colours"] = (int)ms.Position;
         w.Write((ushort)Math.Min(AppleIIgsTalk.Colours.Count, 64));
         foreach (uint c in AppleIIgsTalk.Colours.Take(64)) w.Write((ushort)Math.Max(0, SuperHiRes.Nearest(Palette, c, false)));
         w.Write((ushort)Math.Min(HudPanels.Count, 8));

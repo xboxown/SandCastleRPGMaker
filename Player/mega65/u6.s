@@ -15,10 +15,10 @@ TILEMB = $81                    ; the tiles: $8100000 + tile x 256 (two strips o
 SPRT   = $8180000               ; the sprites' table (offset 4, width 2, height 2)
 SPRD   = $8190000               ; the sprites' pixels
 HUDFB  = $8140000               ; the HUD's background, in the framebuffer's order
-M_TILES = 0                     ; GAME.DAT's parts: their offsets at INFO + 800 + n x 4
-M_MAP   = 4
-M_OBJS  = 20
-M_CHRS  = 24
+M_TILES = 0                     ; GAME.DAT's parts: their offsets at INFO + 3072 + n x 4 (m65marks.s)
+M_MAP   = 1
+M_OBJS  = 5
+M_CHRS  = 6
 
 * = $3000
 start:  jmp main
@@ -63,7 +63,9 @@ loop:   jsr getkey
         bne .walk
         jsr talkkey
         jmp loop
-.walk:  ldx #1                  ; facing 1 north
+.walk:  ldx SCENEON             ; a scene up: the world waits (scene.s)
+        bne loop
+        ldx #1                  ; facing 1 north
         ldy #$ff
         cmp #145
         beq .ns
@@ -621,12 +623,23 @@ facts:  jsr infop
         lsr a
         sta HALFR
         rts
-; P32 = GAME + GAME.DAT's part A (its offset at INFO + 800 + A)
-part:   clc
-        adc #<(800)
-        taz
+; P32 = GAME + GAME.DAT's part A (its offset at INFO + 3072 + A x 4 - m65marks.s)
+part:   pha
         jsr infop
-        lda #>(INFO+800)
+        pla
+        pha
+        asl a
+        asl a
+        taz
+        pla
+        lsr a                   ; INFO + 3072 + (A >> 6) x 256
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        clc
+        adc #>(INFO+3072)
         sta P32+1
         lda [P32],z
         sta T3
@@ -1540,6 +1553,23 @@ BPOS:   .byte 0
 NSEC:   .byte 0
 LOADED: .byte 0
 PALN:   .byte 0
+; the scene (overlay 2; scene.s): on, its area and colour, its parts (16: kind 1 picture / 2 words, name, x, y, width,
+; colour, picture; their words 96 bytes each)
+SC_N   = 16
+SCENEON: .byte 0
+SCNX:   .word 0
+SCNY:   .byte 0
+SCNW:   .word 0
+SCNH:   .byte 0
+SCNCOL: .byte 0
+SCKIND: .fill SC_N
+SCNAME: .fill SC_N*2
+SCPX:   .fill SC_N*2
+SCPY:   .fill SC_N*2
+SCPW:   .fill SC_N*2
+SCPCOL: .fill SC_N
+SCPIC:  .fill SC_N*2
+SCTEXT: .fill SC_N*96
 T0:     .byte 0
 T1:     .byte 0
 T2:     .byte 0

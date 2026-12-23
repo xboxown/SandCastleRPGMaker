@@ -55,6 +55,10 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   wpname; readwho / whorec / wpisav moved to the core. Overlay 1 = SAYF (texts, numbers, LevelWho / RestGuard names), RISE
   (riseone, the gains told). FIXED: strtab's word table broke past 85 words (Y wrapped at 256) - word lookups were garbage.
   asm45: phx / plx / phy / ply.
+- b922: the marks moved to INFO + 3072 (room for 256; part takes the mark's NUMBER - m65marks.s; INFO + 800 unused now);
+  "colours" marked (the [COLOR] slots: COLTAB). Core: LOG capture (saytext / newline -> LOGBUF while LOGON), the scene's
+  state (SCENEON ... SCTEXT; the world waits while a scene is up). Overlay 2 = EXT 40 LOG, EXT 45 SCENE 0-5 (begin,
+  picture, text, wait key, remove, end; fillrect: DMA-filled columns, edges by plot). Scene 6-9 (making a character) next.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
