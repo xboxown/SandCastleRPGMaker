@@ -11,6 +11,7 @@ S_KEY  = 56
         jmp worldturn           ; +3 everyone's turn: carry set if anyone moved
         jmp fighton             ; +6 carry set: a fight is on (someone hostile, alive, within 8)
         jmp xtfight             ; +9 EXT 47 FIGHT
+        jmp xtfollow            ; +12 EXT 6 FOLLOW
 
 ; P32 = this map's schedules (a count, then 10 bytes each: place, period, activity, x, y): map 0's - GAME.DAT's; another's -
 ; after its events in MAP.n
@@ -217,7 +218,13 @@ worldturn:
         beq .n
         inc MOVED
         bra .n
-.nf:    ldz #6                  ; hostile: after the Avatar - in reach, a blow; near (8), a step its way
+.nf:    jsr flstep              ; following someone (Follow Character): within 2 of its leader
+        bcc .nfl
+        lda FTMOVED
+        beq .n
+        inc MOVED
+        bra .n
+.nfl:   ldz #6                  ; hostile: after the Avatar - in reach, a blow; near (8), a step its way
         lda [Q32],z
         and #2
         beq .calm
@@ -545,6 +552,159 @@ ftback: ldx #0
         bcc .f
         jmp ftput
 .o:     rts
+; ---- Follow Character (ext.s XtFollow, FlStep): FLTAB - 8 pairs of records (follower, leader); a follower keeps within 2
+; cells of its leader (the Avatar too). A new map: none.
+FL_N = 8
+; EXT 6 FOLLOW who leader stop (11 bytes): stop 1 - it stops following
+xtfollow:
+        jsr readwho2
+        jsr whorec              ; the follower (not the Avatar)
+        bcs .done
+        jsr wpisav
+        bcs .done
+        ldx #3
+.f:     lda WP,x
+        sta FLF,x
+        dex
+        bpl .f
+        jsr flfind              ; X = its place, carry set if it is there; else a free one ($FF none)
+        stx FLX
+        ldz #10
+        lda [TALKW],z
+        beq .lead
+        bcc .done               ; stop: not following anyway
+        lda #0
+        ldx FLX
+        sta FLTAB,x
+        sta FLTAB+1,x
+        sta FLTAB+2,x
+        sta FLTAB+3,x
+        bra .done
+.lead:  lda FLX
+        cmp #$ff
+        beq .done
+        ldz #6                  ; the leader
+        jsr tword
+        sta JMAP
+        stx JMAP+1
+        ldz #8
+        jsr tword
+        sta JIDX
+        stx JIDX+1
+        jsr whorec
+        bcs .done
+        ldx #3                  ; (not itself)
+.s:     lda WP,x
+        cmp FLF,x
+        bne .ok
+        dex
+        bpl .s
+        bra .done
+.ok:    ldx FLX
+        ldy #0
+.c:     lda FLF,y
+        sta FLTAB,x
+        lda WP,y
+        sta FLTAB+4,x
+        inx
+        iny
+        cpy #4
+        bne .c
+.done:  lda #11
+        jsr tpcadd
+        jmp runtalk
+; X = FLF's place in FLTAB (carry set), else a free place (carry clear; $FF none)
+flfind: ldx #0
+.l:     lda FLTAB,x
+        cmp FLF
+        bne .n
+        lda FLTAB+1,x
+        cmp FLF+1
+        bne .n
+        lda FLTAB+2,x
+        cmp FLF+2
+        bne .n
+        sec
+        rts
+.n:     txa
+        clc
+        adc #8
+        tax
+        cpx #FL_N*8
+        bcc .l
+        ldx #0
+.e:     lda FLTAB,x
+        ora FLTAB+1,x
+        ora FLTAB+2,x
+        beq .free
+        txa
+        clc
+        adc #8
+        tax
+        cpx #FL_N*8
+        bcc .e
+        ldx #$ff
+.free:  clc
+        rts
+; Q32 following someone? Within 2 of it: stays; else a step toward it. Carry set: its turn (FTMOVED: it stepped)
+flstep: lda #0
+        sta FTMOVED
+        ldx #3
+.f:     lda Q32,x
+        sta FLF,x
+        dex
+        bpl .f
+        jsr flfind
+        bcs .got
+        clc
+        rts
+.got:   lda FLTAB+4,x           ; the leader's record
+        sta FP32
+        lda FLTAB+5,x
+        sta FP32+1
+        lda FLTAB+6,x
+        sta FP32+2
+        lda FLTAB+7,x
+        sta FP32+3
+        lda FP32                ; the Avatar: where it stands
+        cmp #<AVREC
+        bne .xy
+        lda FP32+1
+        cmp #>AVREC
+        bne .xy
+        lda PX
+        sta AVREC
+        lda PY
+        sta AVREC+2
+.xy:    ldz #0
+        lda [FP32],z
+        sta GX
+        sec
+        ldz #0
+        sbc [Q32],z
+        jsr absa
+        sta T5
+        ldz #2
+        lda [FP32],z
+        sta GY
+        sec
+        sbc [Q32],z
+        jsr absa
+        cmp T5
+        bcc .m
+        sta T5
+.m:     lda T5
+        cmp #3
+        bcc .stay
+        jsr steptogoal
+        bcc .stay
+        inc FTMOVED
+.stay:  sec
+        rts
+FLTAB:  .fill FL_N*8
+FLF:    .fill 4
+FLX:    .byte 0
+
 FIGHTTAB: .fill FT_N*4
 FTA:    .word 0
 FTT:    .word 0

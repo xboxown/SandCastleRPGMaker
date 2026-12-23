@@ -10,6 +10,191 @@ C_BEHAV = 44
         jmp xtportrait          ; +6 EXT 43
         jmp xtrunhere           ; +9 EXT 61
         jmp xtverb              ; +12 EXT 58
+        jmp xttakec             ; +15 EXT 5
+
+; EXT 5 TAKEC who x y name count (12 bytes; ext.s XtTakeC): Take From Container - the container at x, y on this map (locked:
+; given up): that many of the things of that name in it ($FFFF: everything) are carried by who. (Walking up to it first,
+; weights: with their ports.)
+xttakec:
+        jsr readwho2
+        ldz #6
+        lda [TALKW],z
+        sta TCX
+        ldz #8
+        lda [TALKW],z
+        sta TCY
+        ldz #10
+        jsr tword
+        sta TCNAME
+        stx TCNAME+1
+        ldz #12
+        jsr tword
+        sta TCLEFT
+        stx TCLEFT+1
+        lda JMAP                ; the owner code: the Avatar $FFFF, else $8000 | map x 64 | place
+        and JMAP+1
+        cmp #$ff
+        bne .ch
+        lda #$ff
+        sta TCOWN
+        sta TCOWN+1
+        bra .box
+.ch:    lda JMAP
+        lsr a
+        lsr a
+        ora #$80
+        sta TCOWN+1
+        lda JMAP
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        ora JIDX
+        sta TCOWN
+.box:   jsr objfirst            ; the container there: on this map, not gone, not carried / inside
+.b:     lda CNT
+        ora CNT+1
+        bne .b1
+        jmp .done
+.b1:    ldz #6
+        lda [Q32],z
+        and #96+128
+        cmp #128
+        bne .bn
+        inz
+        lda [Q32],z
+        and #$f1
+        cmp CURBITS
+        bne .bn
+        ldz #0
+        lda [Q32],z
+        cmp TCX
+        bne .bn
+        ldz #2
+        lda [Q32],z
+        cmp TCY
+        beq .bx
+.bn:    jsr objnext
+        bra .b
+.bx:    ldz #6                  ; locked: given up
+        lda [Q32],z
+        and #8
+        beq .open
+        jmp .done
+.open:  sec                     ; its number
+        lda Q32
+        sbc OBJS
+        sta TCBOX
+        lda Q32+1
+        sbc OBJS+1
+        sta TCBOX+1
+        ldx #4
+.dv:    lsr TCBOX+1
+        ror TCBOX
+        dex
+        bne .dv
+        jsr objfirst
+.l:     lda CNT
+        ora CNT+1
+        lbeq .done
+        lda TCLEFT
+        ora TCLEFT+1
+        beq .done
+        ldz #6                  ; inside (not gone), in it
+        lda [Q32],z
+        and #32
+        bne .n
+        inz
+        lda [Q32],z
+        and #1
+        beq .n
+        ldz #14
+        lda [Q32],z
+        cmp TCBOX
+        bne .n
+        inz
+        lda [Q32],z
+        cmp TCBOX+1
+        bne .n
+        lda TCNAME
+        and TCNAME+1
+        cmp #$ff
+        beq .take
+        ldz #8
+        lda [Q32],z
+        cmp TCNAME
+        bne .n
+        inz
+        lda [Q32],z
+        cmp TCNAME+1
+        bne .n
+.take:  ldz #6                  ; carried (not worn, not in a bag), theirs
+        lda [Q32],z
+        ora #64
+        sta [Q32],z
+        inz
+        lda #0
+        sta [Q32],z
+        ldz #14
+        lda TCOWN
+        sta [Q32],z
+        inz
+        lda TCOWN+1
+        sta [Q32],z
+        lda TCLEFT              ; ($FFFF: everything)
+        and TCLEFT+1
+        cmp #$ff
+        beq .n
+        lda TCLEFT
+        bne .dl
+        dec TCLEFT+1
+.dl:    dec TCLEFT
+.n:     jsr objnext
+        lbra .l
+.done:  lda #<(OV+6)            ; the grid again (overlay 8)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #8
+        jsr ovcall
+        lda #12
+        jsr tpcadd
+        jmp runtalk
+objfirst:
+        ldx #3
+.p:     lda OBJS,x
+        sta Q32,x
+        dex
+        bpl .p
+        lda OBJN
+        sta CNT
+        lda OBJN+1
+        sta CNT+1
+        rts
+objnext:
+        clc
+        lda Q32
+        adc #16
+        sta Q32
+        bcc .c
+        inc Q32+1
+        bne .c
+        inc Q32+2
+.c:     lda CNT
+        bne .d
+        dec CNT+1
+.d:     dec CNT
+        rts
+TCX:    .byte 0
+TCY:    .byte 0
+TCNAME: .word 0
+TCLEFT: .word 0
+TCOWN:  .word 0
+TCBOX:  .word 0
 
 ; EXT 61 RUNHERE xvar yvar (6 bytes): Run Event Here - the map event on that square (the variables' values; $FFFF: the
 ; party's square) runs its By Run Event Here pages (trigger 9), after this event

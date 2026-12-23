@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b958** (2026-12-21) - MEGA65 Ultima 6: Follow Character (a character keeps within two squares of its leader, the Avatar too) and Take From Container event commands. Proven in xemu: the Green Slime followed Andrew as he walked.
 - **b957** (2026-12-21) - MEGA65 Ultima 6: the Attack command between two characters (they fight each other: blows, chasing, running when badly hurt, striking back) and Give Item to someone other than the Avatar. Not tried yet: the demo's map has only one kind of character.
 - **b956** (2026-12-21) - MEGA65 Ultima 6: Run Event Here and Do Verb event commands. Proven in xemu: Do Verb started Look once the event was over.
 - **b955** (2026-12-21) - MEGA65 Ultima 6: Change Tile, Change Behavior and Change Portrait event commands; fixed people never stepping (and Fire stopping at once) on maps 256 squares wide. Proven in xemu: Change Tile changed the square beside Andrew.

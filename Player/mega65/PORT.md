@@ -221,6 +221,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   a step toward it; the struck fights back - ftback). EXT 48 GIVETO (overlay 0 +48: the who's owner code into GOWN, then on
   as GIVE). NOT TRIED: the demo's first map has only one kind of character (CharacterId 2 x 5), so no two to set at each
   other; Give To to a character shows nowhere yet.
+- b958: EXT 6 FOLLOW (overlay 12 +12 xtfollow; ext.s XtFollow / FlStep): FLTAB - 8 pairs of records (follower, leader); a
+  follower keeps within 2 of its leader (the Avatar too), stepping toward it. EXT 5 TAKEC (overlay 13 +15 xttakec): the
+  container at x, y on this map (locked: given up) - that many of the things of that name in it ($FFFF everything) carried
+  by who; the grid again. Proven: Follow Character - the slime stayed within 2 of Andrew as he walked 4 south. Take From
+  Container: not tried. TODO: walking up to the container first, weights; a new map's followers.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
