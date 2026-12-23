@@ -9,7 +9,12 @@ for ln in open(os.path.join(here, 'u6.sym')):
     if '.' not in n: syms[n] = int(a, 16)
 n = 0; blob = b''
 while os.path.exists(os.path.join(here, f'ov{n}.s')):
-    own = set(re.findall(r'^([A-Za-z_][A-Za-z0-9_]*)\s*[:=]', open(os.path.join(here, f'ov{n}.s'), encoding='utf8').read(), re.M))
+    def src_of(name, seen):
+        if name in seen: return ''
+        seen.add(name)
+        t = open(os.path.join(here, name), encoding='utf8').read()
+        return t + ''.join(src_of(inc, seen) for inc in re.findall(r'^\s*\.include\s+"([^"]+)"', t, re.M))
+    own = set(re.findall(r'^([A-Za-z_][A-Za-z0-9_]*)\s*[:=]', src_of(f'ov{n}.s', set()), re.M))
     with open(os.path.join(here, f'_ov{n}.s'), 'w', encoding='utf8') as f:
         f.write('* = $a000\n')
         for k, v in syms.items():

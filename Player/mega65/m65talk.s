@@ -100,6 +100,14 @@ runtalk:
         ldz #0
         lda [TALKW],z
         sta DBGOP               ; (test: the last op and place)
+        ldx DBGN
+        cpx #30
+        bcs .nlog
+        ora #$80                ; (ops logged with bit 7)
+        sta DBGL,x
+        inc DBGN
+        and #$7f
+.nlog:
         pha
         lda TPC
         sta DBGPC
@@ -243,7 +251,17 @@ runtalk:
 .o48e:  cmp #40
         bne .o48f
         jmp t_pick
-.o48f:  cmp #48
+.o48f:  cmp #41                 ; INPUT, LIST (overlay 5)
+        bne .o42
+        lda #5
+        jsr ovload
+        jmp OV+0
+.o42:   cmp #42
+        bne .o48g
+        lda #5
+        jsr ovload
+        jmp OV+6
+.o48g:  cmp #48
         bne .o11b
         jmp t_ext               ; EXT (m65ext.s)
 .o11b:  cmp #11

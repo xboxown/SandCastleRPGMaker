@@ -64,8 +64,16 @@ loop:   jsr getkey
         jsr talkkey
         jmp loop
 .pk:    cpx #16                 ; a choice: its key (m65talk.s PICK)
-        bne .walk
+        bne .in
         jsr pickkey
+        jmp loop
+.in:    cpx #17                 ; typing into a variable (overlay 5: INPUT)
+        bne .walk
+        pha
+        lda #5
+        jsr ovload
+        pla
+        jsr OV+3
         jmp loop
 .walk:  ldx SCENEON             ; a scene up: the world waits (scene.s)
         bne loop
