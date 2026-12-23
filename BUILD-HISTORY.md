@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b957** (2026-12-21) - MEGA65 Ultima 6: the Attack command between two characters (they fight each other: blows, chasing, running when badly hurt, striking back) and Give Item to someone other than the Avatar. Not tried yet: the demo's map has only one kind of character.
 - **b956** (2026-12-21) - MEGA65 Ultima 6: Run Event Here and Do Verb event commands. Proven in xemu: Do Verb started Look once the event was over.
 - **b955** (2026-12-21) - MEGA65 Ultima 6: Change Tile, Change Behavior and Change Portrait event commands; fixed people never stepping (and Fire stopping at once) on maps 256 squares wide. Proven in xemu: Change Tile changed the square beside Andrew.
 - **b954** (2026-12-21) - MEGA65 Ultima 6: the camera - Move Camera glides the view to a place (or back to the Avatar) over its time, and Camera Follows keeps the view on a character. Proven in xemu: the view glided four squares away from Andrew and the event went on.

@@ -10,6 +10,7 @@ S_KEY  = 56
         jmp applysch            ; +0 the schedules for the period now
         jmp worldturn           ; +3 everyone's turn: carry set if anyone moved
         jmp fighton             ; +6 carry set: a fight is on (someone hostile, alive, within 8)
+        jmp xtfight             ; +9 EXT 47 FIGHT
 
 ; P32 = this map's schedules (a count, then 10 bytes each: place, period, activity, x, y): map 0's - GAME.DAT's; another's -
 ; after its events in MAP.n
@@ -210,7 +211,13 @@ worldturn:
         bne .n
         lda AVDEAD
         bne .x
-        ldz #6                  ; hostile: after the Avatar - in reach, a blow; near (8), a step its way
+        jsr fightturn           ; fighting someone (Fight - EXT 47): its turn
+        bcc .nf
+        lda FTMOVED
+        beq .n
+        inc MOVED
+        bra .n
+.nf:    ldz #6                  ; hostile: after the Avatar - in reach, a blow; near (8), a step its way
         lda [Q32],z
         and #2
         beq .calm
@@ -226,6 +233,324 @@ worldturn:
 .x:     lda MOVED
         cmp #1
         rts                     ; (carry set: someone moved)
+
+; ---- Fight (ext.s XtFightCmd / FightTurn): FIGHTTAB - pairs of owner codes (who, whom); a character of this map in it
+; strikes its target in reach, steps toward it, or runs when badly hurt (under 3 HP); the target dead or gone: the pair (and
+; the target's own) dropped. The one struck fights back.
+FT_N = 8
+; EXT 47 FIGHT attacker target (10 bytes)
+xtfight:
+        jsr readwho2
+        jsr jcode
+        sta FTA
+        stx FTA+1
+        ldz #6
+        jsr tword
+        sta JMAP
+        stx JMAP+1
+        ldz #8
+        jsr tword
+        sta JIDX
+        stx JIDX+1
+        jsr jcode
+        sta FTT
+        stx FTT+1
+        cmp FTA
+        bne .put
+        cpx FTA+1
+        beq .d
+.put:   jsr ftput
+.d:     lda #10
+        jsr tpcadd
+        jmp runtalk
+; A, X = JMAP / JIDX's owner code ($FFFF the Avatar)
+jcode:  lda JMAP
+        and JMAP+1
+        cmp #$ff
+        bne .c
+        lda #$ff
+        tax
+        rts
+.c:     lda JMAP
+        lsr a
+        lsr a
+        ora #$80
+        tax
+        lda JMAP
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        ora JIDX
+        rts
+; FTA fights FTT from now on (its own pair, else a free one)
+ftput:  ldx #0
+.f:     lda FIGHTTAB,x
+        cmp FTA
+        bne .fn
+        lda FIGHTTAB+1,x
+        cmp FTA+1
+        beq .set
+.fn:    inx
+        inx
+        inx
+        inx
+        cpx #FT_N*4
+        bcc .f
+        ldx #0
+.e:     lda FIGHTTAB,x
+        ora FIGHTTAB+1,x
+        beq .set
+        inx
+        inx
+        inx
+        inx
+        cpx #FT_N*4
+        bcc .e
+        rts
+.set:   lda FTA
+        sta FIGHTTAB,x
+        lda FTA+1
+        sta FIGHTTAB+1,x
+        lda FTT
+        sta FIGHTTAB+2,x
+        lda FTT+1
+        sta FIGHTTAB+3,x
+        rts
+; Q32 fighting someone? Its turn - carry set (FTMOVED: it stepped)
+fightturn:
+        lda #0
+        sta FTMOVED
+        sec                     ; its owner code: $8000 | map x 64 | (Q32 - CHRS) / 64
+        lda Q32
+        sbc CHRS
+        sta T3
+        lda Q32+1
+        sbc CHRS+1
+        sta T4
+        ldx #6
+.dv:    lsr T4
+        ror T3
+        dex
+        bne .dv
+        lda CURMAP
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        ora T3
+        sta FTA
+        lda CURMAP
+        lsr a
+        lsr a
+        ora #$80
+        sta FTA+1
+        ldx #0
+.f:     lda FIGHTTAB,x
+        cmp FTA
+        bne .fn
+        lda FIGHTTAB+1,x
+        cmp FTA+1
+        beq .got
+.fn:    inx
+        inx
+        inx
+        inx
+        cpx #FT_N*4
+        bcc .f
+        clc
+        rts
+.got:   stx FTX
+        lda FIGHTTAB+2,x
+        sta FTT
+        sta JIDX
+        lda FIGHTTAB+3,x
+        sta FTT+1
+        ldx #3                  ; (whorec may use the pointers: Q32 kept)
+.k:     lda Q32,x
+        sta FTQ,x
+        dex
+        bpl .k
+        lda FTT
+        and FTT+1
+        cmp #$ff
+        bne .chr
+        lda #$ff
+        sta JMAP
+        sta JMAP+1
+        bra .rec
+.chr:   lda FTT
+        and #$3f
+        sta JIDX
+        lda #0
+        sta JIDX+1
+        lda FTT+1               ; the map: (code & $7FFF) >> 6
+        and #$7f
+        sta T4
+        lda FTT
+        sta T3
+        ldx #6
+.mv:    lsr T4
+        ror T3
+        dex
+        bne .mv
+        lda T3
+        sta JMAP
+        lda #0
+        sta JMAP+1
+.rec:   jsr whorec
+        php
+        ldx #3
+.r:     lda FTQ,x
+        sta Q32,x
+        dex
+        bpl .r
+        plp
+        lbcs .drop
+        jsr wpisav
+        bcc .alive
+        lda AVDEAD
+        lbne .drop
+        lda PX
+        sta AVREC
+        lda PY
+        sta AVREC+2
+        bra .on
+.alive: ldz #6                  ; dead or gone: it stops
+        lda [WP],z
+        and #4+8
+        lbne .drop
+.on:    ldz #C_HP+1             ; badly hurt: it runs from it
+        lda [Q32],z
+        bmi .run
+        bne .fight
+        dez
+        lda [Q32],z
+        cmp #3
+        bcs .fight
+.run:   ldz #0                  ; the goal: 2 x me - it
+        lda [Q32],z
+        asl a
+        sec
+        sbc [WP],z
+        sta GX
+        ldz #2
+        lda [Q32],z
+        asl a
+        sec
+        sbc [WP],z
+        sta GY
+        jsr steptogoal
+        bcc .t
+        inc FTMOVED
+.t:     sec
+        rts
+.fight: ldz #0                  ; how far (the longer way)
+        lda [WP],z
+        sec
+        sbc [Q32],z
+        jsr absa
+        sta T5
+        ldz #2
+        lda [WP],z
+        sec
+        sbc [Q32],z
+        jsr absa
+        cmp T5
+        bcc .dd
+        sta T5
+.dd:    ldz #C_REACH
+        lda [Q32],z
+        bne .rc
+        lda #1
+.rc:    cmp T5
+        bcs .strike
+        ldz #0                  ; out of reach: a step toward it
+        lda [WP],z
+        sta GX
+        ldz #2
+        lda [WP],z
+        sta GY
+        jsr steptogoal
+        bcc .t2
+        inc FTMOVED
+.t2:    sec
+        rts
+.strike:
+        ldx #3
+.s:     lda Q32,x
+        sta ATKP,x
+        lda WP,x
+        sta DEFP,x
+        dex
+        bpl .s
+        lda CNT4
+        pha
+        lda CNT4+1
+        pha
+        jsr strikec
+        pla
+        sta CNT4+1
+        pla
+        sta CNT4
+        ldx #3
+.b:     lda FTQ,x
+        sta Q32,x
+        dex
+        bpl .b
+        lda FTT                 ; the one struck fights back (a character - its own pair if it has none)
+        and FTT+1
+        cmp #$ff
+        beq .sd
+        lda FTA
+        pha
+        lda FTA+1
+        pha
+        lda FTT
+        sta FTA
+        lda FTT+1
+        sta FTA+1
+        pla
+        sta FTT+1
+        pla
+        sta FTT
+        jsr ftback
+.sd:    sec
+        rts
+.drop:  ldx FTX
+        lda #0
+        sta FIGHTTAB,x
+        sta FIGHTTAB+1,x
+        sta FIGHTTAB+2,x
+        sta FIGHTTAB+3,x
+        sec
+        rts
+; FTA fights FTT unless FTA has a pair already
+ftback: ldx #0
+.f:     lda FIGHTTAB,x
+        cmp FTA
+        bne .n
+        lda FIGHTTAB+1,x
+        cmp FTA+1
+        beq .o
+.n:     inx
+        inx
+        inx
+        inx
+        cpx #FT_N*4
+        bcc .f
+        jmp ftput
+.o:     rts
+FIGHTTAB: .fill FT_N*4
+FTA:    .word 0
+FTT:    .word 0
+FTX:    .byte 0
+FTQ:    .fill 4
+FTMOVED: .byte 0
 
 ; carry set: a fight is on - someone hostile, alive and awake, within 8 of the Avatar (the world then waits for its turns)
 fighton:

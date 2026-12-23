@@ -216,6 +216,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
 - b956: Overlay 13 +9 EXT 61 RUNHERE (Run Event Here: the map event on the variables' square - $FFFF the party's - its
   trigger 9 pages queued, after this event), +12 EXT 58 VERB (Do Verb: PENDKEY - the core's getkey gives it first, once the
   event is over). Proven: Do Verb Look - "Look-Andrew / You see Andrew." after the event. Run Event Here: not tried.
+- b957: EXT 47 FIGHT (overlay 12 +9 xtfight; ext.s XtFightCmd / FightTurn): FIGHTTAB - 8 pairs of owner codes; worldturn
+  gives a fighter its turn first (fightturn: the target dead or gone - dropped; under 3 HP - it runs, else a blow in reach or
+  a step toward it; the struck fights back - ftback). EXT 48 GIVETO (overlay 0 +48: the who's owner code into GOWN, then on
+  as GIVE). NOT TRIED: the demo's first map has only one kind of character (CharacterId 2 x 5), so no two to set at each
+  other; Give To to a character shows nowhere yet.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

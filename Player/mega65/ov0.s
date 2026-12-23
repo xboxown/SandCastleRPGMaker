@@ -15,6 +15,7 @@
         jmp t_sell
         jmp t_payv
         jmp xtpurse
+        jmp xtgiveto            ; +48 EXT 48 GIVETO
 ; TIME u8 0 set / 1 advance minutes / 2 advance hours, u16 hour or how many, u16 minute
 t_time: ldz #1
         lda [TALKW],z
@@ -192,7 +193,7 @@ t_give: ldx #3
         ldz #6                  ; gone, its name $FFFF: a spare
         lda [Q32],z
         and #32
-        beq .n
+        lbeq .n
         ldz #8
         lda [Q32],z
         cmp #$ff
@@ -246,10 +247,11 @@ t_give: ldx #3
         inz
         txa
         sta [Q32],z
-        ldz #14                 ; whose: the Avatar's
-        lda #$ff
+        ldz #14                 ; whose: the Avatar's (Give To: GOWN's)
+        lda GOWN
         sta [Q32],z
         inz
+        lda GOWN+1
         sta [Q32],z
         jmp .done
 .n:     clc
@@ -265,9 +267,40 @@ t_give: ldx #3
         dec CNT+1
 .d1:    dec CNT
         jmp .l
-.done:  lda #11
+.done:  lda #$ff
+        sta GOWN
+        sta GOWN+1
+        lda #11
         jsr tpcadd
         jmp runtalk
+GOWN:   .word $ffff
+
+; EXT 48 GIVETO who name sprite icon flags other (16 bytes): Give Item to someone other than the Avatar - carried by them
+; (their owner code), as GIVE does for the Avatar: on as GIVE with its "op" the who's last byte
+xtgiveto:
+        jsr readwho2
+        lda JMAP
+        and JMAP+1
+        cmp #$ff
+        beq .g
+        lda JMAP
+        lsr a
+        lsr a
+        ora #$80
+        sta GOWN+1
+        lda JMAP
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        ora JIDX
+        sta GOWN
+.g:     lda #5
+        jsr tpcadd
+        jsr talkat
+        jmp t_give
 
 ; TAKE u16 name, u16 how many: that many of the Avatar's things of that name are gone
 t_take: ldz #1
