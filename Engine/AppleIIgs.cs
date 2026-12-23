@@ -886,6 +886,8 @@ public sealed class AppleIIgsGamePack
     public Dictionary<string, int> Marks { get; } = new();
     /// <summary>The tiles' and sprites' full-colour pictures, in GAME.DAT's numbering (the MEGA65 draws them in 256 colours).</summary>
     public List<uint[]> ArgbTiles { get; } = new();
+    /// <summary>The Disk Swap screen's picture as it was drawn (320 x 200) - the MEGA65 shows it in its own colours.</summary>
+    public uint[]? ArgbSwap { get; set; }
     public List<(uint[] Px, int W, int H)> ArgbSprites { get; } = new();
 
     public byte[] Write()

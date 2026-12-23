@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b934** (2026-12-21) - MEGA65 Ultima 6: games bigger than one disk - the MEGA65 build writes as many D81s as the game needs (the first boots), and while it loads the player shows the game's own Disk Swap screen (its picture in 256 colours, its words with the disk's name and number, its animation) asking for the next disk, checks it is the right one, and goes on. Upper floors work as other maps (stairs and ladders take the Avatar between them).
 - **b933** (2026-12-21) - MEGA65 Ultima 6: other maps - Change Map takes the Avatar to any of the game's maps (to a spot or the map's start): its ground, people and events come with it, things show on their own map, and a map left is kept as it was. Proven in xemu: Change Map to the demo's second map.
 - **b932** (2026-12-21) - MEGA65 Ultima 6 event engine: a command the MEGA65 can't do yet is stepped over (by its exact length - the variable ones worked out) instead of ending the event, so games' events carry on through to the commands that are ported.
 - **b931** (2026-12-21) - MEGA65 Ultima 6: things' and characters' own events - Use on a thing (or a character) runs its own Use event, Get runs its Pick Up event, and Delete Object Self knows which thing it is. Proven in xemu with the demo's cannon: Use-cannon / The cannon is empty...

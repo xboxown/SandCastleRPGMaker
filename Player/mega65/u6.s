@@ -28,6 +28,8 @@ dsec:   .byte 0
 dcount: .word 0
 dkey:   .fill 4
 tkeys:  .fill 32                ; $3034: test keys (a test disk only)
+dmore:  .byte 0                 ; $3054: how many more disks the data goes on to (the disk builder; b934)
+dtab2:  .fill 7*6               ; $3055: each one's sectors (2) and its first 4 data bytes (to know it is in)
 
 main:   lda #0
         sta $d020
@@ -199,6 +201,12 @@ getkey: ldx TKI
 
 ; ---- the game's data: the sections, each to its address ----
 loaddata:
+        lda dcount              ; (this disk's sectors of data)
+        sta SLEFT
+        lda dcount+1
+        sta SLEFT+1
+        lda #1
+        sta DISKNO
         jsr dopen
         lda #0
         sta HAVE
@@ -347,10 +355,19 @@ getb:   stx GX                  ; (X and Y kept: the reading and decrypting use 
         sty GY
         lda HAVE
         bne .h
-        jsr readsec
+        lda SLEFT               ; this disk's data read: the next disk (the Disk Swap screen - m65swap.s)
+        ora SLEFT+1
+        bne .rd
+        jsr swapdisk
+        bra .got
+.rd:    jsr readsec
         jsr decrypt
         jsr dnext
-        lda #0
+        lda SLEFT
+        bne .dl
+        dec SLEFT+1
+.dl:    dec SLEFT
+.got:   lda #0
         sta BPOS
         lda #1
         sta HAVE
@@ -1596,6 +1613,7 @@ solidat:
         .include "m65data.s"
         .include "m65own.s"
         .include "m65maps.s"
+        .include "m65swap.s"
 
 TKI:    .byte 0
 KQ:     .byte 0

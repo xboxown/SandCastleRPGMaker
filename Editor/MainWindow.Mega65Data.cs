@@ -11,7 +11,7 @@ public partial class MainWindow
 {
     // The attic RAM (8 MB, $8000000-$87FFFFF): nothing overlaps - each part's room checked (MakeMega65Data's problems).
     public const uint M2Ovl = 0x8020000, M2Info = 0x8040000, M2Game = 0x8300000, M2Maps = 0x8480000, M2MapStride = 0x30000, M2Tiles = 0x8100000,
-        M2SpriteTable = 0x8180000, M2SpriteData = 0x8190000, M2Font = 0x8048000, M2Hud = 0x8140000;
+        M2SpriteTable = 0x8180000, M2SpriteData = 0x8190000, M2Font = 0x8048000, M2Hud = 0x8140000, M2Swap = 0x8150000, M2SwapFrames = 0x8160000;
     /// <summary>GAME.DAT's parts, in this order, their offsets at INFO + 800 (4 bytes each; the IIgs writer's Marks).</summary>
     public static readonly string[] M2MarkOrder = { "tiles", "map", "avatar", "sprites", "font", "objects", "characters", "hud", "words",
         "names", "variables", "talks", "sounds", "swap", "events", "avatarstats", "schedules",
@@ -34,7 +34,7 @@ public partial class MainWindow
         var counts = new Dictionary<uint, int>();
         var hud = pack.Preview?.Hud;
         var avatar = pack.Preview?.Avatar ?? new List<uint[]>();
-        foreach (var c in pack.ArgbTiles.SelectMany(p => p).Concat(pack.ArgbSprites.SelectMany(sp => sp.Px)).Concat(avatar.SelectMany(a => a)).Concat(hud ?? Array.Empty<uint>()))
+        foreach (var c in pack.ArgbTiles.SelectMany(p => p).Concat(pack.ArgbSprites.SelectMany(sp => sp.Px)).Concat(avatar.SelectMany(a => a)).Concat(hud ?? Array.Empty<uint>()).Concat(pack.ArgbSwap ?? Array.Empty<uint>()))
             if ((c >> 24) >= 128) { uint k = c & 0xFFFFFF; counts[k] = counts.GetValueOrDefault(k) + 1; }
         var palette = new List<uint> { 0x000000, 0xFFFFFF, 0xEEEE77, 0xBBBBBB };
         palette.AddRange(MedianCut(counts, 252));
@@ -107,6 +107,7 @@ public partial class MainWindow
             }
             info[1100 + i] = (byte)best;
         }
+        info[1118] = (byte)(pack.ArgbSwap is { Length: >= 64000 } ? 1 : 0); // the Disk Swap picture at M2Swap (Player/mega65/m65swap.s)
         info[1116] = (byte)(pack.TextColor is >= 0 and < 16 ? pack.TextColor : 0xFF);
         info[1117] = (byte)(pack.KeywordColor is >= 0 and < 16 ? pack.KeywordColor : 0xFF);
         // the font: the in-game font's glyphs, 8 x 8, each its width (1) and rows (8): characters 32-127
@@ -130,6 +131,42 @@ public partial class MainWindow
                     fb[(x >> 3) * 1600 + y * 8 + (x & 7)] = (c >> 24) < 128 ? (byte)0 : Near(c);
                 }
             sections.Add((M2Hud, fb));
+        }
+        // The Disk Swap screen's picture, as the HUD's (b934).
+        if (pack.ArgbSwap is { Length: >= 64000 } sw)
+        {
+            var fb = new byte[64000];
+            for (int y = 0; y < 200; y++)
+                for (int x = 0; x < 320; x++)
+                {
+                    uint c = sw[y * 320 + x];
+                    fb[(x >> 3) * 1600 + y * 8 + (x & 7)] = (c >> 24) < 128 ? (byte)0 : Near(c);
+                }
+            sections.Insert(2, (M2Swap, fb)); // (on the first disk: it is shown while the rest loads)
+        }
+        // Its animation's frames (the game's sprites, which may still be on a later disk): count, then each width, height (2 + 2)
+        // and its pixels - beside the picture, on the first disk.
+        {
+            var fr = new MemoryStream();
+            var swapFrames = pack.SwapFrames.Where(f => f >= 0 && f < pack.ArgbSprites.Count).Take(8).ToList();
+            fr.WriteByte((byte)swapFrames.Count);
+            foreach (int f in swapFrames)
+            {
+                // cropped to what shows on the screen from its place (the player's pictures are at most 255 wide)
+                var (px, w, h) = pack.ArgbSprites[f];
+                int ax = pack.SwapAnimation.X & ~1, ay = pack.SwapAnimation.Y;
+                int cw = Math.Clamp(Math.Min(w, 320 - ax), 0, 255), ch = Math.Clamp(Math.Min(h, 200 - ay), 0, 200);
+                fr.WriteByte((byte)cw); fr.WriteByte(0); fr.WriteByte((byte)ch); fr.WriteByte(0);
+                for (int y = 0; y < ch; y++)
+                    for (int x = 0; x < cw; x++) { uint c = px[y * w + x]; fr.WriteByte((c >> 24) < 128 ? (byte)0 : Near(c)); }
+            }
+            // (room up to the sprites' table: 128 KB; bigger - no frames, the picture alone - and never a stray one drawn)
+            if (fr.Length > M2SpriteTable - M2SwapFrames)
+            {
+                problems.Add("The Disk Swap screen's animation is bigger than 128 KB: the MEGA65 shows its picture without it.");
+                fr = new MemoryStream(new byte[] { 0 });
+            }
+            sections.Insert(Math.Min(3, sections.Count), (M2SwapFrames, fr.ToArray()));
         }
         for (int i = 0; i < maps.Count; i++) if (maps[i].Length > 0) sections.Add((M2Maps + (uint)i * M2MapStride, maps[i]));
         // The player's overlays (Player/mega65/mkov.py: 8 KB each - the commands, DMA-copied to $A000 when needed).

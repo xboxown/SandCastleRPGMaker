@@ -74,9 +74,15 @@ public partial class MainWindow
             var data = Mega65Stream(MakeMega65Data(problems)); // (b913: the IIgs's own game data + the 256-colour pictures)
             // (a test run: SANDCASTLE_M65_KEYS - PETSCII codes, comma-separated - typed by the player before the keyboard)
             byte[]? keys = Environment.GetEnvironmentVariable("SANDCASTLE_M65_KEYS") is { Length: > 0 } k ? k.Split(',').Select(byte.Parse).ToArray() : null;
-            File.WriteAllBytes(path, Mega65Disk.Build(File.ReadAllBytes(loaderFile), File.ReadAllBytes(playerFile), title, title, data, keys));
+            var disks = Mega65Disk.BuildSet(File.ReadAllBytes(loaderFile), File.ReadAllBytes(playerFile), title, title, data, keys);
+            File.WriteAllBytes(path, disks[0]);
+            // More disks (b934): beside the first, "<name> 2.d81" ... - the player asks for each as it loads (the Disk Swap words).
+            for (int i = 1; i < disks.Count; i++)
+                File.WriteAllBytes(Path.Combine(Path.GetDirectoryName(path) ?? "", Path.GetFileNameWithoutExtension(path) + " " + (i + 1) + ".d81"), disks[i]);
+
             if (problems.Count > 0) MessageBox.Show(this, "The disk was made, but:\n\n- " + string.Join("\n- ", problems), "MEGA65 Build Disk", MessageBoxButton.OK, MessageBoxImage.Warning);
-            StatusText.Text = $"MEGA65 disk written: {path}";
+            StatusText.Text = disks.Count > 1 ? $"MEGA65 disks written: {path} boots, then {disks.Count - 1} more beside it (the player asks for each as it loads)."
+                : $"MEGA65 disk written: {path}";
             return path;
         }
         catch (Exception ex)

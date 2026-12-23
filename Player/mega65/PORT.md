@@ -105,6 +105,14 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   kept as left. MAP op: changemap (cells, people, events, CURBITS) + newmapevents; whorec finds characters on any map; the
   objects' checks compare CURBITS. Proven: Change Map to the demo's map 1 (32 x 32, start 16,16). TODO: floors / stairs,
   schedules per map, the disk-swap split screen (all on one disk so far).
+- b934: MORE DISKS + THE DISK SWAP SCREEN. Engine Mega65Disk.BuildSet: data too big for one D81 goes on to disks 2..8 (from
+  track 1 sector 0, the same key; "<name> 2.d81" beside the first); the player's $3054 table: how many more, each one's
+  sectors and first 4 bytes. m65swap.s: when disk n's sectors are read and more data is to come, the player's own screen
+  (video, palette, font from INFO / GAME.DAT - the ROM's CHROUT crashed: its zero page is ours) shows the game's swap
+  picture (M2Swap $8150000, 256 colours), its words at their place and colour ({0} the game's name, {2} the number) and its
+  animation's frames (M2SwapFrames $8160000, cropped to the screen) in turn; a key: the disk's first sector checked, then
+  the loading goes on. Floors: maps after the worlds; stairs / ladders compile to MAP ops - nothing more needed.
+  Test: SANDCASTLE_M65_DISKROOM (sectors a disk). NOT YET TESTED: a real swap to disk 2 in xemu (needs its menu).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

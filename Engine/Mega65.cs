@@ -33,12 +33,56 @@ public static class Mega65Disk
     /// <summary>The player's test keys ($3034, 32 bytes): PETSCII keys it uses before the keyboard - only on a test disk.</summary>
     private const int TestKeysOffset = 52;
 
-    public static byte[] Build(byte[] loader, byte[] player, string title, string diskName, byte[]? data = null, byte[]? testKeys = null)
+    /// <summary>The player's table of more disks ($3054): how many, then each one's sectors (2) and its first 4 data bytes.</summary>
+    private const int MoreDisksOffset = 84;
+    public const int MaxDisks = 8;
+    /// <summary>The sectors a D81 has for encrypted data (all but the directory track's).</summary>
+    private const int DataSectors = (D81Disk.Tracks - 1) * D81Disk.Sectors;
+    /// <summary>
+    /// The game on as many D81s as it needs (b934): disk 1 boots (the loader, the player, the data's first part); the data goes
+    /// on on disk 2, 3 ... from track 1 sector 0, the same key - the player shows the game's Disk Swap words for each
+    /// (Player/mega65/m65swap.s) and knows it by its first 4 bytes. One disk when it fits.
+    /// </summary>
+    public static List<byte[]> BuildSet(byte[] loader, byte[] player, string title, string diskName, byte[]? data = null, byte[]? testKeys = null)
+    {
+        data ??= Array.Empty<byte>();
+        int playerSectors = (player.Length + 255) / 256, room1 = (DataSectors - playerSectors - 12) * 256, room = (DataSectors - 2) * 256;
+        // (a test: SANDCASTLE_M65_DISKROOM sectors of data a disk, to see the Disk Swap screen with a small game)
+        if (int.TryParse(Environment.GetEnvironmentVariable("SANDCASTLE_M65_DISKROOM"), out int testRoom) && testRoom > 0) room1 = room = testRoom * 256;
+        if (data.Length <= room1) return new() { Build(loader, player, title, diskName, data, testKeys) };
+        var parts = new List<byte[]> { data[..room1] };
+        for (int at = room1; at < data.Length; at += room) parts.Add(data[at..Math.Min(data.Length, at + room)]);
+        if (parts.Count > MaxDisks) throw new InvalidOperationException($"The game needs {parts.Count} disks; the MEGA65 player takes at most {MaxDisks}.");
+        uint key = BitConverter.ToUInt32(RandomNumberGenerator.GetBytes(4));
+        if (key == 0) key = 0x5A17C0DE;
+        var p = (byte[])player.Clone();
+        p[MoreDisksOffset] = (byte)(parts.Count - 1);
+        var disks = new List<byte[]>();
+        for (int i = 1; i < parts.Count; i++)
+        {
+            var d = new D81Disk(DiskName(diskName, i + 1), "M6");
+            var (_, _, count) = d.AddEncrypted(parts[i], key);
+            int o = MoreDisksOffset + 1 + (i - 1) * 6;
+            p[o] = (byte)count; p[o + 1] = (byte)(count >> 8);
+            for (int k = 0; k < 4; k++) p[o + 2 + k] = k < parts[i].Length ? parts[i][k] : (byte)0;
+            disks.Add(d.Build());
+        }
+        disks.Insert(0, Build(loader, p, title, diskName, parts[0], testKeys, key));
+        return disks;
+    }
+    private static string DiskName(string name, int n)
+    {
+        string b = name.Length > 0 ? name : "SANDCASTLE";
+        string tail = " " + n;
+        return b[..Math.Min(16 - tail.Length, b.Length)] + tail;
+    }
+
+    public static byte[] Build(byte[] loader, byte[] player, string title, string diskName, byte[]? data = null, byte[]? testKeys = null, uint key = 0)
     {
         var p = (byte[])player.Clone();
         var t = Petscii(title.Trim().Length > 0 ? title.Trim() : "SANDCASTLE");
         for (int i = 0; i < 40; i++) p[TitleOffset + i] = i < t.Length ? t[i] : (byte)0;
-        uint key = BitConverter.ToUInt32(RandomNumberGenerator.GetBytes(4));
+        if (key == 0) key = BitConverter.ToUInt32(RandomNumberGenerator.GetBytes(4));
         if (key == 0) key = 0x5A17C0DE;
         var disk = new D81Disk(diskName.Length > 0 ? diskName[..Math.Min(16, diskName.Length)] : "SANDCASTLE", "M6");
         // the game's data first (sectors from track 1), then the player - its table says where the data is
