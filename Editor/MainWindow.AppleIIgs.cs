@@ -1563,6 +1563,8 @@ public partial class MainWindow
                 int flags = 2 | (cat == ReferencedItemCategory.Container ? 128 : 0) | (giveDef?.Type == ObjectType.Key ? 512 : 0) | (giveDef?.Type == ObjectType.Lockpick ? 1024 : 0);
                 int other = giveDef?.Type == ObjectType.Key ? giveDef.Id : giveDef?.Type is ObjectType.Weapon or ObjectType.Armor or ObjectType.Spellbook ? GearOf(giveDef) : giveDef?.Type == ObjectType.LightSource ? LightCode(giveDef, false) : giveDef?.Type == ObjectType.Food ? FoodCode(giveDef) : giveDef?.Type == ObjectType.Ammo ? AmmoCode(giveDef) : 0xFFFF;
                 if (giveDef is not null && SpecialOf(giveDef) is int gsc) other = gsc;
+                // a book given (Give Item / Create Object): its words, as a placed one has them - it can be read (b971)
+                if (cat == ReferencedItemCategory.Book && _bookDatabase.Books.Any(b => b.Id == id)) other = 0xC000 | Math.Min(TextOf(id), 1023);
                 return (pack.NameOf(name), sprite, IconLookOf(itemLook, file), flags, other);
             },
             Portable = id => !int.TryParse(id, out int poid) || _objectDatabase.Objects.FirstOrDefault(o => o.Id == poid) is not { IsPortable: false },

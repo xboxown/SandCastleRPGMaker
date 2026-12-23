@@ -123,7 +123,11 @@ gridpicked:
 .nkey:  jsr islight              ; a light: lit / put out (overlay 16)
         bcc .nlt2
         jmp uselight
-.nlt2:  ldz #11                 ; a weapon or armour (Other: kind bits 14-15, not a special $Dxxx): worn / put away
+.nlt2:  jsr istext               ; a book: read (overlay 18)
+        bcc .ntx2
+        jsr newline
+        jmp readit
+.ntx2:  ldz #11                 ; a weapon or armour (Other: kind bits 14-15, not a special $Dxxx): worn / put away
         lda [FP32],z
         cmp #$ff
         beq .own
@@ -750,7 +754,10 @@ pickcell:
 .nown:  jsr islight              ; a light: lit / put out (overlay 16)
         bcc .nlt
         jmp uselight
-.nlt:   jsr objflags            ; a container: locked, else it spills
+.nlt:   jsr istext               ; a book or sign: read (overlay 18)
+        bcc .ntx
+        jmp readit
+.ntx:   jsr objflags            ; a container: locked, else it spills
         and #128
         beq .ndoor
         jsr objflags
@@ -1562,6 +1569,38 @@ islight:
         rts
 .no:    clc
         rts
+; carry set: OBJREC is a book or sign (Other: kind 3, slot 0, below $FFFE)
+istext: ldx #3
+.c:     lda OBJREC,x
+        sta FP32,x
+        dex
+        bpl .c
+        ldz #11
+        lda [FP32],z
+        cmp #$ff
+        beq .no
+        and #$fc
+        cmp #$c0
+        bne .no
+        sec
+        rts
+.no:    clc
+        rts
+; read the book OBJREC: overlay 18 (DROPREC)
+readit: ldx #3
+.c:     lda OBJREC,x
+        sta DROPREC,x
+        dex
+        bpl .c
+        lda #<OV
+        sta OVTGT
+        lda #>OV
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #18
+        jmp ovcall
+
 ; Use on the light OBJREC: overlay 16 (DROPREC)
 uselight:
         ldx #3

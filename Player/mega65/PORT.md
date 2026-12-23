@@ -294,6 +294,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   16, the oldest dropped); +48 EXT 36 RESETSTAT takes that stat's ($FF all) changes of the one back, newest first (never
   below 0). FIXED: EXT 48 GIVETO's table entry was +48 - overlay 0's xtgiveto is +45 (b957's Give To jumped past it).
   Proven: STR +3 (15) then Reset Stat Strength - 12 again, HP untouched.
+- b971: BOOKS AND SIGNS - overlay 18 (read.s ReadText, ext.s XtBookText): Use on a book or sign (Other: kind 3, slot 0 - its
+  text's number) beside or carried reads it - its text's code (the texts part) run as a talk, a screenful at a time; none:
+  "There is nothing written."; +3 EXT 39 BOOKTEXT (this book's / every book reading text old: text new). The editor (IIgs and
+  MEGA65): a book given by Give Item / Create Object now carries its text (it was $FFFF: unreadable). Proven: the lost note
+  given, Use in the grid - "Scribbled on the note something catches your eyes, 'If you find this key...'".
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
