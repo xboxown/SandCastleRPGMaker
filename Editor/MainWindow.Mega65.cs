@@ -70,7 +70,12 @@ public partial class MainWindow
         try
         {
             string title = _currentProjectName ?? "SANDCASTLE";
-            File.WriteAllBytes(path, Mega65Disk.Build(File.ReadAllBytes(loaderFile), File.ReadAllBytes(playerFile), title, title));
+            var problems = new List<string>();
+            var data = Mega65Stream(MakeMega65Pack(problems));
+            // (a test run: SANDCASTLE_M65_KEYS - PETSCII codes, comma-separated - typed by the player before the keyboard)
+            byte[]? keys = Environment.GetEnvironmentVariable("SANDCASTLE_M65_KEYS") is { Length: > 0 } k ? k.Split(',').Select(byte.Parse).ToArray() : null;
+            File.WriteAllBytes(path, Mega65Disk.Build(File.ReadAllBytes(loaderFile), File.ReadAllBytes(playerFile), title, title, data, keys));
+            if (problems.Count > 0) MessageBox.Show(this, "The disk was made, but:\n\n- " + string.Join("\n- ", problems), "MEGA65 Build Disk", MessageBoxButton.OK, MessageBoxImage.Warning);
             StatusText.Text = $"MEGA65 disk written: {path}";
             return path;
         }

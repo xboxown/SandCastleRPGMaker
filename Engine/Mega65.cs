@@ -27,7 +27,13 @@ public static class Mega65Disk
     private const int TitleOffset = 3;
     public const ushort PlayerAddress = 0x3000;
 
-    public static byte[] Build(byte[] loader, byte[] player, string title, string diskName)
+    /// <summary>The player's data table ($302C): where the game's data starts (track, sector), how many sectors, the key.</summary>
+    private const int DataTableOffset = 44;
+
+    /// <summary>The player's test keys ($3034, 32 bytes): PETSCII keys it uses before the keyboard - only on a test disk.</summary>
+    private const int TestKeysOffset = 52;
+
+    public static byte[] Build(byte[] loader, byte[] player, string title, string diskName, byte[]? data = null, byte[]? testKeys = null)
     {
         var p = (byte[])player.Clone();
         var t = Petscii(title.Trim().Length > 0 ? title.Trim() : "SANDCASTLE");
@@ -35,7 +41,12 @@ public static class Mega65Disk
         uint key = BitConverter.ToUInt32(RandomNumberGenerator.GetBytes(4));
         if (key == 0) key = 0x5A17C0DE;
         var disk = new D81Disk(diskName.Length > 0 ? diskName[..Math.Min(16, diskName.Length)] : "SANDCASTLE", "M6");
-        var (et, es, count) = disk.AddEncrypted(p, key); // first: the player (track 1 on)
+        // the game's data first (sectors from track 1), then the player - its table says where the data is
+        var (dt, ds, dcount) = data is { Length: > 0 } ? disk.AddEncrypted(data, key) : (0, 0, 0);
+        byte[] dtab = { (byte)dt, (byte)ds, (byte)dcount, (byte)(dcount >> 8), (byte)key, (byte)(key >> 8), (byte)(key >> 16), (byte)(key >> 24) };
+        Array.Copy(dtab, 0, p, DataTableOffset, dtab.Length);
+        if (testKeys is not null) Array.Copy(testKeys, 0, p, TestKeysOffset, Math.Min(31, testKeys.Length));
+        var (et, es, count) = disk.AddEncrypted(p, key);
         var l = (byte[])loader.Clone();
         byte[] table = { (byte)et, (byte)es, (byte)count, (byte)(count >> 8), (byte)key, (byte)(key >> 8), (byte)(key >> 16), (byte)(key >> 24),
                          PlayerAddress & 0xFF, PlayerAddress >> 8, PlayerAddress & 0xFF, PlayerAddress >> 8 };
