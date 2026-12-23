@@ -315,6 +315,12 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   Protection, Invisibility, Sleep, Paralyze, Awaken, Cure Paralysis, Charm - "You are ..." for the Avatar; overlay 17 asks
   through EFK). Proven: Modify Ailments - the Avatar poisoned: hurts told ("Andrew critically wounded!"), HP 12 -> 1. TODO:
   cursed / protected in blows, invisible unseen, fear, withstand death; AILTAB in the saves.
+- b975: FACTIONS - overlay 21 (fac.s): the factions part copied in on first use (the Avatar's faction; bands - end, attacks;
+  factions - id, relationship to the Avatar's; characters - name, faction) and kept; op 46 FAC: Change Faction (a character
+  into another, everyone of that name refreshed) / Change Faction Relationship (set / add / take away, 0-100 - everyone of
+  the faction on the map hostile or friendly by its band). Proven: the slimes' faction (2) set to 80 - the slime beside
+  Andrew friendly, so the world goes on; with Change Schedule Pace north-south it paced (b972's schedules shown working at
+  last). TODO: EXT 49 FACREL (factions at war - facwar.s); the factions in the saves.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
