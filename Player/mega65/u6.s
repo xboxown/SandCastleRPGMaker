@@ -56,10 +56,15 @@ main:   lda #0
         jsr varsinit            ; the variables, the map's events; its Always events (m65talk.s, m65events.s)
         jsr eventsinit
         jsr mapsinit            ; the maps' table (m65maps.s)
+        lda #0                  ; everyone to the period's activity (overlay 12)
+        jsr people
         jsr drawview
         jsr arriveevents
 loop:   jsr getkey
-        beq loop
+        bne .key
+        jsr idle                ; nothing pressed: the clock, the people's turns
+        jmp loop
+.key:
         ldx MODE                ; the Avatar dead: nothing more (the title comes with its port)
         cpx #7
         beq loop
@@ -997,6 +1002,66 @@ viewfill:
         dec VFN
         bne .c
         rts
+; nothing pressed (the IIgs's IdleTurn): a frame counted; half a second - the people's turn (overlay 12); five seconds - a
+; game minute (every 3 hours: the schedules). Not while a scene is up or anything waits.
+idle:   lda $d011               ; a frame: the raster's top bit falling
+        and #$80
+        tax
+        eor RASTB
+        beq .o
+        stx RASTB
+        cpx #0
+        bne .o
+        lda MODE
+        ora SCENEON
+        ora EVRUN
+        bne .o
+        inc FR30
+        inc FR300
+        bne .m
+        inc FR300+1
+.m:     lda FR300+1             ; 250 frames (5 seconds at 50): a game minute
+        bne .min
+        lda FR300
+        cmp #250
+        bcc .t
+.min:   lda #0
+        sta FR300
+        sta FR300+1
+        jsr addminute
+        lda MINUTE              ; a new period every 3 hours
+        bne .t
+        lda HOUR
+.p3:    cmp #3
+        bcc .p0
+        sbc #3
+        bra .p3
+.p0:    cmp #0
+        bne .t
+        lda #0
+        jsr people
+.t:     lda FR30                ; 25 frames: everyone's turn
+        cmp #25
+        bcc .o
+        lda #0
+        sta FR30
+        lda #3
+        jsr people
+        bcc .o
+        jsr drawview            ; (someone moved)
+.o:     rts
+; overlay 12's entry A (0 the schedules now, 3 everyone's turn): carry kept
+people: clc
+        adc #<OV
+        sta OVTGT
+        lda #>OV
+        adc #0
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #12
+        jmp ovcall
+
 ; a tick (a frame: the raster at the screen's bottom once more - the VIC's own register, $D012 / $D011 bit 7)
 tick:   lda $d011
         bpl tick
@@ -1725,6 +1790,9 @@ SCPIC:  .fill SC_N*2
 SELFREC: .byte 0, 0, 0, 0        ; the object whose own event runs (ownev.s SelfRec; 0 none)
 CURBITS: .byte 0                ; this map's bits in an object's flags' high byte (map n: n << 4)
 OLTAB:  .fill 64                ; objects' looks changed: their number + 1 (0 free), their own sprite (EXT 22)
+RASTB:  .byte 0
+FR30:   .byte 0
+FR300:  .word 0
 DSHOLD: .byte 0                 ; the view covered (faded out - overlay 11)
 DSCOL:  .byte 0                 ; its colour (the MEGA65's)
 VFC:    .byte 0

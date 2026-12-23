@@ -140,6 +140,13 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   event goes on: the game's clock and background animations come with the people's port) and EXT 1 POSE (the frames in
   place of its look - the Avatar through LKAV - for its ticks, then its own look). Proven: an animation, then "Played.".
   TODO: a real-time clock in the main loop (the IIgs's ClockRun: animations, people, lights, day / night).
+- b942: THE CLOCK AND THE PEOPLE. Core idle (main loop, no key): frames counted ($D011 bit 7 falling); 25 frames - everyone's
+  turn (overlay 12 worldturn; drawn again if anyone moved); 250 frames - a game minute (addminute); every 3 hours - the
+  schedules (overlay 12 applysch; also at the start and on a new map). Overlay 12 (schedule.s): applysch (the period's entry:
+  activity +50, spot +52 +54, key +56; map 0's from GAME.DAT, another's after its events in MAP.n), schstep (to its spot;
+  stand / wander / sleep / pace / loiter), steptogoal (straight, else one way or the other), trystep (walkable, nothing
+  solid, no one). Proven: 18 game minutes in ~93 s; walking unhurt. TODO: paths round things, work, hostile ones (combat),
+  the party, animated tiles / background animations, lights burning down, the HUD's clock.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

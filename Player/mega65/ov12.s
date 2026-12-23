@@ -1,0 +1,544 @@
+; Sandcastle RPG Maker - MEGA65 Ultima 6 player: overlay 12 - the people's turns (the IIgs's schedule.s, combat.s StepToGoal /
+; TryCharStep / NearSpot): every 3 hours each scheduled character takes the activity of the latest entry of its schedule at
+; or before now (none today: yesterday's last) - 0 stand, 1 wander, 2 sleep, 3 pace east-west, 4 pace north-south, 5 loiter -
+; and walks to its spot, a step a turn. Its record: activity +50, spot +52 +54, which entry +56. b942. (Work, paths round
+; things, hostile ones' fighting, the party: with their ports.)
+S_ACT  = 50
+S_TX   = 52
+S_TY   = 54
+S_KEY  = 56
+        jmp applysch            ; +0 the schedules for the period now
+        jmp worldturn           ; +3 everyone's turn: carry set if anyone moved
+
+; P32 = this map's schedules (a count, then 10 bytes each: place, period, activity, x, y): map 0's - GAME.DAT's; another's -
+; after its events in MAP.n
+schedptr:
+        lda CURMAP
+        bne .other
+        lda #M_SCHEDULES
+        jmp part
+.other: ldx #3                  ; past the events: each 8 + its length
+.p:     lda EVPTR,x
+        sta P32,x
+        dex
+        bpl .p
+        lda EVCOUNT
+        sta CNT4
+        lda EVCOUNT+1
+        sta CNT4+1
+.l:     lda CNT4
+        ora CNT4+1
+        beq .x
+        ldz #6
+        clc
+        lda [P32],z
+        adc #8
+        sta T3
+        inz
+        lda [P32],z
+        adc #0
+        sta T4
+        clc
+        lda P32
+        adc T3
+        sta P32
+        lda P32+1
+        adc T4
+        sta P32+1
+        bcc .c
+        inc P32+2
+.c:     lda CNT4
+        bne .d
+        dec CNT4+1
+.d:     dec CNT4
+        bra .l
+.x:     rts
+
+; every scheduled character on this map: the activity and spot for the period now (HOUR / 3)
+applysch:
+        lda HOUR
+        ldx #0
+.dv:    cmp #3
+        bcc .r
+        sbc #3
+        inx
+        bra .dv
+.r:     stx PERIOD
+        jsr chrfirst            ; nothing picked yet (Change Behavior's - flag $0800 - left as it is)
+.c:     lda CNT4
+        ora CNT4+1
+        beq .s
+        ldz #7
+        lda [Q32],z
+        and #8
+        bne .ch
+        ldz #S_KEY
+        lda #$ff
+        sta [Q32],z
+.ch:    jsr chrnext
+        bra .c
+.s:     jsr schedptr
+        jsr countat
+        sta CNT5
+        stx CNT5+1
+        jsr skip2
+.e:     lda CNT5
+        ora CNT5+1
+        bne .one
+        rts
+.one:   ldz #0                  ; its character: CHRS + place x 64
+        lda [P32],z
+        sta T3
+        inz
+        lda [P32],z
+        sta T4
+        lda T4
+        cmp CHRN+1
+        bcc .in
+        lbne .n
+        lda T3
+        cmp CHRN
+        lbcs .n
+.in:    ldx #6
+.sh:    asl T3
+        rol T4
+        dex
+        bne .sh
+        clc
+        lda CHRS
+        adc T3
+        sta Q32
+        lda CHRS+1
+        adc T4
+        sta Q32+1
+        lda CHRS+2
+        adc #0
+        sta Q32+2
+        lda CHRS+3
+        sta Q32+3
+        ldz #2                  ; today's (at or before now) outrank yesterday's: key = period (+ 8 today)
+        lda [P32],z
+        cmp PERIOD
+        beq .today
+        bcs .key
+.today: clc
+        adc #8
+.key:   sta T5
+        ldz #S_KEY
+        lda [Q32],z
+        cmp #$ff
+        beq .take
+        cmp T5
+        beq .take
+        bcs .n
+.take:  ldz #7                  ; (Change Behavior's: left as it is)
+        lda [Q32],z
+        and #8
+        bne .n
+        ldz #S_KEY
+        lda T5
+        sta [Q32],z
+        ldz #4                  ; activity, x, y
+        lda [P32],z
+        ldz #S_ACT
+        sta [Q32],z
+        ldz #6
+        lda [P32],z
+        ldz #S_TX
+        sta [Q32],z
+        ldz #8
+        lda [P32],z
+        ldz #S_TY
+        sta [Q32],z
+        ldz #6                  ; awake again
+        lda [Q32],z
+        and #$ef
+        sta [Q32],z
+.n:     clc
+        lda P32
+        adc #10
+        sta P32
+        bcc .nc
+        inc P32+1
+        bne .nc
+        inc P32+2
+.nc:    lda CNT5
+        bne .nd
+        dec CNT5+1
+.nd:    dec CNT5
+        jmp .e
+
+; Q32 = the first character, CNT4 how many
+chrfirst:
+        ldx #3
+.p:     lda CHRS,x
+        sta Q32,x
+        dex
+        bpl .p
+        lda CHRN
+        sta CNT4
+        lda CHRN+1
+        sta CNT4+1
+        rts
+chrnext:
+        clc
+        lda Q32
+        adc #64
+        sta Q32
+        bcc .c
+        inc Q32+1
+        bne .c
+        inc Q32+2
+.c:     lda CNT4
+        bne .d
+        dec CNT4+1
+.d:     dec CNT4
+        rts
+
+; everyone's turn: each one (alive, on the map, not asleep) by its schedule. Carry set if anyone moved.
+worldturn:
+        lda #0
+        sta MOVED
+        jsr chrfirst
+.c:     lda CNT4
+        ora CNT4+1
+        beq .x
+        ldz #6
+        lda [Q32],z
+        and #4+8+16             ; dead, gone, asleep
+        bne .n
+        jsr schstep
+        bcc .n
+        inc MOVED
+.n:     jsr chrnext
+        bra .c
+.x:     lda MOVED
+        cmp #1
+        rts                     ; (carry set: someone moved)
+
+; Q32's turn by its schedule: to its spot, then its activity there. Carry set if it moved.
+schstep:
+        ldz #S_KEY
+        lda [Q32],z
+        cmp #$ff
+        bne .some
+        clc                     ; no entry: stays
+        rts
+.some:  ldz #S_TX
+        lda [Q32],z
+        sta GX
+        ldz #S_TY
+        lda [Q32],z
+        sta GY
+        ldz #S_ACT
+        lda [Q32],z
+        and #$7f
+        sta ACT
+        lda #0                  ; how near is there: 0 (wander, loiter: 3)
+        sta RADIUS
+        lda ACT
+        cmp #1
+        beq .wide
+        cmp #5
+        bne .dist
+.wide:  lda #3
+        sta RADIUS
+.dist:  ldz #0                  ; how far from its spot (the larger of the two)
+        lda [Q32],z
+        sec
+        sbc GX
+        jsr absa
+        sta T5
+        ldz #2
+        lda [Q32],z
+        sec
+        sbc GY
+        jsr absa
+        cmp T5
+        bcs .m
+        lda T5
+.m:     cmp RADIUS
+        beq .there
+        bcc .there
+        jmp steptogoal          ; on its way
+.there: lda ACT
+        cmp #2
+        bne .nsl
+        ldz #6                  ; asleep
+        lda [Q32],z
+        ora #16
+        sta [Q32],z
+        clc
+        rts
+.nsl:   cmp #1
+        beq .wan
+        cmp #5
+        beq .wan
+        cmp #3
+        beq .pace
+        cmp #4
+        beq .pace
+        clc                     ; stands (work: with its port)
+        rts
+.wan:   lda #0                  ; wanders / loiters: a step now and then (1 in 3), within 3 of the spot
+        ldx #2
+        jsr random
+        bne .no
+        lda #0
+        ldx #3
+        jsr random
+        tax
+        lda DIRX,x
+        sta SDX
+        lda DIRY,x
+        sta SDY
+        lda #3
+        jsr nearspot
+        bcc .no
+        jmp trystep
+.pace:  lda #0                  ; paces: the way it faces, within 3; blocked or too far: turns round
+        sta SDX
+        sta SDY
+        ldz #8
+        lda [Q32],z
+        tax
+        lda ACT
+        cmp #3
+        bne .vp
+        lda #1
+        cpx #3
+        bne .hp
+        lda #$ff
+.hp:    sta SDX
+        bra .go
+.vp:    lda #1
+        cpx #1
+        bne .vv
+        lda #$ff
+.vv:    sta SDY
+.go:    lda #3
+        jsr nearspot
+        bcc .turn
+        jsr trystep
+        bcs .yes
+.turn:  lda SDX
+        eor #$ff
+        clc
+        adc #1
+        sta SDX
+        lda SDY
+        eor #$ff
+        clc
+        adc #1
+        sta SDY
+        lda #3
+        jsr nearspot
+        bcc .no
+        jmp trystep
+.yes:   rts
+.no:    clc
+        rts
+
+; A = a random number A..X (rand1: EXA..EXC)
+random: sta EXA
+        stx EXC
+        lda #0
+        sta EXA+1
+        sta EXC+1
+        jsr rand1
+        lda EXA
+        rts
+
+; toward GX, GY: straight, else along one way or the other (paths round things: with their port)
+steptogoal:
+        lda GX
+        ldz #0
+        sec
+        sbc [Q32],z
+        jsr sign
+        sta SDX
+        sta TDX
+        lda GY
+        ldz #2
+        sec
+        sbc [Q32],z
+        jsr sign
+        sta SDY
+        sta TDY
+        jsr trystep
+        bcs .out
+        lda TDX
+        beq .no
+        lda TDY
+        beq .no
+        lda TDX
+        sta SDX
+        lda #0
+        sta SDY
+        jsr trystep
+        bcs .out
+        lda #0
+        sta SDX
+        lda TDY
+        sta SDY
+        jmp trystep
+.no:    clc
+.out:   rts
+
+; carry set if Q32's step SDX, SDY keeps it within A of GX, GY
+nearspot:
+        clc
+        adc #1
+        sta RADIUS
+        ldz #0
+        lda [Q32],z
+        clc
+        adc SDX
+        sec
+        sbc GX
+        jsr absa
+        cmp RADIUS
+        bcs .no
+        ldz #2
+        lda [Q32],z
+        clc
+        adc SDY
+        sec
+        sbc GY
+        jsr absa
+        cmp RADIUS
+        bcs .no
+        sec
+        rts
+.no:    clc
+        rts
+
+; Q32 steps by SDX, SDY if the cell is ground that can be walked, free (no one, nothing solid), not the Avatar's. Carry set
+; if it did (facing the way it went).
+trystep:
+        lda SDX
+        ora SDY
+        lbeq .no
+        ldz #0
+        lda [Q32],z
+        clc
+        adc SDX
+        sta SNX
+        ldz #2
+        lda [Q32],z
+        clc
+        adc SDY
+        sta SNY
+        lda SNX                 ; the Avatar's cell: no
+        cmp PX
+        bne .nav
+        lda SNY
+        cmp PY
+        lbeq .no
+.nav:   lda SNX                 ; on the map, walkable (the tile's flag 1)
+        cmp MAPW
+        lbcs .no
+        lda SNY
+        cmp MAPH
+        lbcs .no
+        lda SNX
+        sta MX
+        lda #0
+        sta MX+1
+        sta MY+1
+        lda SNY
+        sta MY
+        jsr cellat
+        and #$1f
+        sta T4
+        stx T3
+        clc
+        lda TFLAGS
+        adc T3
+        sta FP32
+        lda TFLAGS+1
+        adc T4
+        sta FP32+1
+        lda TFLAGS+2
+        adc #0
+        sta FP32+2
+        lda TFLAGS+3
+        adc #0
+        sta FP32+3
+        ldz #0
+        lda [FP32],z
+        and #1
+        beq .no
+        lda SNX                 ; nothing solid, no one there
+        sta NX
+        lda SNY
+        sta NY
+        ldx #3                  ; (solidat uses Q32: kept)
+.sv:    lda Q32,x
+        sta SVQ,x
+        dex
+        bpl .sv
+        jsr solidat
+        php
+        ldx #3
+.rs:    lda SVQ,x
+        sta Q32,x
+        dex
+        bpl .rs
+        plp
+        bcs .no
+        ldz #0                  ; there now
+        lda SNX
+        sta [Q32],z
+        ldz #2
+        lda SNY
+        sta [Q32],z
+        lda SDX                 ; facing the way it went: 0 south, 1 north, 2 east, 3 west
+        beq .vert
+        bmi .w
+        lda #2
+        bra .f
+.w:     lda #3
+        bra .f
+.vert:  lda SDY
+        bmi .nth
+        lda #0
+        bra .f
+.nth:   lda #1
+.f:     ldz #8
+        sta [Q32],z
+        sec
+        rts
+.no:    clc
+        rts
+
+sign:   cmp #0
+        beq .z
+        bmi .m
+        lda #1
+        rts
+.m:     lda #$ff
+.z:     rts
+absa:   bpl .p
+        eor #$ff
+        clc
+        adc #1
+.p:     rts
+
+DIRX:   .byte 0, 0, 1, $ff
+DIRY:   .byte 1, $ff, 0, 0
+PERIOD: .byte 0
+CNT4:   .word 0
+CNT5:   .word 0
+MOVED:  .byte 0
+GX:     .byte 0
+GY:     .byte 0
+ACT:    .byte 0
+RADIUS: .byte 0
+SDX:    .byte 0
+SDY:    .byte 0
+TDX:    .byte 0
+TDY:    .byte 0
+SNX:    .byte 0
+SNY:    .byte 0
+SVQ:    .fill 4

@@ -387,6 +387,8 @@ changemap:
 
 ; a new map: the queue of the map left forgotten, this one's Always (Arrive) events (events.s NewMapEvents)
 newmapevents:
+        lda #0                  ; its people to the period's activity (overlay 12)
+        jsr people
         lda #0
         sta QN
         sta EVSCAN
