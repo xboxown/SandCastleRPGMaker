@@ -1,7 +1,7 @@
 ; Sandcastle RPG Maker - MEGA65 Ultima 6 player: op 48 EXT's sub-commands (the IIgs's ext.s; Engine/AppleIIgsTalk.cs ExtOp) and the
 ; game's history (hist.s). b915: the dispatcher, 52 HIST - the rest ported build by build (one not ported yet ends the code).
 HIST_MAX = 256
-HISTW  = $cc                    ; an entry ((HISTW),y)
+HISTW  = $cc                    ; an entry ([HISTW],z: bank 5 - m65data.s HIST32)
 
 t_ext:  ldz #1
         lda [TALKW],z
@@ -59,31 +59,35 @@ xthist: ldz #2
 ; the history: kind HSK, a HSA, b HSB once more (a new entry - full: the oldest's place - with how many and the game minute)
 ; entries of 12 bytes: kind (2), a, b, how many, the minute (4)
 histrec:
-        lda #<HIST
+        lda #<HIST32            ; (bank 5: m65data.s)
         sta HISTW
-        lda #>HIST
+        lda #>HIST32
         sta HISTW+1
+        lda #(HIST32 >> 16)
+        sta HISTW+2
+        lda #0
+        sta HISTW+3
         ldx #0
 .f:     cpx HISTN
         beq .new
-        ldy #0
-        lda (HISTW),y
+        ldz #0
+        lda [HISTW],z
         cmp HSK
         bne .n
-        ldy #2
-        lda (HISTW),y
+        ldz #2
+        lda [HISTW],z
         cmp HSA
         bne .n
-        iny
-        lda (HISTW),y
+        inz
+        lda [HISTW],z
         cmp HSA+1
         bne .n
-        iny
-        lda (HISTW),y
+        inz
+        lda [HISTW],z
         cmp HSB
         bne .n
-        iny
-        lda (HISTW),y
+        inz
+        lda [HISTW],z
         cmp HSB+1
         bne .n
         jmp .have
@@ -92,63 +96,67 @@ histrec:
         adc #12
         sta HISTW
         bcc .n1
-        inc HISTW+1
+        inc HISTW+1             ; (HIST32's 3 KB never crosses a bank)
 .n1:    inx
         jmp .f
 .new:   cpx #HIST_MAX-1         ; full: the first place again
         bcc .add
         ldx #0
         stx HISTN
-        lda #<HIST
+        lda #<HIST32            ; (bank 5: m65data.s)
         sta HISTW
-        lda #>HIST
+        lda #>HIST32
         sta HISTW+1
-.add:   ldy #0
+        lda #(HIST32 >> 16)
+        sta HISTW+2
+        lda #0
+        sta HISTW+3
+.add:   ldz #0
         lda HSK
-        sta (HISTW),y
-        iny
+        sta [HISTW],z
+        inz
         lda #0
-        sta (HISTW),y
-        iny
+        sta [HISTW],z
+        inz
         lda HSA
-        sta (HISTW),y
-        iny
+        sta [HISTW],z
+        inz
         lda HSA+1
-        sta (HISTW),y
-        iny
+        sta [HISTW],z
+        inz
         lda HSB
-        sta (HISTW),y
-        iny
+        sta [HISTW],z
+        inz
         lda HSB+1
-        sta (HISTW),y
-        iny
+        sta [HISTW],z
+        inz
         lda #0
-        sta (HISTW),y
-        iny
-        sta (HISTW),y
+        sta [HISTW],z
+        inz
+        sta [HISTW],z
         inc HISTN
-.have:  ldy #6                  ; once more (at most 65535)
-        lda (HISTW),y
+.have:  ldz #6                  ; once more (at most 65535)
+        lda [HISTW],z
         clc
         adc #1
-        sta (HISTW),y
-        iny
-        lda (HISTW),y
+        sta [HISTW],z
+        inz
+        lda [HISTW],z
         adc #0
         bcs .c
-        sta (HISTW),y
-.c:     ldy #8                  ; the game minute (the clock - ported with the schedules)
+        sta [HISTW],z
+.c:     ldz #8                  ; the game minute (the clock - ported with the schedules)
         lda GMIN
-        sta (HISTW),y
-        iny
+        sta [HISTW],z
+        inz
         lda GMIN+1
-        sta (HISTW),y
-        iny
+        sta [HISTW],z
+        inz
         lda GMIN+2
-        sta (HISTW),y
-        iny
+        sta [HISTW],z
+        inz
         lda GMIN+3
-        sta (HISTW),y
+        sta [HISTW],z
         rts
 
 HSK:    .byte 0
@@ -156,4 +164,3 @@ HSA:    .word 0
 HSB:    .word 0
 HISTN:  .byte 0
 GMIN:   .fill 4
-HIST:   .fill 12*HIST_MAX

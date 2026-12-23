@@ -220,17 +220,19 @@ sctext: ldx LOGLEN
         sta SCPCOL,x
         lda SI                  ; the words: LOGBUF (at most 95 letters)
         jsr parttext
-        ldy #0
-.cp:    cpy LOGLEN
+        ldz #0
+.cp:    cpz LOGLEN
         bcs .ce
-        cpy #95
+        cpz #95
         bcs .ce
-        lda LOGBUF,y
-        sta (STRT),y
-        iny
+        tza
+        tax
+        lda LOGBUF,x
+        sta [FP32],z
+        inz
         bra .cp
 .ce:    lda #0
-        sta (STRT),y
+        sta [FP32],z
         jsr scenedraw
         bra .o
 .area:  lda LOGLEN
@@ -331,7 +333,7 @@ partslot:
 .ok:    clc
         rts
 
-; STRT = part A's words (SCTEXT + A x 96)
+; FP32 = part A's words (bank 5: SCTXT + A x 96 - m65data.s)
 parttext:
         sta T3
         lda #0
@@ -355,12 +357,16 @@ parttext:
         adc T6
         sta T4
         clc
-        lda #<SCTEXT
+        lda #<SCTXT
         adc T3
-        sta STRT
-        lda #>SCTEXT
+        sta FP32
+        lda #>SCTXT
         adc T4
-        sta STRT+1
+        sta FP32+1
+        lda #(SCTXT >> 16)
+        sta FP32+2
+        lda #0
+        sta FP32+3
         rts
 
 ; the scene drawn: its colour over its area, then its parts in order
@@ -511,13 +517,11 @@ sceneline:
         sta PENY
         lda SI
         jsr parttext
-        lda STRT
-        sta TP32
-        lda STRT+1
-        sta TP32+1
-        lda #0
-        sta TP32+2
-        sta TP32+3
+        ldx #3
+.tp:    lda FP32,x
+        sta TP32,x
+        dex
+        bpl .tp
         jsr saytext
         ldx #7
 .rs:    lda SVBOX,x

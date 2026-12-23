@@ -669,20 +669,12 @@ t_payv: ldz #1
         jsr tword
         sta T3
         stx T4
-        asl T3
-        rol T4
-        clc
-        lda #<VARS
-        adc T3
-        sta STRT
-        lda #>VARS
-        adc T4
-        sta STRT+1
-        ldy #0
-        lda (STRT),y
+        jsr varptr
+        ldz #0
+        lda [VP32],z
         sta GV16
-        iny
-        lda (STRT),y
+        inz
+        lda [VP32],z
         sta GV16+1
         jsr purseget
         lda EXA+1

@@ -1545,6 +1545,7 @@ solidat:
         .include "m65ov.s"
         .include "m65fmt.s"
         .include "m65marks.s"
+        .include "m65data.s"
 
 TKI:    .byte 0
 KQ:     .byte 0
@@ -1573,7 +1574,6 @@ SCPY:   .fill SC_N*2
 SCPW:   .fill SC_N*2
 SCPCOL: .fill SC_N
 SCPIC:  .fill SC_N*2
-SCTEXT: .fill SC_N*96
 SELFREC: .byte 0, 0, 0, 0        ; the object whose own event runs (ownev.s SelfRec; 0 none)
 CURBITS: .byte 0                ; this map's bits in an object's flags' high byte (map n: n << 4)
 OLTAB:  .fill 64                ; objects' looks changed: their number + 1 (0 free), their own sprite (EXT 22)

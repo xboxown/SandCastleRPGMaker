@@ -12,28 +12,24 @@ varsinit:
         sta T6
         stx T7
         jsr skip2
-        lda #<VARS
-        sta STRT
-        lda #>VARS
-        sta STRT+1
+        jsr datainit            ; (bank 5: m65data.s)
+        lda #0
+        sta T3
+        sta T4
 .l:     lda T6
         ora T7
         beq .x
+        jsr varptr
         ldz #0
         lda [P32],z
-        ldy #0
-        sta (STRT),y
+        sta [VP32],z
         ldz #1
         lda [P32],z
-        iny
-        sta (STRT),y
+        sta [VP32],z
         jsr skip2
-        clc
-        lda STRT
-        adc #2
-        sta STRT
-        bcc .n
-        inc STRT+1
+        inc T3
+        bne .n
+        inc T4
 .n:     lda T6
         bne .d
         dec T7
@@ -302,51 +298,42 @@ t_setv: jsr varaddr
         stx T4
         lda T5
         beq .set
-        ldy #0
+        ldz #0
         cmp #1
         bne .sub
         clc
-        lda (STRT),y
+        lda [VP32],z
         adc T3
         sta T3
-        iny
-        lda (STRT),y
+        inz
+        lda [VP32],z
         adc T4
         sta T4
         jmp .set
 .sub:   sec
-        lda (STRT),y
+        lda [VP32],z
         sbc T3
         sta T3
-        iny
-        lda (STRT),y
+        inz
+        lda [VP32],z
         sbc T4
         sta T4
-.set:   ldy #0
+.set:   ldz #0
         lda T3
-        sta (STRT),y
-        iny
+        sta [VP32],z
+        inz
         lda T4
-        sta (STRT),y
+        sta [VP32],z
         lda #6
         jsr tpcadd
         jmp runtalk
-; STRT = VARS + the variable at TALKW + 1 x 2
+; VP32 = the variable at TALKW + 1 (m65data.s)
 varaddr:
         ldz #1
         jsr tword
         sta T3
         stx T4
-        asl T3
-        rol T4
-        clc
-        lda #<VARS
-        adc T3
-        sta STRT
-        lda #>VARS
-        adc T4
-        sta STRT+1
-        rts
+        jmp varptr
 
 ; IFV u16 variable, u8 test (0 == 1 != 2 > 3 < 4 >= 5 <=), i16 value, u16 place if not (signed, as talk.s Compare)
 t_ifv:  jsr varaddr
@@ -357,22 +344,22 @@ t_ifv:  jsr varaddr
         jsr tword
         sta T3
         stx T4                  ; the value
-        ldy #0
-        lda (STRT),y            ; the variable - the value (signed): CMPR 1 equal, 2 less, 0 more
+        ldz #0
+        lda [VP32],z            ; the variable - the value (signed): CMPR 1 equal, 2 less, 0 more
         cmp T3
         bne .ne
-        iny
-        lda (STRT),y
+        inz
+        lda [VP32],z
         cmp T4
         bne .ne1
         lda #1
         bne .r
-.ne1:   dey
+.ne1:   dez
 .ne:    sec
-        lda (STRT),y
+        lda [VP32],z
         sbc T3
-        iny
-        lda (STRT),y
+        inz
+        lda [VP32],z
         sbc T4
         bvc .nv
         eor #$80
@@ -507,21 +494,11 @@ t_calc: ldz #1
         sta T3
         lda CALCV+1
         sta T4
-        asl T3
-        rol T4
-        clc
-        lda #<VARS
-        adc T3
-        sta STRT
-        lda #>VARS
-        adc T4
-        sta STRT+1
-        ldy #0
         lda EXV
-        sta (STRT),y
-        iny
+        sta EXA
         lda EXV+1
-        sta (STRT),y
+        sta EXA+1
+        jsr setvar              ; (its kind: the formula's, PTAG)
         lda T0
         jsr tpcadd
         jmp runtalk
@@ -674,21 +651,11 @@ pickkey:
         sta T3
         lda PKVAR+1
         sta T4
-        asl T3
-        rol T4
-        clc
-        lda #<VARS
-        adc T3
-        sta STRT
-        lda #>VARS
-        adc T4
-        sta STRT+1
-        ldy #0
         lda PKNUM
-        sta (STRT),y
-        iny
+        sta EXA
         lda #0
-        sta (STRT),y
+        sta EXA+1
+        jsr setvarnum
         lda #3
         sta MODE
         lda PKAT
@@ -848,4 +815,3 @@ CALCV:  .word 0
 SAYLEN: .word 0
 DBGOP:  .byte 0
 DBGPC:  .byte 0
-VARS:   .fill 2*1024

@@ -62,6 +62,9 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
 - b923: PICK (op 40, core: MODE 16 - Scene Choice's key: 1-n or the answer's first letter). Overlay 3 = objects: EXT 18
   CREATE, 19 DELOBJ, 20 DELSELF, 21 MOVEOBJ, 22 OBJLOOK (core: SELFREC, CURBITS, OLTAB). farfix: BRA lengthened too, and
   it fails loudly. Core $3000-$8CFF.
+- b924: the game's state moved to chip RAM bank 5 (m65data.s): variables $50800 (1024 x 2), their kinds $51000, the history
+  $51400, the text slots $52000 (next), the scenes' words $53200 - through 32-bit pointers (VP32 $fc, HISTW $cc, FP32).
+  The formula stack carries kinds (PTAG / QTAG / ATAG / BTAG, as expr.s); CALC stores the kind. Core now $3000-$73FF.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

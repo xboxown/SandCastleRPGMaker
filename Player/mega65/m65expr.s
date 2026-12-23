@@ -23,15 +23,18 @@ evalexpr:
         sta EXW+3
         lda #0
         sta EXSP
+        sta PTAG
 evalexpr_op:
         jsr exbyte
         cmp #0
         bne .o1
-        jsr pop                 ; the end: the value
+        jsr pop                 ; the end: the value, its kind (PTAG)
         lda EXA
         sta EXV
         lda EXA+1
         sta EXV+1
+        lda QTAG
+        sta PTAG
         sec                     ; Z = EXW - TALKW
         lda EXW
         sbc TALKW
@@ -45,22 +48,12 @@ evalexpr_op:
         jmp evalexpr_op
 .o2:    cmp #2
         bne .o3
-        jsr exword              ; a variable
-        asl EXA
-        rol EXA+1
-        clc
-        lda #<VARS
-        adc EXA
-        sta STRT
-        lda #>VARS
-        adc EXA+1
-        sta STRT+1
-        ldy #0
-        lda (STRT),y
-        sta EXA
-        iny
-        lda (STRT),y
-        sta EXA+1
+        jsr exword              ; a variable (its value and kind)
+        lda EXA
+        sta T3
+        lda EXA+1
+        sta T4
+        jsr getvar
         jsr push
         jmp evalexpr_op
 .o2x:   jmp evalexpr_op
@@ -153,17 +146,24 @@ exword: jsr exbyte
         sta EXA+1
         rts
 
-; the stack (16-bit values)
+; the stack (32 values, 16-bit, each with its kind: 0 a number, 1 a text - its slot, 2 an array, 3 a grid - expr.s)
 push:   ldx EXSP
+        cpx #64
+        bcs .o
         lda EXA
         sta EXSTK,x
         lda EXA+1
         sta EXSTK+1,x
+        lda PTAG
+        sta EXTAGS,x
         inx
         inx
         stx EXSP
+.o:     lda #0                  ; (the next push: a number unless said)
+        sta PTAG
         rts
 pop:    ldx EXSP
+        beq .z
         dex
         dex
         stx EXSP
@@ -171,13 +171,25 @@ pop:    ldx EXSP
         sta EXA
         lda EXSTK+1,x
         sta EXA+1
+        lda EXTAGS,x
+        sta QTAG
         rts
-pop2:   jsr pop                 ; EXB the last, EXA the one before
+.z:     lda #0
+        sta EXA
+        sta EXA+1
+        sta QTAG
+        rts
+pop2:   jsr pop                 ; EXB (BTAG) the last, EXA (ATAG) the one before
         lda EXA
         sta EXB
         lda EXA+1
         sta EXB+1
-        jmp pop
+        lda QTAG
+        sta BTAG
+        jsr pop
+        lda QTAG
+        sta ATAG
+        rts
 
 binop:  cmp #3
         bne .s
@@ -610,6 +622,11 @@ sdiv:   lda EXB
 
 EXSP:   .byte 0
 EXSTK:  .fill 64
+EXTAGS: .fill 64
+PTAG:   .byte 0
+QTAG:   .byte 0
+ATAG:   .byte 0
+BTAG:   .byte 0
 EXA:    .word 0
 EXB:    .word 0
 EXC:    .word 0
