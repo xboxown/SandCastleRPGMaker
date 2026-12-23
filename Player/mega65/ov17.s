@@ -808,7 +808,21 @@ effect: lda EKIND
         bcc .k5
         rts
 .k5:    lda EKIND
-        cmp #E_LIGHT            ; light: as many turns x 20
+        cmp #44                 ; Peer: the map view round the party; Wizard Eye: an eye - 20 squares, 25 moves (overlay 33)
+        beq .peer
+        cmp #45
+        bne .k6
+        lda #<(OV+12)
+        bra .ey
+.peer:  lda #<(OV+9)
+.ey:    sta OVTGT
+        lda #>OV
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #33
+        jmp ovcall
+.k6:    cmp #E_LIGHT            ; light: as many turns x 20
         bne .out
         lda EAMT
         asl a

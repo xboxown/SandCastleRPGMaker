@@ -489,6 +489,9 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   Change Tile off the map; Move Object not moved; Take From Container's locked one; Picklock - only an unlock; ACT stuck; Play
   Animation Scene with no such scene); the formulas' game condition (overlay 4 gclastok) reads it - it was always false. NOT
   TRIED (the demo's opening event sets it back with its later commands).
+- b1003: Light Control on a variable's thing (name $FFFE: the object whose number the variable in x's word holds - on this map,
+  not carried or gone; ext.s ThingOfVar) - overlay 16. The Peer and Wizard Eye spells (effects 44, 45 - spells2.s EPeer / EEye):
+  overlay 17 calls overlay 33's +9 / +12. NOT TRIED (no such light or spell in the demo).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

@@ -182,7 +182,7 @@ handfree:
 
 ; ---- EXT 38 LIGHT which x y name do var minutesvar (14 bytes; ext.s XtLight): this object (which 0: SELFREC) or the thing at
 ; x, y named name - do 0 light it, 1 put it out, 2 switch, 3 burn it out, 4 make it fresh, 5 set its minutes left
-; (minutesvar), 6 read its minutes left, 7 read lit (1 / 0), 8 read burnt out (1 / 0) - into var. (A variable's thing: TODO.)
+; (minutesvar), 6 read its minutes left, 7 read lit (1 / 0), 8 read burnt out (1 / 0) - into var. (A variable's thing: name $FFFE - b1003.)
 xtlight:
         ldz #2
         lda [TALKW],z
@@ -196,7 +196,7 @@ xtlight:
         sta Q32,x
         dex
         bpl .s
-        bra .got
+        lbra .got
 .thing: ldz #3
         lda [TALKW],z
         sta LSX
@@ -207,7 +207,55 @@ xtlight:
         jsr tword
         sta LSNAME
         stx LSNAME+1
-        jsr findthing
+        cmp #$fe                ; $FFFE: the thing whose number the variable (x's word) holds - on this map, not carried
+        bne .find
+        cpx #$ff
+        bne .find
+        ldz #3
+        jsr tword
+        sta T3
+        stx T4
+        jsr getvar
+        lda EXA+1
+        bmi .nv
+        cmp OBJN+1
+        bcc .vi
+        bne .nv
+        lda EXA
+        cmp OBJN
+        bcs .nv
+.vi:    lda EXA                 ; OBJS + n x 16
+        sta T3
+        lda EXA+1
+        sta T4
+        ldx #4
+.vm:    asl T3
+        rol T4
+        dex
+        bne .vm
+        clc
+        lda OBJS
+        adc T3
+        sta Q32
+        lda OBJS+1
+        adc T4
+        sta Q32+1
+        lda OBJS+2
+        adc #0
+        sta Q32+2
+        lda OBJS+3
+        sta Q32+3
+        ldz #6
+        lda [Q32],z
+        and #32+64
+        bne .nv
+        inz
+        lda [Q32],z
+        and #$f1
+        cmp CURBITS
+        beq .got
+.nv:    jmp .done
+.find:  jsr findthing
         bcs .got
         jmp .done
 .got:   ldz #11                 ; a light? ($Fxxx Other)
