@@ -1053,7 +1053,17 @@ drawview:
         sta OVA
         lda #15
         jsr ovcall
-.nd:
+.nd:    lda WXON                ; the weather's drops (overlay 25)
+        beq .nw
+        lda #<OV
+        sta OVTGT
+        lda #>OV
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #25
+        jsr ovcall
+.nw:
         lda DSHOLD              ; a faded-out view stays covered (Fade Screen - overlay 11)
         beq .x
         lda DSCOL
@@ -1170,6 +1180,8 @@ viewctr:
 CAMON:  .byte 0
 PENDKEY: .byte 0
 LIGHTLEFT: .byte 0              ; the Light spell's turns left (overlay 17; overlay 15 lights the Avatar's globe)
+WXON:   .byte 0                 ; the weather's drops drawn (overlay 25)
+FR7:    .byte 0
 DKCHK:  .byte 0                 ; night and light on (the game's Day / Night, or Change Day/Night)
 DNOVL:  .byte 0                 ; Change Day/Night's level, till the hour DNOVH is over ($FF none)
 DNOVH:  .byte $ff
@@ -1250,7 +1262,21 @@ idle:   lda $d011               ; a frame: the raster's top bit falling
         ora EVRUN
         lbne .o
         inc FR30
-        inc FR300
+        inc FR7                 ; 7 frames: the weather (overlay 25 +3)
+        lda FR7
+        cmp #7
+        bcc .w7
+        lda #0
+        sta FR7
+        lda #<(OV+3)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #25
+        jsr ovcall
+.w7:    inc FR300
         bne .m
         inc FR300+1
 .m:     lda FR300+1             ; 250 frames (5 seconds at 50): a game minute
@@ -1272,6 +1298,14 @@ idle:   lda $d011               ; a frame: the raster's top bit falling
         jsr ovcall
         lda MINUTE              ; a new period every 3 hours
         bne .t
+        lda #<(OV+6)            ; the hour's weather (overlay 25)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #25
+        jsr ovcall
         lda HOUR
 .p3:    cmp #3
         bcc .p0

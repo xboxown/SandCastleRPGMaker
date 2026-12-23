@@ -370,6 +370,12 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   (the music's and the sounds' shares, two formulas 0-100), +15 op 35 RESUME (the event's music stops). Sound effects now 12 KB
   at $56400 on channels 0 / 2, music 26 KB at $59400 on channels 1 / 3 (looping: the channel's loop bit) - both play at once.
   TRIED: a looping test tune lands in the music buffer, the event goes on. TODO: the map's ambient sounds, combat music, fades.
+- b986: WEATHER - overlay 25 (weather.s): each map's own on arrival (M_WEATHER's entries), rain / storm streaks slanting with
+  the wind, snow and hail dots (the palette's nearest pale blue and white, found once from INFO + 16), drops moved each 7
+  frames while walking and drawn after the night's shading (the core's drawview: WXON), each game hour it may turn (its
+  chance: clear, or the map's own at 20-100), +9 op 36 WEATHER (kind, strength or a variable's, clouds). TRIED: Change
+  Weather storm 100 - streaks over the view; snow - flakes. TODO: lightning and thunder, cloud shadows, the overcast, the
+  rain sound, roofs and Caves.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

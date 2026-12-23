@@ -283,7 +283,12 @@ runtalk:
         jmp OV+9
 .o11v:  jmp OV+12
 .o11r:  jmp OV+15
-.o11m:  cmp #44                 ; CTL
+.o11m:  cmp #36                 ; WEATHER (overlay 25 +9)
+        bne .o11w
+        lda #25
+        jsr ovload
+        jmp OV+9
+.o11w:  cmp #44                 ; CTL
         bne .o11j
         jmp t_ctl
 .o11j:  cmp #31                 ; HAGGLE (overlay 0)
