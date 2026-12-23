@@ -6,8 +6,11 @@ HISTW  = $cc                    ; an entry ((HISTW),y)
 t_ext:  ldz #1
         lda [TALKW],z
         cmp #52
-        bne .x
+        bne .x51
         jmp xthist
+.x51:   cmp #51
+        bne .x
+        jmp xtpurse
 .x:     jmp endtalk
 
 ; EXT 52 HIST kind a b (7 bytes): something happened (an event's page starting: Event executed 16, Event page executed 17)

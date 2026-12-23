@@ -161,7 +161,25 @@ runtalk:
 .o17:   cmp #17
         bne .o48c
         jmp t_place
-.o48c:  cmp #48
+.o48c:  cmp #22
+        bne .o23
+        jmp t_pic
+.o23:   cmp #23
+        bne .o24
+        jmp t_erase
+.o24:   cmp #24
+        bne .o25
+        jmp t_game
+.o25:   cmp #25
+        bne .o26
+        jmp t_pay
+.o26:   cmp #26
+        bne .o32
+        jmp t_sell
+.o32:   cmp #32
+        bne .o48d
+        jmp t_payv
+.o48d:  cmp #48
         bne .o11b
         jmp t_ext               ; EXT (m65ext.s)
 .o11b:  cmp #11

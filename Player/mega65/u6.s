@@ -1103,6 +1103,10 @@ inview: sec
 ; ---- a sprite (SPR) standing on view cell (COL, ROW): its bottom middle on the cell's (main.s DrawSprite), clipped to the view,
 ; colour 0 see-through ----
 drawspr:
+        jsr sprsetup
+        jmp drawspr2
+; S32 = the pixels of sprite SPR, SW / SH its size
+sprsetup:
         lda SPR                 ; its record: SPRT + SPR x 8
         sta T3
         lda SPR+1
@@ -1152,6 +1156,8 @@ drawspr:
         sta S32+1
         lda T5
         sta S32+2
+        rts
+drawspr2:
         ; the corner on the screen: x = VX + COL x 16 + 8 - SW / 2, y = VY + ROW x 16 + 16 - SH (16-bit, signed)
         lda COL
         asl a
@@ -1204,7 +1210,13 @@ drawspr:
         lda Y0+1
         sbc #0
         sta Y0+1
-        ; the view's edges: VX .. VX + VC x 16, VY .. VY + VR x 16
+        ; the clip: the view's edges - VX .. VX + VC x 16, VY .. VY + VR x 16
+        lda VXL
+        sta XBEG
+        lda #0
+        sta XBEG+1
+        lda VYL
+        sta YBEG
         lda VCL
         asl a
         asl a
@@ -1224,7 +1236,8 @@ drawspr:
         clc
         adc VYL
         sta YEND
-        lda #0
+; the sprite at S32 (SW x SH) with its corner at X0, Y0, inside XBEG..XEND, YBEG..YEND (0 see-through)
+blit:   lda #0
         sta JY
 .row:   lda JY
         cmp SH
@@ -1238,7 +1251,7 @@ drawspr:
         adc #0
         bne .nrow
         lda YY
-        cmp VYL
+        cmp YBEG
         bcc .nrow
         cmp YEND
         bcs .nrow
@@ -1255,13 +1268,21 @@ drawspr:
         lda X0+1
         adc #0
         sta XX+1
+        bmi .np                 ; (left of 0)
+        cmp XBEG+1              ; XBEG <= XX < XEND (16-bit)
+        bcc .np
+        bne .x1
+        lda XX
+        cmp XBEG
+        bcc .np
+.x1:    lda XX+1
+        cmp XEND+1
+        bcc .x2
         bne .np
         lda XX
-        cmp VXL
-        bcc .np
         cmp XEND
         bcs .np
-        jsr plot
+.x2:    jsr plot
 .np:    inc S32
         bne .p2
         inc S32+1
@@ -1502,6 +1523,7 @@ solidat:
         .include "m65expr.s"
         .include "m65cmds.s"
         .include "m65who.s"
+        .include "m65cmds2.s"
 
 TKI:    .byte 0
 KQ:     .byte 0
@@ -1569,6 +1591,8 @@ SH:     .byte 0
 X0:     .word 0
 Y0:     .word 0
 XEND:   .word 0
+XBEG:   .word 0
+YBEG:   .byte 0
 YEND:   .byte 0
 JY:     .byte 0
 IX:     .byte 0

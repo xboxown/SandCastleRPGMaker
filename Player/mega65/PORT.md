@@ -41,9 +41,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   (m65cmds.s); a Show Text ends with a new line (SayFinish); fixed: SAY's length was overwritten while drawing.
 - b918: whom a command is about (m65who.s: the Avatar's record AVREC, map 0's characters; party later), HP, STAT, KILL
   (the Avatar's death: press a key, MODE 7), PLACE; formula op 24 (the Avatar's stat).
+- b919: PIC / ERASE (blit: any clip rectangle), GAME (over, quit = reset, saving allowed; save / load / title later), PAY,
+  SELL, PAYV, EXT 51 PURSE (m65cmds2.s).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
-19 SCHED, 22 PIC, 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
+19 SCHED, 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
 35 RESUME, 36 WEATHER, 37 VEHICLE, 38 SAYF, 39 RISE, 40 PICK, 41 INPUT, 42 LIST, 43 GRID, 44-47 (CTL, ACTS, FAC, MONEY),
 EXT 0-65 but 52; formula ops 24 (stat), 28-36 (vehicle, texts, arrays, grids, functions, game conditions); texts.s.
 Memory: bank 0 RAM $2000-$BFFF (ROM / I/O from $C000) - the player has room to $BFFF.
