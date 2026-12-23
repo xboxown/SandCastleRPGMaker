@@ -389,6 +389,10 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   table moved into the core (m65ov.s) so overlay 21 starts fights as Fight does. GAME.DAT's facwar part has a mark now
   ("facwar", 58 - the IIgs writer's Marks too). TRIED: EXT 49 between factions 2 and 3, the event on ("War set."); the
   game ran on with the scan. A war itself: not tried (the demo's characters are all one name, so one faction).
+- b989: EXT 42 HUDFRAME (overlay 11 +21): the HUD's other frames made by the editor (pack.ArgbHudAlts: the 24-bit pictures,
+  their colours in the 256) packed at $8780000, 64 KB apart (4 at most; their count at INFO + 1060); the core's hudback copies
+  HUDNOW's; the HUD and view drawn again. The sounds moved to $87C0000 (256 KB room now). TRIED: Change HUD Frame 1 - the
+  HUD redrawn in the other frame, the event on; a test sound still lands exactly.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

@@ -10,7 +10,7 @@ namespace SandcastleRpgMaker.Editor;
 public partial class MainWindow
 {
     // The attic RAM (8 MB, $8000000-$87FFFFF): nothing overlaps - each part's room checked (MakeMega65Data's problems).
-    public const uint M2Snd = 0x8780000, M2Ovl = 0x8020000, M2Ovl2 = 0x8060000, M2Info = 0x8040000, M2Game = 0x8300000, M2Maps = 0x8480000, M2MapStride = 0x30000, M2Tiles = 0x8100000,
+    public const uint M2HudAlt = 0x8780000, M2Snd = 0x87C0000, M2Ovl = 0x8020000, M2Ovl2 = 0x8060000, M2Info = 0x8040000, M2Game = 0x8300000, M2Maps = 0x8480000, M2MapStride = 0x30000, M2Tiles = 0x8100000,
         M2SpriteTable = 0x8180000, M2SpriteData = 0x8190000, M2Font = 0x8048000, M2Hud = 0x8140000, M2Swap = 0x8150000, M2SwapFrames = 0x8160000;
     /// <summary>GAME.DAT's parts, in this order, their offsets at INFO + 800 (4 bytes each; the IIgs writer's Marks).</summary>
     public static readonly string[] M2MarkOrder = { "tiles", "map", "avatar", "sprites", "font", "objects", "characters", "hud", "words",
@@ -34,7 +34,7 @@ public partial class MainWindow
         var counts = new Dictionary<uint, int>();
         var hud = pack.Preview?.Hud;
         var avatar = pack.Preview?.Avatar ?? new List<uint[]>();
-        foreach (var c in pack.ArgbTiles.SelectMany(p => p).Concat(pack.ArgbSprites.SelectMany(sp => sp.Px)).Concat(avatar.SelectMany(a => a)).Concat(hud ?? Array.Empty<uint>()).Concat(pack.ArgbSwap ?? Array.Empty<uint>()))
+        foreach (var c in pack.ArgbTiles.SelectMany(p => p).Concat(pack.ArgbSprites.SelectMany(sp => sp.Px)).Concat(avatar.SelectMany(a => a)).Concat(hud ?? Array.Empty<uint>()).Concat(pack.ArgbSwap ?? Array.Empty<uint>()).Concat(pack.ArgbHudAlts.Take(4).SelectMany(a => a)))
             if ((c >> 24) >= 128) { uint k = c & 0xFFFFFF; counts[k] = counts.GetValueOrDefault(k) + 1; }
         var palette = new List<uint> { 0x000000, 0xFFFFFF, 0xEEEE77, 0xBBBBBB };
         palette.AddRange(MedianCut(counts, 252));
@@ -134,6 +134,25 @@ public partial class MainWindow
                 }
             sections.Add((M2Hud, fb));
         }
+        // The HUD's other frames (Change HUD Frame - b989): 4 at most, each as the HUD's, 64 KB apart; their count at INFO + 1060.
+        if (hud is { Length: >= 64000 })
+        {
+            int alts = 0;
+            foreach (var alt in pack.ArgbHudAlts.Take(4))
+            {
+                if (alt.Length < 64000) break;
+                var fa = new byte[64000];
+                for (int y = 0; y < 200; y++)
+                    for (int x = 0; x < 320; x++)
+                    {
+                        uint c = alt[y * 320 + x];
+                        fa[(x >> 3) * 1600 + y * 8 + (x & 7)] = (c >> 24) < 128 ? (byte)0 : Near(c);
+                    }
+                sections.Add((M2HudAlt + (uint)alts * 0x10000, fa));
+                alts++;
+            }
+            info[1060] = (byte)alts;
+        }
         // The Disk Swap screen's picture, as the HUD's (b934).
         if (pack.ArgbSwap is { Length: >= 64000 } sw)
         {
@@ -188,7 +207,7 @@ public partial class MainWindow
                 at += d.Length;
             }
             foreach (var d in datas) snd.AddRange(d);
-            if (snd.Count > 512 * 1024) problems.Add($"The sounds come to {snd.Count / 1024} KB: the MEGA65 player has room for 512 KB of them.");
+            if (snd.Count > 256 * 1024) problems.Add($"The sounds come to {snd.Count / 1024} KB: the MEGA65 player has room for 256 KB of them.");
             else sections.Add((M2Snd, snd.ToArray()));
         }
         // The player's overlays (Player/mega65/mkov.py: 8 KB each - the commands, DMA-copied to $A000 when needed).

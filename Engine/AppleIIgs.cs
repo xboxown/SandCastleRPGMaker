@@ -828,6 +828,8 @@ public sealed class AppleIIgsGamePack
     public byte[]? HudBackground { get; set; }
     /// <summary>Change HUD Frame: the HUD drawn with another frame (32000 bytes each, at most 4; actkeys.s).</summary>
     public List<byte[]> HudAlts { get; } = new();
+    /// <summary>The same HUD frames in 24-bit colour (the MEGA65's own 256 colours are made from them - b989).</summary>
+    public List<uint[]> ArgbHudAlts { get; } = new();
     /// <summary>Custom panels (hudlive.s): their place, key (the IIgs's key code; 0 none), open at the start - and their pictures (HUDP.n).</summary>
     public List<(int X, int Y, int W, int H, int Key, bool Open)> HudPanels { get; } = new();
     public List<byte[]> PanelPictures { get; } = new();

@@ -1,4 +1,4 @@
-; Sandcastle RPG Maker - MEGA65 Ultima 6 player, overlay 24: sounds (sound.s). The sounds are in the attic (M2Snd $8780000, 512 KB at most: a
+; Sandcastle RPG Maker - MEGA65 Ultima 6 player, overlay 24: sounds (sound.s). The sounds are in the attic (M2Snd $87C0000, 256 KB at most: a
 ; count, then each its offset, length and the audio DMA's step); one plays from a buffer in chip RAM (bank 5, $56400: the
 ; audio DMA reads only there) on channels 0 (right) and 2 (left) - the documented audio DMA registers ($D711, $D71C-$D75F).
         jmp t_play              ; +0 op 6 PLAY u16 sound, u8 volume
@@ -187,10 +187,10 @@ playsnd:
         sta SLOOP
 ; SNDN at SNDV, SKIND 0 a sound effect / 1 music, SLOOP looping
 playany:
-        lda #0                  ; the table: $8780000
+        lda #0                  ; the table: $87C0000
         sta Q32
         sta Q32+1
-        lda #$78
+        lda #$7c
         sta Q32+2
         lda #$08
         sta Q32+3
@@ -263,9 +263,9 @@ playany:
         sta DSRC
         lda SNDE+1
         sta DSRC+1
-        lda SNDE+2              ; ($8780000 + the offset: the $87 megabyte, $80000 on)
+        lda SNDE+2              ; ($87C0000 + the offset: the $87 megabyte, $C0000 on)
         clc
-        adc #8
+        adc #$0c
         and #$0f
         sta DSRC+2
         lda #$87

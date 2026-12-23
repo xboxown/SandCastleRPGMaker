@@ -2230,6 +2230,7 @@ public partial class MainWindow
         pack.SwapText = (swap.TextX, swap.TextY, swap.TextColor.Length > 0 && ColorConverter.ConvertFromString(swap.TextColor) is Color sc ? SuperHiRes.Nearest(pack.Palette, 0xFF000000u | (uint)(sc.R << 16 | sc.G << 8 | sc.B), false) : 0xFFFF);
         if (hud is not null) pack.HudBackground = SuperHiRes.Pack(hud, 320, 200, pack.Palette, spriteZeroIsClear: false);
         if (hud is not null) foreach (var alt in hudAlts) pack.HudAlts.Add(SuperHiRes.Pack(alt, 320, 200, pack.Palette, spriteZeroIsClear: false));
+        if (hud is not null) pack.ArgbHudAlts.AddRange(hudAlts);
         foreach (var pp in panelPics) pack.PanelPictures.Add(SuperHiRes.Pack(pp.Px, pp.W, pp.H, pack.Palette, spriteZeroIsClear: false)); // HUDP.n
         if (portraitPanel is not null) pack.PortraitPanel = SuperHiRes.Pack(portraitPanel, pack.PanelRect.Width, pack.PanelRect.Height, pack.Palette, spriteZeroIsClear: false);
         for (int i = 0; i < pack.PortraitLabels.Count; i++)

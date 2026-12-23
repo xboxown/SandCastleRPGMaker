@@ -880,14 +880,22 @@ hudback:
         sta DTRANS
         lda HASHUD
         beq .black
-        lda #<HUDFB
+        lda #0                  ; the HUD's picture now (Change HUD Frame: HUDNOW - 0 its own, n the other n at $8780000)
         sta DSRC
-        lda #>HUDFB
         sta DSRC+1
+        lda HUDNOW
+        bne .alt
         lda #((HUDFB >> 16) & 15)
         sta DSRC+2
         lda #(HUDFB >> 20)
         sta DMBS
+        bra .cp
+.alt:   clc                     ; $8780000 + (n - 1) x $10000
+        adc #7
+        sta DSRC+2
+        lda #$87
+        sta DMBS
+.cp:
         lda #0
         sta DCMD
         jmp dmago
@@ -1192,6 +1200,7 @@ viewctr:
 CAMON:  .byte 0
 PENDKEY: .byte 0
 LIGHTLEFT: .byte 0              ; the Light spell's turns left (overlay 17; overlay 15 lights the Avatar's globe)
+HUDNOW: .byte 0                 ; the HUD's frame (EXT 42 - overlay 11)
 WXON:   .byte 0                 ; the weather's drops drawn (overlay 25)
 FR7:    .byte 0
 DKCHK:  .byte 0                 ; night and light on (the game's Day / Night, or Change Day/Night)

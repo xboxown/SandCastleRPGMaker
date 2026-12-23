@@ -9,6 +9,32 @@
         jmp xtpose              ; +12 EXT 1
         jmp xtcamera            ; +15 EXT 13
         jmp xtcamfollow         ; +18 EXT 14
+        jmp xthudframe          ; +21 EXT 42 HUDFRAME
+
+; EXT 42 HUDFRAME n (3 bytes; actkeys.s): Change HUD Frame - the HUD as the other picture n (1-4, made by the editor; 0 its
+; own) from now on (its count at INFO + 1060), the screen drawn again
+xthudframe:
+        ldz #2
+        lda [TALKW],z
+        sta T5
+        lda #$24                ; INFO + 1060 = $8040424
+        sta Q32
+        lda #$04
+        sta Q32+1
+        sta Q32+2
+        lda #$08
+        sta Q32+3
+        ldz #0
+        lda [Q32],z
+        cmp T5
+        bcc .done               ; (past them: nothing)
+        lda T5
+        sta HUDNOW
+        jsr hudall
+        jsr drawview
+.done:  lda #3
+        jsr tpcadd
+        jmp runtalk
 
 ; EXT 13 CAMERA back x y ticks (9 bytes; ext.s XtCamera): Move Camera - the view glides a cell at a time to x, y (back 1: to
 ; the Avatar, then follows it again) over so many ticks; the event waits.
