@@ -401,6 +401,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   saves' port: kept for good). Also: the formulas' op 28 was overlay 4's (always false) - now the vehicles' real answer; the
   core's copy from b987 removed (it never ran). TRIED: Set Key Look = X - X looks ("Look-Andrew"), L does nothing; Get Key
   Name - "Look is X".
+- b991: CONVERSATION STYLE, part 1 (talkstyle.s) - overlay 13 +45 EXT 44 STYLE (its 21 bytes kept in the core: TSON...;
+  colour slots through COLTAB); the core: the keywords' colour (kwcolnow, from saytext), the replies as a list ("1. name" -
+  listreplies at ASK), its keys (listkey before talkkey: 1-9 pick - Both: only with nothing typed; list only: Enter the first,
+  other keys nothing). TRIED: style list + keyword colour - "1. name / 2. job", 2 picked "job" ("Job picked."), keywords in
+  the style's colour. Part 2 (next): the words' own box over the screen, the portrait inside it or none.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

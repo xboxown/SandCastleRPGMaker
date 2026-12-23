@@ -561,7 +561,7 @@ saytext:
         jmp .w
 .m2:    cmp #1
         bne .m3
-        lda KWCOL
+        jsr kwcolnow            ; (Conversation Style's keyword colour)
         jsr setcolor
         jmp .w
 .m3:    lda TXTCOL              ; \2
@@ -643,6 +643,36 @@ coltabinit:
         bra .l
 .x:     rts
 COLTAB: .fill 64
+
+; ---- Conversation Style (talkstyle.s - b991): EXT 44's settings, kept; all 0: Ultima 6's ----
+TSON:   .byte 0                 ; on
+TSANS:  .byte 0                 ; answers: 0 typed, 1 picked from a list, 2 either
+TSMARK: .byte 0                 ; keywords coloured
+TSPORT: .byte 0                 ; the portrait: 0 the HUD's, 1 in the box, 2 none
+TSWORDS: .byte 0                ; the words: 0 the text area, 1 a box of their own
+TSKEY:  .word $ffff             ; the keywords' colour ($FFFF the game's)
+TSBX:   .word 0                 ; the box: place, size
+TSBY:   .word 0
+TSBW:   .word 0
+TSBH:   .word 0
+TSBCOL: .word 0                 ; its colour, picture, the words' colour
+TSBPIC: .word $ffff
+TSTCOL: .word $ffff
+; A = a keyword's colour now
+kwcolnow:
+        lda TSON
+        beq .k
+        lda TSMARK
+        beq .t                  ; not marked: the words' own colour
+        lda TSKEY+1
+        cmp #$ff
+        beq .k
+        lda TSKEY
+        rts
+.t:     lda TXTCOL
+        rts
+.k:     lda KWCOL
+        rts
 
 ; the words at TP32 added to LOGBUF (marks left out: \3 and its number, the others below 6; \n a space)
 logtext:

@@ -20,6 +20,43 @@ C_BEHAV = 44
         jmp xtcave              ; +36 EXT 53 CAVE
         jmp xtwind              ; +39 EXT 59 WIND
         jmp xtkeys              ; +42 EXT 41 KEYS
+        jmp xtstyle             ; +45 EXT 44 STYLE
+
+; EXT 44 STYLE on answers mark portrait words (5 bytes) keycolour bx by bw bh boxcolour boxpicture textcolour (8 words): 23
+; bytes (talkstyle.s XtStyleCmd); the colours a slot (bit 15) as the IIgs palette's (COLTAB)
+xtstyle:
+        ldz #2
+        ldx #0
+.b:     lda [TALKW],z
+        sta TSON,x
+        inz
+        inx
+        cpx #21
+        bne .b
+        ldx #0                  ; the colours: TSKEY, TSBCOL, TSTCOL (and the box's place words untouched)
+.c:     lda STCOLS,x
+        tay
+        lda TSON+1,y
+        cmp #$ff
+        beq .cn
+        and #$80
+        beq .cn
+        lda TSON,y              ; a slot
+        and #63
+        phx
+        tax
+        lda COLTAB,x
+        plx
+        sta TSON,y
+        lda #0
+        sta TSON+1,y
+.cn:    inx
+        cpx #3
+        bne .c
+        lda #23
+        jsr tpcadd
+        jmp runtalk
+STCOLS: .byte 5, 15, 19         ; (TSKEY, TSBCOL, TSTCOL: their places from TSON)
 
 ; EXT 41 KEYS mode action arg swap (7 bytes; actkeys.s XtKeysCmd): mode 0 Set Key (arg: the key), 1 Ask For Key (the next key
 ; pressed; the Cancel key: no change), 2 Get Key Name (arg: the variable), 3 Reset Keys (action 255: every key)

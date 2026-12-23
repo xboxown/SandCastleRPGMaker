@@ -424,6 +424,7 @@ t_ask:  lda TPC
         sta ASKPC
         lda TPC+1
         sta ASKPC+1
+        jsr listreplies         ; (Conversation Style: the replies as a list)
         lda #0
         jsr printsaid           ; you say:
         lda #0
@@ -431,6 +432,145 @@ t_ask:  lda TPC
         lda #2
         sta MODE
         rts
+
+; Conversation Style's list: each reply's word, "1. name"..., a line each (at most 9)
+listreplies:
+        lda TSON
+        beq .o
+        lda TSANS
+        beq .o
+        ldz #1
+        lda [TALKW],z
+        cmp #10
+        bcc .c
+        lda #9
+.c:     sta LRN
+        lda #0
+        sta LRI
+        lda #2
+        sta LRP
+.l:     lda LRI
+        cmp LRN
+        bcs .o
+        lda TXTCOL
+        jsr setcolor
+        lda LRI
+        clc
+        adc #'1'
+        jsr drawch
+        lda #'.'
+        jsr drawch
+        lda #' '
+        jsr drawch
+        ldz LRP
+        lda [TALKW],z
+        sta LRL
+        inz
+.w:     lda LRL
+        beq .wd
+        lda [TALKW],z
+        phz
+        jsr drawch
+        plz
+        inz
+        dec LRL
+        bra .w
+.wd:    inz                     ; past its place
+        inz
+        stz LRP
+        jsr newline
+        inc LRI
+        bra .l
+.o:     rts
+; the style's list first: a digit picks that reply (Both: only with nothing typed); list only: Enter the first, other letters
+; nothing. Carry set: the key was taken (A 1: a reply picked - Submit)
+listkey:
+        ldx TSON
+        beq .no
+        ldx TSANS
+        beq .no
+        cmp #'1'
+        bcc .nd
+        cmp #'9'+1
+        bcs .nd
+        ldx INLEN
+        bne .no
+        sec
+        sbc #'1'
+        jsr picknth
+        sec
+        rts
+.nd:    ldx TSANS
+        cpx #1
+        bne .no
+        cmp #27
+        beq .no
+        cmp #13
+        bne .took
+        ldx INLEN
+        bne .no
+        lda #0
+        jsr picknth
+        sec
+        rts
+.took:  lda #0
+        sec
+        rts
+.no:    clc
+        rts
+; A = a reply's number (0...): its word as if typed and written; A 1 (0: no such reply)
+picknth:
+        sta LRI
+        lda ASKPC
+        sta TPC
+        lda ASKPC+1
+        sta TPC+1
+        jsr talkat
+        ldz #1
+        lda [TALKW],z
+        cmp LRI
+        beq .o
+        bcc .o
+        ldz #2
+.f:     lda LRI
+        beq .got
+        lda [TALKW],z           ; past one: its length byte, its word, its place
+        clc
+        adc #3
+        sta LRL
+        tza
+        clc
+        adc LRL
+        taz
+        dec LRI
+        bra .f
+.got:   lda [TALKW],z
+        cmp #30
+        bcc .l
+        lda #30
+.l:     sta INLEN
+        inz
+        ldx #0
+.cp:    cpx INLEN
+        bcs .e
+        lda [TALKW],z
+        sta INBUF,x
+        phz
+        phx
+        jsr drawch
+        plx
+        plz
+        inz
+        inx
+        bra .cp
+.e:     lda #1
+        rts
+.o:     lda #0
+        rts
+LRN:    .byte 0
+LRI:    .byte 0
+LRP:    .byte 0
+LRL:    .byte 0
 
 ; SETV u16 variable, u8 op (0 set 1 add 2 subtract), i16 value
 t_setv: jsr varaddr
@@ -861,7 +1001,13 @@ PKNUM:  .byte 0
 
 ; ---- the player's typed reply (MODE 2, talk.s TalkKey / Submit) ----
 talkkey:
-        cmp #27                 ; Escape: the talk over
+        jsr listkey             ; Conversation Style's list first
+        bcc .k0
+        cmp #0
+        beq .kx
+        jmp submit
+.kx:    rts
+.k0:    cmp #27                 ; Escape: the talk over
         bne .k1
         jsr newline
         jmp endtalk
