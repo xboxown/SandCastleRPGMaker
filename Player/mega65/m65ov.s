@@ -279,7 +279,10 @@ LASTOK: .byte 1
 ITEMCAST: .word 0               ; a wand's / scroll's / potion's number + 1 waiting for its target (overlay 36 - 17)
 ITEMKIND: .byte 0
 KGN:    .byte 0
-LQREC:  .fill 4                 ; the liquid container being used (overlay 40)
+LQREC:  .fill 4
+USEREC: .fill 4                 ; the thing used on something (overlay 41 - Use On)
+JOBN:   .byte 0                 ; crafting stations at work (overlay 41)
+PLANTHR: .byte 0                ; a game hour passed: the plants grow (overlay 41)                 ; the liquid container being used (overlay 40)
 RIDEON: .byte 0                 ; riding a vehicle (overlay 39 - ride.s): its object, kind (0 land, 1 ocean, 2 flight), its looks
 RIDEKIND: .byte 0
 RIDEREC: .fill 4

@@ -158,6 +158,24 @@ gridpicked:
         sta OVA
         lda #37
         jsr ovcall
+        bcs .spd2
+        lda #<(OV+0)
+        sta OVTGT
+        lda #>(OV+0)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #40
+        jsr ovcall
+        bcs .spd2
+        lda #<(OV+0)
+        sta OVTGT
+        lda #>(OV+0)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #41
+        jsr ovcall
         bcc .nsp2
 .spd2:  rts
 .nsp2:  ldx #3
@@ -207,9 +225,23 @@ gridpicked:
 .own:   jsr ownthing            ; its own Use event
         lda #T_USED
         jsr objevqueue
-        bcc .np
+        bcc .uon
         jsr promptline
         jmp runqueue
+.uon:   ldx #3                  ; anything else: used on something - "On what?" (overlay 41 - ownev.s StartUseOn)
+.uo:    lda OBJREC,x
+        sta DROPREC,x
+        dex
+        bpl .uo
+        lda #<(OV+3)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #41
+        jsr ovcall
+        rts
 .np:    lda #9
         ldx #0
         jsr format
@@ -714,8 +746,11 @@ pickcell:
         lda #17
         jmp ovcall
 .ncs:   lda VERB
-        cmp #12                 ; a liquid poured (overlay 40): on DROPREC - the character or the thing there
+        cmp #12                 ; a liquid poured (overlay 40), Use On (10 - overlay 41): on DROPREC - the character or thing there
+        beq .pqo
+        cmp #10
         bne .npo
+.pqo:
         ldx #3
 .pq:    lda OBJREC,x
         ldy KIND
@@ -729,6 +764,19 @@ pickcell:
         sta NX
         lda CURY
         sta NY
+        lda VERB
+        cmp #10
+        bne .pq40
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda KIND
+        sta OVA
+        lda #41
+        jsr ovcall
+        rts
+.pq40:
         lda #<(OV+3)
         sta OVTGT
         lda #>(OV+3)
@@ -924,6 +972,15 @@ pickcell:
         lda #0
         sta OVA
         lda #40
+        jsr ovcall
+        bcs .spd
+        lda #<(OV+0)
+        sta OVTGT
+        lda #>(OV+0)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #41
         jsr ovcall
         bcc .nsp
 .spd:   rts

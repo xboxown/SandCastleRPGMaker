@@ -539,6 +539,15 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   source (a well) fills it; a burning fuse (overlay 37's new +15) or a lit light put out if the liquid puts out fires; else
   spilt there (a spare object becomes the spill). What it holds is its look; used up when poured out (if set). TRIED (the
   torch as a bucket, from the fourth room): "On what? Andrew" - "The Torch is empty.".
+- b1010: CRAFTING AND USE ON - overlay 41 (crafting.s, ownev.s): plants (Use harvests when ripe - by hand or the tool it needs;
+  the produce where it grows, back a stage or taken whole leaving its soil; each game hour - the core's PLANTHR from
+  addminute - every plant grows, By Grown 14), tools (Use: "On what?" - on a plant or station it works them, else the thing's
+  By Tool Used 15), crafting stations (the first recipe the party has the ingredients and tool for: used up, the working look
+  and sound, "You set to work on {0}..."; after its time - the core's JOBN, the idle loop - what it made on the station, "Made:
+  {0}.", By Made Something 16; else its hint), instruments (a tune, "You play {0}."). USE ON (before: "Not possible."): a plain
+  carried thing used - "On what?", the cursor (VERB 10) - fires someone's / a thing's By Use Item On (13), or the square's map
+  event with an item page (EVITEM set for its ITEM kind-2 pages). TRIED (the torch as each): a plant without produce -
+  "Nothing happens."; a tool - "On what? Andrew" - "Not possible.".
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

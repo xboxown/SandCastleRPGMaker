@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1010** (2026-12-21) - MEGA65 Ultima 6: plants, tools, crafting stations, instruments; using a thing on something (By Use Item On).
 - **b1009** (2026-12-21) - MEGA65 Ultima 6: buckets and bottles - drink, douse, fill at wells, put out fires, pour between them, milking.
 - **b1008** (2026-12-21) - MEGA65 Ultima 6: riding horses, ships, skiffs and balloons; room for 8 more overlays.
 - **b1007** (2026-12-21) - MEGA65 Ultima 6: levers, switches and buttons working their linked doors, lights, levers, windows and kegs; the lever condition.

@@ -14,6 +14,7 @@ addminute:
         bcc .x
         lda #0
         sta MINUTE
+        inc PLANTHR             ; (the plants grow - overlay 41)
         inc HOUR
         lda HOUR
         cmp #24

@@ -1255,7 +1255,29 @@ drawview:
         sta RIDEMV
         jsr ridelook0
         jsr drawview
-.nrm:   lda KGN                 ; powder kegs' fuses (overlay 37)
+.nrm:   lda PLANTHR             ; a game hour on: the plants grow (overlay 41)
+        beq .npl
+        lda #0
+        sta PLANTHR
+        lda #<(OV+9)
+        sta OVTGT
+        lda #>(OV+9)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #41
+        jsr ovcall
+.npl:   lda JOBN                ; crafting stations at work (overlay 41)
+        beq .njb
+        lda #<(OV+12)
+        sta OVTGT
+        lda #>(OV+12)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #41
+        jsr ovcall
+.njb:   lda KGN                 ; powder kegs' fuses (overlay 37)
         beq .nkg
         lda #<(OV+9)
         sta OVTGT
