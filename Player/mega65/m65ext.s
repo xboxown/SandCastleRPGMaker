@@ -32,7 +32,12 @@ t_ext:  ldz #1
         lda #3
         jsr ovload
 .jp:    jmp OV
-.x51b:  cmp #51
+.x51b:  cmp #60                 ; FIRE (overlay 7)
+        bne .x51c
+        lda #7
+        jsr ovload
+        jmp OV+0
+.x51c:  cmp #51
         bne .xs
         lda #0
         jsr ovload

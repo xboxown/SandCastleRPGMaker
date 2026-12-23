@@ -1,0 +1,590 @@
+; Sandcastle RPG Maker - MEGA65 Ultima 6 player: overlay 7 - missiles and harm (the IIgs's cmds2.s XtFire, floor.s ShotLine
+; HarmWho TrapWhoAt, missile.s Fly, ailments.s Hurt, combat.s TellWound Dies). b935: EXT 60 FIRE - the missile flies from who
+; (or this object) toward a square, the first one in its 3-square band hurt; a tile that Blocks Missiles or something solid
+; stops it. Death: a character dead and off the map, its history (Killed), its own By Death event; the Avatar: press a key.
+; (Blood, bodies, getting back up, withstanding death, experience: with combat's port.)
+W_BARELY = 28
+W_KILLED = 32
+H_KILLED = 11
+        jmp xtfire              ; +0 EXT 60
+        jmp hurt                ; +3 WP takes A hit points (told; it can kill)
+
+; EXT 60 FIRE sprite min max xvar yvar who range from aim (20 bytes)
+xtfire: ldz #2
+        jsr tword
+        sta MSPR
+        stx MSPR+1
+        ldz #4
+        lda [TALKW],z
+        sta FZMIN
+        ldz #6
+        lda [TALKW],z
+        sta FZMAX
+        ldz #8                  ; the target square: two variables
+        jsr tword
+        sta T3
+        stx T4
+        jsr getvar
+        lda EXA
+        sta FMTOX
+        ldz #10
+        jsr tword
+        sta T3
+        stx T4
+        jsr getvar
+        lda EXA
+        sta FMTOY
+        ldz #12                 ; who (map, place at 12..15)
+        jsr tword
+        sta JMAP
+        stx JMAP+1
+        ldz #14
+        jsr tword
+        sta JIDX
+        stx JIDX+1
+        ldz #16
+        lda [TALKW],z
+        sta FZK                 ; range
+        ldz #18
+        lda [TALKW],z
+        sta FMFROM
+        ldz #19
+        lda [TALKW],z
+        sta FMAIM
+        lda FMFROM              ; from this object
+        beq .who
+        lda SELFREC+2
+        ora SELFREC+3
+        bne .self
+        jmp .done
+.self:  ldx #3
+.sc:    lda SELFREC,x
+        sta FP32,x
+        dex
+        bpl .sc
+        ldz #0
+        lda [FP32],z
+        sta FX0
+        ldz #2
+        lda [FP32],z
+        sta FY0
+        bra .start
+.who:   jsr whorec
+        bcc .from
+        jsr avwp                ; no one there: from the Avatar
+.from:  jsr wpisav
+        bcc .wc
+        lda PX
+        sta FX0
+        lda PY
+        sta FY0
+        bra .start
+.wc:    ldz #0
+        lda [WP],z
+        sta FX0
+        ldz #2
+        lda [WP],z
+        sta FY0
+.start: lda FX0                 ; the way: from the start, or from the party (aim 1)
+        ldx FY0
+        ldy FMAIM
+        beq .base
+        lda PX
+        ldx PY
+.base:  sta T3
+        stx T4
+        lda FMTOX
+        sec
+        sbc T3
+        jsr sign
+        sta FZDX
+        lda FMTOY
+        sec
+        sbc T4
+        jsr sign
+        sta FZDY
+        ora FZDX
+        bne .go
+        jmp .done
+.go:    lda FX0
+        sta FZEX
+        lda FY0
+        sta FZEY
+        jsr shotline            ; FZWHO, FZEX, FZEY
+        lda #0
+        rol a
+        sta FMHIT
+        jsr fly                 ; FX0, FY0 -> FZEX, FZEY
+        lda FMHIT
+        beq .done
+        jsr harmwho
+.done:  jsr drawview
+        lda #20
+        jsr tpcadd
+        jmp runtalk
+
+; A = a difference: -1, 0 or 1
+sign:   cmp #0
+        beq .z
+        bmi .m
+        lda #1
+        rts
+.m:     lda #$ff
+.z:     rts
+; WP = the Avatar's record
+avwp:   lda #<AVREC
+        sta WP
+        lda #>AVREC
+        sta WP+1
+        lda #0
+        sta WP+2
+        sta WP+3
+        lda PX
+        sta AVREC
+        lda PY
+        sta AVREC+2
+        rts
+
+; from FZEX, FZEY a step FZDX, FZDY at a time, FZK steps: carry set and FZWHO (WP-like, 4 bytes) = the first one in its
+; 3-square band; FZEX, FZEY where the shot ends
+shotline:
+.l:     lda FZK
+        bne .step
+        jmp .stop
+.step:  dec FZK
+        clc
+        lda FZEX
+        adc FZDX
+        sta FZNX
+        clc
+        lda FZEY
+        adc FZDY
+        sta FZNY
+        lda FZNX                ; who stands there - or on either side (a 3-square band, as Windows' line of fire)
+        sta FZWX
+        lda FZNY
+        sta FZWY
+        jsr whoat
+        lbcs .gotw
+        clc
+        lda FZNX
+        adc FZDY
+        sta FZWX
+        clc
+        lda FZNY
+        adc FZDX
+        sta FZWY
+        jsr whoat
+        lbcs .gotw
+        sec
+        lda FZNX
+        sbc FZDY
+        sta FZWX
+        sec
+        lda FZNY
+        sbc FZDX
+        sta FZWY
+        jsr whoat
+        lbcs .gotw
+        lda FZNX                ; something solid: it stops before it
+        sta NX
+        lda FZNY
+        sta NY
+        jsr solidat
+        bcs .stop
+        lda FZNX                ; off the map, or a tile that Blocks Missiles (flag 4)
+        sta MX
+        lda #0
+        sta MX+1
+        sta MY+1
+        lda FZNY
+        sta MY
+        lda MX
+        cmp MAPW
+        bcs .stop
+        lda MY
+        cmp MAPH
+        bcs .stop
+        jsr cellat              ; X low, A high: the tile
+        and #$1f
+        sta T4
+        stx T3
+        clc
+        lda TFLAGS
+        adc T3
+        sta FP32
+        lda TFLAGS+1
+        adc T4
+        sta FP32+1
+        lda TFLAGS+2
+        adc #0
+        sta FP32+2
+        lda TFLAGS+3
+        adc #0
+        sta FP32+3
+        ldz #0
+        lda [FP32],z
+        and #4
+        bne .stop
+        lda FZNX
+        sta FZEX
+        lda FZNY
+        sta FZEY
+        jmp .l
+.stop:  clc
+        rts
+.gotw:  lda FZWX
+        sta FZEX
+        lda FZWY
+        sta FZEY
+        sec
+        rts
+
+; carry set and FZWHO = whoever stands at FZWX, FZWY (the Avatar, a character not dead)
+whoat:  lda FZWX
+        cmp PX
+        bne .c
+        lda FZWY
+        cmp PY
+        bne .c
+        jsr avwp
+        bra .got
+.c:     ldx #3
+.p:     lda CHRS,x
+        sta WP,x
+        dex
+        bpl .p
+        lda CHRN
+        sta CNT3
+        lda CHRN+1
+        sta CNT3+1
+.l:     lda CNT3
+        ora CNT3+1
+        beq .no
+        ldz #6
+        lda [WP],z
+        and #4+8
+        bne .n
+        ldz #0
+        lda [WP],z
+        cmp FZWX
+        bne .n
+        ldz #2
+        lda [WP],z
+        cmp FZWY
+        beq .got
+.n:     clc
+        lda WP
+        adc #64
+        sta WP
+        bcc .c2
+        inc WP+1
+        bne .c2
+        inc WP+2
+.c2:    lda CNT3
+        bne .d
+        dec CNT3+1
+.d:     dec CNT3
+        bra .l
+.no:    clc
+        rts
+.got:   ldx #3
+.g:     lda WP,x
+        sta FZWHO,x
+        dex
+        bpl .g
+        sec
+        rts
+
+; the missile (MSPR) flies from FX0, FY0 to FZEX, FZEY a square at a time: the view drawn, it over it
+fly:    lda FX0
+        sta FLX
+        lda FY0
+        sta FLY
+.l:     lda FZEX                ; a step toward the target
+        sec
+        sbc FLX
+        jsr sign
+        clc
+        adc FLX
+        sta FLX
+        lda FZEY
+        sec
+        sbc FLY
+        jsr sign
+        clc
+        adc FLY
+        sta FLY
+        lda FLX                 ; there: done
+        cmp FZEX
+        bne .draw
+        lda FLY
+        cmp FZEY
+        beq .end
+.draw:  jsr drawview
+        lda FLX
+        sta MX
+        lda #0
+        sta MX+1
+        sta MY+1
+        lda FLY
+        sta MY
+        jsr inview
+        bcc .w0
+        lda MSPR
+        sta SPR
+        lda MSPR+1
+        sta SPR+1
+        jsr drawspr
+.w0:    ldx #0                  ; a moment (about 3 ticks)
+        ldy #0
+        lda #2
+        sta T5
+.w:     dex
+        bne .w
+        dey
+        bne .w
+        dec T5
+        bne .w
+        bra .l
+.end:   jmp drawview
+
+; FZWHO takes FZMIN..FZMAX (told as a wound; it can kill)
+harmwho:
+        lda FZMAX
+        beq .o
+        cmp FZMIN
+        bcs .k
+        lda FZMIN
+        sta FZMAX
+.k:     lda FZMIN
+        sta EXA
+        lda #0
+        sta EXA+1
+        sta EXC+1
+        lda FZMAX
+        sta EXC
+        jsr rand1
+        lda EXA
+        beq .o
+        pha
+        ldx #3
+.c:     lda FZWHO,x
+        sta WP,x
+        dex
+        bpl .c
+        pla
+        jmp hurt
+.o:     rts
+
+; WP takes A hit points: told as a wound ("{0} was ... hurt"); at 0 it dies (ailments.s Hurt)
+hurt:   sta EAMT
+        ldz #C_HP
+        sec
+        lda [WP],z
+        sbc EAMT
+        sta T3
+        inz
+        lda [WP],z
+        sbc #0
+        bpl .h
+        lda #0
+        sta T3
+.h:     ldz #C_HP+1
+        sta [WP],z
+        dez
+        lda T3
+        sta [WP],z
+        jsr defname             ; FMTNAME = its name
+        jsr newline
+        jsr tellwound
+        ldz #C_HP
+        lda [WP],z
+        inz
+        ora [WP],z
+        bne .alive
+        jsr dies
+.alive: lda MODE
+        cmp #7
+        beq .o
+        jmp promptline
+.o:     rts
+; FMTNAME = WP's name
+defname:
+        jsr wpisav
+        bcc .c
+        jsr avname
+        ldx #3
+.a:     lda FP32,x
+        sta FMTNAME,x
+        dex
+        bpl .a
+        rts
+.c:     ldz #C_NAME
+        lda [WP],z
+        pha
+        inz
+        lda [WP],z
+        tax
+        pla
+        ldy #1
+        jsr strof
+        ldx #3
+.t:     lda TP32,x
+        sta FMTNAME,x
+        dex
+        bpl .t
+        rts
+; how badly WP is hurt, by what is left: killed, critically, heavily, lightly, barely
+tellwound:
+        ldz #C_HP
+        lda [WP],z
+        sta T3
+        inz
+        lda [WP],z
+        sta T4
+        ora T3
+        bne .some
+        lda #W_KILLED
+        bra .tell
+.some:  asl T3                  ; 4 x hp
+        rol T4
+        asl T3
+        rol T4
+        ldz #C_MAXHP
+        lda [WP],z
+        sta T5
+        inz
+        lda [WP],z
+        sta T6
+        lda T5                  ; 3 x most
+        asl a
+        sta T7
+        lda T6
+        rol a
+        sta TW
+        clc
+        lda T7
+        adc T5
+        sta T7
+        lda TW
+        adc T6
+        sta TW
+        jsr .cmp                ; 3 x most <= 4 x hp: barely
+        bcs .barely
+        asl T5                  ; 2 x most
+        rol T6
+        lda T5
+        sta T7
+        lda T6
+        sta TW
+        jsr .cmp
+        bcs .lightly
+        lsr T6                  ; most
+        ror T5
+        lda T5
+        sta T7
+        lda T6
+        sta TW
+        jsr .cmp
+        bcs .heavily
+        lda #W_BARELY+3         ; critically
+        bra .tell
+.barely: lda #W_BARELY
+        bra .tell
+.lightly: lda #W_BARELY+1
+        bra .tell
+.heavily: lda #W_BARELY+2
+.tell:  ldx #0
+        jmp tell
+; carry set if T7, TW <= T3, T4
+.cmp:   lda T4
+        cmp TW
+        bcc .lt
+        bne .ge
+        lda T3
+        cmp T7
+        bcc .lt
+.ge:    sec
+        rts
+.lt:    clc
+        rts
+
+; WP is dead: a character - dead, off the map, Killed in the history, its own By Death event; the Avatar - press a key
+dies:   jsr wpisav
+        bcc .npc
+        lda #1
+        sta AVDEAD
+        jsr drawview
+        lda #W_PRESSKEY
+        ldx #0
+        jsr printsaid
+        lda #7
+        sta MODE
+        rts
+.npc:   sec                     ; its code: $8000 | map x 64 | place ((WP - CHRS) / 64)
+        lda WP
+        sbc CHRS
+        sta T3
+        lda WP+1
+        sbc CHRS+1
+        sta T4
+        ldx #6
+.dv:    lsr T4
+        ror T3
+        dex
+        bne .dv
+        lda CURMAP
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        ora T3
+        sta HSA
+        lda CURMAP
+        lsr a
+        lsr a
+        ora #$80
+        sta HSA+1
+        lda #0
+        sta HSB
+        sta HSB+1
+        lda #H_KILLED
+        sta HSK
+        jsr histrec
+        lda #T_DEATH            ; its own By Death event
+        jsr charevqueue
+        ldz #C_FLAGS
+        lda [WP],z
+        ora #4
+        and #$ff-32
+        sta [WP],z
+        jmp drawview
+
+MSPR:   .word 0
+FZMIN:  .byte 0
+FZMAX:  .byte 0
+FMTOX:  .byte 0
+FMTOY:  .byte 0
+FZK:    .byte 0
+FMFROM: .byte 0
+FMAIM:  .byte 0
+FMHIT:  .byte 0
+FX0:    .byte 0
+FY0:    .byte 0
+FZDX:   .byte 0
+FZDY:   .byte 0
+FZEX:   .byte 0
+FZEY:   .byte 0
+FZNX:   .byte 0
+FZNY:   .byte 0
+FZWX:   .byte 0
+FZWY:   .byte 0
+FZWHO:  .fill 4
+FLX:    .byte 0
+FLY:    .byte 0
+CNT3:   .word 0
+EAMT:   .byte 0
+TW:     .byte 0

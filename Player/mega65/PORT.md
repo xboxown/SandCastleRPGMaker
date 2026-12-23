@@ -113,6 +113,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   animation's frames (M2SwapFrames $8160000, cropped to the screen) in turn; a key: the disk's first sector checked, then
   the loading goes on. Floors: maps after the worlds; stairs / ladders compile to MAP ops - nothing more needed.
   Test: SANDCASTLE_M65_DISKROOM (sectors a disk). NOT YET TESTED: a real swap to disk 2 in xemu (needs its menu).
+- b935: overlay 7 = missiles and harm: EXT 60 FIRE (from who or this object; shotline - the 3-square band, solid things and
+  Blocks Missiles tiles stop it; fly - the missile drawn square by square), harmwho, hurt (told: barely / lightly / heavily /
+  critically / killed), dies (a character dead, off the map, Killed in the history, its By Death event; the Avatar: press a
+  key). Entry +3 hurt for other overlays. Proven: a cannonball kills the demo's Green Slime ("Green Slime killed!").
+  TODO with combat: blood, bodies, rising again, withstanding death, experience, the party in the band.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
