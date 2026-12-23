@@ -366,6 +366,10 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   the event's volume; documented registers $D711, $D720-$D75F), +3 EXT 37 STOPSND, +6 playsnd. The loader's section table
   now 32 (the maps alone can be 16; the editor warns past it). TRIED: a test tone's samples land in the buffer exactly and
   the event goes on; heard: not yet (xemu's sound not checked by ear).
+- b985: MUSIC - overlay 24: +9 op 33 MUSIC (song, loop, volume; stop with $FFFF - the fade: at once for now), +12 op 34 VOLUME
+  (the music's and the sounds' shares, two formulas 0-100), +15 op 35 RESUME (the event's music stops). Sound effects now 12 KB
+  at $56400 on channels 0 / 2, music 26 KB at $59400 on channels 1 / 3 (looping: the channel's loop bit) - both play at once.
+  TRIED: a looping test tune lands in the music buffer, the event goes on. TODO: the map's ambient sounds, combat music, fades.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

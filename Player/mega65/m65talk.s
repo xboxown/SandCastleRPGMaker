@@ -269,7 +269,21 @@ runtalk:
 .o48g:  cmp #48
         bne .o11b
         jmp t_ext               ; EXT (m65ext.s)
-.o11b:  cmp #44                 ; CTL
+.o11b:  cmp #33                 ; MUSIC, VOLUME, RESUME (overlay 24: +9, +12, +15)
+        bcc .o11m
+        cmp #36
+        bcs .o11m
+        pha
+        lda #24
+        jsr ovload
+        pla
+        cmp #34
+        beq .o11v
+        bcs .o11r
+        jmp OV+9
+.o11v:  jmp OV+12
+.o11r:  jmp OV+15
+.o11m:  cmp #44                 ; CTL
         bne .o11j
         jmp t_ctl
 .o11j:  cmp #31                 ; HAGGLE (overlay 0)
