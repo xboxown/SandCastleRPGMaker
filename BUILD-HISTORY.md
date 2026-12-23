@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1002** (2026-12-21) - MEGA65 Ultima 6: 'last command succeeded' - commands that can fail say so, and events can test it.
 - **b1001** (2026-12-21) - MEGA65 Ultima 6: saving and loading - a saved-game disk of its own with Sandcastle's own encrypted filesystem, formatted when needed; every save built, checksummed, written, read back and checked before 'Game saved.'; the drive's LED flashes on a disk error.
 - **b1000** (2026-12-21) - MEGA65 Ultima 6: Peer's map view (the whole map or around the party, drawn small) and Wizard Eye (an eye moved round the map, then the view back).
 - **b999** (2026-12-21) - MEGA65 Ultima 6: Play Animation Scene - cutscenes of pictures in 256 colours, with their sounds and timing; and room for more of the player's parts.

@@ -33,7 +33,7 @@ xtanim: ldz #2
         ora ANBASE+2
         ora ANBASE+3
         bne .some
-        jmp .out
+        jmp .nof
 .some:  ldx #3
 .c:     lda ANBASE,x
         sta AN32,x
@@ -42,7 +42,7 @@ xtanim: ldz #2
         lda ANN                 ; file n (1 on): past the count?
         ora ANN+1
         bne .n1
-        jmp .out
+        jmp .nof
 .n1:    ldz #0
         lda [AN32],z
         sta T3
@@ -56,7 +56,7 @@ xtanim: ldz #2
         cmp T3
 .n2:    beq .ok
         bcc .ok
-        jmp .out
+        jmp .nof
 .ok:    sec                     ; its offset: 2 + (n - 1) x 4
         lda ANN
         sbc #1
@@ -242,6 +242,9 @@ xtanim: ldz #2
         bne .out
         jsr hudall
         jsr drawview
+        bra .out
+.nof:   lda #0                  ; no such scene: failed
+        sta LASTOK
 .out:   lda #6
         jsr tpcadd
         jmp runtalk

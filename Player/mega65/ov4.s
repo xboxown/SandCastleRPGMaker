@@ -1396,7 +1396,10 @@ gcopen: jsr gcword
         jsr exbyte
         jmp gcfalse
 gclastok:
+        lda LASTOK
+        bne .t
         jmp gcfalse
+.t:     jmp gctrue
 ; carry set: kind HSK (a HSA2, b HSB2 - $FFFF any) happened at least HSLEAST times (0: once), the last within HSWITHIN hours
 ; (0: any time) - the history in bank 5 (m65ext.s, HIST32)
 histask:

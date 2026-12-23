@@ -484,6 +484,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   blank disk in drive 9 - Ctrl+S, 9, Y: "Formatting...", the 40 seconds, written (1500 image blocks + 17), checked, "Game
   saved."; the disk's blocks unreadable (encrypted); save, two steps, Ctrl+R, 9 - "Thy journey continues.", Andrew back where
   he saved. The LED's flashing: not seen (xemu shows it only with -driveled).
+- b1002: "LAST COMMAND SUCCEEDED" (hist.s LastOk) - the core's LASTOK (1 at the start): every EXT command but HIST and op 45 ACT set
+  it, their failures clear it (as the IIgs's: Ask Direction's Escape or a thing needed and none there - its need byte read now;
+  Change Tile off the map; Move Object not moved; Take From Container's locked one; Picklock - only an unlock; ACT stuck; Play
+  Animation Scene with no such scene); the formulas' game condition (overlay 4 gclastok) reads it - it was always false. NOT
+  TRIED (the demo's opening event sets it back with its later commands).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

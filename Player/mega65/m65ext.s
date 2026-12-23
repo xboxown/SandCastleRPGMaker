@@ -8,7 +8,9 @@ t_ext:  ldz #1                  ; the sub-command: 52 HIST here; the others in t
         cmp #52
         bne .t
         jmp xthist
-.t:     cmp #66
+.t:     ldx #1                  ; Last command succeeded: so, unless it fails
+        stx LASTOK
+        cmp #66
         bcs .xs
         tax
         lda EXTOV,x

@@ -6,7 +6,9 @@
 C_SITBITS = 50
         jmp t_act               ; +0 op 45
 
-t_act:  jsr readwho
+t_act:  lda #1                  ; Last command succeeded: so, unless it fails
+        sta LASTOK
+        jsr readwho
         ldz #5
         lda [TALKW],z
         sta ACWHAT
@@ -77,8 +79,10 @@ acgo:   lda #0
         inc ACSTUCK
         lda ACSTUCK
         cmp #3
-        bcs .o
-        bra .l
+        bcc .l
+        lda #0                  ; stuck: not there - failed
+        sta LASTOK
+        bra .o
 .moved: lda #0
         sta ACSTUCK
         jsr drawview

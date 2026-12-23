@@ -299,7 +299,8 @@ pkgo:   jsr readwho2
         asl a
         ora JIDX
         sta PKOWN
-.door:
+.door:  lda #0                  ; (worked only if it is unlocked)
+        sta LASTOK
 .try:   jsr pkdoor
         bcc .done
         ldz #6                  ; unlocked already / magically locked
@@ -322,6 +323,8 @@ pkgo:   jsr readwho2
         jsr pickroll
         bcs .broke
         jsr lkopen
+        lda #1
+        sta LASTOK
         bra .done
 .broke: jsr pickgone
         jsr drawview

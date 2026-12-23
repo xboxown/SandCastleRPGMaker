@@ -5,13 +5,13 @@ The detailed history of every build is in `Player/mega65/PORT.md` (one entry per
 
 ## Where I stopped
 
-- **Last build committed and pushed:** b1001, saving and loading on the MEGA65 (overlay 34) - the user's design: a saved-game disk with Sandcastle's own encrypted filesystem, the 5-step transaction, the LED flashing on disk errors. See the bottom of `Player/mega65/PORT.md`.
+- **Last build committed and pushed:** b1002, "last command succeeded" on the MEGA65. See the bottom of `Player/mega65/PORT.md`.
 - **Installed for the user:** b990, in `H:\Sand Castle RPG Maker`. Install a newer build only when the user says the editor is closed (keep the 9 files in its `Logos` folder).
 - **Running order (the user's /loop):** "keep going until you finish 1,2,3 and 4....and keep going until you finish the event engine 100% then you can stop and update me with changes and wait for my response and if you have questions you can ask it then."
   - 1 = the MEGA65 event engine, 2 = all maps and floors, 3 = the disk-swap split screen, 4 = verbs, people and schedules, combat, magic.
 - **STATUS:** the user answered (2026-12-23): saves as built in b1001; then CARRY ON with the finer parts still marked "with their port" in the overlays (asking questions when needed). Not a /loop now: keep going and report.
 - **Next steps, in order:**
-  1. The finer parts: paths round things, kegs/windows, a variable's thing for lights, "last command succeeded", food effects,
+  1. The finer parts: paths round things, kegs/windows, a variable's thing for lights, food effects,
      spells' square targets, the Peer / Wizard Eye spells (overlay 33 +9 / +12), weights, the open bag, combat music, music fades,
      the map's ambient sounds, weather extras, roofs / caves, walking up to a bed or thing, pets.
   2. Remaining systems: saving and loading (ASK THE USER first about the save design and size), the map's ambient sounds, combat music and fades, weather's lightning / clouds / overcast / rain sound, eggs, traps, kits, pets, Journey Onward (needs saves).

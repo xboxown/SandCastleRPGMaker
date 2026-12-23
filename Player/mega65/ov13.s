@@ -510,7 +510,7 @@ xtmovef:
         bne .oc
         lda MVY
         cmp PY
-        beq .done
+        lbeq .done
 .oc:    ldx #3
 .k:     lda Q32,x
         sta MVQ,x
@@ -561,7 +561,12 @@ xtmovef:
         lda MVY
         sta [Q32],z
         jsr drawview
-.done:  lda #13
+        lda #1                  ; (moved: worked)
+        sta LASTOK
+        jmp .done2
+.done:  lda #0                  ; not moved: failed
+        sta LASTOK
+.done2: lda #13
         jsr tpcadd
         jmp runtalk
 
@@ -791,6 +796,8 @@ RGLEFT2: .byte 0
 ; nothing set) - the square that way from the party into xvar, yvar; the direction's word into dirvar (a text); the thing
 ; there's handle (its number, -1 none) into thingvar ($FFFF none). ("Last command succeeded" with its port.)
 xtaskdir:
+        lda #1                  ; (worked unless Escape, or a thing needed and none there)
+        sta LASTOK
         ldx #0
         ldz #2
 .r:     lda [TALKW],z
@@ -799,6 +806,10 @@ xtaskdir:
         inx
         cpx #8
         bne .r
+        clc
+        ldz #10                 ; (need: a thing there)
+        lda [TALKW],z
+        sta ADNEED
         clc
         lda TPC
         adc #11
@@ -815,7 +826,9 @@ askdirkey:
         beq .esc
         cmp #3
         bne .k
-.esc:   jmp adback
+.esc:   lda #0
+        sta LASTOK
+        jmp adback
 .k:     ldx #$ff                ; left / right / down / up
         ldy #0
         lda #ADWEST-ADWORDS
@@ -960,6 +973,12 @@ askdirkey:
         lda ADVARS+7
         sta T4
         jsr setvarnum
+        lda ADNEED              ; a thing needed and none there: failed
+        beq adback
+        lda EXA+1
+        bpl adback
+        lda #0
+        sta LASTOK
 adback: jsr newline
         lda #3
         sta MODE
@@ -969,6 +988,7 @@ adback: jsr newline
         sta TPC+1
         jmp runtalk
 ADVARS: .fill 8
+ADNEED: .byte 0
 ADPC:   .word 0
 ADDX:   .byte 0
 ADDY:   .byte 0
@@ -1377,6 +1397,8 @@ xttakec:
         lda [Q32],z
         and #8
         beq .open
+        lda #0
+        sta LASTOK
         jmp .done
 .open:  sec                     ; its number
         lda Q32
@@ -1608,14 +1630,18 @@ xttile: ldz #2
         lda TLT
         sta [P32],z
         jsr drawview
-        bra .o
+        lda #1                  ; (changed: worked)
+        sta LASTOK
+        bra .o2
 .n:     inz
         inz
         inz
         inz
         dec TLN
         bra .f
-.o:     lda TLLEN
+.o:     lda #0                  ; no such square: failed
+        sta LASTOK
+.o2:    lda TLLEN
         jsr tpcadd
         jmp runtalk
 TLN:    .byte 0
