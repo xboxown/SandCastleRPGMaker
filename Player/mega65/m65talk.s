@@ -269,7 +269,12 @@ runtalk:
 .o48g:  cmp #48
         bne .o11b
         jmp t_ext               ; EXT (m65ext.s)
-.o11b:  cmp #11
+.o11b:  cmp #19                 ; SCHED (overlay 13)
+        bne .o11c
+        lda #13
+        jsr ovload
+        jmp OV+33
+.o11c:  cmp #11
         bne .end
         lda #1                  ; HIT: this page runs - its words on a new line
         sta EVHIT

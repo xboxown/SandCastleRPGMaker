@@ -299,6 +299,10 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   "There is nothing written."; +3 EXT 39 BOOKTEXT (this book's / every book reading text old: text new). The editor (IIgs and
   MEGA65): a book given by Give Item / Create Object now carries its text (it was $FFFF: unreadable). Proven: the lost note
   given, Use in the grid - "Scribbled on the note something catches your eyes, 'If you find this key...'".
+- b972: op 19 SCHED (overlay 13 +33; cmds.s OpSched): Change Schedule - a map's character does that activity where it stands
+  (key 0: kept till the next period; behaviour 2), $FF back to its schedule now (overlay 12). NOT TRIED: the demo's living
+  characters are all hostile slimes (flags 3) - with one within 8 the world waits for the Avatar's turns (as the IIgs), so
+  none walks by schedule; the rest are dead (0x8007).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

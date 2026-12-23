@@ -16,6 +16,50 @@ C_BEHAV = 44
         jmp askdirkey           ; +24 a key while it waits (MODE 22)
         jmp xtmovef             ; +27 EXT 64 MOVEF
         jmp xtcombine           ; +30 EXT 33 COMBINE
+        jmp t_sched             ; +33 op 19 SCHED
+
+; SCHED who activity (6 bytes; cmds.s OpSched): a map's character (not the Avatar) now does that activity where it stands
+; (its schedule's key 0: kept till the next period); $FF: its schedule's activity for now (overlay 12)
+t_sched:
+        jsr readwho
+        ldz #5
+        lda [TALKW],z
+        sta BHACT
+        jsr whorec
+        bcs .skip
+        jsr wpisav
+        bcs .skip
+        lda BHACT
+        cmp #$ff
+        bne .act
+        lda #<OV
+        sta OVTGT
+        lda #>OV
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #12
+        jsr ovcall
+        bra .skip
+.act:   ldz #S_ACT
+        sta [WP],z
+        ldz #0                  ; right where it is
+        lda [WP],z
+        ldz #S_TX
+        sta [WP],z
+        ldz #2
+        lda [WP],z
+        ldz #S_TY
+        sta [WP],z
+        ldz #S_KEY
+        lda #0
+        sta [WP],z
+        ldz #C_BEHAV
+        lda #2
+        sta [WP],z
+.skip:  lda #6
+        jsr tpcadd
+        jmp runtalk
 
 ; carry set: Q32 = the thing at TALKW + 2.. (x y name - ext.s XtThing / AoFind): on this map at x, y with that name, or
 ; ($FFFD) this object - the one whose own event runs. (A variable's thing, $FFFE: with Find Thing's port.)
