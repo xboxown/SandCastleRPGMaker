@@ -15,7 +15,8 @@
         jmp t_sell
         jmp t_payv
         jmp xtpurse
-        jmp xtgiveto            ; +48 EXT 48 GIVETO
+        jmp xtgiveto            ; +45 EXT 48 GIVETO
+        jmp xtresetstat         ; +48 EXT 36 RESETSTAT
 ; TIME u8 0 set / 1 advance minutes / 2 advance hours, u16 hour or how many, u16 minute
 t_time: ldz #1
         lda [TALKW],z
@@ -479,6 +480,13 @@ t_stat: jsr readwho
         clc
         adc #16
         sta T3
+        taz                     ; (as it was: Reset Stat takes the change back)
+        lda [WP],z
+        sta STOLD
+        inz
+        lda [WP],z
+        sta STOLD+1
+        lda T3                  ; (apply: A the offset)
         jsr apply
         lda EXA+1
         bpl .ok
@@ -491,9 +499,147 @@ t_stat: jsr readwho
         inz
         lda EXA+1
         sta [WP],z
+        sec                     ; logged: by how much
+        lda EXA
+        sbc STOLD
+        sta STBY
+        lda EXA+1
+        sbc STOLD+1
+        sta STBY+1
+        jsr stlogadd
 .skip:  lda #9
         jsr tpcadd
         jmp runtalk
+
+; ---- Reset Stat (ext.s StLogAdd / XtResetStat): Change Stat's changes - owner code, word, by how much (6 bytes, 16 at most,
+; the oldest dropped) - taken back, newest first ----
+stlogadd:
+        lda STBY
+        ora STBY+1
+        beq .o
+        lda STLOGN
+        cmp #16
+        bcc .room
+        ldx #0                  ; full: the oldest out
+.sh:    lda STLOG+6,x
+        sta STLOG,x
+        inx
+        cpx #15*6
+        bcc .sh
+        dec STLOGN
+.room:  lda STLOGN
+        asl a
+        sta T5
+        asl a
+        clc
+        adc T5
+        tax
+        jsr jcode
+        sta STLOG,x
+        tya
+        sta STLOG+1,x
+        lda GWORD
+        sta STLOG+2,x
+        lda #0
+        sta STLOG+3,x
+        lda STBY
+        sta STLOG+4,x
+        lda STBY+1
+        sta STLOG+5,x
+        inc STLOGN
+.o:     rts
+; A (low) Y (high) = JMAP / JIDX's owner code ($FFFF the Avatar)
+jcode:  lda JMAP
+        and JMAP+1
+        cmp #$ff
+        bne .c
+        lda #$ff
+        tay
+        rts
+.c:     lda JMAP
+        lsr a
+        lsr a
+        ora #$80
+        tay
+        lda JMAP
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        ora JIDX
+        rts
+; EXT 36 RESETSTAT who word (7 bytes): every logged change of that stat ($FF: all) of the one taken back, newest first
+xtresetstat:
+        jsr readwho2
+        ldz #6
+        lda [TALKW],z
+        sta STWORD
+        jsr whorec
+        bcs .done
+        jsr jcode
+        sta STCODE
+        sty STCODE+1
+        lda STLOGN
+        sta STI
+.l:     lda STI
+        beq .done
+        dec STI
+        lda STI
+        asl a
+        sta T5
+        asl a
+        clc
+        adc T5
+        tax
+        lda STLOG,x
+        cmp STCODE
+        bne .l
+        lda STLOG+1,x
+        cmp STCODE+1
+        bne .l
+        lda STWORD
+        cmp #$ff
+        beq .m
+        cmp STLOG+2,x
+        bne .l
+.m:     lda STLOG+2,x           ; its stat back by what it moved (never below 0)
+        asl a
+        clc
+        adc #16
+        taz
+        sec
+        lda [WP],z
+        sbc STLOG+4,x
+        sta T5
+        inz
+        lda [WP],z
+        sbc STLOG+5,x
+        bpl .p
+        lda #0
+        sta T5
+.p:     sta [WP],z
+        dez
+        lda T5
+        sta [WP],z
+.sh:    lda STLOG+6,x           ; off the log
+        sta STLOG,x
+        inx
+        cpx #15*6
+        bcc .sh
+        dec STLOGN
+        bra .l
+.done:  lda #7
+        jsr tpcadd
+        jmp runtalk
+STOLD:  .word 0
+STBY:   .word 0
+STWORD: .byte 0
+STCODE: .word 0
+STI:    .byte 0
+STLOGN: .byte 0
+STLOG:  .fill 16*6
 
 ; KILL who
 t_kill: jsr readwho

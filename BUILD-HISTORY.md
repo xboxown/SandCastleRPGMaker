@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b970** (2026-12-21) - MEGA65 Ultima 6: the Reset Stat event command (Change Stat's changes to someone taken back, newest first); fixed Give Item to someone, which went to the wrong place. Proven in xemu: Strength +3, then Reset Stat - back to 12.
 - **b969** (2026-12-21) - MEGA65 Ultima 6: the Hurt In Area event command (everyone round a person, a spot or this object takes the damage, but the one at its centre; or only that one's enemies). Proven in xemu: the Green Slime beside Andrew was killed, Andrew unhurt.
 - **b968** (2026-12-21) - MEGA65 Ultima 6: Combine Items (two things used up, the made one given) and Move Thing To event commands. Proven in xemu: two plates combined into a magic sword.
 - **b967** (2026-12-21) - MEGA65 Ultima 6: the Select Item event command (the grid's cursor picks a carried thing; its name and id go into variables, Escape gives none). Proven in xemu: 'Picked plate id 44'.

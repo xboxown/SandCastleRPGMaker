@@ -290,6 +290,10 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   the area but Who - the Avatar, then the map's characters - takes the amount through overlay 7's hurt (told, can kill);
   affects 1: Who's enemies; 2: only those with a rule for the type (the damage types' rules not ported - no one). Proven:
   Hurt In Area 5 round the Avatar (2 cells) - "Green Slime killed!", Andrew unhurt.
+- b970: RESET STAT (ext.s StLogAdd / XtResetStat): overlay 0's STAT logs each change (STLOG: owner code, word, by how much -
+  16, the oldest dropped); +48 EXT 36 RESETSTAT takes that stat's ($FF all) changes of the one back, newest first (never
+  below 0). FIXED: EXT 48 GIVETO's table entry was +48 - overlay 0's xtgiveto is +45 (b957's Give To jumped past it).
+  Proven: STR +3 (15) then Reset Stat Strength - 12 again, HP untouched.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
