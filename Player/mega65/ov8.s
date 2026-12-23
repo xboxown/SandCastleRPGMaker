@@ -7,6 +7,8 @@ LV_SIZE = 50                    ; kind, panel, x, y, w, h, sprite, key, colour (
         jmp hudlive             ; +0 every piece on the HUD drawn, then the Carried Items grid
         jmp xthud               ; +3 EXT 46
         jmp invdraw             ; +6 the Carried Items grid drawn again
+        jmp startdrop           ; +9 D: Drop - the grid's cursor
+        jmp invkey              ; +12 a key while the grid's cursor is up (MODE 5)
 
 ; LVE = piece A's record (GAME.DAT's "live": panels (count, 12 bytes each), pieces (count, 50 bytes each))
 lvload: sta LVI2
@@ -844,6 +846,242 @@ hudpix: lda XX+1
         lda [S32],z
         sta [L32],z
         rts
+
+; ---- Drop (inventory.s StartDrop / InvKey): "Drop-", the grid's cursor on its first cell (nothing carried: "nothing");
+; the cursor keys across and down the cells, Return / Space picks: its name, "Where?" and the map's cursor (overlay 6 -
+; Drop's pick there); Escape gives up.
+VERB_DROP = 5
+startdrop:
+        lda #15                 ; Drop-
+        ldx #0
+        jsr printsaid
+        lda #'-'
+        jsr drawch
+        jsr invdraw
+        lda ICELLS
+        bne .some
+        lda #5                  ; nothing
+        ldx #0
+        jsr printsaid
+        jmp promptline
+.some:  lda #0
+        sta INVSEL
+        lda #5
+        sta MODE
+        jmp invcursor
+
+invkey: cmp #27
+        beq .esc
+        cmp #3
+        bne .k1
+.esc:   lda #0
+        sta MODE
+        jsr invdraw
+        jmp promptline
+.k1:    cmp #13
+        beq .pick
+        cmp #' '
+        beq .pick
+        ldx IGC                 ; down / up: a row; right / left: a cell
+        cmp #17
+        beq .add
+        cmp #145
+        beq .sub
+        ldx #1
+        cmp #29
+        beq .add
+        cmp #157
+        beq .sub
+        rts
+.add:   stx T3
+        clc
+        lda INVSEL
+        adc T3
+        cmp IGMAX
+        bcs .o
+        sta INVSEL
+        bra .draw
+.sub:   stx T3
+        sec
+        lda INVSEL
+        sbc T3
+        bcc .o
+        sta INVSEL
+.draw:  jsr invdraw
+        jmp invcursor
+.o:     rts
+.pick:  lda INVSEL              ; the thing in that cell: the INVSEL-th carried one
+        cmp ICELLS
+        bcs .o
+        jsr nthcarried
+        ldx #3
+.c:     lda Q32,x
+        sta DROPREC,x
+        sta FP32,x
+        dex
+        bpl .c
+        lda #0
+        sta MODE
+        jsr invdraw
+        ldz #8                  ; its name, "Where?"
+        lda [FP32],z
+        pha
+        inz
+        lda [FP32],z
+        tax
+        pla
+        ldy #1
+        jsr strof
+        lda TXTCOL
+        jsr setcolor
+        jsr printword
+        lda #' '
+        jsr drawch
+        lda #16
+        ldx #0
+        jsr printsaid
+        lda #VERB_DROP          ; the map's cursor (overlay 6: Drop's pick)
+        sta OVA
+        lda #<(OV+15)
+        sta OVTGT
+        lda #>(OV+15)
+        sta OVTGT+1
+        lda #6
+        jmp ovcall
+
+; Q32 = the A-th thing the Avatar carries (the grid's order)
+nthcarried:
+        sta T5
+        ldx #3
+.p:     lda OBJS,x
+        sta Q32,x
+        dex
+        bpl .p
+.l:     ldz #6
+        lda [Q32],z
+        and #96
+        cmp #64
+        bne .n
+        inz
+        lda [Q32],z
+        and #1
+        bne .n
+        ldz #14
+        lda [Q32],z
+        inz
+        and [Q32],z
+        cmp #$ff
+        bne .n
+        lda T5
+        beq .x
+        dec T5
+.n:     clc
+        lda Q32
+        adc #16
+        sta Q32
+        bcc .l
+        inc Q32+1
+        bne .l
+        inc Q32+2
+        bra .l
+.x:     rts
+
+; a frame round the picked cell in the keyword colour
+invcursor:
+        lda INVSEL              ; its corner: column, row
+        ldx #0
+.d:     cmp IGC
+        bcc .r
+        sec
+        sbc IGC
+        inx
+        bra .d
+.r:     stx T5
+        tax
+        lda IGX
+        sta CX
+        lda IGX+1
+        sta CX+1
+        cpx #0
+        beq .cy
+.cx:    clc
+        lda CX
+        adc IGCELL
+        sta CX
+        bcc .cx1
+        inc CX+1
+.cx1:   dex
+        bne .cx
+.cy:    lda IGY
+        ldx T5
+        beq .cy2
+.cy1:   clc
+        adc IGCELL
+        dex
+        bne .cy1
+.cy2:   sta CY
+        lda KWCOL
+        cmp #16
+        bcc .km
+        lda #1
+        bra .kp
+.km:    tax
+        lda COLMAP,x
+.kp:    sta PIX
+        lda #0
+        sta IX
+.h:     clc                     ; top and bottom
+        lda CX
+        adc IX
+        sta XX
+        lda CX+1
+        adc #0
+        sta XX+1
+        lda CY
+        sta YY
+        jsr plot
+        clc
+        lda CY
+        adc IGCELL
+        sec
+        sbc #1
+        sta YY
+        jsr plot
+        inc IX
+        lda IX
+        cmp IGCELL
+        bne .h
+        lda #0
+        sta IX
+.v:     clc                     ; left and right
+        lda CY
+        adc IX
+        sta YY
+        lda CX
+        sta XX
+        lda CX+1
+        sta XX+1
+        jsr plot
+        clc
+        lda CX
+        adc IGCELL
+        sta XX
+        lda CX+1
+        adc #0
+        sta XX+1
+        sec
+        lda XX
+        sbc #1
+        sta XX
+        bcs .v1
+        dec XX+1
+.v1:    jsr plot
+        inc IX
+        lda IX
+        cmp IGCELL
+        bne .v
+        rts
+INVSEL: .byte 0
 
 IGX:    .word 0
 IGY:    .byte 0

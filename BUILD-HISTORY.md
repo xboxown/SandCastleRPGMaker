@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b948** (2026-12-21) - MEGA65 Ultima 6: Drop (D) - a cursor in the Carried Items grid picks the thing, then 'Where?' and the map's cursor: a square within 5 of the Avatar; the map's and the thing's own Drop events run. Proven in xemu: Andrew dropped one of two plates on the grass and Looked at it there.
 - **b947** (2026-12-21) - MEGA65 Ultima 6: the HUD's Carried Items grid shows what the Avatar carries, each thing's icon in its own cell, updated after Get and Move. Proven in xemu: the Green Slime's body appeared in the grid once Andrew carried it.
 - **b946** (2026-12-21) - MEGA65 Ultima 6: the Move verb (M) - a thing beside the Avatar, 'Where?', then a square for it: onto the Avatar to carry it, into a container there, or onto open ground. Proven in xemu: the Green Slime's body moved onto Andrew; forest refused it.
 - **b945** (2026-12-21) - MEGA65 Ultima 6: bodies - the dead leave a body where they fell (the game's body picture for them, else their own look), a container holding everything they carried; ones that leave no body drop it all there. Proven in xemu: the Green Slime left a body Andrew could look at.

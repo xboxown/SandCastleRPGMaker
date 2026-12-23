@@ -9,8 +9,13 @@ VERB_USE  = 3
 VERB_TALK = 4
 VERB_ATTACK = 7
 VERB_MOVE = 6
+VERB_DROP = 5
         jmp startverb           ; +0 A = the verb
         jmp cursorkey           ; +3 a key while the cursor is up (MODE 4)
+        jmp startverb           ; +6 (spare)
+        jmp startverb           ; +9 (spare)
+        jmp mapcursor           ; +12 (spare)
+        jmp mapcursor           ; +15 A = the verb: the map's cursor on the Avatar, no word (Drop's "Where?")
 
 ; A = the verb: its word and "-", the cursor on the Avatar
 startverb:
@@ -36,6 +41,17 @@ startverb:
         jsr printsaid
         lda #'-'
         jsr drawch
+        lda PX
+        sta CURX
+        lda PY
+        sta CURY
+        lda #4
+        sta MODE
+        jsr drawview
+        jmp drawcursor
+
+mapcursor:
+        sta VERB
         lda PX
         sta CURX
         lda PY
@@ -463,7 +479,12 @@ pickcell:
         bpl .c
         lda TXTCOL
         jsr setcolor
-        jsr printword
+        lda VERB                ; (Drop: the thing's name is up already)
+        cmp #VERB_DROP
+        bne .pw
+        jsr newline
+        jmp drophere
+.pw:    jsr printword
         lda VERB
         cmp #VERB_MOVE
         bne .nl
@@ -995,6 +1016,122 @@ dropsaid:
         lda #17
         ldx #0
         jmp format
+; ---- Drop's pick on the map (inventory.s DropHere): within 5 of the Avatar, ground that can be walked, nothing solid and no
+; one there - on the map there, no one's; its Drop events (the map's, its own); "{1} drops {0}."
+drophere:
+        lda CURX
+        sec
+        sbc PX
+        jsr absa
+        cmp #6
+        lbcs .far
+        lda CURY
+        sec
+        sbc PY
+        jsr absa
+        cmp #6
+        lbcs .far
+        lda CURX
+        sta MX
+        sta NX
+        lda #0
+        sta MX+1
+        sta MY+1
+        lda CURY
+        sta MY
+        sta NY
+        jsr cellat
+        and #$1f
+        sta T4
+        stx T3
+        clc
+        lda TFLAGS
+        adc T3
+        sta P32
+        lda TFLAGS+1
+        adc T4
+        sta P32+1
+        lda TFLAGS+2
+        adc #0
+        sta P32+2
+        lda TFLAGS+3
+        sta P32+3
+        ldz #0
+        lda [P32],z
+        and #1
+        lbeq .no
+        lda CURX                ; not onto the Avatar
+        cmp PX
+        bne .ok
+        lda CURY
+        cmp PY
+        lbeq .no
+.ok:    jsr solidat
+        lbcs .no
+        ldx #3
+.r:     lda DROPREC,x
+        sta MOVEREC,x
+        dex
+        bpl .r
+        jsr moverec
+        ldz #0
+        lda CURX
+        sta [FP32],z
+        inz
+        lda #0
+        sta [FP32],z
+        inz
+        lda CURY
+        sta [FP32],z
+        inz
+        lda #0
+        sta [FP32],z
+        ldz #6
+        lda [FP32],z
+        and #$ff-64
+        sta [FP32],z
+        inz
+        lda [FP32],z
+        and #$0e
+        ora CURBITS
+        sta [FP32],z
+        ldz #14
+        lda #$ff
+        sta [FP32],z
+        inz
+        sta [FP32],z
+        ldz #8                  ; its Drop events: the map's there, its own
+        lda [FP32],z
+        sta EVITEM
+        inz
+        lda [FP32],z
+        sta EVITEM+1
+        lda CURX
+        sta QEX
+        lda CURY
+        sta QEY
+        lda #T_DROP
+        jsr queueevent
+        ldx #3
+.o:     lda DROPREC,x
+        sta OBJREC,x
+        dex
+        bpl .o
+        jsr ownthing
+        lda #T_DROP
+        jsr objevqueue
+        jsr dropsaid
+        jsr drawview
+        jsr invagain
+        jsr promptline
+        jmp runqueue
+.far:   lda #10
+        bra .say
+.no:    lda #9
+.say:   ldx #0
+        jsr format
+        jmp promptline
+
 moverec:
         ldx #3
 .c:     lda MOVEREC,x

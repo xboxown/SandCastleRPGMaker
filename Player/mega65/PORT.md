@@ -172,6 +172,12 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   Avatar carries - its icon centred in the next cell, across then down; drawn with the HUD (overlay 8 +0) and after Get and
   Move. Proven: the slime's body carried - its icon in the first cell. TODO: fixed cells, worn slots, stack counts, an open
   bag, the grid's cursor (Tab, Drop, Look / Use / Move on carried things).
+- b948: DROP (the D key; inventory.s StartDrop / InvKey / DropHere). Overlay 8 +9 startdrop ("Drop-", the grid's cursor - a
+  frame round the cell; "nothing" if nothing is carried), +12 invkey (MODE 5: the cursor keys across / down, Return picks the
+  thing - its name, "Where?" - DROPREC in the core; Escape gives up). Overlay 6 +15 mapcursor (the map's cursor, no word) and
+  drophere (within 5, walkable, not the Avatar's, nothing solid / no one: on the map there, no one's; the map's Drop events
+  and its own; "{1} drops {0}."). Proven: two plates given - one dropped south: "Andrew drops plate.", "You see plate.", the
+  other still in the grid. TODO: stacks' "How many?", a line clear of walls, the throw's flight.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

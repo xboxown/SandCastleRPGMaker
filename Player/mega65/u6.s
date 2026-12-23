@@ -84,7 +84,15 @@ loop:   jsr getkey
         pla
         jsr OV+3
         jmp loop
-.in17:  cpx #17                 ; typing into a variable (overlay 5: INPUT)
+.in17:  cpx #5                  ; the grid's cursor (overlay 8: Drop)
+        bne .in17b
+        pha
+        lda #8
+        jsr ovload
+        pla
+        jsr OV+12
+        jmp loop
+.in17b: cpx #17                 ; typing into a variable (overlay 5: INPUT)
         bne .walk
         pha
         lda #5
@@ -117,7 +125,14 @@ loop:   jsr getkey
         ldx #6                  ; (M: Move)
         cmp #'m'
         beq .verb
+        cmp #'d'                ; D: Drop (overlay 8 - the grid's cursor)
+        bne .nd
         pla
+        lda #8
+        jsr ovload
+        jsr OV+9
+        jmp loop
+.nd:    pla
         jmp .walk2
 .verb:  pla
         phx
