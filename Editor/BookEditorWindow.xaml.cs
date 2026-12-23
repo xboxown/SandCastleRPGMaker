@@ -123,7 +123,7 @@ public partial class BookEditorWindow : Window
         _stats = stats;
 
         BookConditionsControl.SetDatabases(Database, _objects, _containers, _sprites, _variables, _stats);
-        BookConditionsControl.ApplyOwnTriggers(OwnerTriggers.Book()); // a book's own triggers (the spring cleaning)
+        BookConditionsControl.ApplyOwnTriggers(OwnerTriggers.Book().Where(t => !ProjectSession.IsCommodore64 || t.Trigger != BookTriggerConditionBased.ByDestroyItem)); // a book's own triggers (the spring cleaning)
 
         BuildFrameSwatchGrid();
         UpdateFrameColorPreview();

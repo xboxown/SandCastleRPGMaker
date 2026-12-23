@@ -107,9 +107,13 @@ public partial class BookEventConditionsControl : UserControl
     /// The owner's own list (OwnerTriggers, the spring cleaning): these triggers, with these names, in this order. A page already on a
     /// trigger left out keeps it - shown on that page as "(not offered here any more)" - so nothing that works stops working.
     /// </summary>
-    public void ApplyOwnTriggers(IEnumerable<(BookTriggerConditionBased Trigger, string Label)> offered)
+    public void ApplyOwnTriggers(IEnumerable<(BookTriggerConditionBased Trigger, string Label)> offered, bool newOnObjects = false)
     {
         _offered = offered.ToList();
+        // A Commodore 64 (Ultima 5) project: the triggers new in b899 are not offered - Ultima 5 is primitive (the user, 2026-12-22).
+        if (ProjectSession.IsCommodore64)
+            _offered.RemoveAll(t => t.Trigger is BookTriggerConditionBased.ByItemPutIn or BookTriggerConditionBased.ByItemTakenOut or BookTriggerConditionBased.ByPutDown or BookTriggerConditionBased.ByPushed
+                || newOnObjects && t.Trigger is BookTriggerConditionBased.ByEquip or BookTriggerConditionBased.ByUnEquip);
         RebuildOwnTriggers();
         if (_conditions is not null) LoadFromModel();
     }

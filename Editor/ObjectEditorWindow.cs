@@ -1058,7 +1058,7 @@ public partial class ObjectEditorWindow : Window
         _conditions.CurrentBookId = obj.Id;
         _conditions.CurrentBookLocalVariables = obj.LocalVariables;
         _conditions.SetDatabases(_books, _db, _containers, _sprites, _variables, _stats);
-        _conditions.ApplyOwnTriggers(ObjectTriggers(obj)); // the object type's own triggers (the spring cleaning)
+        _conditions.ApplyOwnTriggers(ObjectTriggers(obj), newOnObjects: true); // the object type's own triggers (the spring cleaning)
         ProjectSession.EditingKit = obj.Type == ObjectType.Custom ? obj : null; // an Object Kit's own pages: its commands can name its pieces (b905)
         _conditions.Conditions = obj.EventPages[0].Conditions;
 

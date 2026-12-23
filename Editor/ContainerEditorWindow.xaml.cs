@@ -1108,7 +1108,7 @@ public partial class ContainerEditorWindow : Window
         ContainerConditionsControl.CurrentBookId = _current.Id;
         ContainerConditionsControl.CurrentBookLocalVariables = _current.LocalVariables;
         ContainerConditionsControl.SetDatabases(_books, _objects, Database, _sprites, _variables, _stats);
-        ContainerConditionsControl.ApplyOwnTriggers(OwnerTriggers.Container()); // a container's own triggers (the spring cleaning)
+        ContainerConditionsControl.ApplyOwnTriggers(OwnerTriggers.Container().Where(t => !ProjectSession.IsCommodore64 || t.Trigger != BookTriggerConditionBased.ByDestroyItem)); // a container's own triggers (the spring cleaning)
         ContainerConditionsControl.Conditions = _current.EventPages[0].Conditions;
     }
 
