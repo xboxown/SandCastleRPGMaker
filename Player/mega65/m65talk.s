@@ -149,7 +149,19 @@ runtalk:
 .o13:   cmp #13
         bne .o48b
         jmp t_take
-.o48b:  cmp #48
+.o48b:  cmp #14
+        bne .o15
+        jmp t_hp
+.o15:   cmp #15
+        bne .o18
+        jmp t_stat
+.o18:   cmp #18
+        bne .o17
+        jmp t_kill
+.o17:   cmp #17
+        bne .o48c
+        jmp t_place
+.o48c:  cmp #48
         bne .o11b
         jmp t_ext               ; EXT (m65ext.s)
 .o11b:  cmp #11

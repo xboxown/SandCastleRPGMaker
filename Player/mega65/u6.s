@@ -48,14 +48,17 @@ main:   lda #0
         jsr saytext
         jsr promptline
         jsr keyquiet            ; the keys pressed while it loaded: dropped
+        jsr avinit              ; the Avatar's record (m65who.s)
         jsr varsinit            ; the variables, the map's events; its Always events (m65talk.s, m65events.s)
         jsr eventsinit
         jsr drawview
         jsr arriveevents
 loop:   jsr getkey
         beq loop
-        ldx MODE                ; typing a reply: the key is the reply's (m65talk.s)
-        cpx #2
+        ldx MODE                ; the Avatar dead: nothing more (the title comes with its port)
+        cpx #7
+        beq loop
+        cpx #2                  ; typing a reply: the key is the reply's (m65talk.s)
         bne .walk
         jsr talkkey
         jmp loop
@@ -1498,6 +1501,7 @@ solidat:
         .include "m65ext.s"
         .include "m65expr.s"
         .include "m65cmds.s"
+        .include "m65who.s"
 
 TKI:    .byte 0
 KQ:     .byte 0

@@ -93,7 +93,18 @@ evalexpr_op:
         jsr pop2                ; x, a
         pla
         jmp clampop
-.gm:    cmp #25                 ; the hour
+.gm:    cmp #24                 ; the Avatar's stat (u8 its word)
+        bne .g25
+        jsr exbyte
+        asl a
+        tax
+        lda AVREC+16,x
+        sta EXA
+        lda AVREC+17,x
+        sta EXA+1
+        jsr push
+        jmp evalexpr_op
+.g25:   cmp #25                 ; the hour
         bne .g26
         lda HOUR
         sta EXA
