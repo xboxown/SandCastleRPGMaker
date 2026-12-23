@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b959** (2026-12-21) - MEGA65 Ultima 6: the Item Charges event command (read, set or add a carried thing's charges; a wand starts with its own number). Proven in xemu: set 5, add 2, read 7.
 - **b958** (2026-12-21) - MEGA65 Ultima 6: Follow Character (a character keeps within two squares of its leader, the Avatar too) and Take From Container event commands. Proven in xemu: the Green Slime followed Andrew as he walked.
 - **b957** (2026-12-21) - MEGA65 Ultima 6: the Attack command between two characters (they fight each other: blows, chasing, running when badly hurt, striking back) and Give Item to someone other than the Avatar. Not tried yet: the demo's map has only one kind of character.
 - **b956** (2026-12-21) - MEGA65 Ultima 6: Run Event Here and Do Verb event commands. Proven in xemu: Do Verb started Look once the event was over.

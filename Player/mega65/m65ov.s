@@ -109,6 +109,10 @@ ovcall: sta OVN
 .go:    jmp (OVTGT)
 
 CUROV:  .byte $ff
+CHG_N = 64                      ; charges (items.s): objects counted, their charges left (64 at most)
+CHGN:   .byte 0
+CHGOBJ: .fill CHG_N*2
+CHGLEFT: .fill CHG_N*2
 GVERB:  .byte 0                 ; the verb the grid's cursor is for (5 Drop; 1 Look, 3 Use, 6 Move - Tab from the map's)
 DROPREC: .fill 4                ; Drop's thing (overlay 8 picks it in the grid, overlay 6 puts it on the map)
 ATKP:   .fill 4                 ; a blow's two (overlay 7 strike)

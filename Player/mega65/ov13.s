@@ -11,6 +11,328 @@ C_BEHAV = 44
         jmp xtrunhere           ; +9 EXT 61
         jmp xtverb              ; +12 EXT 58
         jmp xttakec             ; +15 EXT 5
+        jmp xtcharges           ; +18 EXT 25
+
+; EXT 25 CHARGES who name op var amountvar (13 bytes; ext.s XtCharges): Item Charges - the first thing of that name the one
+; carries (bags too): op 0 read, 1 set, 2 add (the amount from amountvar); its charges then into var ($FFFF none). Charges:
+; the core's table (items.s ChgObj / ChgLeft) - a thing not counted yet has its special's own number (0 if none).
+xtcharges:
+        jsr readwho2
+        ldz #6
+        jsr tword
+        sta TCNAME
+        stx TCNAME+1
+        ldz #8
+        lda [TALKW],z
+        sta CHOP
+        ldz #11                 ; the amount: amountvar's value
+        jsr tword
+        sta T3
+        stx T4
+        and T4
+        cmp #$ff
+        beq .na
+        jsr getvar
+        lda EXA
+        sta CHAMT
+        lda EXA+1
+        sta CHAMT+1
+.na:    jsr tcowner             ; TCOWN: who's owner code
+        jsr objfirst
+.l:     lda CNT
+        ora CNT+1
+        bne .one
+        jmp .done
+.one:   ldz #6
+        lda [Q32],z
+        and #32
+        bne .n
+        ldz #8
+        lda [Q32],z
+        cmp TCNAME
+        bne .n
+        inz
+        lda [Q32],z
+        cmp TCNAME+1
+        bne .n
+        jsr topholder           ; carried (at the top of its bags) by who?
+        bcs .got
+.n:     jsr objnext
+        bra .l
+.got:   sec                     ; its number
+        lda Q32
+        sbc OBJS
+        sta UC
+        lda Q32+1
+        sbc OBJS+1
+        sta UC+1
+        ldx #4
+.dv:    lsr UC+1
+        ror UC
+        dex
+        bne .dv
+        lda #0                  ; its own number: a special's (Other $Dxxx: the specials part's record, byte 3)
+        sta CHDEF
+        sta CHDEF+1
+        ldz #11
+        lda [Q32],z
+        and #$f0
+        cmp #$d0
+        bne .nd
+        ldz #10
+        lda [Q32],z
+        sta T3
+        inz
+        lda [Q32],z
+        and #$0f
+        sta T4
+        jsr specrec             ; P32 = its record (carry set)
+        bcc .nd
+        ldz #3
+        lda [P32],z
+        sta CHDEF
+.nd:    jsr chargeget
+        sta CHNOW
+        stx CHNOW+1
+        lda CHOP
+        beq .rd
+        cmp #1
+        beq .cset
+        clc                     ; add (never below 0)
+        lda CHNOW
+        adc CHAMT
+        sta CHNOW
+        lda CHNOW+1
+        adc CHAMT+1
+        sta CHNOW+1
+        bpl .cst
+        bra .zero
+.cset:  lda CHAMT
+        sta CHNOW
+        lda CHAMT+1
+        sta CHNOW+1
+        bpl .cst
+.zero:  lda #0
+        sta CHNOW
+        sta CHNOW+1
+.cst:   jsr chargeset
+.rd:    ldz #9                  ; into var
+        jsr tword
+        sta T3
+        stx T4
+        and T4
+        cmp #$ff
+        beq .done
+        lda CHNOW
+        sta EXA
+        lda CHNOW+1
+        sta EXA+1
+        jsr setvarnum
+.done:  lda #13
+        jsr tpcadd
+        jmp runtalk
+; TCOWN = JMAP / JIDX's owner code
+tcowner:
+        lda JMAP
+        and JMAP+1
+        cmp #$ff
+        bne .ch
+        lda #$ff
+        sta TCOWN
+        sta TCOWN+1
+        rts
+.ch:    lda JMAP
+        lsr a
+        lsr a
+        ora #$80
+        sta TCOWN+1
+        lda JMAP
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        ora JIDX
+        sta TCOWN
+        rts
+; carry set: Q32 (or the bag it is in, up to 10 deep) is carried by TCOWN
+topholder:
+        ldx #3
+.c:     lda Q32,x
+        sta FP32,x
+        dex
+        bpl .c
+        ldy #10
+.up:    ldz #7
+        lda [FP32],z
+        and #1
+        beq .top
+        ldz #14                 ; its bag: OBJS + in x 16
+        lda [FP32],z
+        sta T3
+        inz
+        lda [FP32],z
+        sta T4
+        ldx #4
+.ml:    asl T3
+        rol T4
+        dex
+        bne .ml
+        clc
+        lda OBJS
+        adc T3
+        sta FP32
+        lda OBJS+1
+        adc T4
+        sta FP32+1
+        lda OBJS+2
+        adc #0
+        sta FP32+2
+        lda OBJS+3
+        sta FP32+3
+        dey
+        bne .up
+.top:   ldz #6
+        lda [FP32],z
+        and #96
+        cmp #64
+        bne .no
+        ldz #14
+        lda [FP32],z
+        cmp TCOWN
+        bne .no
+        inz
+        lda [FP32],z
+        cmp TCOWN+1
+        bne .no
+        sec
+        rts
+.no:    clc
+        rts
+; P32 = special T3, T4's record (the specials part: count, offsets, size, the records) - carry set; else carry clear
+specrec:
+        lda #M_SPECIALS
+        jsr part
+        ldz #1
+        lda [P32],z
+        cmp T4
+        lbcc .no
+        bne .ok
+        ldz #0
+        lda [P32],z
+        cmp T3
+        bcc .no
+        beq .no
+.ok:    ldz #0                  ; its records: past count, offsets (2 each), size
+        lda [P32],z
+        sta T5
+        ldz #1
+        lda [P32],z
+        sta T6
+        asl T5
+        rol T6
+        asl T3                  ; its offset: at 2 + n x 2
+        rol T4
+        clc
+        lda P32
+        adc T3
+        sta FP32
+        lda P32+1
+        adc T4
+        sta FP32+1
+        lda P32+2
+        adc #0
+        sta FP32+2
+        lda P32+3
+        sta FP32+3
+        ldz #2
+        lda [FP32],z
+        sta T3
+        inz
+        lda [FP32],z
+        sta T4
+        clc                     ; the blob: P32 + 2 + count x 2 + 2, then + its offset
+        lda T5
+        adc #4
+        sta T5
+        bcc .b
+        inc T6
+.b:     clc
+        lda T5
+        adc T3
+        sta T5
+        lda T6
+        adc T4
+        sta T6
+        clc
+        lda P32
+        adc T5
+        sta P32
+        lda P32+1
+        adc T6
+        sta P32+1
+        bcc .x
+        inc P32+2
+.x:     sec
+        rts
+.no:    clc
+        rts
+; A, X = the charges left of object UC (CHDEF: a new one's)
+chargeget:
+        ldx #0
+.l:     cpx CHGN
+        bcs .new
+        lda CHGOBJ,x
+        cmp UC
+        bne .n
+        lda CHGOBJ+1,x
+        cmp UC+1
+        bne .n
+        lda CHGLEFT,x
+        pha
+        lda CHGLEFT+1,x
+        tax
+        pla
+        rts
+.n:     inx
+        inx
+        bra .l
+.new:   lda CHDEF
+        ldx CHDEF+1
+        rts
+; object UC's charges left = CHNOW
+chargeset:
+        ldx #0
+.l:     cpx CHGN
+        bcs .new
+        lda CHGOBJ,x
+        cmp UC
+        bne .n
+        lda CHGOBJ+1,x
+        cmp UC+1
+        beq .set
+.n:     inx
+        inx
+        bra .l
+.new:   cpx #CHG_N*2
+        bcs .o
+        lda UC
+        sta CHGOBJ,x
+        lda UC+1
+        sta CHGOBJ+1,x
+        inc CHGN
+        inc CHGN
+.set:   lda CHNOW
+        sta CHGLEFT,x
+        lda CHNOW+1
+        sta CHGLEFT+1,x
+.o:     rts
+CHOP:   .byte 0
+CHAMT:  .word 0
+CHDEF:  .word 0
+CHNOW:  .word 0
+UC:     .word 0
 
 ; EXT 5 TAKEC who x y name count (12 bytes; ext.s XtTakeC): Take From Container - the container at x, y on this map (locked:
 ; given up): that many of the things of that name in it ($FFFF: everything) are carried by who. (Walking up to it first,
