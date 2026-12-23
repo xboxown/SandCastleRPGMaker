@@ -140,7 +140,15 @@ lvinit: lda #M_LEVELLING
         inz
         inx
         bra .s
-.sd:    lda #M_LEVELS
+.sd:    lda #M_START            ; the hour the game starts, the party's most (combat.s ParseAvatar)
+        jsr part
+        ldz #0
+        lda [P32],z
+        sta HOUR
+        ldz #2
+        lda [P32],z
+        sta PARTYMAX
+        lda #M_LEVELS
         jsr part
         ldz #0
         lda [P32],z
@@ -188,6 +196,7 @@ LVLMOST: .word 0
 LVLCOUNT: .word 0
 LVLNEEDS: .fill 32
 RISEBY: .byte 0
+PARTYMAX: .byte 1
 STATCAP: .byte 30
 LVNAME: .byte 0, 0, 0, 0        ; the leveling event's who ({SAYF name 1})
 RGNAME: .byte 0, 0, 0, 0        ; (SAYF name 2: a rest's / gain's who)

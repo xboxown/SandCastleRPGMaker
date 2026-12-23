@@ -98,7 +98,19 @@ evalexpr_op:
         jsr pop2                ; x, a
         pla
         jmp clampop
-.gm:    cmp #29                 ; a text, an array, a grid, array[i], grid[x, y], a function (overlay 4)
+.gm:    cmp #35                 ; the game's, a game condition (overlay 4)
+        bne .g36
+        ldx #36
+        jmp .gx
+.g36:   cmp #36
+        bne .gv28
+        ldx #39
+        jmp .gx
+.gv28:  cmp #28                 ; a vehicle travelling (overlay 4)
+        bne .g29a
+        ldx #42
+        jmp .gx
+.g29a:  cmp #29                 ; a text, an array, a grid, array[i], grid[x, y], a function (overlay 4)
         bcc .g24
         cmp #35
         bcs .g24

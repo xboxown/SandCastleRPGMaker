@@ -145,17 +145,18 @@ histrec:
         adc #0
         bcs .c
         sta [HISTW],z
-.c:     ldz #8                  ; the game minute (the clock - ported with the schedules)
-        lda GMIN
+.c:     jsr gamenow             ; the game minute (day x 1440 + hour x 60 + minute)
+        ldz #8
+        lda GNOW
         sta [HISTW],z
         inz
-        lda GMIN+1
+        lda GNOW+1
         sta [HISTW],z
         inz
-        lda GMIN+2
+        lda GNOW+2
         sta [HISTW],z
         inz
-        lda GMIN+3
+        lda GNOW+3
         sta [HISTW],z
         rts
 
@@ -163,4 +164,78 @@ HSK:    .byte 0
 HSA:    .word 0
 HSB:    .word 0
 HISTN:  .byte 0
-GMIN:   .fill 4
+GNOW:   .fill 4
+GT0:    .fill 3
+GT1:    .fill 3
+
+; GNOW = the game's minute: day x 1440 + hour x 60 + minute
+gamenow:
+        lda #0
+        sta GNOW+2
+        sta GNOW+3
+        lda DAY
+        sta GNOW
+        lda DAY+1
+        sta GNOW+1
+        ldx #0                  ; x 1440 = x 1024 + x 256 + x 128 + x 32
+        lda #0
+        sta GT0
+        sta GT0+1
+        sta GT0+2
+        ldy #0
+.m:     lda GNOW                ; (shifting a copy: 5, 7, 8, 10)
+        sta GT1
+        lda GNOW+1
+        sta GT1+1
+        lda #0
+        sta GT1+2
+        lda SHIFTS,y
+        tax
+.sh:    asl GT1
+        rol GT1+1
+        rol GT1+2
+        dex
+        bne .sh
+        clc
+        lda GT0
+        adc GT1
+        sta GT0
+        lda GT0+1
+        adc GT1+1
+        sta GT0+1
+        lda GT0+2
+        adc GT1+2
+        sta GT0+2
+        iny
+        cpy #4
+        bne .m
+        lda HOUR                ; + hour x 60
+        sta EXA
+        lda #0
+        sta EXA+1
+        lda #60
+        sta EXB
+        lda #0
+        sta EXB+1
+        jsr smul
+        clc
+        lda GT0
+        adc EXA
+        sta GT0
+        lda GT0+1
+        adc EXA+1
+        sta GT0+1
+        bcc .h
+        inc GT0+2
+.h:     clc
+        lda GT0
+        adc MINUTE
+        sta GNOW
+        lda GT0+1
+        adc #0
+        sta GNOW+1
+        lda GT0+2
+        adc #0
+        sta GNOW+2
+        rts
+SHIFTS: .byte 5, 7, 8, 10

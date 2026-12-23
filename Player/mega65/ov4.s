@@ -15,6 +15,9 @@
         jmp exindex1            ; +27 op 32: array[i]
         jmp exindex2            ; +30 op 33: grid[x, y]
         jmp exfn                ; +33 op 34: a function (u8 which, u8 how many values)
+        jmp exgame              ; +36 op 35: the game's (u8 which, u16 map, u16 place; 15: u8 a stat, 16: u16 a name)
+        jmp exgamecond          ; +39 op 36: a game condition (hist.s)
+        jmp exvbusy             ; +42 op 28: a vehicle travelling by itself (u16)
 
 ; ---- the formulas' ops with texts (from the core: evalexpr) ----
 ; EXA (ATAG) op A EXB (BTAG) - at least one not a number: the result pushed
@@ -1048,4 +1051,501 @@ MMV:    .word 0
 MMANY:  .byte 0
 FA2:    .word 0
 PW:     .word 0
+
+; ---- op 35: the game's, of whom (texts.s ExGame) ----
+FOOD   = 50                     ; a record's food (ailments.s)
+exgame: jsr exbyte
+        sta FNNO
+        jsr exbyte
+        sta JMAP
+        jsr exbyte
+        sta JMAP+1
+        jsr exbyte
+        sta JIDX
+        jsr exbyte
+        sta JIDX+1
+        lda #0
+        sta GEXTRA
+        sta GEXTRA+1
+        lda FNNO
+        cmp #15
+        bne .n15
+        jsr exbyte
+        sta GEXTRA
+.n15:   lda FNNO
+        cmp #16
+        bne .n16
+        jsr exbyte
+        sta GEXTRA
+        jsr exbyte
+        sta GEXTRA+1
+.n16:   jsr whorec              ; WP = whom
+        bcc .got
+        lda #0
+        jsr setnum
+        jmp push
+.got:   lda #0
+        sta PTAG
+        lda FNNO
+        cmp #22
+        bcs .z
+        asl a
+        tax
+        lda GAMEJUMP,x
+        sta .j+1
+        lda GAMEJUMP+1,x
+        sta .j+2
+.j:     jsr $ffff
+        jmp push
+.z:     lda #0
+        jsr setnum
+        jmp push
+GAMEJUMP: .word fnzero, ghp, gmaxhp, ggx, ggy, ggold, gfood, ghour, gminute, gday, gparty, gdead, ginparty, ggname, gfacing
+        .word gstat, gitems, gfloor, gcombat, gmapname, gselfx, gselfy
+; EXA = WP's word at A (a record's)
+wpword: taz
+        lda [WP],z
+        sta EXA
+        inz
+        lda [WP],z
+        sta EXA+1
+        lda #0
+        sta PTAG
+        rts
+ghp:    lda #C_HP
+        bra wpword
+gmaxhp: lda #C_MAXHP
+        bra wpword
+ggx:    jsr wpisav
+        bcc .c
+        lda PX
+        jmp setnum
+.c:     lda #0
+        bra wpword
+ggy:    jsr wpisav
+        bcc .c
+        lda PY
+        jmp setnum
+.c:     lda #2
+        bra wpword
+ggold:  jsr wpisav              ; (every currency: the Avatar's gold - the purses with the shops)
+        bcc .z
+        lda AVREC+GOLD
+        sta EXA
+        lda AVREC+GOLD+1
+        sta EXA+1
+        lda #0
+        sta PTAG
+        rts
+.z:     lda #0
+        jmp setnum
+gfood:  lda #FOOD
+        jsr wpword
+        lda EXA
+        and EXA+1
+        cmp #$ff
+        bne .o
+        lda #0
+        jmp setnum
+.o:     rts
+ghour:  lda HOUR
+        jmp setnum
+gminute:
+        lda MINUTE
+        jmp setnum
+gday:   lda DAY
+        sta EXA
+        lda DAY+1
+        sta EXA+1
+        lda #0
+        sta PTAG
+        rts
+gparty: lda #1                  ; (the party: the Avatar alone till its port)
+        jmp setnum
+gdead:  jsr wpisav
+        bcc .c
+        lda AVDEAD
+        bra .b
+.c:     ldz #C_FLAGS
+        lda [WP],z
+        and #4
+.b:     beq .o
+        lda #1
+.o:     jmp setnum
+ginparty:
+        jsr wpisav              ; (the Avatar: in it)
+        lda #0
+        rol a
+        jmp setnum
+ggname: jsr wpname              ; a text: their name
+        ldx #3
+.c:     lda WHONAME,x
+        sta FP32,x
+        dex
+        bpl .c
+; A = a slot for the moment holding the C string at FP32 (a text)
+fartotemp:
+        jsr newtemp
+        sta NTID
+        jsr slotptr
+        ldz #0
+.l:     lda [FP32],z
+        sta [TA32],z
+        beq .d
+        inz
+        cpz #SLOT-1
+        bcc .l
+        lda #0
+        sta [TA32],z
+.d:     lda NTID
+        jmp settext
+gfacing:
+        jsr wpisav
+        bcc .c
+        lda FACING
+        jmp setnum
+.c:     lda #8
+        jmp wpword
+gstat:  lda GEXTRA
+        asl a
+        clc
+        adc #16
+        jmp wpword
+gitems: lda GEXTRA              ; how many the Avatar carries
+        sta EVNAME
+        lda GEXTRA+1
+        sta EVNAME+1
+        jsr countitem
+        jmp setnum
+gfloor: lda #1
+        jmp setnum
+gcombat:
+        lda #0                  ; (combat: with its port)
+        jmp setnum
+gmapname:
+        lda #0                  ; (map names: with the maps' port - "")
+        jmp settext
+gselfx: lda #0
+        bra gself
+gselfy: lda #2
+gself:  sta T5
+        lda SELFREC+2
+        ora SELFREC+3
+        bne .s
+        lda #0
+        jmp setnum
+.s:     ldx #3
+.c:     lda SELFREC,x
+        sta FP32,x
+        dex
+        bpl .c
+        ldz T5
+        lda [FP32],z
+        sta EXA
+        inz
+        lda [FP32],z
+        sta EXA+1
+        lda #0
+        sta PTAG
+        rts
+; A = how many things named EVNAME the Avatar carries (carried, not gone, not inside)
+countitem:
+        lda #0
+        sta GCNT
+        ldx #3
+.p:     lda OBJS,x
+        sta FP32,x
+        dex
+        bpl .p
+        lda OBJN
+        sta GN
+        lda OBJN+1
+        sta GN+1
+.l:     lda GN
+        ora GN+1
+        beq .d
+        ldz #8
+        lda [FP32],z
+        cmp EVNAME
+        bne .n
+        inz
+        lda [FP32],z
+        cmp EVNAME+1
+        bne .n
+        ldz #6
+        lda [FP32],z
+        and #96
+        cmp #64
+        bne .n
+        inz
+        lda [FP32],z
+        and #1
+        bne .n
+        inc GCNT
+.n:     clc
+        lda FP32
+        adc #16
+        sta FP32
+        bcc .c
+        inc FP32+1
+        bne .c
+        inc FP32+2
+.c:     lda GN
+        bne .dd
+        dec GN+1
+.dd:    dec GN
+        bra .l
+.d:     lda GCNT
+        rts
+
+; ---- op 36: a game condition (hist.s ExGameCond) - the test's truth pushed ----
+exgamecond:
+        jsr exbyte
+        sec
+        sbc #1
+        cmp #8
+        bcc .k
+        jmp gcfalse
+.k:     asl a
+        tax
+        lda GCJUMP,x
+        sta .j+1
+        lda GCJUMP+1,x
+        sta .j+2
+.j:     jmp $ffff
+GCJUMP: .word gchappened, gcworn, gcgender, gcsees, gckilled, gclever, gcopen, gclastok
+gcfalse:
+        lda #0
+        jsr setnum
+        jmp push
+gctrue: lda #1
+        jsr setnum
+        jmp push
+gcword: jsr exbyte
+        sta EXA
+        jsr exbyte
+        sta EXA+1
+        rts
+; u8 kind, u16 a, u16 b, u16 at least, u16 within hours
+gchappened:
+        jsr exbyte
+        sta HSK
+        jsr gcword
+        lda EXA
+        sta HSA2
+        lda EXA+1
+        sta HSA2+1
+        jsr gcword
+        lda EXA
+        sta HSB2
+        lda EXA+1
+        sta HSB2+1
+        jsr gcword
+        lda EXA
+        sta HSLEAST
+        lda EXA+1
+        sta HSLEAST+1
+        jsr gcword
+        lda EXA
+        sta HSWITHIN
+        lda EXA+1
+        sta HSWITHIN+1
+        jsr histask
+        bcs gctrue
+        bra gcfalse
+; the next ones: their bytes read; their tests come with their systems (owners, sight, levers, bags)
+gcworn: jsr gcword              ; who (4), name (2), how (1)
+        jsr gcword
+        jsr gcword
+        jsr exbyte
+        bra gcfalse
+gcgender:
+        jsr gcword              ; who (4), theirs (1), asked (1): their own gender against the asked
+        jsr gcword
+        jsr exbyte
+        sta T5
+        jsr exbyte
+        cmp T5
+        beq gctrue
+        lbra gcfalse
+gcsees: jsr gcword
+        jsr gcword
+        jsr exbyte
+        lbra gcfalse
+gckilled:
+        jsr gcword              ; who (4), at least, within (2 + 2): the Avatar - dead now
+        lda EXA
+        and EXA+1
+        sta T5
+        jsr gcword
+        jsr gcword
+        jsr gcword
+        lda T5
+        cmp #$ff
+        bne .f
+        lda AVDEAD
+        lbne gctrue
+.f:     jmp gcfalse
+gclever:
+        jsr gcword
+        jsr exbyte
+        jmp gcfalse
+gcopen: jsr gcword
+        jsr exbyte
+        jsr exbyte
+        jmp gcfalse
+gclastok:
+        jmp gcfalse
+; carry set: kind HSK (a HSA2, b HSB2 - $FFFF any) happened at least HSLEAST times (0: once), the last within HSWITHIN hours
+; (0: any time) - the history in bank 5 (m65ext.s, HIST32)
+histask:
+        lda #0
+        sta HSSUM
+        sta HSSUM+1
+        ldx #3
+.z:     sta HSLAST,x
+        dex
+        bpl .z
+        lda #<HIST32
+        sta FP32
+        lda #>HIST32
+        sta FP32+1
+        lda #(HIST32 >> 16)
+        sta FP32+2
+        lda #0
+        sta FP32+3
+        ldx #0
+.l:     cpx HISTN
+        lbcs .end
+        ldz #0
+        lda [FP32],z
+        cmp HSK
+        bne .n
+        lda HSA2
+        and HSA2+1
+        cmp #$ff
+        beq .a
+        ldz #2
+        lda [FP32],z
+        cmp HSA2
+        bne .n
+        inz
+        lda [FP32],z
+        cmp HSA2+1
+        bne .n
+.a:     lda HSB2
+        and HSB2+1
+        cmp #$ff
+        beq .b
+        ldz #4
+        lda [FP32],z
+        cmp HSB2
+        bne .n
+        inz
+        lda [FP32],z
+        cmp HSB2+1
+        bne .n
+.b:     ldz #6                  ; how many times
+        clc
+        lda [FP32],z
+        adc HSSUM
+        sta HSSUM
+        inz
+        lda [FP32],z
+        adc HSSUM+1
+        sta HSSUM+1
+        bcc .s
+        lda #$ff
+        sta HSSUM
+        sta HSSUM+1
+.s:     ldz #11                 ; the latest minute
+        ldy #3
+.cm:    lda [FP32],z
+        cmp HSLAST,y
+        bcc .n
+        bne .late
+        dez
+        dey
+        bpl .cm
+        bra .n
+.late:  ldz #8
+        ldy #0
+.cp:    lda [FP32],z
+        sta HSLAST,y
+        inz
+        iny
+        cpy #4
+        bne .cp
+.n:     clc
+        lda FP32
+        adc #12
+        sta FP32
+        bcc .nn
+        inc FP32+1
+.nn:    inx
+        lbra .l
+.end:   lda HSLEAST             ; at least (0: once)
+        ora HSLEAST+1
+        bne .lst
+        lda #1
+        sta HSLEAST
+.lst:   lda HSSUM+1
+        cmp HSLEAST+1
+        bcc .no
+        bne .ok
+        lda HSSUM
+        cmp HSLEAST
+        bcc .no
+.ok:    lda HSWITHIN            ; within so many hours (0: any time): now - last <= hours x 60
+        ora HSWITHIN+1
+        beq .yes
+        jsr gamenow             ; GNOW = now in minutes
+        sec
+        lda GNOW
+        sbc HSLAST
+        sta T3
+        lda GNOW+1
+        sbc HSLAST+1
+        sta T4
+        lda GNOW+2
+        sbc HSLAST+2
+        bne .no                 ; (65536 minutes or more ago)
+        lda HSWITHIN            ; hours x 60
+        sta EXA
+        lda HSWITHIN+1
+        sta EXA+1
+        lda #60
+        sta EXB
+        lda #0
+        sta EXB+1
+        jsr smul
+        lda T4
+        cmp EXA+1
+        bcc .yes
+        bne .no
+        lda T3
+        cmp EXA
+        beq .yes
+        bcs .no
+.yes:   sec
+        rts
+.no:    clc
+        rts
+
+; op 28: a vehicle (template u16) travelling by itself - with the vehicles' port: no
+exvbusy:
+        jsr exbyte
+        jsr exbyte
+        jmp gcfalse
+
         .include "txhelp.s"
+GEXTRA: .word 0
+GCNT:   .byte 0
+GN:     .word 0
+HSK:    .byte 0
+HSA2:   .word 0
+HSB2:   .word 0
+HSLEAST: .word 0
+HSWITHIN: .word 0
+HSSUM:  .word 0
+HSLAST: .fill 4

@@ -82,6 +82,10 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   clobbered T3; data handed between overlays must live in the core (FNCODE). Test log: DBGN / DBGL (ops with bit 7, functions).
 - b928: overlay 5 + GRID (op 43: create set get fill size resize find line->array array->line from-map to-map; the pool
   packed when full). Test: xemurun.ps1 in the job's tmp presses xemu's "Silent ignore all" on a stop and says so.
+- b929: formula op 35 (the game's of whom: hp maxhp x y gold food hour minute day partysize isdead inparty name facing stat
+  items floorof combat mapname self x / y), op 36 (game conditions: "happened" through the history with its minutes; worn,
+  sees, killed (but the Avatar's), levers, open doors, last ok: bytes read, false - with their systems; gender: their own),
+  op 28 (vehicles: false till their port). Core: gamenow (the history records the minute), the start hour and party size.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
