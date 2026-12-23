@@ -97,7 +97,23 @@ loop:   jsr getkey
         pla
         jsr OV+24
         jmp loop
-.in22:  cpx #9                  ; the syllables typed (overlay 17: Cast)
+.in22:  cpx #8                  ; Rest's hours (overlay 23)
+        bne .in8
+        pha
+        lda #23
+        jsr ovload
+        pla
+        jsr OV+3
+        jmp loop
+.in8:   cpx #15                 ; who guards (overlay 23)
+        bne .in15
+        pha
+        lda #23
+        jsr ovload
+        pla
+        jsr OV+6
+        jmp loop
+.in15:  cpx #9                  ; the syllables typed (overlay 17: Cast)
         bne .in17a
         pha
         lda #17
@@ -122,7 +138,7 @@ loop:   jsr getkey
         jsr OV+3
         jmp loop
 .walk:  ldx SCENEON             ; a scene up: the world waits (scene.s)
-        bne loop
+        lbne loop
         ldx MODE                ; (anything else waiting: nothing)
         lbne loop
         pha                     ; the verbs' letters, either case: L G U T (overlay 6)
@@ -146,7 +162,14 @@ loop:   jsr getkey
         ldx #6                  ; (M: Move)
         cmp #'m'
         beq .verb
-        cmp #'c'                ; C: Cast (overlay 17)
+        cmp #'r'                ; R: Rest (overlay 23)
+        bne .nr
+        pla
+        lda #23
+        jsr ovload
+        jsr OV+0
+        jmp loop
+.nr:    cmp #'c'                ; C: Cast (overlay 17)
         bne .nc
         pla
         lda #17

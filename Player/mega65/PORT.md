@@ -333,6 +333,12 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   and the living members (nearestfoe: DEFP, where, how far); after everyone's turn each member (alive, awake) strikes a
   hostile one within its reach (partyturn - overlay 7's strike). NOT TRIED: the demo's living characters are one kind (the
   Green Slime) and its faction flips them all at once, so no hostile one beside a member could be set up.
+- b978: REST - overlay 23 (stats.s StartRest / RestKey / GuardKey / DoRest): R - foes within 8 "not while foes are near",
+  others within 5 refused; "How many hours?" 0-9 (MODE 8); a party - who guards (MODE 15); mealtime (each eats one food -
+  Other $C4xx, their own then anyone's in the party; "{1} has food." / "has no food."), the guard stands, the hours go by
+  (DAY on, the schedules), the fed (not the guard) heal once every 12 hours. Proven: "Rest / How many hours? 3 / Mealtime! /
+  Andrew has no food." - 6:00 to 9:00, no healing unfed. TODO: food's effects, the levelling's rest events, beds (EXT 8 Sleep
+  On Bed, Use on a bed), solo mode.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
