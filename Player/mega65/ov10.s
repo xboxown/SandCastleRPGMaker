@@ -3,6 +3,11 @@
 ; container, 256 inside: the top 4 bits its map), name, other, icon, in (carried: its owner's code; inside: the bag's number).
         jmp xtcount
         jmp xtinside
+        jmp xtsetbox            ; +6 EXT 27
+        jmp xtareafind          ; +9 EXT 28
+        jmp xtareadel           ; +12 EXT 29
+        jmp xtfindthing         ; +15 EXT 31
+        jmp xtthinginfo         ; +18 EXT 32
 
 ; Q32 = object A (low), X (high): OBJS + it x 16
 objat:  sta T3
@@ -383,6 +388,726 @@ xtinside:
         jsr tpcadd
         jmp runtalk
 
+; ---- EXT 27 SETBOX x y boxname empty name sprite icon flags other count (20 bytes): the container of that name at x, y:
+; emptied first if asked (everything in it, at any depth, gone); then that many of the thing ($FFFF name: none) put in it
+xtsetbox:
+        ldz #2
+        lda [TALKW],z
+        sta AOX
+        ldz #4
+        lda [TALKW],z
+        sta AOY
+        ldz #6
+        jsr tword
+        sta CTNAME
+        stx CTNAME+1
+        jsr thingat             ; the container (CTBOX)
+        bcs .got
+        jmp .done
+.got:   ldz #9                  ; name, sprite, icon, flags, other
+        ldx #0
+.r:     lda [TALKW],z
+        sta CONAME,x
+        inz
+        inx
+        cpx #10
+        bne .r
+        lda [TALKW],z
+        sta CON
+        ldz #8
+        lda [TALKW],z
+        beq .put
+        lda #0                  ; empty it: all in it gone
+        sta CTI
+        sta CTI+1
+.e:     jsr .more
+        bcc .put
+        lda CTI
+        ldx CTI+1
+        jsr objat
+        ldz #6
+        lda [Q32],z
+        and #32
+        bne .en
+        inz
+        lda [Q32],z
+        and #1
+        beq .en
+        jsr ctholder
+        lda CTIN
+        beq .en
+        ldz #6
+        lda [Q32],z
+        ora #32
+        sta [Q32],z
+.en:    inc CTI
+        bne .e
+        inc CTI+1
+        bra .e
+.put:   lda CONAME
+        and CONAME+1
+        cmp #$ff
+        lbeq .done
+.one:   lda CON
+        lbeq .done
+        lda #0                  ; a spare slot
+        sta CTI
+        sta CTI+1
+.s:     jsr .more
+        lbcc .done
+        lda CTI
+        ldx CTI+1
+        jsr objat
+        ldz #6
+        lda [Q32],z
+        and #32
+        lbeq .sn
+        ldz #8
+        lda [Q32],z
+        and #$ff
+        inz
+        and [Q32],z
+        cmp #$ff
+        bne .sn
+        ldz #0                  ; in the container
+        lda #$ff
+        sta [Q32],z
+        inz
+        sta [Q32],z
+        inz
+        sta [Q32],z
+        inz
+        sta [Q32],z
+        ldz #4
+        lda COSPR
+        sta [Q32],z
+        inz
+        lda COSPR+1
+        sta [Q32],z
+        inz
+        lda COFLAGS
+        and #$ff-32-64
+        sta [Q32],z
+        inz
+        lda COFLAGS+1
+        and #$0e
+        ora #1                  ; (256: inside)
+        sta [Q32],z
+        inz
+        lda CONAME
+        sta [Q32],z
+        inz
+        lda CONAME+1
+        sta [Q32],z
+        inz
+        lda COOTHER
+        sta [Q32],z
+        inz
+        lda COOTHER+1
+        sta [Q32],z
+        inz
+        lda COICON
+        sta [Q32],z
+        inz
+        lda COICON+1
+        sta [Q32],z
+        inz
+        lda CTBOX
+        sta [Q32],z
+        inz
+        lda CTBOX+1
+        sta [Q32],z
+        dec CON
+        lbra .one
+.sn:    inc CTI
+        lbne .s
+        inc CTI+1
+        lbra .s
+.done:  lda #20
+        jsr tpcadd
+        jmp runtalk
+; carry set while CTI < OBJN
+.more:  lda CTI+1
+        cmp OBJN+1
+        bcc .y
+        bne .n
+        lda CTI
+        cmp OBJN
+        bcs .n
+.y:     sec
+        rts
+.n:     clc
+        rts
+
+; carry set: the thing named CTNAME on this map (not gone, carried, inside) at AOX, AOY - CTBOX its number
+thingat:
+        lda #0
+        sta CTI
+        sta CTI+1
+.l:     lda CTI+1
+        cmp OBJN+1
+        bcc .in
+        bne .no
+        lda CTI
+        cmp OBJN
+        bcs .no
+.in:    lda CTI
+        ldx CTI+1
+        jsr objat
+        jsr onmap
+        bcc .n
+        ldz #8
+        lda [Q32],z
+        cmp CTNAME
+        bne .n
+        inz
+        lda [Q32],z
+        cmp CTNAME+1
+        bne .n
+        ldz #0
+        lda [Q32],z
+        cmp AOX
+        bne .n
+        ldz #2
+        lda [Q32],z
+        cmp AOY
+        bne .n
+        lda CTI
+        sta CTBOX
+        lda CTI+1
+        sta CTBOX+1
+        sec
+        rts
+.n:     inc CTI
+        bne .l
+        inc CTI+1
+        bra .l
+.no:    clc
+        rts
+; carry set: Q32's object is on this map (not gone, carried or inside)
+onmap:  ldz #6
+        lda [Q32],z
+        and #32+64
+        bne .no
+        inz
+        lda [Q32],z
+        and #$f1
+        cmp CURBITS
+        bne .no
+        sec
+        rts
+.no:    clc
+        rts
+
+; ---- the area: mode (0 who, 1 a spot, 2 this object), who (4), x, y, cells var at Z: ARX, ARY the centre, ARR the cells
+; (carry set: there is one)
+arcentre:
+        lda [TALKW],z
+        sta ARMODE
+        inz
+        phz
+        jsr readwhoz
+        plz
+        inz
+        inz
+        inz
+        inz
+        lda [TALKW],z
+        sta ARX
+        inz
+        inz
+        lda [TALKW],z
+        sta ARY
+        inz
+        inz
+        jsr tword               ; the cells: a variable's
+        sta T3
+        stx T4
+        jsr getvar
+        lda EXA+1
+        bmi .z
+        bne .big
+        lda EXA
+        bra .r
+.big:   lda #255
+        bra .r
+.z:     lda #0
+.r:     sta ARR
+        lda ARMODE
+        cmp #1
+        beq .yes
+        cmp #2
+        bne .who
+        lda SELFREC+2           ; this object: where it lies
+        ora SELFREC+3
+        beq .no
+        ldx #3
+.sc:    lda SELFREC,x
+        sta FP32,x
+        dex
+        bpl .sc
+        ldz #0
+        lda [FP32],z
+        sta ARX
+        ldz #2
+        lda [FP32],z
+        sta ARY
+        bra .yes
+.who:   jsr whorec
+        bcs .no
+        jsr wpisav
+        bcc .w
+        lda PX
+        sta ARX
+        lda PY
+        sta ARY
+        bra .yes
+.w:     ldz #0
+        lda [WP],z
+        sta ARX
+        ldz #2
+        lda [WP],z
+        sta ARY
+.yes:   sec
+        rts
+.no:    clc
+        rts
+; each thing on this map in the area, of the name ARNAME ($FFFF any), lit only if ARLIT: ARDO (0 count, 1 gone - at most
+; ARMOST, 0 all) - ARN how many
+arthings:
+        lda #0
+        sta ARN
+        sta CTI
+        sta CTI+1
+.l:     lda CTI+1
+        cmp OBJN+1
+        bcc .one
+        bne .x
+        lda CTI
+        cmp OBJN
+        bcc .one
+.x:     rts
+.one:   lda CTI
+        ldx CTI+1
+        jsr objat
+        jsr onmap
+        lbcc .n
+        lda ARNAME
+        and ARNAME+1
+        cmp #$ff
+        beq .nm
+        ldz #8
+        lda [Q32],z
+        cmp ARNAME
+        bne .n
+        inz
+        lda [Q32],z
+        cmp ARNAME+1
+        bne .n
+.nm:    lda ARLIT
+        beq .lt
+        ldz #11                 ; a light ($F000-$FFFB, bits $0E00 clear), lit ($0100)
+        lda [Q32],z
+        cmp #$f0
+        bcc .n
+        tax
+        dez
+        lda [Q32],z
+        cpx #$ff
+        bne .l1
+        cmp #$fc
+        bcs .n
+.l1:    txa
+        and #$0f
+        cmp #1                  ; ($0E00 clear, $0100 set: the high byte's low nibble 1)
+        bne .n
+.lt:    ldz #0
+        lda [Q32],z
+        sec
+        sbc ARX
+        jsr absa
+        cmp ARR
+        beq .x1
+        bcs .n
+.x1:    ldz #2
+        lda [Q32],z
+        sec
+        sbc ARY
+        jsr absa
+        cmp ARR
+        beq .y1
+        bcs .n
+.y1:    inc ARN
+        lda ARDO
+        beq .n
+        ldz #6
+        lda [Q32],z
+        ora #32
+        sta [Q32],z
+        lda ARMOST
+        beq .n
+        cmp ARN
+        bne .n
+        rts
+.n:     inc CTI
+        bne .l2
+        inc CTI+1
+.l2:    jmp .l
+absa:   bpl .p
+        eor #$ff
+        clc
+        adc #1
+.p:     rts
+
+; EXT 28 AREAFIND var name lit mode who x y cellsvar (18 bytes): how many things around into the variable
+xtareafind:
+        ldz #2
+        jsr tword
+        sta CTVAR
+        stx CTVAR+1
+        ldz #4
+        jsr tword
+        sta ARNAME
+        stx ARNAME+1
+        ldz #6
+        lda [TALKW],z
+        sta ARLIT
+        ldz #7
+        jsr arcentre
+        lda #0
+        sta ARN
+        bcc .put
+        lda #0
+        sta ARDO
+        jsr arthings
+.put:   lda CTVAR
+        sta T3
+        lda CTVAR+1
+        sta T4
+        lda ARN
+        sta EXA
+        lda #0
+        sta EXA+1
+        jsr setvarnum
+        lda #18
+        jsr tpcadd
+        jmp runtalk
+
+; EXT 29 AREADEL name lit mostvar mode who x y cellsvar (18 bytes): those things gone for good
+xtareadel:
+        ldz #2
+        jsr tword
+        sta ARNAME
+        stx ARNAME+1
+        ldz #4
+        lda [TALKW],z
+        sta ARLIT
+        ldz #5
+        jsr tword
+        sta T3
+        stx T4
+        jsr getvar
+        lda EXA+1
+        bmi .z
+        bne .b
+        lda EXA
+        bra .m
+.b:     lda #255
+        bra .m
+.z:     lda #0
+.m:     sta ARMOST
+        ldz #7
+        jsr arcentre
+        bcc .done
+        lda #1
+        sta ARDO
+        jsr arthings
+        jsr drawview
+.done:  lda #18
+        jsr tpcadd
+        jmp runtalk
+
+; EXT 31 FINDTHING mode who x y name var (15 bytes): its handle (the object's number; -1 none) into the variable. Mode 0: the
+; body of a dead character (with the bodies' port: none); 1: the nearest of the thing to someone; 2: the nearest to the
+; spot; 3: the thing at the spot (the one on top: the last there)
+xtfindthing:
+        ldz #2
+        lda [TALKW],z
+        sta FTMODE
+        ldz #3
+        jsr readwhoz
+        ldz #7
+        lda [TALKW],z
+        sta AOX
+        ldz #9
+        lda [TALKW],z
+        sta AOY
+        ldz #11
+        jsr tword
+        sta CTNAME
+        stx CTNAME+1
+        ldz #13
+        jsr tword
+        sta CTVAR
+        stx CTVAR+1
+        lda #$ff
+        sta FTFOUND
+        sta FTFOUND+1
+        lda FTMODE
+        cmp #2
+        bcs .spot
+        jsr whorec              ; someone: where they are
+        lbcs .put
+        jsr wpisav
+        bcc .w
+        lda PX
+        sta AOX
+        lda PY
+        sta AOY
+        bra .wd
+.w:     ldz #0
+        lda [WP],z
+        sta AOX
+        ldz #2
+        lda [WP],z
+        sta AOY
+.wd:    lda FTMODE
+        bne .near
+        lbra .put                ; (the body: with the bodies' port)
+.spot:  cmp #3
+        lbeq .top
+.near:  lda #$ff                ; the nearest of that name on this map
+        sta FTBEST
+        lda #0
+        sta CTI
+        sta CTI+1
+.nl:    lda CTI+1
+        cmp OBJN+1
+        bcc .ni
+        lbne .put
+        lda CTI
+        cmp OBJN
+        lbcs .put
+.ni:    lda CTI
+        ldx CTI+1
+        jsr objat
+        jsr onmap
+        bcc .nn
+        ldz #8
+        lda [Q32],z
+        cmp CTNAME
+        bne .nn
+        inz
+        lda [Q32],z
+        cmp CTNAME+1
+        bne .nn
+        ldz #0
+        lda [Q32],z
+        sec
+        sbc AOX
+        jsr absa
+        sta T5
+        ldz #2
+        lda [Q32],z
+        sec
+        sbc AOY
+        jsr absa
+        cmp T5
+        bcs .mx
+        lda T5
+.mx:    cmp FTBEST
+        bcs .nn
+        sta FTBEST
+        lda CTI
+        sta FTFOUND
+        lda CTI+1
+        sta FTFOUND+1
+.nn:    inc CTI
+        bne .nl
+        inc CTI+1
+        bra .nl
+.top:   lda #0                  ; the last thing at the spot
+        sta CTI
+        sta CTI+1
+.tl:    lda CTI+1
+        cmp OBJN+1
+        bcc .ti
+        bne .put
+        lda CTI
+        cmp OBJN
+        bcs .put
+.ti:    lda CTI
+        ldx CTI+1
+        jsr objat
+        jsr onmap
+        bcc .tn
+        ldz #0
+        lda [Q32],z
+        cmp AOX
+        bne .tn
+        ldz #2
+        lda [Q32],z
+        cmp AOY
+        bne .tn
+        lda CTI
+        sta FTFOUND
+        lda CTI+1
+        sta FTFOUND+1
+.tn:    inc CTI
+        bne .tl
+        inc CTI+1
+        bra .tl
+.put:   lda CTVAR
+        sta T3
+        lda CTVAR+1
+        sta T4
+        lda FTFOUND
+        sta EXA
+        lda FTFOUND+1
+        sta EXA+1
+        jsr setvarnum
+        lda #15
+        jsr tpcadd
+        jmp runtalk
+
+; EXT 32 THINGINFO handlevar xvar yvar floorvar namevar (12 bytes): where the thing is and its name ($FFFF: not wanted); -1
+; and an empty name when it isn't on the map any more
+xtthinginfo:
+        ldz #2                  ; the handle (its variable)
+        jsr tword
+        sta T3
+        stx T4
+        jsr getvar
+        lda EXA+1
+        bmi .off
+        lda EXA
+        ldx EXA+1
+        cpx OBJN+1
+        bcc .ok
+        bne .off
+        cmp OBJN
+        bcs .off
+.ok:    jsr objat
+        jsr onmap
+        bcc .off
+        ldz #0
+        lda [Q32],z
+        sta TIX
+        lda #0
+        sta TIX+1
+        sta TIY+1
+        sta TIF+1
+        ldz #2
+        lda [Q32],z
+        sta TIY
+        lda #1
+        sta TIF
+        sta TIFOUND
+        ldz #8
+        lda [Q32],z
+        sta TINAME
+        inz
+        lda [Q32],z
+        sta TINAME+1
+        bra .w
+.off:   lda #$ff
+        sta TIX
+        sta TIX+1
+        sta TIY
+        sta TIY+1
+        sta TIF
+        sta TIF+1
+        lda #0
+        sta TIFOUND
+.w:     ldz #4
+        lda #<TIX
+        jsr .st
+        ldz #6
+        lda #<TIY
+        jsr .st
+        ldz #8
+        lda #<TIF
+        jsr .st
+        ldz #10                 ; its name (a text)
+        jsr tword
+        cmp #$ff
+        bne .nm
+        cpx #$ff
+        beq .done
+.nm:    sta CTVAR
+        stx CTVAR+1
+        lda TIFOUND
+        beq .empty
+        lda TINAME
+        ldx TINAME+1
+        ldy #1
+        jsr strof
+        ldx #3
+.fp:    lda TP32,x
+        sta FP32,x
+        dex
+        bpl .fp
+        lda #0
+        ldx #45
+        jsr txcall              ; (overlay 4: EXA, PTAG 1)
+        bra .sv
+.empty: lda #0
+        sta EXA
+        sta EXA+1
+        lda #1
+        sta PTAG
+.sv:    lda CTVAR
+        sta T3
+        lda CTVAR+1
+        sta T4
+        lda #9                  ; (a text: its own slot - overlay 4)
+        ldx #9
+        jsr txcall
+.done:  lda #12
+        jsr tpcadd
+        jmp runtalk
+; the variable at Z ($FFFF: none) = the number at TIX + (A - <TIX)
+.st:    sec
+        sbc #<TIX
+        sta T5
+        jsr tword
+        cmp #$ff
+        bne .s1
+        cpx #$ff
+        beq .so
+.s1:    sta T3
+        stx T4
+        ldx T5
+        lda TIX,x
+        sta EXA
+        lda TIX+1,x
+        sta EXA+1
+        jmp setvarnum
+.so:    rts
+
+CONAME: .word 0                 ; (in this order: name, sprite, icon, flags, other)
+COSPR:  .word 0
+COICON: .word 0
+COFLAGS: .word 0
+COOTHER: .word 0
+CON:    .byte 0
+ARMODE: .byte 0
+ARX:    .byte 0
+ARY:    .byte 0
+ARR:    .byte 0
+ARN:    .byte 0
+ARDO:   .byte 0
+ARMOST: .byte 0
+ARLIT:  .byte 0
+ARNAME: .word 0
+FTMODE: .byte 0
+FTBEST: .byte 0
+FTFOUND: .word 0
+TIX:    .word 0
+TIY:    .word 0
+TIF:    .word 0
+TIFOUND: .byte 0
+TINAME: .word 0
 CTVAR:  .word 0
 CTNAME: .word 0
 CTMODE: .byte 0

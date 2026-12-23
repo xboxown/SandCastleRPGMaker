@@ -62,10 +62,29 @@ t_ext:  ldz #1
         jsr ovload
         jmp OV+0
 .x24:   cmp #24
-        bne .x51f
+        bne .x27
         lda #10
         jsr ovload
         jmp OV+3
+.x27:   ldx #6                  ; 27 28 29 31 32 (overlay 10)
+        cmp #27
+        beq .o10
+        ldx #9
+        cmp #28
+        beq .o10
+        ldx #12
+        cmp #29
+        beq .o10
+        ldx #15
+        cmp #31
+        beq .o10
+        ldx #18
+        cmp #32
+        bne .x51f
+.o10:   stx .j10+1
+        lda #10
+        jsr ovload
+.j10:   jmp OV
 .x51f:  cmp #51
         bne .xs
         lda #0

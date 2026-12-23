@@ -18,6 +18,7 @@
         jmp exgame              ; +36 op 35: the game's (u8 which, u16 map, u16 place; 15: u8 a stat, 16: u16 a name)
         jmp exgamecond          ; +39 op 36: a game condition (hist.s)
         jmp exvbusy             ; +42 op 28: a vehicle travelling by itself (u16)
+        jmp fartotemp           ; +45 the C string at FP32 as a text for the moment: EXA (PTAG 1)
 
 ; ---- the formulas' ops with texts (from the core: evalexpr) ----
 ; EXA (ATAG) op A EXB (BTAG) - at least one not a number: the result pushed
