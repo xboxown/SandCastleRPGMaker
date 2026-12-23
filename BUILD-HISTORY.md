@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b968** (2026-12-21) - MEGA65 Ultima 6: Combine Items (two things used up, the made one given) and Move Thing To event commands. Proven in xemu: two plates combined into a magic sword.
 - **b967** (2026-12-21) - MEGA65 Ultima 6: the Select Item event command (the grid's cursor picks a carried thing; its name and id go into variables, Escape gives none). Proven in xemu: 'Picked plate id 44'.
 - **b966** (2026-12-21) - MEGA65 Ultima 6: the Ask Direction event command (the event waits for a cursor key; the square that way, the direction's word and the thing there into variables). Proven in xemu: 'Which way? South - South at 49,27'.
 - **b965** (2026-12-21) - MEGA65 Ultima 6: the Cast Spell event command (the Avatar casts a spell with Ultima 6's checks and costs, on itself, on someone, or on the foes round it). Proven in xemu: an event cast In Mani and Andrew healed.

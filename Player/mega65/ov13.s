@@ -14,6 +14,392 @@ C_BEHAV = 44
         jmp xtcharges           ; +18 EXT 25
         jmp xtaskdir            ; +21 EXT 57 ASKDIR
         jmp askdirkey           ; +24 a key while it waits (MODE 22)
+        jmp xtmovef             ; +27 EXT 64 MOVEF
+        jmp xtcombine           ; +30 EXT 33 COMBINE
+
+; carry set: Q32 = the thing at TALKW + 2.. (x y name - ext.s XtThing / AoFind): on this map at x, y with that name, or
+; ($FFFD) this object - the one whose own event runs. (A variable's thing, $FFFE: with Find Thing's port.)
+xtthing:
+        ldz #2
+        lda [TALKW],z
+        sta THX
+        ldz #4
+        lda [TALKW],z
+        sta THY
+        ldz #6
+        jsr tword
+        sta THN
+        stx THN+1
+        cpx #$ff
+        bne .any
+        cmp #$fd
+        bne .any
+        lda SELFREC+2           ; this object, if it is on this map
+        ora SELFREC+3
+        beq .no
+        ldx #3
+.s:     lda SELFREC,x
+        sta Q32,x
+        dex
+        bpl .s
+        jsr onmapq
+        rts
+.any:   jsr objfirst
+.l:     lda CNT
+        ora CNT+1
+        beq .no
+        jsr onmapq
+        bcc .n
+        ldz #0
+        lda [Q32],z
+        cmp THX
+        bne .n
+        ldz #2
+        lda [Q32],z
+        cmp THY
+        bne .n
+        ldz #8
+        lda [Q32],z
+        cmp THN
+        bne .n
+        inz
+        lda [Q32],z
+        cmp THN+1
+        bne .n
+        sec
+        rts
+.n:     jsr objnext
+        bra .l
+.no:    clc
+        rts
+; carry set: Q32 is on this map (not gone, carried or inside)
+onmapq: ldz #6
+        lda [Q32],z
+        and #96
+        bne .no
+        inz
+        lda [Q32],z
+        and #$f1
+        cmp CURBITS
+        bne .no
+        sec
+        rts
+.no:    clc
+        rts
+
+; EXT 64 MOVEF x y name xvar yvar free (13 bytes; ext.s XtMoveF): the thing moved to the place in the two variables - free 1:
+; only if nothing solid, no one and no ground nobody can walk on is there (nor the Avatar)
+xtmovef:
+        jsr xtthing
+        lbcc .done
+        ldz #8
+        jsr tword
+        sta T3
+        stx T4
+        jsr getvar
+        lda EXA
+        sta MVX
+        ldz #10
+        jsr tword
+        sta T3
+        stx T4
+        jsr getvar
+        lda EXA
+        sta MVY
+        lda MAPW+1              ; on the map
+        bne .wx
+        lda MVX
+        cmp MAPW
+        lbcs .done
+.wx:    lda MAPH+1
+        bne .wy
+        lda MVY
+        cmp MAPH
+        lbcs .done
+.wy:    ldz #12
+        lda [TALKW],z
+        beq .go
+        lda MVX                 ; free: not the Avatar's, nothing solid / no one, ground one can walk on
+        cmp PX
+        bne .oc
+        lda MVY
+        cmp PY
+        beq .done
+.oc:    ldx #3
+.k:     lda Q32,x
+        sta MVQ,x
+        dex
+        bpl .k
+        lda MVX
+        sta NX
+        lda MVY
+        sta NY
+        jsr solidat
+        bcs .done
+        lda MVX
+        sta MX
+        lda MVY
+        sta MY
+        lda #0
+        sta MX+1
+        sta MY+1
+        jsr cellat
+        and #$1f
+        sta T4
+        stx T3
+        clc
+        lda TFLAGS
+        adc T3
+        sta P32
+        lda TFLAGS+1
+        adc T4
+        sta P32+1
+        lda TFLAGS+2
+        adc #0
+        sta P32+2
+        lda TFLAGS+3
+        sta P32+3
+        ldz #0
+        lda [P32],z
+        and #1
+        beq .done
+        ldx #3
+.r:     lda MVQ,x
+        sta Q32,x
+        dex
+        bpl .r
+.go:    ldz #0
+        lda MVX
+        sta [Q32],z
+        ldz #2
+        lda MVY
+        sta [Q32],z
+        jsr drawview
+.done:  lda #13
+        jsr tpcadd
+        jmp runtalk
+
+; EXT 33 COMBINE who name1 n1 name2 n2 made(name sprite icon flags other) n3 missing (28 bytes; ext.s XtCombine): the one has
+; n1 of the first and n2 of the second (anywhere they carry them; the same thing: n1 + n2) - used up, and n3 (at most 8) of
+; the made thing theirs; else the missing line ($FFFF none) said and nothing happens
+xtcombine:
+        jsr readwho2
+        jsr tcowner             ; TCOWN: their owner code
+        ldx #0
+        ldz #6
+.r:     lda [TALKW],z
+        sta CBW,x
+        inz
+        inx
+        cpx #22
+        bne .r
+        lda CBW+0               ; enough of each?
+        ldx CBW+1
+        jsr cbcount
+        sta CBH1
+        lda CBW+4
+        ldx CBW+5
+        jsr cbcount
+        sta CBH2
+        lda CBW+0
+        cmp CBW+4
+        bne .two
+        lda CBW+1
+        cmp CBW+5
+        bne .two
+        clc                     ; the same thing: n1 + n2
+        lda CBW+2
+        adc CBW+6
+        cmp CBH1
+        beq .ok
+        bcc .ok
+        lbra .miss
+.two:   lda CBH1
+        cmp CBW+2
+        lbcc .miss
+        lda CBH2
+        cmp CBW+6
+        lbcc .miss
+.ok:    lda CBW+2               ; used up
+        sta RGLEFT2
+        lda CBW+0
+        ldx CBW+1
+        jsr cbtake
+        lda CBW+6
+        sta RGLEFT2
+        lda CBW+4
+        ldx CBW+5
+        jsr cbtake
+        lda CBW+18              ; the made thing: n3 of it theirs (spare slots)
+        cmp #9
+        bcc .g
+        lda #8
+.g:     sta CBN3
+        lbeq .done
+        jsr objfirst
+.s:     lda CNT
+        ora CNT+1
+        lbeq .done
+        ldz #6                  ; a spare: gone, no name
+        lda [Q32],z
+        and #32
+        lbeq .sn
+        ldz #8
+        lda [Q32],z
+        inz
+        and [Q32],z
+        cmp #$ff
+        bne .sn
+        lda #$ff                ; carried: x, y $FFFF
+        ldz #0
+        sta [Q32],z
+        inz
+        sta [Q32],z
+        inz
+        sta [Q32],z
+        inz
+        sta [Q32],z
+        ldx #0                  ; sprite (+4) <- CBW+10, icon (+12) <- +12, flags (+6) <- +14, name (+8) <- +8, other (+10) <- +16
+        ldz #4
+        lda CBW+10
+        sta [Q32],z
+        inz
+        lda CBW+11
+        sta [Q32],z
+        inz
+        lda CBW+14
+        and #$ff-32
+        ora #64
+        sta [Q32],z
+        inz
+        lda CBW+15
+        and #$0e
+        sta [Q32],z
+        inz
+        lda CBW+8
+        sta [Q32],z
+        inz
+        lda CBW+9
+        sta [Q32],z
+        inz
+        lda CBW+16
+        sta [Q32],z
+        inz
+        lda CBW+17
+        sta [Q32],z
+        inz
+        lda CBW+12
+        sta [Q32],z
+        inz
+        lda CBW+13
+        sta [Q32],z
+        inz
+        lda TCOWN
+        sta [Q32],z
+        inz
+        lda TCOWN+1
+        sta [Q32],z
+        dec CBN3
+        beq .done
+.sn:    jsr objnext
+        lbra .s
+.miss:  lda CBW+20              ; what is missing: said
+        and CBW+21
+        cmp #$ff
+        beq .end
+        lda CBW+20
+        ldx CBW+21
+        ldy #1
+        jsr strof
+        ldx #3
+.f:     lda TP32,x
+        sta FMTNAME,x
+        dex
+        bpl .f
+        lda #118                ; ({0})
+        ldx #0
+        jsr format
+        bra .end
+.done:  lda #<(OV+6)            ; the grid again (overlay 8)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #8
+        jsr ovcall
+.end:   lda #28
+        jsr tpcadd
+        jmp runtalk
+; A = how many things named A (low) X (high) TCOWN carries (in their bags too)
+cbcount:
+        sta TCNAME
+        stx TCNAME+1
+        lda #0
+        sta CBC
+        jsr objfirst
+.l:     lda CNT
+        ora CNT+1
+        beq .d
+        jsr namedq
+        bcc .n
+        jsr topholder
+        bcc .n
+        inc CBC
+.n:     jsr objnext
+        bra .l
+.d:     lda CBC
+        rts
+; RGLEFT2 things named A / X that TCOWN carries: gone
+cbtake: sta TCNAME
+        stx TCNAME+1
+        jsr objfirst
+.l:     lda RGLEFT2
+        beq .d
+        lda CNT
+        ora CNT+1
+        beq .d
+        jsr namedq
+        bcc .n
+        jsr topholder
+        bcc .n
+        ldz #6
+        lda [Q32],z
+        ora #32
+        sta [Q32],z
+        dec RGLEFT2
+.n:     jsr objnext
+        bra .l
+.d:     rts
+; carry set: Q32 (not gone) is named TCNAME
+namedq: ldz #6
+        lda [Q32],z
+        and #32
+        bne .no
+        ldz #8
+        lda [Q32],z
+        cmp TCNAME
+        bne .no
+        inz
+        lda [Q32],z
+        cmp TCNAME+1
+        bne .no
+        sec
+        rts
+.no:    clc
+        rts
+THX:    .byte 0
+THY:    .byte 0
+THN:    .word 0
+MVX:    .byte 0
+MVY:    .byte 0
+MVQ:    .fill 4
+CBW:    .fill 22
+CBH1:   .byte 0
+CBH2:   .byte 0
+CBN3:   .byte 0
+CBC:    .byte 0
+RGLEFT2: .byte 0
 
 ; EXT 57 ASKDIR xvar yvar dirvar thingvar need (11 bytes; cmds2.s XtAskDir): the event waits for a cursor key (Escape: on,
 ; nothing set) - the square that way from the party into xvar, yvar; the direction's word into dirvar (a text); the thing

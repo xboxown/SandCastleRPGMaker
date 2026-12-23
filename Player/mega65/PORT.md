@@ -282,6 +282,10 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   picked - its name into textvar (through FMTBUF), its Object Editor id by name among the event's pairs (else -1) into idvar;
   Escape or an empty cell: "" and -1; then the event goes on from TPC + 7 + 4n. Proven: two plates, the first picked -
   "Picked plate id 44" (the editor's id 44).
+- b968: Overlay 13: xtthing (ext.s XtThing / AoFind: the thing named N at x, y on this map, or $FFFD this object); +27 EXT 64
+  MOVEF (Move Thing To the variables' square; free 1: not the Avatar's, nothing solid / no one, ground one can walk on);
+  +30 EXT 33 COMBINE (n1 + n2 of the one's things - in bags too - used up, n3 of the made thing theirs in spare slots; else
+  the missing line). Proven: two plates combined into a magic sword (the grid: one sword). Move Thing To: not tried.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
