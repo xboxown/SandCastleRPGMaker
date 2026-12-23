@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b982** (2026-12-21) - MEGA65 Ultima 6: haggling in shops (the offer typed; counters, refusals and the last price as Serpent Isle's) and Exchange Currency. Not tried yet: the demo has no haggling shop or second currency.
 - **b981** (2026-12-21) - MEGA65 Ultima 6: Picklock a door a variable holds, Enter Cave (its line said only when the one named comes along) and Set Wind event commands. Not tried yet: the demo has no door or cave.
 - **b980** (2026-12-21) - MEGA65 Ultima 6: beds - Use on a bed rests as R does, bedrolls and the Sleep On Bed event command ask the bed's own question and hours, then rest. Proven in xemu: Sleep On Bed asked its question, Andrew slept two hours and the event went on.
 - **b979** (2026-12-21) - MEGA65 Ultima 6: eating - Use on food eats it ('You eat the food.') with its effects, as on the IIgs. Proven in xemu: Andrew ate the Stale Bread.

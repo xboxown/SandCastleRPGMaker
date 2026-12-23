@@ -27,6 +27,7 @@ tell:   pha
 fillfmt:
         ldy #0
         jsr strof               ; TP32 = the word
+fillfmtp:                       ; (any string at TP32)
         ldx #0                  ; FMTBUF's place
         ldz #0
 .c:     lda [TP32],z

@@ -17,6 +17,9 @@
         jmp xtpurse
         jmp xtgiveto            ; +45 EXT 48 GIVETO
         jmp xtresetstat         ; +48 EXT 36 RESETSTAT
+        jmp t_haggle            ; +51 op 31 HAGGLE
+        jmp hagglekey           ; +54 a key while the offer is typed (MODE 14)
+        jmp t_xchg              ; +57 op 47 XCHG
 ; TIME u8 0 set / 1 advance minutes / 2 advance hours, u16 hour or how many, u16 minute
 t_time: ldz #1
         lda [TALKW],z
@@ -782,6 +785,405 @@ t_game: ldz #1
 .later: lda #2                  ; (save, load, the title: with their ports)
         jsr tpcadd
         jmp runtalk
+
+; ---- HAGGLE var asking lowest tries accepted gaveup declined, then 5 C strings (haggle.s - Serpent Isle's ShopHaggle.Offer):
+; an offer at or above his asking price - he takes his asking price; below his lowest - refused; else he meets the player
+; half way (rounded up), never below his lowest, and once that is within one of the offer he takes the offer. Each refusal or
+; counter is a try; when they are used up he names his last price (yes / no in the talk). The strings: 0 the question, 1 too
+; low, 2 a counter, 3 accepted, 4 gives up ({0} the price).
+t_haggle:
+        lda TPC                 ; (the op's place: its strings found again from it)
+        sta HGPC
+        lda TPC+1
+        sta HGPC+1
+        ldz #1
+        jsr tword
+        sta HGVAR
+        stx HGVAR+1
+        ldz #3
+        jsr tword
+        sta HGASK
+        stx HGASK+1
+        ldz #5
+        jsr tword
+        sta HGLOW
+        stx HGLOW+1
+        ldz #7
+        lda [TALKW],z
+        sta HGTRIES
+        ldz #8
+        jsr tword
+        sta HGACC
+        stx HGACC+1
+        ldz #10
+        jsr tword
+        sta HGGIVE
+        stx HGGIVE+1
+        ldz #12
+        jsr tword
+        sta HGDECL
+        stx HGDECL+1
+        lda #0
+        sta HGUSED
+hgask2: lda #0                  ; the question, the offer typed
+        jsr hgsay
+        lda #0
+        sta HGIN
+        sta HGIN+1
+        sta HGLEN
+        lda #14
+        sta MODE
+        rts
+; haggling string A said, {0} = HGPRICE
+hgsay:  sta T5
+        lda HGPC                ; TALKW at the op again
+        sta TPC
+        lda HGPC+1
+        sta TPC+1
+        jsr talkat
+        ldz #14                 ; to the string
+.s:     lda T5
+        beq .got
+.c:     lda [TALKW],z
+        inz
+        cmp #0
+        bne .c
+        dec T5
+        bra .s
+.got:   tza
+        clc
+        adc TALKW
+        sta TP32
+        lda TALKW+1
+        adc #0
+        sta TP32+1
+        lda TALKW+2
+        adc #0
+        sta TP32+2
+        lda TALKW+3
+        adc #0
+        sta TP32+3
+        lda HGPRICE             ; the price in figures ({0})
+        sta EXA
+        lda HGPRICE+1
+        sta EXA+1
+        ldx #0
+        jsr decimal
+        lda #<NUMBUF
+        sta FMTNAME
+        lda #>NUMBUF
+        sta FMTNAME+1
+        lda #0
+        sta FMTNAME+2
+        sta FMTNAME+3
+        jsr fillfmtp
+        lda #<FMTBUF
+        sta TP32
+        lda #>FMTBUF
+        sta TP32+1
+        lda #0
+        sta TP32+2
+        sta TP32+3
+        jsr saytext
+        jmp newline
+; a key while the offer is typed: figures, Delete, Return; Escape declines
+hagglekey:
+        cmp #27
+        beq .decl
+        cmp #3
+        bne .k1
+.decl:  lda HGDECL
+        ldx HGDECL+1
+        jmp .go
+.k1:    cmp #13
+        bne .k2
+        jmp .offer
+.k2:    cmp #20
+        beq .del
+        cmp #8
+        beq .del
+        cmp #'0'
+        bcc .o
+        cmp #'9'+1
+        bcs .o
+        ldx HGLEN
+        cpx #5
+        bcs .o
+        pha
+        sec                     ; x 10 + the figure
+        sbc #'0'
+        sta T5
+        lda HGIN
+        sta T3
+        lda HGIN+1
+        sta T4
+        asl HGIN
+        rol HGIN+1
+        asl HGIN
+        rol HGIN+1
+        clc
+        lda HGIN
+        adc T3
+        sta HGIN
+        lda HGIN+1
+        adc T4
+        sta HGIN+1
+        asl HGIN
+        rol HGIN+1
+        clc
+        lda HGIN
+        adc T5
+        sta HGIN
+        bcc .f
+        inc HGIN+1
+.f:     inc HGLEN
+        pla
+        jmp drawch
+.o:     rts
+.del:   lda HGLEN               ; (start the number again)
+        beq .o
+        lda #0
+        sta HGIN
+        sta HGIN+1
+        sta HGLEN
+        rts
+.go:    sta TPC
+        stx TPC+1
+        lda #3
+        sta MODE
+        jsr newline
+        jmp runtalk
+.offer: jsr newline
+        lda #3
+        sta MODE
+        lda HGIN+1              ; at or above his asking price: his asking price
+        cmp HGASK+1
+        bne .a1
+        lda HGIN
+        cmp HGASK
+.a1:    bcc .under
+        lda HGASK
+        ldx HGASK+1
+        jmp .accept
+.under: lda HGUSED              ; the last try?
+        clc
+        adc #1
+        cmp HGTRIES
+        lda #0
+        rol a
+        sta HGLAST
+        lda HGIN+1              ; below his lowest: refused
+        cmp HGLOW+1
+        bne .l1
+        lda HGIN
+        cmp HGLOW
+.l1:    bcs .mid
+        lda HGASK
+        sta HGPRICE
+        lda HGASK+1
+        sta HGPRICE+1
+        lda HGLAST
+        lbne .giveup
+        lda #1                  ; too low
+        jsr hgsay
+        inc HGUSED
+        jmp hgask2
+.mid:   clc                     ; half way, rounded up, not below his lowest
+        lda HGASK
+        adc HGIN
+        sta T3
+        lda HGASK+1
+        adc HGIN+1
+        sta T4
+        inc T3
+        bne .m1
+        inc T4
+.m1:    lsr T4
+        ror T3
+        lda T4
+        cmp HGLOW+1
+        bne .m2
+        lda T3
+        cmp HGLOW
+.m2:    bcs .c
+        lda HGLOW
+        sta T3
+        lda HGLOW+1
+        sta T4
+.c:     lda T3
+        sta HGPRICE
+        lda T4
+        sta HGPRICE+1
+        clc                     ; the offer + 1 below the price: a counter
+        lda HGIN
+        adc #1
+        sta T5
+        lda HGIN+1
+        adc #0
+        cmp HGPRICE+1
+        bne .c2
+        lda T5
+        cmp HGPRICE
+.c2:    bcc .counter
+        lda HGIN                ; within one: the offer
+        ldx HGIN+1
+.accept: sta HGPRICE
+        stx HGPRICE+1
+        jsr hgset
+        lda #3
+        jsr hgsay
+        lda HGACC
+        sta TPC
+        lda HGACC+1
+        sta TPC+1
+        jmp runtalk
+.counter:
+        lda HGLAST
+        bne .giveup
+        lda #2
+        jsr hgsay
+        lda HGPRICE
+        sta HGASK
+        lda HGPRICE+1
+        sta HGASK+1
+        inc HGUSED
+        jmp hgask2
+.giveup: jsr hgset              ; his last price: yes or no
+        lda #4
+        jsr hgsay
+        lda HGGIVE
+        sta TPC
+        lda HGGIVE+1
+        sta TPC+1
+        jmp runtalk
+; var = HGPRICE
+hgset:  lda HGVAR
+        sta T3
+        lda HGVAR+1
+        sta T4
+        lda HGPRICE
+        sta EXA
+        lda HGPRICE+1
+        sta EXA+1
+        jmp setvarnum
+HGPC:   .word 0
+HGVAR:  .word 0
+HGASK:  .word 0
+HGLOW:  .word 0
+HGTRIES: .byte 0
+HGUSED: .byte 0
+HGLAST: .byte 0
+HGACC:  .word 0
+HGGIVE: .word 0
+HGDECL: .word 0
+HGIN:   .word 0
+HGLEN:  .byte 0
+HGPRICE: .word 0
+
+; XCHG from to amount rate (7 bytes; money.s OpXchg): Exchange Currency - as many as asked for of purse "from" (or all there
+; is; $FFFF all) given, rate (8.8) times that into purse "to"
+t_xchg: ldz #1
+        lda [TALKW],z
+        asl a
+        sta MOFROM
+        ldz #2
+        lda [TALKW],z
+        asl a
+        sta MOTO
+        ldz #3
+        jsr tword
+        sta MON
+        stx MON+1
+        ldz #5
+        jsr tword
+        sta MORATE
+        stx MORATE+1
+        lda PAYPURSE
+        pha
+        lda MOFROM              ; give: as many as asked for, or all there is
+        sta PAYPURSE
+        jsr purseget
+        lda MON+1
+        cmp EXA+1
+        bne .g1
+        lda MON
+        cmp EXA
+.g1:    bcc .g
+        lda EXA
+        sta MON
+        lda EXA+1
+        sta MON+1
+.g:     lda MON
+        ora MON+1
+        lbeq .done
+        sec
+        lda EXA
+        sbc MON
+        sta EXA
+        lda EXA+1
+        sbc MON+1
+        sta EXA+1
+        jsr purseset
+        lda #0                  ; get: given x rate (8.8) - MON x MORATE >> 8
+        sta PR0
+        sta PR1
+        sta PR2
+        sta PR3
+        ldx #16                 ; (shift and add: the multiplier's bits, low first; the 32-bit product rotated down)
+.ml:    lsr MORATE+1
+        ror MORATE
+        bcc .ns
+        clc
+        lda PR2
+        adc MON
+        sta PR2
+        lda PR3
+        adc MON+1
+        sta PR3
+.ns:    ror PR3
+        ror PR2
+        ror PR1
+        ror PR0
+        dex
+        bne .ml
+        lda PR3                 ; >> 8: PR3 PR2 PR1 - more than 16 bits: the most
+        bne .big
+        lda PR1
+        sta MON
+        lda PR2
+        sta MON+1
+        bra .add
+.big:   lda #$ff
+        sta MON
+        sta MON+1
+.add:   lda MOTO
+        sta PAYPURSE
+        jsr purseget
+        clc
+        lda EXA
+        adc MON
+        sta EXA
+        lda EXA+1
+        adc MON+1
+        sta EXA+1
+        bcc .s
+        lda #$ff
+        sta EXA
+        sta EXA+1
+.s:     jsr purseset
+.done:  pla
+        sta PAYPURSE
+        lda #7
+        jsr tpcadd
+        jmp runtalk
+MOFROM: .byte 0
+MOTO:   .byte 0
+MON:    .word 0
+MORATE: .word 0
+PR0:    .byte 0
+PR1:    .byte 0
+PR2:    .byte 0
+PR3:    .byte 0
 
 ; quit the game: the MEGA65 reset (as the IIgs's Quit back to GS/OS)
 quit:   jmp ($fffc)

@@ -97,7 +97,15 @@ loop:   jsr getkey
         pla
         jsr OV+24
         jmp loop
-.in22:  cpx #8                  ; Rest's hours (overlay 23)
+.in22:  cpx #14                 ; an offer typed (overlay 0: HAGGLE)
+        bne .in14
+        pha
+        lda #0
+        jsr ovload
+        pla
+        jsr OV+54
+        jmp loop
+.in14:  cpx #8                  ; Rest's hours (overlay 23)
         bne .in8
         pha
         lda #23

@@ -352,6 +352,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
 - b981: EXT 65 PICKV (overlay 14 +12: the door whose number a variable holds - on into Picklock's code, 8 bytes; Picklock's
   length now PKLEN), EXT 53 CAVE (overlay 13 +36: the SAY after it left out when who - not the Avatar - isn't a living member),
   EXT 59 WIND (overlay 13 +39: kept - the HUD's wind with the weather's port). NOT TRIED: no door, no cave in the demo.
+- b982: SHOPS - overlay 0: +51 op 31 HAGGLE (haggle.s - Serpent Isle's ShopHaggle.Offer: the offer typed - MODE 14, +54
+  hagglekey; at / above the asking price: the asking price; below the lowest: refused; else half way rounded up; within one:
+  the offer; out of tries: his last price; the five strings with {0} - the core's new fillfmtp takes any string), +57 op 47
+  XCHG (Exchange Currency: from one purse, rate 8.8 into another). NOT TRIED: no shop that haggles, no second currency in the
+  demo.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
