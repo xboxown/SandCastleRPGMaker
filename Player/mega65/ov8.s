@@ -9,6 +9,7 @@ LV_SIZE = 50                    ; kind, panel, x, y, w, h, sprite, key, colour (
         jmp invdraw             ; +6 the Carried Items grid drawn again
         jmp startdrop           ; +9 D: Drop - the grid's cursor
         jmp invkey              ; +12 a key while the grid's cursor is up (MODE 5)
+        jmp gridcursor          ; +15 Tab from the map's cursor: the grid's for GVERB
 
 ; LVE = piece A's record (GAME.DAT's "live": panels (count, 12 bytes each), pieces (count, 50 bytes each))
 lvload: sta LVI2
@@ -864,10 +865,14 @@ startdrop:
         ldx #0
         jsr printsaid
         jmp promptline
-.some:  lda #0
+.some:  lda #VERB_DROP
+        sta GVERB
+gridcursor:
+        lda #0
         sta INVSEL
         lda #5
         sta MODE
+        jsr invdraw
         jmp invcursor
 
 invkey: cmp #27
@@ -878,7 +883,23 @@ invkey: cmp #27
         sta MODE
         jsr invdraw
         jmp promptline
-.k1:    cmp #13
+.k1:    cmp #9                  ; Tab: the map's cursor again (not for Drop)
+        bne .k2
+        lda GVERB
+        cmp #VERB_DROP
+        beq .o
+        lda #0
+        sta MODE
+        jsr invdraw
+        lda GVERB
+        sta OVA
+        lda #<(OV+15)
+        sta OVTGT
+        lda #>(OV+15)
+        sta OVTGT+1
+        lda #6
+        jmp ovcall
+.k2:    cmp #13
         beq .pick
         cmp #' '
         beq .pick
@@ -912,8 +933,42 @@ invkey: cmp #27
 .o:     rts
 .pick:  lda INVSEL              ; the thing in that cell: the INVSEL-th carried one
         cmp ICELLS
-        bcs .o
-        jsr nthcarried
+        bcc .has
+        lda GVERB
+        cmp #VERB_DROP
+        beq .o
+        lda #0                  ; Look / Use / Move on an empty cell: nothing
+        sta MODE
+        jsr invdraw
+        lda #5
+        ldx #0
+        jsr printsaid
+        jsr newline
+        lda #9
+        ldx #0
+        jsr format
+        jmp promptline
+.has:   jsr nthcarried
+        lda GVERB
+        cmp #VERB_DROP
+        beq .drop
+        ldx #3                  ; Look / Use / Move: overlay 6's
+.g:     lda Q32,x
+        sta DROPREC,x
+        dex
+        bpl .g
+        lda #0
+        sta MODE
+        jsr invdraw
+        lda GVERB
+        sta OVA
+        lda #<(OV+18)
+        sta OVTGT
+        lda #>(OV+18)
+        sta OVTGT+1
+        lda #6
+        jmp ovcall
+.drop:
         ldx #3
 .c:     lda Q32,x
         sta DROPREC,x

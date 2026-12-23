@@ -16,6 +16,7 @@ VERB_DROP = 5
         jmp startverb           ; +9 (spare)
         jmp mapcursor           ; +12 (spare)
         jmp mapcursor           ; +15 A = the verb: the map's cursor on the Avatar, no word (Drop's "Where?")
+        jmp gridpicked          ; +18 A = the verb: the grid's pick (DROPREC) - Look, Use, Move
 
 ; A = the verb: its word and "-", the cursor on the Avatar
 startverb:
@@ -49,6 +50,72 @@ startverb:
         sta MODE
         jsr drawview
         jmp drawcursor
+
+; the grid's pick (verbs.s GridVerb): its name; Look - "You see {0}."; Use - its own Use event, else "Not possible."
+; (bags, keys, weapons, food, lights, books: with their ports); Move - "Where?" and the map's cursor (movetarget)
+gridpicked:
+        sta VERB
+        ldx #3
+.c:     lda DROPREC,x
+        sta OBJREC,x
+        sta FP32,x
+        dex
+        bpl .c
+        lda #3
+        sta KIND
+        ldz #8
+        lda [FP32],z
+        pha
+        inz
+        lda [FP32],z
+        tax
+        pla
+        jsr namenumber
+        ldx #3
+.n:     lda FMTNAME,x
+        sta TP32,x
+        dex
+        bpl .n
+        lda TXTCOL
+        jsr setcolor
+        jsr printword
+        lda VERB
+        cmp #VERB_MOVE
+        bne .nm
+        ldx #3
+.m:     lda OBJREC,x
+        sta MOVEREC,x
+        dex
+        bpl .m
+        lda #1
+        sta MOVEST
+        lda #' '
+        jsr drawch
+        lda #16                 ; Where?
+        ldx #0
+        jsr printsaid
+        lda #' '
+        jsr drawch
+        lda #VERB_MOVE
+        jmp mapcursor
+.nm:    jsr newline
+        lda VERB
+        cmp #VERB_LOOK
+        bne .use
+        lda #7                  ; You see {0}.
+        ldx #0
+        jsr format
+        jmp promptline
+.use:   jsr ownthing            ; its own Use event
+        lda #T_USED
+        jsr objevqueue
+        bcc .np
+        jsr promptline
+        jmp runqueue
+.np:    lda #9
+        ldx #0
+        jsr format
+        jmp promptline
 
 mapcursor:
         sta VERB
@@ -166,7 +233,32 @@ cursorkey:
         sta MOVEST              ; (Move's thing let go)
         jsr drawview
         jmp promptline
-.k1:    cmp #13
+.k1:    cmp #9                  ; Tab: the grid's cursor (Look, Use, Move's first pick - overlay 8)
+        bne .k1b
+        lda VERB
+        cmp #VERB_LOOK
+        beq .tab
+        cmp #VERB_USE
+        beq .tab
+        cmp #VERB_MOVE
+        bne .kx
+        lda MOVEST
+        bne .kx
+.tab:   lda VERB
+        sta GVERB
+        lda #0
+        sta MODE
+        jsr drawview
+        lda #<(OV+15)
+        sta OVTGT
+        lda #>(OV+15)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #8
+        jmp ovcall
+.kx:    rts
+.k1b:   cmp #13
         beq .pick
         cmp #' '
         beq .pick
@@ -707,6 +799,8 @@ movefirst:
         lda #16                 ; Where?
         ldx #0
         jsr printsaid
+        lda #' '
+        jsr drawch
         lda #1
         sta MOVEST
         lda #4

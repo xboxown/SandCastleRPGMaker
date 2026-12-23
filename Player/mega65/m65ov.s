@@ -109,6 +109,7 @@ ovcall: sta OVN
 .go:    jmp (OVTGT)
 
 CUROV:  .byte $ff
+GVERB:  .byte 0                 ; the verb the grid's cursor is for (5 Drop; 1 Look, 3 Use, 6 Move - Tab from the map's)
 DROPREC: .fill 4                ; Drop's thing (overlay 8 picks it in the grid, overlay 6 puts it on the map)
 ATKP:   .fill 4                 ; a blow's two (overlay 7 strike)
 DEFP:   .fill 4

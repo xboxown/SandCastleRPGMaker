@@ -178,6 +178,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   drophere (within 5, walkable, not the Avatar's, nothing solid / no one: on the map there, no one's; the map's Drop events
   and its own; "{1} drops {0}."). Proven: two plates given - one dropped south: "Andrew drops plate.", "You see plate.", the
   other still in the grid. TODO: stacks' "How many?", a line clear of walls, the throw's flight.
+- b949: TAB INTO THE GRID (verbs.s CursorToGrid / GridVerb). Overlay 6: Tab with the map's cursor up (Look, Use, Move's first
+  pick) - GVERB (core) and overlay 8 +15 gridcursor; +18 gridpicked: Look "You see {0}.", Use its own Use event (else "Not
+  possible."), Move "Where?" and the map's cursor (movetarget: carried - within 5). Overlay 8 invkey: Tab back to the map's
+  cursor, an empty cell "nothing / Not possible.". Proven: Look-plate (in the grid) "You see plate."; Move-plate onto the grass
+  south "Andrew drops plate.". TODO: Use on bags (open in the grid), keys, weapons / armour (worn), food, lights, books.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
