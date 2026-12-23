@@ -127,6 +127,8 @@ CHG_N = 64                      ; charges (items.s): objects counted, their char
 CHGN:   .byte 0
 CHGOBJ: .fill CHG_N*2
 CHGLEFT: .fill CHG_N*2
+ACTGX:  .byte 0                 ; ACT's goal (overlay 19 asks overlay 12 for a character's step)
+ACTGY:  .byte 0
 GVERB:  .byte 0                 ; the verb the grid's cursor is for (5 Drop; 1 Look, 3 Use, 6 Move - Tab from the map's)
 DROPREC: .fill 4                ; Drop's thing (overlay 8 picks it in the grid, overlay 6 puts it on the map)
 ATKP:   .fill 4                 ; a blow's two (overlay 7 strike)

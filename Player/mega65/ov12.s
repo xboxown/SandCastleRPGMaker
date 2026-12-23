@@ -12,6 +12,7 @@ S_KEY  = 56
         jmp fighton             ; +6 carry set: a fight is on (someone hostile, alive, within 8)
         jmp xtfight             ; +9 EXT 47 FIGHT
         jmp xtfollow            ; +12 EXT 6 FOLLOW
+        jmp actstep             ; +15 the character DROPREC: a step toward ACTGX, ACTGY (carry set: it moved)
 
 ; P32 = this map's schedules (a count, then 10 bytes each: place, period, activity, x, y): map 0's - GAME.DAT's; another's -
 ; after its events in MAP.n
@@ -552,6 +553,18 @@ ftback: ldx #0
         bcc .f
         jmp ftput
 .o:     rts
+actstep:
+        ldx #3
+.c:     lda DROPREC,x
+        sta Q32,x
+        dex
+        bpl .c
+        lda ACTGX
+        sta GX
+        lda ACTGY
+        sta GY
+        jmp steptogoal
+
 ; ---- Follow Character (ext.s XtFollow, FlStep): FLTAB - 8 pairs of records (follower, leader); a follower keeps within 2
 ; cells of its leader (the Avatar too). A new map: none.
 FL_N = 8

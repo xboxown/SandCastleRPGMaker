@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b973** (2026-12-21) - MEGA65 Ultima 6: what events have characters do - Walk To Location, Turn To Face, Pickup Item, Drop Item, Open Door, Sit, Stand, Attack and Sleep. Proven in xemu: an event walked Andrew three squares south.
 - **b972** (2026-12-21) - MEGA65 Ultima 6: the Change Schedule event command (a character takes up an activity where it stands, or goes back to its schedule). Not tried yet: the demo's only living characters are hostile slimes.
 - **b971** (2026-12-21) - MEGA65 Ultima 6: books and signs - Use reads them in the text area a screenful at a time - and the Change Book Content event command. Fixed for the IIgs and the MEGA65: a book given by an event can now be read. Proven in xemu: Andrew read the lost note.
 - **b970** (2026-12-21) - MEGA65 Ultima 6: the Reset Stat event command (Change Stat's changes to someone taken back, newest first); fixed Give Item to someone, which went to the wrong place. Proven in xemu: Strength +3, then Reset Stat - back to 12.

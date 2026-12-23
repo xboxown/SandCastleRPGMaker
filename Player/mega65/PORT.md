@@ -303,6 +303,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   (key 0: kept till the next period; behaviour 2), $FF back to its schedule now (overlay 12). NOT TRIED: the demo's living
   characters are all hostile slimes (flags 3) - with one within 8 the world waits for the Avatar's turns (as the IIgs), so
   none walks by schedule; the rest are dead (0x8007).
+- b973: op 45 ACT - overlay 19 (acts.s): 0 Walk To Location (the Avatar straight / one way or the other through mayenter;
+  anyone else a step at a time through overlay 12 +15 actstep - DROPREC, ACTGX / ACTGY in the core; 3 times blocked or 80
+  steps: given up), 1 Turn To Face, 2 Pickup Item (walks up first; carried, its owner's), 3 Drop Item, 4 Open Door (walks up
+  first), 5 Sit, 6 Stand, 7 Attack (hostile), 8 Change Pose Sleeping. Proven: Walk To Location (start + 3 south) - the Avatar
+  from 49,26 to 49,29. TODO: 9-12 (pets' Call / Order / Sniff), "last command succeeded".
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
