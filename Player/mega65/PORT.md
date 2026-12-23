@@ -260,6 +260,15 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   read minutes, lit, spent), +6 togglelight (Use on a light - on the map beside, or carried: held in a free hand first, "no
   free hand"; lit / put out, history). Proven: a Torch made beside Andrew at night - "Use-Torch": lit, its globe in the dark.
   TODO: EXT 38 on a variable's thing; BNTAB in the saves.
+- b964: MAGIC - overlay 17 (magic.s): the C key - "Cast-", a spellbook readied in a hand (Other $Cxxx: its book), the
+  syllables typed (MODE 9 - each letter shown as its word), Return: in the book (the books part; bit 15 - only what is
+  learned: LEARNT), the circle (level), the magic points (C_MANA 30), the reagents (counted, then taken); its words said; a
+  target - "On whom?" and the map's cursor (overlay 6 hands the pick back: +6 castat, KIND / DEFP); effects Heal ("{1} has
+  healed."), Restore Mana, Damage (overlay 7 hurt; no target - the hostile ones within its radius), Sleep / Paralyze, Awaken /
+  Cure, Light (LIGHTLEFT: the core counts it down a step at a time, overlay 15 lights the Avatar's globe). +9 EXT 34 LEARN.
+  Proven (a test copy whose plate is a spellbook with In Mani - Heal 4): "Cast-In Mani / In Mani / Andrew has healed.", HP
+  6 -> 10; with no book "No spellbook is readied.". TODO: ailments, summons, fields, the other spell systems (fetishes,
+  events), After Cast, EXT 35 CAST, wands / scrolls / potions; LEARNT in the saves.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

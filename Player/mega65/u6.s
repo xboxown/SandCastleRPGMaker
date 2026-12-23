@@ -89,7 +89,15 @@ loop:   jsr getkey
         pla
         jsr OV+3
         jmp loop
-.in17:  cpx #5                  ; the grid's cursor (overlay 8: Drop)
+.in17:  cpx #9                  ; the syllables typed (overlay 17: Cast)
+        bne .in17a
+        pha
+        lda #17
+        jsr ovload
+        pla
+        jsr OV+3
+        jmp loop
+.in17a: cpx #5                  ; the grid's cursor (overlay 8: Drop)
         bne .in17b
         pha
         lda #8
@@ -130,7 +138,14 @@ loop:   jsr getkey
         ldx #6                  ; (M: Move)
         cmp #'m'
         beq .verb
-        cmp #'d'                ; D: Drop (overlay 8 - the grid's cursor)
+        cmp #'c'                ; C: Cast (overlay 17)
+        bne .nc
+        pla
+        lda #17
+        jsr ovload
+        jsr OV+0
+        jmp loop
+.nc:    cmp #'d'                ; D: Drop (overlay 8 - the grid's cursor)
         bne .nd
         pla
         lda #8
@@ -191,7 +206,10 @@ loop:   jsr getkey
         sta PY
         jsr drawview
         jsr steppedevents       ; stepped off there, onto here (m65events.s)
-        jsr fightturn
+        lda LIGHTLEFT           ; the Light spell burns down a turn
+        beq .ll
+        dec LIGHTLEFT
+.ll:    jsr fightturn
         jmp loop
 .stay:  jsr drawview
         jsr fightturn
@@ -1030,6 +1048,7 @@ viewctr:
         rts
 CAMON:  .byte 0
 PENDKEY: .byte 0
+LIGHTLEFT: .byte 0              ; the Light spell's turns left (overlay 17; overlay 15 lights the Avatar's globe)
 DKCHK:  .byte 0                 ; night and light on (the game's Day / Night, or Change Day/Night)
 DNOVL:  .byte 0                 ; Change Day/Night's level, till the hour DNOVH is over ($FF none)
 DNOVH:  .byte $ff

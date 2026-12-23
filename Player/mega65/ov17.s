@@ -1,0 +1,868 @@
+; Sandcastle RPG Maker - MEGA65 Ultima 6 player: overlay 17 - magic (the IIgs's magic.s - U6GameWindow.U6Cast.cs, after
+; Nuvie): C Cast - a spellbook readied in a hand ("No spellbook is readied."); the syllables' first letters typed (A An,
+; B Bet ... I In, L Lor), shown as words; Return casts. In Ultima 6's order: in the book ("That spell is not in thy
+; spellbook!"), the level, the magic points, the reagents. Its words are said; a spell with a target asks "On whom?".
+; Effects: Heal, Restore Mana, Damage (without a target: the hostile ones within its radius), Sleep / Paralyze, Awaken /
+; Cure, Light. A spell (64 bytes): name, words, letters (8), circle, mana, target, 4 reagents (name, how many), 2 effects
+; (kind, min, max, thing, secs), radius. EXT 34 LEARN. b964. (Ailments, summons, fields, the other spell system, wands
+; and scrolls: with their ports.)
+W_CAST     = 53
+W_NOBOOK   = 54
+W_NOSPELLS = 55
+W_NOTINBOOK = 56
+W_LEVELLOW = 57
+W_NOMANA   = 58
+W_NOREAGENTS = 59
+W_ONWHOM   = 60
+W_HEALED   = 61
+E_HEAL   = 0
+E_MANA   = 1
+E_SLEEP  = 4
+E_AWAKEN = 5
+E_PARALYZE = 6
+E_CUREPAR = 7
+E_LIGHT  = 12
+E_DAMAGE = 13
+C_MANA   = 30
+C_MAXMANA = 32
+VERB_CAST = 9
+        jmp startcast           ; +0 C
+        jmp castkey             ; +3 a key while the syllables are typed (MODE 9)
+        jmp castat              ; +6 the target picked (overlay 6: KIND in A, CHRREC / the cursor's cell)
+        jmp xtlearn             ; +9 EXT 34 LEARN
+
+; C: "Cast-", the readied spellbook, the syllables asked for
+startcast:
+        lda #W_CAST
+        ldx #0
+        jsr printsaid
+        lda #'-'
+        jsr drawch
+        jsr objs0               ; a spellbook worn (in a hand): Other $Cxxx
+.l:     lda CNT
+        ora CNT+1
+        beq .none
+        ldz #6
+        lda [Q32],z
+        and #96
+        cmp #64
+        bne .n
+        inz
+        lda [Q32],z
+        and #$f1
+        cmp #$10
+        bcc .n
+        and #1
+        bne .n
+        ldz #14
+        lda [Q32],z
+        inz
+        and [Q32],z
+        cmp #$ff
+        bne .n
+        ldz #11
+        lda [Q32],z
+        cmp #$ff
+        beq .n
+        and #$c0
+        cmp #$c0
+        beq .book
+.n:     jsr objs1
+        bra .l
+.none:  jsr newline
+        lda #W_NOBOOK
+        ldx #0
+        jsr printsaid
+        jmp promptline
+.book:  ldz #10
+        lda [Q32],z
+        sta CASTBOOK
+        jsr booklist
+        ldz #0
+        lda [P32],z
+        inz
+        ora [P32],z
+        and #$7f
+        ora [P32],z
+        bne .some
+        jsr newline
+        lda #W_NOSPELLS
+        ldx #0
+        jsr printsaid
+        jmp promptline
+.some:  lda #0
+        sta CASTLEN
+        sta CASTBUF
+        lda #9
+        sta MODE
+        rts
+
+; P32 = book CASTBOOK's list (its count - bit 15: it knows only what is learned - then its spells' numbers): the books
+; part (a count, then each book: n, n words)
+booklist:
+        lda #M_BOOKS
+        jsr part
+        clc
+        lda P32
+        adc #2
+        sta P32
+        bcc .b
+        inc P32+1
+        bne .b
+        inc P32+2
+.b:     ldx CASTBOOK
+.w:     cpx #0
+        beq .d
+        ldz #0                  ; past it: 2 + n x 2
+        lda [P32],z
+        sta T5
+        inz
+        lda [P32],z
+        and #$7f
+        sta T6
+        asl T5
+        rol T6
+        clc
+        lda T5
+        adc #2
+        sta T5
+        bcc .a
+        inc T6
+.a:     clc
+        lda P32
+        adc T5
+        sta P32
+        lda P32+1
+        adc T6
+        sta P32+1
+        bcc .nx
+        inc P32+2
+.nx:    dex
+        bra .w
+.d:     rts
+
+; a key while the syllables are typed
+castkey:
+        cmp #27
+        beq .esc
+        cmp #3
+        bne .k1
+.esc:   lda #0
+        sta MODE
+        jsr newline
+        jmp promptline
+.k1:    cmp #13
+        bne .k2
+        jmp castit
+.k2:    and #$7f                ; a letter (either case)
+        ora #$20
+        cmp #'a'
+        bcc .out
+        cmp #'z'+1
+        bcs .out
+        and #$df
+        ldx CASTLEN
+        cpx #7
+        bcs .out
+        sta CASTBUF,x
+        pha
+        lda #0
+        sta CASTBUF+1,x
+        inc CASTLEN
+        pla                     ; its syllable, shown
+        sec
+        sbc #'A'
+        asl a
+        tax
+        lda SYLTAB,x
+        sta TP32
+        lda SYLTAB+1,x
+        sta TP32+1
+        lda #0
+        sta TP32+2
+        sta TP32+3
+        lda TXTCOL
+        jsr setcolor
+        jsr printword
+        lda #' '
+        jsr drawch
+.out:   rts
+
+; Return: the spell typed, checked, cast
+castit: jsr newline
+        lda #0
+        sta MODE
+        jsr booklist            ; in the book?
+        ldz #0
+        lda [P32],z
+        sta BKN
+        inz
+        lda [P32],z
+        sta BKFLAG              ; (bit 7: only what is learned)
+        and #$7f
+        sta BKN+1
+        ldx #3
+.k:     lda P32,x
+        sta BKP,x
+        dex
+        bpl .k
+        lda #2
+        sta BKZ
+.f:     lda BKN
+        ora BKN+1
+        bne .chk
+        lda #W_NOTINBOOK
+        jmp refuse
+.chk:   ldx #3
+.r:     lda BKP,x
+        sta P32,x
+        dex
+        bpl .r
+        ldz BKZ
+        lda [P32],z
+        sta SPNUM
+        inz
+        lda [P32],z
+        sta SPNUM+1
+        jsr spellat             ; SP = its record
+        jsr sameletters
+        bcs .found
+        inc BKZ
+        inc BKZ
+        lda BKN
+        bne .dn
+        dec BKN+1
+.dn:    dec BKN
+        bra .f
+.found: lda BKFLAG              ; a book that knows only what is learned
+        bpl .known
+        jsr learned
+        bcs .known
+        lda #W_NOTINBOOK
+        jmp refuse
+.known: ldz #0                  ; the spell into SPBUF
+        ldx #0
+.cp:    lda [SP],z
+        sta SPBUF,x
+        inz
+        inx
+        cpx #64
+        bne .cp
+        lda AVREC+34            ; its circle: the caster's level at least
+        cmp SPBUF+12
+        bcs .lv
+        lda #W_LEVELLOW
+        jmp refuse
+.lv:    lda AVREC+C_MANA+1      ; the magic points
+        cmp SPBUF+15
+        bne .mc
+        lda AVREC+C_MANA
+        cmp SPBUF+14
+.mc:    bcs .mp
+        lda #W_NOMANA
+        jmp refuse
+.mp:    ldx #0                  ; the reagents
+.rg:    lda SPBUF+18,x
+        and SPBUF+19,x
+        cmp #$ff
+        beq .rn
+        phx
+        lda SPBUF+18,x
+        sta RGNAME
+        lda SPBUF+19,x
+        sta RGNAME+1
+        jsr countitem
+        plx
+        cmp SPBUF+20,x
+        bcs .rn
+        lda #W_NOREAGENTS
+        jmp refuse
+.rn:    inx
+        inx
+        inx
+        inx
+        cpx #16
+        bcc .rg
+        sec                     ; paid: magic points, reagents
+        lda AVREC+C_MANA
+        sbc SPBUF+14
+        sta AVREC+C_MANA
+        lda AVREC+C_MANA+1
+        sbc SPBUF+15
+        sta AVREC+C_MANA+1
+        ldx #0
+.tk:    lda SPBUF+18,x
+        and SPBUF+19,x
+        cmp #$ff
+        beq .tn
+        phx
+        lda SPBUF+18,x
+        sta RGNAME
+        lda SPBUF+19,x
+        sta RGNAME+1
+        lda SPBUF+20,x
+        sta RGLEFT
+        jsr takeitems
+        plx
+.tn:    inx
+        inx
+        inx
+        inx
+        cpx #16
+        bcc .tk
+        jsr gridagain
+        lda SPBUF+2             ; its words said
+        ldx SPBUF+3
+        ldy #1
+        jsr strof
+        lda TXTCOL
+        jsr setcolor
+        jsr printword
+        jsr newline
+        lda SPBUF+16            ; a target: "On whom?"
+        beq .self
+        lda #W_ONWHOM
+        ldx #0
+        jsr printsaid
+        lda #' '
+        jsr drawch
+        lda #VERB_CAST          ; the map's cursor (overlay 6)
+        sta OVA
+        lda #<(OV+15)
+        sta OVTGT
+        lda #>(OV+15)
+        sta OVTGT+1
+        lda #6
+        jmp ovcall
+.self:  jsr hasdamage           ; no target: damage hits the hostile ones round the Avatar, anything else the caster
+        bcc .me
+        jsr areadamage
+        jmp promptline
+.me:    jsr avwp
+        jsr applyspell
+        jmp promptline
+refuse: ldx #0
+        jsr printsaid
+        jmp promptline
+
+; SP = spell SPNUM's record: the spells part (a count, then 64 bytes each)
+spellat:
+        lda #M_SPELLS
+        jsr part
+        lda SPNUM
+        sta T5
+        lda SPNUM+1
+        sta T6
+        ldx #6
+.m:     asl T5
+        rol T6
+        dex
+        bne .m
+        clc
+        lda P32
+        adc #2
+        sta SP
+        lda P32+1
+        adc #0
+        sta SP+1
+        lda P32+2
+        adc #0
+        sta SP+2
+        lda P32+3
+        sta SP+3
+        clc
+        lda SP
+        adc T5
+        sta SP
+        lda SP+1
+        adc T6
+        sta SP+1
+        bcc .o
+        inc SP+2
+.o:     rts
+; carry set: the letters typed are the spell's (SP +4, up to 8, 0 ends)
+sameletters:
+        ldz #4
+        ldx #0
+.c:     lda [SP],z
+        cmp CASTBUF,x
+        bne .no
+        cmp #0
+        beq .yes
+        inz
+        inx
+        cpx #8
+        bcc .c
+.yes:   sec
+        rts
+.no:    clc
+        rts
+; carry set: spell SPNUM is learned
+learned:
+        ldx #0
+.l:     cpx LEARNN
+        bcs .no
+        lda LEARNT,x
+        cmp SPNUM
+        bne .n
+        lda LEARNT+1,x
+        cmp SPNUM+1
+        bne .n
+        sec
+        rts
+.n:     inx
+        inx
+        bra .l
+.no:    clc
+        rts
+; EXT 34 LEARN spell (4 bytes): the party knows it now
+xtlearn:
+        ldz #2
+        jsr tword
+        sta SPNUM
+        stx SPNUM+1
+        jsr learned
+        bcs .d
+        ldx LEARNN
+        cpx #64
+        bcs .d
+        lda SPNUM
+        sta LEARNT,x
+        lda SPNUM+1
+        sta LEARNT+1,x
+        inx
+        inx
+        stx LEARNN
+.d:     lda #4
+        jsr tpcadd
+        jmp runtalk
+
+; the target picked ("On whom?" - overlay 6: A = KIND; CHRREC the character): the Avatar or a character there
+castat: cmp #1
+        bne .c2
+        jsr avwp
+        bra .go
+.c2:    cmp #2
+        beq .chr
+        lda #9                  ; Not possible. (a spell on a square: with its port)
+        ldx #0
+        jsr format
+        jmp promptline
+.chr:   ldx #3                  ; (overlay 6's CHRREC, handed over in DEFP)
+.c:     lda DEFP,x
+        sta WP,x
+        dex
+        bpl .c
+.go:    jsr applyspell
+        jmp promptline
+
+; carry set: the spell (SPBUF) does damage
+hasdamage:
+        lda SPBUF+34
+        cmp #E_DAMAGE
+        beq .y
+        lda SPBUF+44
+        cmp #E_DAMAGE
+        beq .y
+        clc
+        rts
+.y:     sec
+        rts
+; damage spells without a target: every hostile character within the radius (3 if none) of the Avatar
+areadamage:
+        lda SPBUF+54
+        bne .r
+        lda #3
+.r:     sta ARAD
+        ldx #3
+.p:     lda CHRS,x
+        sta CP32,x
+        dex
+        bpl .p
+        lda CHRN
+        sta ACNT
+        lda CHRN+1
+        sta ACNT+1
+.l:     lda ACNT
+        ora ACNT+1
+        beq .d
+        ldz #6
+        lda [CP32],z
+        and #2+4
+        cmp #2
+        bne .n
+        ldz #0                  ; within the radius
+        lda [CP32],z
+        sec
+        sbc PX
+        jsr absa
+        cmp ARAD
+        beq .x
+        bcs .n
+.x:     ldz #2
+        lda [CP32],z
+        sec
+        sbc PY
+        jsr absa
+        cmp ARAD
+        beq .hit
+        bcs .n
+.hit:   ldx #3
+.w:     lda CP32,x
+        sta WP,x
+        dex
+        bpl .w
+        jsr applyspell
+.n:     clc
+        lda CP32
+        adc #64
+        sta CP32
+        bcc .c
+        inc CP32+1
+        bne .c
+        inc CP32+2
+.c:     lda ACNT
+        bne .dd
+        dec ACNT+1
+.dd:    dec ACNT
+        bra .l
+.d:     rts
+absa:   bpl .p
+        eor #$ff
+        clc
+        adc #1
+.p:     rts
+; WP = the Avatar
+avwp:   lda PX
+        sta AVREC
+        lda PY
+        sta AVREC+2
+        lda #<AVREC
+        sta WP
+        lda #>AVREC
+        sta WP+1
+        lda #0
+        sta WP+2
+        sta WP+3
+        rts
+
+; the spell's two effects (SPBUF) on WP
+applyspell:
+        ldx #0
+.e:     phx
+        lda SPBUF+34,x
+        sta EKIND
+        lda SPBUF+35,x
+        sta EKIND+1
+        lda SPBUF+36,x
+        sta EMIN
+        lda SPBUF+38,x
+        sta EMAX
+        jsr effect
+        plx
+        txa
+        clc
+        adc #10
+        tax
+        cpx #20
+        bcc .e
+        rts
+; one effect: EKIND, EMIN..EMAX on WP
+effect: lda EKIND
+        and EKIND+1
+        cmp #$ff
+        bne .some
+        rts
+.some:  lda EMIN                ; how much: EMIN..EMAX
+        sta EXA
+        lda EMAX
+        sta EXC
+        lda #0
+        sta EXA+1
+        sta EXC+1
+        jsr rand1
+        lda EXA
+        sta EAMT
+        lda EKIND
+        cmp #E_HEAL
+        bne .k1
+        ldz #C_HP               ; healed, to its most
+        clc
+        lda [WP],z
+        adc EAMT
+        sta T5
+        inz
+        lda [WP],z
+        adc #0
+        sta T6
+        ldz #C_MAXHP+1
+        lda T6
+        cmp [WP],z
+        bne .hc
+        dez
+        lda T5
+        cmp [WP],z
+.hc:    bcc .h
+        ldz #C_MAXHP
+        lda [WP],z
+        sta T5
+        inz
+        lda [WP],z
+        sta T6
+.h:     ldz #C_HP
+        lda T5
+        sta [WP],z
+        inz
+        lda T6
+        sta [WP],z
+        jsr wpname
+        jsr newline
+        lda #W_HEALED           ; {1} has healed.
+        ldx #0
+        jmp format
+.k1:    cmp #E_MANA
+        bne .k2
+        ldz #C_MANA             ; to its most
+        clc
+        lda [WP],z
+        adc EAMT
+        sta T5
+        inz
+        lda [WP],z
+        adc #0
+        sta T6
+        ldz #C_MAXMANA+1
+        lda T6
+        cmp [WP],z
+        bne .mc
+        dez
+        lda T5
+        cmp [WP],z
+.mc:    bcc .m
+        ldz #C_MAXMANA
+        lda [WP],z
+        sta T5
+        inz
+        lda [WP],z
+        sta T6
+.m:     ldz #C_MANA
+        lda T5
+        sta [WP],z
+        inz
+        lda T6
+        sta [WP],z
+        rts
+.k2:    cmp #E_DAMAGE           ; damage: overlay 7's hurt (told; it can kill)
+        bne .k3
+        lda EAMT
+        sta OVA
+        lda #<(OV+3)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #7
+        jmp ovcall
+.k3:    cmp #E_SLEEP
+        beq .zz
+        cmp #E_PARALYZE
+        bne .k4
+.zz:    jsr wpisav
+        bcs .out
+        ldz #6
+        lda [WP],z
+        ora #16
+        sta [WP],z
+        rts
+.k4:    cmp #E_AWAKEN
+        beq .wk
+        cmp #E_CUREPAR
+        bne .k5
+.wk:    ldz #6
+        lda [WP],z
+        and #$ef
+        sta [WP],z
+        rts
+.k5:    cmp #E_LIGHT            ; light: as many turns x 20
+        bne .out
+        lda EAMT
+        asl a
+        asl a
+        sta T5
+        asl a
+        asl a
+        clc
+        adc T5
+        sta LIGHTLEFT
+        jmp drawview
+.out:   rts
+
+; A = how many things named RGNAME the Avatar carries (in the pack or worn)
+countitem:
+        lda #0
+        sta CCOUNT
+        jsr objs0
+.l:     lda CNT
+        ora CNT+1
+        beq .d
+        jsr mine
+        bcc .n
+        inc CCOUNT
+.n:     jsr objs1
+        bra .l
+.d:     lda CCOUNT
+        rts
+; RGLEFT things named RGNAME taken from the Avatar (gone)
+takeitems:
+        jsr objs0
+.l:     lda RGLEFT
+        beq .d
+        lda CNT
+        ora CNT+1
+        beq .d
+        jsr mine
+        bcc .n
+        ldz #6
+        lda [Q32],z
+        ora #32
+        sta [Q32],z
+        dec RGLEFT
+.n:     jsr objs1
+        bra .l
+.d:     rts
+; carry set: Q32 is named RGNAME and carried by the Avatar (not gone, not inside)
+mine:   ldz #8
+        lda [Q32],z
+        cmp RGNAME
+        bne .no
+        inz
+        lda [Q32],z
+        cmp RGNAME+1
+        bne .no
+        ldz #6
+        lda [Q32],z
+        and #96
+        cmp #64
+        bne .no
+        inz
+        lda [Q32],z
+        and #1
+        bne .no
+        ldz #14
+        lda [Q32],z
+        inz
+        and [Q32],z
+        cmp #$ff
+        bne .no
+        sec
+        rts
+.no:    clc
+        rts
+gridagain:
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #8
+        jmp ovcall
+objs0:  ldx #3
+.p:     lda OBJS,x
+        sta Q32,x
+        dex
+        bpl .p
+        lda OBJN
+        sta CNT
+        lda OBJN+1
+        sta CNT+1
+        rts
+objs1:  clc
+        lda Q32
+        adc #16
+        sta Q32
+        bcc .c
+        inc Q32+1
+        bne .c
+        inc Q32+2
+.c:     lda CNT
+        bne .d
+        dec CNT+1
+.d:     dec CNT
+        rts
+
+SP      = $b4                   ; (a spell's record)
+CP32    = $b0                   ; (the characters walked through - areadamage)
+CASTBOOK: .byte 0
+CASTLEN: .byte 0
+CASTBUF: .fill 10
+BKN:    .word 0
+BKFLAG: .byte 0
+BKP:    .fill 4
+BKZ:    .byte 0
+SPNUM:  .word 0
+SPBUF:  .fill 64
+RGNAME: .word 0
+RGLEFT: .byte 0
+CCOUNT: .byte 0
+ARAD:   .byte 0
+ACNT:   .word 0
+EKIND:  .word 0
+EMIN:   .byte 0
+EMAX:   .byte 0
+EAMT:   .byte 0
+LEARNN: .byte 0
+LEARNT: .fill 64
+SYLTAB: .word SYA, SYB, SYC, SYD, SYE, SYF, SYG, SYH, SYI, SYJ, SYK, SYL, SYM
+        .word SYN, SYO, SYP, SYQ, SYR, SYS, SYT, SYU, SYV, SYW, SYX, SYY, SYZ
+SYA: .text "An"
+        .byte 0
+SYB: .text "Bet"
+        .byte 0
+SYC: .text "Corp"
+        .byte 0
+SYD: .text "Des"
+        .byte 0
+SYE: .text "Ex"
+        .byte 0
+SYF: .text "Flam"
+        .byte 0
+SYG: .text "Grav"
+        .byte 0
+SYH: .text "Hur"
+        .byte 0
+SYI: .text "In"
+        .byte 0
+SYJ: .text "Jux"
+        .byte 0
+SYK: .text "Kal"
+        .byte 0
+SYL: .text "Lor"
+        .byte 0
+SYM: .text "Mani"
+        .byte 0
+SYN: .text "Nox"
+        .byte 0
+SYO: .text "Ort"
+        .byte 0
+SYP: .text "Por"
+        .byte 0
+SYQ: .text "Quas"
+        .byte 0
+SYR: .text "Rel"
+        .byte 0
+SYS: .text "Sanct"
+        .byte 0
+SYT: .text "Tym"
+        .byte 0
+SYU: .text "Uus"
+        .byte 0
+SYV: .text "Vas"
+        .byte 0
+SYW: .text "Wis"
+        .byte 0
+SYX: .text "Xen"
+        .byte 0
+SYY: .text "Ylem"
+        .byte 0
+SYZ: .text "Zu"
+        .byte 0

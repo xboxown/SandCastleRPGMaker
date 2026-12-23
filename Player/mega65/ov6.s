@@ -623,6 +623,22 @@ pickcell:
         jmp movetarget
 .nl:    jsr newline
         lda VERB
+        cmp #9                  ; Cast's target (overlay 17: the character in DEFP)
+        bne .ncs
+        ldx #3
+.cd:    lda CHRREC,x
+        sta DEFP,x
+        dex
+        bpl .cd
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda KIND
+        sta OVA
+        lda #17
+        jmp ovcall
+.ncs:   lda VERB
         cmp #VERB_KEY
         bne .nk
         jmp keypicked

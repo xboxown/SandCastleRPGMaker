@@ -252,8 +252,11 @@ darkpaint:
         bne .dark
         rts
 .dark:  sta AVLVL
+        lda LIGHTLEFT           ; the Light spell: as a light carried
+        bne .lit
         jsr carried             ; a lit light carried: at least 8
         bcc .nl
+.lit:
         lda AVLVL
         cmp #8
         bcs .nl
