@@ -10,7 +10,9 @@ t_ext:  ldz #1
         jmp xthist
 .x51:   cmp #51
         bne .x
-        jmp xtpurse
+        lda #0
+        jsr ovload
+        jmp OV+42
 .x:     jmp endtalk
 
 ; EXT 52 HIST kind a b (7 bytes): something happened (an event's page starting: Event executed 16, Event page executed 17)

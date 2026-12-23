@@ -43,6 +43,13 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   (the Avatar's death: press a key, MODE 7), PLACE; formula op 24 (the Avatar's stat).
 - b919: PIC / ERASE (blit: any clip rectangle), GAME (over, quit = reset, saving allowed; save / load / title later), PAY,
   SELL, PAYV, EXT 51 PURSE (m65cmds2.s).
+- b920: OVERLAYS. The IIgs engine is ~57,000 lines; bank 0 holds ~36 KB. The core ($3000 up: video, text, map, walking, the
+  talk dispatcher, formulas, variables, events) stays; commands live in overlays ovN.s, 8 KB each, assembled at $A000 by
+  mkov.py with the core's symbols (u6.sym), packed into Runtimes/Mega65/overlays.bin, put by the editor in the attic at
+  $8020000 (M2Ovl; room for 16), DMA-copied into $A000-$BFFF by ovload (m65ov.s) when a command needs it. An overlay starts
+  with a jmp per entry (ov0.ent's order); the dispatcher does lda #n / jsr ovload / jmp OV+3k. RULE: variables that must
+  outlive a swap live in the core (m65cmds2.s's list), never in an overlay; an overlay calls only the core and itself.
+  Overlay 0 = TIME, DOOR, GIVE, TAKE, HP, STAT, KILL, PLACE, PIC, ERASE, GAME, PAY, SELL, PAYV, PURSE.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

@@ -139,46 +139,74 @@ runtalk:
         jmp t_map
 .o48:   cmp #20
         bne .o21
-        jmp t_time
+        lda #0                  ; (overlay 0)
+        jsr ovload
+        jmp OV+0
 .o21:   cmp #21
         bne .o12
-        jmp t_door
+        lda #0                  ; (overlay 0)
+        jsr ovload
+        jmp OV+3
 .o12:   cmp #12
         bne .o13
-        jmp t_give
+        lda #0                  ; (overlay 0)
+        jsr ovload
+        jmp OV+6
 .o13:   cmp #13
         bne .o48b
-        jmp t_take
+        lda #0                  ; (overlay 0)
+        jsr ovload
+        jmp OV+9
 .o48b:  cmp #14
         bne .o15
-        jmp t_hp
+        lda #0                  ; (overlay 0)
+        jsr ovload
+        jmp OV+12
 .o15:   cmp #15
         bne .o18
-        jmp t_stat
+        lda #0                  ; (overlay 0)
+        jsr ovload
+        jmp OV+15
 .o18:   cmp #18
         bne .o17
-        jmp t_kill
+        lda #0                  ; (overlay 0)
+        jsr ovload
+        jmp OV+18
 .o17:   cmp #17
         bne .o48c
-        jmp t_place
+        lda #0                  ; (overlay 0)
+        jsr ovload
+        jmp OV+21
 .o48c:  cmp #22
         bne .o23
-        jmp t_pic
+        lda #0                  ; (overlay 0)
+        jsr ovload
+        jmp OV+24
 .o23:   cmp #23
         bne .o24
-        jmp t_erase
+        lda #0                  ; (overlay 0)
+        jsr ovload
+        jmp OV+27
 .o24:   cmp #24
         bne .o25
-        jmp t_game
+        lda #0                  ; (overlay 0)
+        jsr ovload
+        jmp OV+30
 .o25:   cmp #25
         bne .o26
-        jmp t_pay
+        lda #0                  ; (overlay 0)
+        jsr ovload
+        jmp OV+33
 .o26:   cmp #26
         bne .o32
-        jmp t_sell
+        lda #0                  ; (overlay 0)
+        jsr ovload
+        jmp OV+36
 .o32:   cmp #32
         bne .o48d
-        jmp t_payv
+        lda #0                  ; (overlay 0)
+        jsr ovload
+        jmp OV+39
 .o48d:  cmp #48
         bne .o11b
         jmp t_ext               ; EXT (m65ext.s)

@@ -1,0 +1,25 @@
+#!/usr/bin/env python3
+# Sandcastle RPG Maker - the MEGA65 player's overlays (b920): each ovN.s assembled at $A000 with the core's symbols (u6.sym),
+# at most 8 KB, padded and put one after another into overlays.bin (the editor puts it in the attic at $8020000).
+import os, re, subprocess, sys
+here = os.path.dirname(os.path.abspath(__file__)); out = sys.argv[1]
+syms = {}
+for ln in open(os.path.join(here, 'u6.sym')):
+    a, n = ln.split()
+    if '.' not in n: syms[n] = int(a, 16)
+n = 0; blob = b''
+while os.path.exists(os.path.join(here, f'ov{n}.s')):
+    own = set(re.findall(r'^([A-Za-z_][A-Za-z0-9_]*)\s*[:=]', open(os.path.join(here, f'ov{n}.s'), encoding='utf8').read(), re.M))
+    with open(os.path.join(here, f'_ov{n}.s'), 'w', encoding='utf8') as f:
+        f.write('* = $a000\n')
+        for k, v in syms.items():
+            if k not in own: f.write(f'{k} = ${v:X}\n')
+        f.write(f'        .include "ov{n}.s"\n')
+    binf = os.path.join(here, f'_ov{n}.bin')
+    r = subprocess.run([sys.executable, os.path.join(here, 'farfix.py'), f'_ov{n}.s', '--raw', '-o', binf, '-s', f'_ov{n}.sym'], cwd=here)
+    if r.returncode: sys.exit(1)
+    b = open(binf, 'rb').read()
+    if len(b) > 0x2000: sys.exit(f'ov{n}.s is {len(b)} bytes: more than 8 KB')
+    blob += b + bytes(0x2000 - len(b)); n += 1
+open(out, 'wb').write(blob)
+print(f'overlays: {n} ({len(blob)} bytes)')

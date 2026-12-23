@@ -1524,6 +1524,7 @@ solidat:
         .include "m65cmds.s"
         .include "m65who.s"
         .include "m65cmds2.s"
+        .include "m65ov.s"
 
 TKI:    .byte 0
 KQ:     .byte 0

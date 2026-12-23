@@ -10,7 +10,7 @@ namespace SandcastleRpgMaker.Editor;
 public partial class MainWindow
 {
     // The attic RAM (8 MB, $8000000-$87FFFFF): nothing overlaps - each part's room checked (MakeMega65Data's problems).
-    public const uint M2Info = 0x8040000, M2Game = 0x8300000, M2Maps = 0x8480000, M2MapStride = 0x30000, M2Tiles = 0x8100000,
+    public const uint M2Ovl = 0x8020000, M2Info = 0x8040000, M2Game = 0x8300000, M2Maps = 0x8480000, M2MapStride = 0x30000, M2Tiles = 0x8100000,
         M2SpriteTable = 0x8180000, M2SpriteData = 0x8190000, M2Font = 0x8048000, M2Hud = 0x8140000;
     /// <summary>GAME.DAT's parts, in this order, their offsets at INFO + 800 (4 bytes each; the IIgs writer's Marks).</summary>
     public static readonly string[] M2MarkOrder = { "tiles", "map", "avatar", "sprites", "font", "objects", "characters", "hud", "words",
@@ -127,6 +127,10 @@ public partial class MainWindow
             sections.Add((M2Hud, fb));
         }
         for (int i = 0; i < maps.Count; i++) sections.Add((M2Maps + (uint)i * M2MapStride, maps[i]));
+        // The player's overlays (Player/mega65/mkov.py: 8 KB each - the commands, DMA-copied to $A000 when needed).
+        string ovFile = Path.Combine(Mega65RuntimeFolder, "overlays.bin");
+        if (File.Exists(ovFile)) sections.Add((M2Ovl, File.ReadAllBytes(ovFile)));
+        else problems.Add("The MEGA65 player's overlays.bin isn't beside the editor: events won't run.");
         // Each part in its room: the tiles before the HUD, the sprites' pixels before GAME.DAT, GAME.DAT before the maps.
         if (M2Tiles + tiles.Length > M2Hud) problems.Add($"The tiles take {tiles.Length / 1024} KB: the MEGA65 player has room for {(M2Hud - M2Tiles) / 1024} KB.");
         if (M2SpriteData + spriteData.Length > M2Game) problems.Add($"The sprites take {spriteData.Length / 1024} KB: the MEGA65 player has room for {(M2Game - M2SpriteData) / 1024} KB.");
