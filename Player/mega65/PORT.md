@@ -231,6 +231,13 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   set or add (never below 0); a thing not counted yet has its special's own number (specrec: the specials part's record,
   byte 3) or 0. Proven: the magic sword - set 5, add 2, read: "Charges: 7". TODO: charges in the saves; missiles / wands
   using them.
+- b960: BREAKING THINGS - overlay 14 (break.s): +0 attackthing (the A key on a thing within reach - overlay 6 hands it over in
+  DROPREC), +3 EXT 2 ATKOBJ (Attack Object: blows half a second apart till it breaks, two minutes at most). breakhit: the
+  breakables part's kind by name (10 bytes: name, hit points, defense, sound, flags), Strength / 3 blows less the defense
+  ("No damage."), not breakable "No effect."; at 0 - Destroyed object (history), its By Destroy Item event (22), gone, a
+  container's things out, "{0} breaks apart.". BRHP: 16 things' hit points. Fixed: brkind kept the name in T3 / T4, which part
+  uses. Proven: a Mirror made beside Andrew - Attack: "Mirror breaks apart." (then grass); Attack Object the same; a plate
+  "No effect.". TODO: Attack Object on Self / a variable's thing, walking up first; kegs, windows, kits; BRHP in the saves.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

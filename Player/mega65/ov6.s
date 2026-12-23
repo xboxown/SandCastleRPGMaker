@@ -780,7 +780,27 @@ attackpicked:
         lda KIND
         cmp #2
         beq .who
-        lda #9
+        cmp #3                  ; a thing within reach: struck (overlay 14 - break.s)
+        bne .np
+        jsr nextto
+        bcc .far
+        ldx #3
+.dr:    lda OBJREC,x
+        sta DROPREC,x
+        dex
+        bpl .dr
+        lda #<OV
+        sta OVTGT
+        lda #>OV
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #14
+        jsr ovcall
+        jmp fightturn
+.far:   lda #10
+        bra .say
+.np:    lda #9
         bra .say
 .who:   lda CURX
         sec
