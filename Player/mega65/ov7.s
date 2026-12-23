@@ -549,6 +549,10 @@ dies:   jsr wpisav
         lsr a
         ora #$80
         sta HSA+1
+        lda HSA                 ; (its things' owner code, for its body)
+        sta BCODE
+        lda HSA+1
+        sta BCODE+1
         lda #0
         sta HSB
         sta HSB+1
@@ -562,7 +566,299 @@ dies:   jsr wpisav
         ora #4
         and #$ff-32
         sta [WP],z
+        jsr makebody
         jmp drawview
+
+; ---- its body (bodies.s MakeBody): a container where it fell (its Body pose, else its own look) holding all it carried;
+; one that leaves no body (flag 1) drops it all there. The bodies part: the Avatar's, the body's name, a count, then
+; name, picture, flags (1 no body, 2 too heavy) each. WP = the dead.
+makebody:
+        ldz #0
+        lda [WP],z
+        sta BX
+        inz
+        lda [WP],z
+        sta BX+1
+        inz
+        lda [WP],z
+        sta BY
+        inz
+        lda [WP],z
+        sta BY+1
+        ldz #4                  ; its own look, flags 0 - unless the table has its name
+        lda [WP],z
+        sta BSPR
+        inz
+        lda [WP],z
+        sta BSPR+1
+        lda #0
+        sta BFL
+        ldz #C_NAME
+        lda [WP],z
+        sta T3
+        inz
+        lda [WP],z
+        sta T4
+        lda #M_BODIES
+        jsr part
+        ldz #2
+        lda [P32],z
+        sta BNAME
+        inz
+        lda [P32],z
+        sta BNAME+1
+        inz
+        lda [P32],z
+        sta T5
+        inz
+        lda [P32],z
+        sta T6
+        clc                     ; past the 6
+        lda P32
+        adc #6
+        sta P32
+        bcc .t
+        inc P32+1
+        bne .t
+        inc P32+2
+.t:     lda T5
+        ora T6
+        beq .look
+        ldz #0
+        lda [P32],z
+        cmp T3
+        bne .tn
+        inz
+        lda [P32],z
+        cmp T4
+        bne .tn
+        ldz #4
+        lda [P32],z
+        sta BFL
+        ldz #2
+        lda [P32],z
+        tax
+        inz
+        lda [P32],z
+        cpx #$ff
+        bne .ts
+        cmp #$ff
+        beq .look               ; no Body pose: its own look
+.ts:    stx BSPR
+        sta BSPR+1
+        bra .look
+.tn:    clc
+        lda P32
+        adc #6
+        sta P32
+        bcc .tc
+        inc P32+1
+        bne .tc
+        inc P32+2
+.tc:    lda T5
+        bne .td
+        dec T6
+.td:    dec T5
+        bra .t
+.look:  lda #$ff                ; no body yet
+        sta BIDX
+        sta BIDX+1
+        lda BFL
+        and #1
+        lbne .things
+        jsr spareobj            ; the body: a spare slot (gone, no name)
+        lbcc .things
+        ldz #0
+        lda BX
+        sta [Q32],z
+        inz
+        lda BX+1
+        sta [Q32],z
+        inz
+        lda BY
+        sta [Q32],z
+        inz
+        lda BY+1
+        sta [Q32],z
+        inz
+        lda BSPR
+        sta [Q32],z
+        inz
+        lda BSPR+1
+        sta [Q32],z
+        inz
+        lda BFL                 ; a container; portable unless too heavy
+        and #2
+        eor #2
+        ora #128
+        sta [Q32],z
+        inz
+        lda CURBITS
+        sta [Q32],z
+        inz
+        lda BNAME
+        sta [Q32],z
+        inz
+        lda BNAME+1
+        sta [Q32],z
+        inz
+        lda #$ff                ; other
+        sta [Q32],z
+        inz
+        sta [Q32],z
+        inz
+        lda BSPR                ; icon
+        sta [Q32],z
+        inz
+        lda BSPR+1
+        sta [Q32],z
+        inz
+        lda #$ff                ; in nothing
+        sta [Q32],z
+        inz
+        sta [Q32],z
+        sec                     ; its number: (Q32 - OBJS) / 16
+        lda Q32
+        sbc OBJS
+        sta BIDX
+        lda Q32+1
+        sbc OBJS+1
+        sta BIDX+1
+        ldx #4
+.dv:    lsr BIDX+1
+        ror BIDX
+        dex
+        bne .dv
+.things:
+        jsr objfirst            ; all it carried: into the body, or on the ground there
+.l:     lda CNT
+        ora CNT+1
+        bne .one
+        rts
+.one:   ldz #6
+        lda [Q32],z
+        and #32+64
+        cmp #64
+        lbne .n
+        ldz #14
+        lda [Q32],z
+        cmp BCODE
+        lbne .n
+        inz
+        lda [Q32],z
+        cmp BCODE+1
+        bne .n
+        lda BIDX+1
+        cmp #$ff
+        beq .ground
+        ldz #6                  ; into the body
+        lda [Q32],z
+        and #$ff-64
+        sta [Q32],z
+        inz
+        lda [Q32],z
+        and #$0f
+        ora #1                  ; (256: inside)
+        sta [Q32],z
+        lda #$ff
+        ldz #0
+        sta [Q32],z
+        inz
+        sta [Q32],z
+        inz
+        sta [Q32],z
+        inz
+        sta [Q32],z
+        ldz #14
+        lda BIDX
+        sta [Q32],z
+        inz
+        lda BIDX+1
+        sta [Q32],z
+        bra .n
+.ground: ldz #6                 ; on the ground where it fell
+        lda [Q32],z
+        and #$ff-64
+        sta [Q32],z
+        inz
+        lda [Q32],z
+        and #$0e
+        ora CURBITS
+        sta [Q32],z
+        ldz #0
+        lda BX
+        sta [Q32],z
+        inz
+        lda BX+1
+        sta [Q32],z
+        inz
+        lda BY
+        sta [Q32],z
+        inz
+        lda BY+1
+        sta [Q32],z
+        ldz #14
+        lda #$ff
+        sta [Q32],z
+        inz
+        sta [Q32],z
+.n:     jsr objnext
+        lbra .l
+
+; carry set: Q32 = a spare object slot (gone, no name)
+spareobj:
+        jsr objfirst
+.l:     lda CNT
+        ora CNT+1
+        beq .no
+        ldz #6
+        lda [Q32],z
+        and #32
+        beq .n
+        ldz #8
+        lda [Q32],z
+        inz
+        and [Q32],z
+        cmp #$ff
+        bne .n
+        sec
+        rts
+.n:     jsr objnext
+        bra .l
+.no:    clc
+        rts
+objfirst:
+        ldx #3
+.p:     lda OBJS,x
+        sta Q32,x
+        dex
+        bpl .p
+        lda OBJN
+        sta CNT
+        lda OBJN+1
+        sta CNT+1
+        rts
+objnext:
+        clc
+        lda Q32
+        adc #16
+        sta Q32
+        bcc .c
+        inc Q32+1
+        bne .c
+        inc Q32+2
+.c:     lda CNT
+        bne .d
+        dec CNT+1
+.d:     dec CNT
+        rts
+BX:     .word 0
+BY:     .word 0
+BSPR:   .word 0
+BFL:    .byte 0
+BNAME:  .word 0
+BCODE:  .word 0
+BIDX:   .word 0
 
 ; ---- a blow (combat.s Strike) ----
 C_COMBAT = 26

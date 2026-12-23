@@ -158,6 +158,10 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   levels part's "When someone earns a level" events - trigger 21 - queued as own events, their variables set: who's id (the
   Avatar's, or by name in the ids table), level now, earned, rose; {name}). Proven: the slime (1 HP, 500 exp) killed - Andrew's
   experience 500. TODO: bodies (bodies.s MakeBody), blood.
+- b945: BODIES. Overlay 7 makebody (bodies.s MakeBody): the dead leave a body in a spare object slot where they fell - the
+  bodies part's picture for its name (else its own look), a container (portable unless too heavy) named the body's name -
+  holding all they carried (flags 256, in = the body's number); one with no body (flag 1) drops it all there. Proven: the
+  slime killed - "Look-Body / You see Body." at its square. TODO: blood, knocked out (0 HP) before dead.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

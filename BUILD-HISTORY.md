@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b945** (2026-12-21) - MEGA65 Ultima 6: bodies - the dead leave a body where they fell (the game's body picture for them, else their own look), a container holding everything they carried; ones that leave no body drop it all there. Proven in xemu: the Green Slime left a body Andrew could look at.
 - **b944** (2026-12-21) - MEGA65 Ultima 6: experience - whoever makes a kill gets the victim's experience; the Avatar then takes or notices a new level as on the IIgs, and the game's 'When someone earns a level' events run with their variables set. Proven in xemu: Andrew killed the Green Slime and gained its 500 experience.
 - **b943** (2026-12-21) - MEGA65 Ultima 6: combat - the A key attacks someone within reach (the die, strength, weapon and armour as on the IIgs; wounds told; death), hostile ones close in and strike back, and while a fight is on the world waits for the Avatar's turns. Proven in xemu: Andrew fought the Green Slime.
 - **b942** (2026-12-21) - MEGA65 Ultima 6: the world's clock - a game minute every five seconds, the people taking their turns every half second, and every three hours each scheduled character taking up its schedule's activity and spot (walking there; standing, wandering, sleeping, pacing, loitering). Proven in xemu: the clock went from 6:00 to 6:18 while the Avatar walked.
