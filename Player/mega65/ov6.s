@@ -497,6 +497,9 @@ pickcell:
         sta QEALL
         lda #T_HAVE
         jsr queueevent
+        jsr ownthing            ; its own By Pickup event (ownev.s)
+        lda #T_PICK
+        jsr objevqueue
         lda #8                  ; {1} gets {0}.
         ldx #0
         jsr format
@@ -510,16 +513,32 @@ pickcell:
         jsr format
         jmp promptline
 .use:   cmp #VERB_USE
-        bne .talk
+        lbne .talk
         jsr useevent            ; an event there with a Use page: it, not the thing
         bcc .nuse
         rts
 .nuse:  lda KIND
-        cmp #3
+        cmp #2                  ; someone: its own Use event, else Not possible
+        bne .nchr
+        ldx #3
+.cw:    lda CHRREC,x
+        sta WP,x
+        dex
+        bpl .cw
+        lda #T_USED
+        jsr charevqueue
+        bcc .np
+        jmp runqueue
+.nchr:  cmp #3
         bne .np
         jsr nextto
         bcc .rg
-        jsr objflags            ; a door
+        jsr ownthing            ; a thing with its own Use event
+        lda #T_USED
+        jsr objevqueue
+        bcc .nown
+        jmp runqueue
+.nown:  jsr objflags            ; a door
         and #4
         beq .np
         jsr objflags
@@ -554,9 +573,25 @@ pickcell:
         jmp promptline
 .talk:  lda KIND                ; Talk at no one
         cmp #1
-        bne .np
+        lbne .np
         lda #6                  ; talking to yourself?
-        bra .say
+        lbra .say
+
+; OEOBJ / OENAME = the picked thing (OBJREC) and its name (for objevqueue)
+ownthing:
+        jsr objflags
+        ldx #3
+.c:     lda OBJREC,x
+        sta OEOBJ,x
+        dex
+        bpl .c
+        ldz #8
+        lda [FP32],z
+        sta OENAME
+        inz
+        lda [FP32],z
+        sta OENAME+1
+        rts
 
 ; FP32 = the picked thing (OBJREC), A = its flags' low byte, Z = 6
 objflags:

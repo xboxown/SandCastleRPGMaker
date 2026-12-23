@@ -88,7 +88,11 @@ runqueue:
 .next:  lda QN
         bne .scan
 .out:   rts
-.scan:  lda EVSCAN              ; (the scan's place kept between runs of this trigger)
+.scan:  lda QALL                ; a character's or thing's own event: its code at once (m65own.s)
+        cmp #2
+        bne .map
+        jmp runown
+.map:   lda EVSCAN              ; (the scan's place kept between runs of this trigger)
         ora EVSCAN+1
         bne .w
         ldx #3

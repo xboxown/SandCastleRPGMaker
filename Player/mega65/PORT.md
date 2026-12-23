@@ -93,6 +93,10 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   opens / shuts ("Locked."). Talk: the character's talk (talks part: count, offsets, name, code) runs; asleep / hostile: "No
   response."; none: word 3. TODO with their systems: containers, books, lights, levers, vehicles, kits, own events, money,
   weight, stacks, Move, Attack, Drop, Cast, the grid (Tab).
+- b931: OWN EVENTS (core m65own.s; ownev.s): objevqueue (the "objevents" table: name -> code; SELFREC = the thing),
+  charevqueue ("charevents": map, place -> code), queued with QALL 2 (QX / QY the code), runown, codeat (GAME.DAT's Codes).
+  Fired by Use (a thing's / a character's T_USED 12) and Get (T_PICK 8). Proven: the demo's cannon - "The cannon is empty...".
+  TODO: By Hit / Death / Ailment, Use On (T_USEON), Always probes for characters, equip events.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

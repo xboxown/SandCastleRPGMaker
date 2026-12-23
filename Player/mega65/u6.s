@@ -1591,6 +1591,7 @@ solidat:
         .include "m65fmt.s"
         .include "m65marks.s"
         .include "m65data.s"
+        .include "m65own.s"
 
 TKI:    .byte 0
 KQ:     .byte 0
