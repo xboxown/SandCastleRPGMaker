@@ -1127,7 +1127,7 @@ public partial class ObjectEditorWindow : Window
             Add(BookTriggerConditionBased.ByPushed, "By Pushed / Moved");
         }
         if (type is ObjectType.Plant or ObjectType.CraftingStation || obj.LiquidSourceId >= 0) Add(BookTriggerConditionBased.ByTradeItem, "By Tool Used On It");
-        if (type is ObjectType.Door or ObjectType.Window or ObjectType.BreakableGlass or ObjectType.Explosive || obj.HitPoints > 0 && !obj.CannotBeDestroyed)
+        if (type is ObjectType.Door or ObjectType.Window or ObjectType.BreakableGlass or ObjectType.Explosive || (obj.HitPoints > 0 || type == ObjectType.Custom) && !obj.CannotBeDestroyed) // an Object Kit: its pieces' hit points (b904)
             Add(BookTriggerConditionBased.ByDestroyItem, "By Destroyed");
         if (type is ObjectType.Weapon or ObjectType.Armor) { Add(BookTriggerConditionBased.ByEquip, "By Equipped (readied)"); Add(BookTriggerConditionBased.ByUnEquip, "By Unequipped (put away)"); }
         if (type is ObjectType.Ammo or ObjectType.Projectile) Add(BookTriggerConditionBased.ByHitTarget, "By Hitting Target (a character or an object)");
