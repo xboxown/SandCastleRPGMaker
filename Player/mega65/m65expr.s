@@ -98,10 +98,23 @@ evalexpr_op:
         jsr pop2                ; x, a
         pla
         jmp clampop
-.gm:    cmp #29                 ; a text (overlay 4)
-        bne .g24
-        ldx #6
-        jsr txcall
+.gm:    cmp #29                 ; a text, an array, a grid, array[i], grid[x, y], a function (overlay 4)
+        bcc .g24
+        cmp #35
+        bcs .g24
+        sec
+        sbc #29
+        sta T3                  ; entry: 6, then 21 24 27 30 33
+        beq .g29
+        asl a
+        clc
+        adc T3
+        clc
+        adc #18
+        tax
+        bra .gx
+.g29:   ldx #6
+.gx:    jsr txcall
         jmp evalexpr_op
 .g24:   cmp #24                 ; the Avatar's stat (u8 its word)
         bne .g25

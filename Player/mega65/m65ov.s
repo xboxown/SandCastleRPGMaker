@@ -70,3 +70,8 @@ OVSP:   .byte 0
 OVSTK:  .fill 8
 FREEMAP: .fill 96               ; the text slots kept (overlay 4; saved with the game)
 TEMPNEXT: .byte 0
+LISTN:  .fill 16                ; the arrays' lengths (at most 64 each - overlay 4)
+GCOLS:  .fill 8                 ; the grids' columns, rows, first cells (from 1024)
+GROWS:  .fill 8
+GBASE:  .fill 16
+GTOP:   .word 1024              ; the grids' next free cell

@@ -70,8 +70,10 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
 - b925: TEXTS. Overlay 4 (texts.s): slots in bank 5 (96 x 48: 0 "", 1-16 for the moment, 17-95 kept - FREEMAP / TEMPNEXT in
   the core), copy / append, number <-> text, + joins (or adds texts that read as numbers), comparisons without case, truth,
   formula op 29 (a text), storing into a variable (its own slot). Core: ovcall (m65ov.s) + txcall (m65expr.s); evalexpr
-  sends ops with a text to overlay 4; CALC / IFX / SAYF use it; the "textvars" start as "". Lists, grids, functions (30-35)
-  and INPUT / LIST / GRID next.
+  sends ops with a text to overlay 4; CALC / IFX / SAYF use it; the "textvars" start as "".
+- b926: overlay 4 + formula ops 30-34: arrays and grids as values, array[i], grid[x, y] (cells in bank 5: CELLV $53800,
+  CELLT $54800; LISTN / GCOLS / GROWS / GBASE / GTOP in the core), and the 22 functions (length rows cols contains indexof
+  upper lower trim part left right replace join text number sum average sqrt pow min max). INPUT / LIST / GRID ops next.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
