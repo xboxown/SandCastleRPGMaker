@@ -7,6 +7,156 @@
         jmp xtflash
         jmp xtanim              ; +9 EXT 3
         jmp xtpose              ; +12 EXT 1
+        jmp xtcamera            ; +15 EXT 13
+        jmp xtcamfollow         ; +18 EXT 14
+
+; EXT 13 CAMERA back x y ticks (9 bytes; ext.s XtCamera): Move Camera - the view glides a cell at a time to x, y (back 1: to
+; the Avatar, then follows it again) over so many ticks; the event waits.
+xtcamera:
+        ldz #2
+        lda [TALKW],z
+        sta CMBACK
+        ldz #3
+        lda [TALKW],z
+        sta CMTX
+        ldz #5
+        lda [TALKW],z
+        sta CMTY
+        ldz #7
+        lda [TALKW],z
+        sta CMT
+        inz
+        lda [TALKW],z
+        sta CMT+1
+        jsr viewctr             ; from where the view is now
+        lda CVX
+        sta CAMX
+        lda CVY
+        sta CAMY
+        lda #1
+        sta CAMON
+        lda CMBACK
+        beq .to
+        lda PX
+        sta CMTX
+        lda PY
+        sta CMTY
+.to:    lda CMTX                ; the steps: the longer way
+        sec
+        sbc CAMX
+        jsr absb
+        sta CMN
+        lda CMTY
+        sec
+        sbc CAMY
+        jsr absb
+        cmp CMN
+        bcc .n
+        sta CMN
+.n:     lda CMN
+        beq .there
+        lda #0                  ; each step's ticks: ticks / steps
+        sta CMPER
+        sta CMPER+1
+.dv:    lda CMT+1
+        bne .sub
+        lda CMT
+        cmp CMN
+        bcc .step
+.sub:   sec
+        lda CMT
+        sbc CMN
+        sta CMT
+        lda CMT+1
+        sbc #0
+        sta CMT+1
+        inc CMPER
+        bne .dv
+        inc CMPER+1
+        bra .dv
+.step:  lda CMTX
+        sec
+        sbc CAMX
+        jsr sgnb
+        clc
+        adc CAMX
+        sta CAMX
+        lda CMTY
+        sec
+        sbc CAMY
+        jsr sgnb
+        clc
+        adc CAMY
+        sta CAMY
+        jsr drawview
+        lda CMPER               ; (a tick: a frame - 1/60 as the IIgs's)
+        sta CMW
+        lda CMPER+1
+        sta CMW+1
+.w:     lda CMW
+        ora CMW+1
+        beq .nw
+        jsr tick
+        lda CMW
+        bne .wd
+        dec CMW+1
+.wd:    dec CMW
+        bra .w
+.nw:    dec CMN
+        bne .step
+.there: lda CMBACK
+        beq .hold
+        lda #0                  ; back: the view follows the Avatar again
+        sta CAMON
+        bra .done
+.hold:  lda CMTX
+        sta CAMX
+        lda CMTY
+        sta CAMY
+.done:  jsr drawview
+        lda #9
+        jsr tpcadd
+        jmp runtalk
+
+; EXT 14 CAMFOLLOW who (6 bytes): Camera Follows - the view follows that character (the Avatar: back to normal)
+xtcamfollow:
+        jsr readwho2
+        jsr whorec
+        bcs .done
+        lda #0
+        sta CAMON
+        jsr wpisav
+        bcs .done
+        ldx #3
+.c:     lda WP,x
+        sta CAMREC,x
+        dex
+        bpl .c
+        lda #2
+        sta CAMON
+.done:  jsr drawview
+        lda #6
+        jsr tpcadd
+        jmp runtalk
+absb:   bpl .p
+        eor #$ff
+        clc
+        adc #1
+.p:     rts
+sgnb:   cmp #0
+        beq .z
+        bmi .m
+        lda #1
+        rts
+.m:     lda #$ff
+.z:     rts
+CMBACK: .byte 0
+CMTX:   .byte 0
+CMTY:   .byte 0
+CMT:    .word 0
+CMN:    .byte 0
+CMPER:  .word 0
+CMW:    .word 0
 
 ; a colour (an IIgs colour, 0-15) as the MEGA65's
 colof:  and #15

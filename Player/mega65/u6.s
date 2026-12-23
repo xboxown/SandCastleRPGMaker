@@ -840,15 +840,16 @@ DDST:   .byte 0, 0, 0
 
 ; ---- the view (main.s DrawView): the tiles, the objects, the characters, the Avatar ----
 drawview:
-        sec                     ; the corner: PX - HALFC, PY - HALFR (16-bit)
-        lda PX
+        jsr viewctr             ; the middle: the Avatar's cell, Move Camera's spot, or the one Camera Follows
+        sec                     ; the corner: CVX - HALFC, CVY - HALFR (16-bit)
+        lda CVX
         sbc HALFC
         sta CX0
         lda #0
         sbc #0
         sta CX0+1
         sec
-        lda PY
+        lda CVY
         sbc HALFR
         sta CY0
         lda #0
@@ -957,17 +958,61 @@ drawview:
         lda AVFIRST+1
         adc #0
         sta SPR+1
-.av:
-        lda HALFC
-        sta COL
-        lda HALFR
-        sta ROW
+.av:    lda PX                  ; at its cell (the camera elsewhere: in view or not)
+        sta MX
+        lda PY
+        sta MY
+        lda #0
+        sta MX+1
+        sta MY+1
+        jsr inview
+        bcc .noav
         jsr drawspr
+.noav:
         lda DSHOLD              ; a faded-out view stays covered (Fade Screen - overlay 11)
         beq .x
         lda DSCOL
         jmp viewfill
 .x:     rts
+
+; CVX, CVY = the view's middle (main.s ViewCenter): CAMON 0 the Avatar, 1 CAMX / CAMY, 2 the one at CAMREC (alive)
+viewctr:
+        lda CAMON
+        beq .av
+        cmp #1
+        bne .fol
+        lda CAMX
+        sta CVX
+        lda CAMY
+        sta CVY
+        rts
+.fol:   ldx #3
+.p:     lda CAMREC,x
+        sta L32,x
+        dex
+        bpl .p
+        ldz #6
+        lda [L32],z
+        and #4
+        bne .av
+        ldz #0
+        lda [L32],z
+        sta CVX
+        ldz #2
+        lda [L32],z
+        sta CVY
+        rts
+.av:    lda PX
+        sta CVX
+        lda PY
+        sta CVY
+        rts
+CAMON:  .byte 0
+CAMX:   .byte 0
+CAMY:   .byte 0
+CAMREC: .fill 4
+CVX:    .byte 0
+CVY:    .byte 0
 
 ; the Game View filled with colour A: its 8-pixel columns, one DMA fill each (VX is a multiple of 8)
 viewfill:

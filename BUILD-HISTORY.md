@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b954** (2026-12-21) - MEGA65 Ultima 6: the camera - Move Camera glides the view to a place (or back to the Avatar) over its time, and Camera Follows keeps the view on a character. Proven in xemu: the view glided four squares away from Andrew and the event went on.
 - **b953** (2026-12-21) - MEGA65 Ultima 6: the Get Equipped Item event command - what someone wears in a slot, its id and its name into variables. Proven in xemu: 'Held: magic sword id 13'.
 - **b952** (2026-12-21) - MEGA65 Ultima 6: the Equip Item and Unequip Item event commands (a weapon or armour readied in its slot, or put away - the Avatar's or anyone's), and a faster table for the event engine's extended commands. Proven in xemu: Equip Item put the magic sword in Andrew's hand.
 - **b951** (2026-12-21) - MEGA65 Ultima 6: weapons and armour - Use on one in the grid readies it into its body slot on the paperdoll (what was there goes back to the pack), Use on a worn one puts it away; the Avatar's damage, reach and armour come from what is worn. Proven in xemu: the magic sword readied into the right hand, then put away.

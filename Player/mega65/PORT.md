@@ -203,6 +203,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
 - b953: EXT 26 EQUIPPED (overlay 8 +24 xtequipped; ext.s XtEquipped): Get Equipped Item - what the one wears in that slot:
   its Object Editor id (by name in the list after; -1 nothing) into var, its name into namevar (a text - overlay 4 +45 / +9;
   kept apart from T3 / T4, which strof uses). Proven: "Held: magic sword id 13".
+- b954: THE CAMERA. Core viewctr (main.s ViewCenter): CVX, CVY - the Avatar (CAMON 0), Move Camera's spot (1: CAMX / CAMY),
+  the one Camera Follows (2: CAMREC, alive); drawview's corner from it, the Avatar drawn at its own cell (inview). Overlay 11
+  +15 EXT 13 CAMERA (a cell at a time to x, y - back: to the Avatar, then follows it - ticks / steps each; the event waits),
+  +18 EXT 14 CAMFOLLOW. Proven: Move Camera to start + (4, 3) over a second - the view there (53, 29), Andrew drawn off
+  centre, "Camera moved.". Camera Follows: not tried (the demo's people stay put).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
