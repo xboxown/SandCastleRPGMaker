@@ -269,7 +269,12 @@ runtalk:
 .o48g:  cmp #48
         bne .o11b
         jmp t_ext               ; EXT (m65ext.s)
-.o11b:  cmp #46                 ; FAC (overlay 21)
+.o11b:  cmp #8                  ; PARTY (overlay 22)
+        bne .o11g
+        lda #22
+        jsr ovload
+        jmp OV+0
+.o11g:  cmp #46                 ; FAC (overlay 21)
         bne .o11f
         lda #21
         jsr ovload

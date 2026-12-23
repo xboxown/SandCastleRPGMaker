@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b976** (2026-12-21) - MEGA65 Ultima 6: the party - Join / Leave Party (the one talked to, or anyone), members walking in a line behind the Avatar and coming along to other maps. Proven in xemu: a slime joined and followed Andrew as he walked.
 - **b975** (2026-12-21) - MEGA65 Ultima 6: factions - Change Faction and Change Faction Relationship (everyone of a faction on the map turns hostile or friendly by how it thinks of the Avatar's). Proven in xemu: the slimes' faction made friendly, then the slime paced by its new schedule.
 - **b974** (2026-12-21) - MEGA65 Ultima 6: ailments - poisoned (hurts now and then, wearing off), asleep, paralyzed, charmed, cursed, invisible, protected - from events (Change State, Modify Ailments) and spells. Proven in xemu: Andrew poisoned by an event lost hit points over time.
 - **b973** (2026-12-21) - MEGA65 Ultima 6: what events have characters do - Walk To Location, Turn To Face, Pickup Item, Drop Item, Open Door, Sit, Stand, Attack and Sleep. Proven in xemu: an event walked Andrew three squares south.

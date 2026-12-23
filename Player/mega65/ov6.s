@@ -1720,7 +1720,12 @@ talkat: ldx #3
         jsr printsaid
         jsr newline
         jmp promptline
-.talks: lda #M_TALKS            ; TALKP = the talks' base + its offset: count, (count + 1) offsets (4 bytes), then the talks
+.talks: ldx #3                  ; (the one talked to: op 8's $FFFF - overlay 22)
+.tk:    lda CHRREC,x
+        sta TALKER,x
+        dex
+        bpl .tk
+        lda #M_TALKS            ; TALKP = the talks' base + its offset: count, (count + 1) offsets (4 bytes), then the talks
         jsr part
         jsr countat
         sta T5

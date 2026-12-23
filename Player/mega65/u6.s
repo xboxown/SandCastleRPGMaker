@@ -212,6 +212,7 @@ loop:   jsr getkey
         sta PX
         lda NY
         sta PY
+        jsr followparty         ; the members behind the Avatar
         jsr drawview
         jsr steppedevents       ; stepped off there, onto here (m65events.s)
         lda LIGHTLEFT           ; the Light spell burns down a turn
@@ -1022,6 +1023,81 @@ drawview:
         jmp viewfill
 .x:     rts
 
+; ---- the party's members (overlay 22: Join / Leave): PARTYN of them at PARTYP (bank 5), 64 bytes each - each steps to
+; the cell the one before it left (party.s FollowParty) ----
+followparty:
+        lda PARTYN
+        bne .go
+        rts
+.go:    lda OLDX
+        sta FOX
+        lda OLDY
+        sta FOY
+        ldx #3
+.p:     lda PARTYP,x
+        sta L32,x
+        dex
+        bpl .p
+        lda PARTYN
+        sta FOK
+.l:     ldz #0                  ; already there (it was standing still behind)
+        lda [L32],z
+        cmp FOX
+        bne .go2
+        ldz #2
+        lda [L32],z
+        cmp FOY
+        beq .d
+.go2:   ldz #0
+        lda [L32],z
+        sta FOT
+        ldz #2
+        lda [L32],z
+        sta FOT+1
+        lda FOX                 ; facing the way it goes: 0 south, 1 north, 2 east, 3 west
+        cmp FOT
+        beq .v
+        bcc .w
+        lda #2
+        bra .f
+.w:     lda #3
+        bra .f
+.v:     lda FOY
+        cmp FOT+1
+        bcc .n
+        lda #0
+        bra .f
+.n:     lda #1
+.f:     ldz #8
+        sta [L32],z
+        ldz #0
+        lda FOX
+        sta [L32],z
+        ldz #2
+        lda FOY
+        sta [L32],z
+        lda FOT
+        sta FOX
+        lda FOT+1
+        sta FOY
+        clc
+        lda L32
+        adc #64
+        sta L32
+        bcc .c
+        inc L32+1
+.c:     dec FOK
+        bne .l
+.d:     rts
+FOX:    .byte 0
+FOY:    .byte 0
+FOT:    .word 0
+FOK:    .byte 0
+PARTYN: .byte 0
+PARTYP: .byte <PARTYT, >PARTYT, (PARTYT >> 16) & 255, PARTYT >> 24
+PARTYT = $56000                 ; (bank 5: 8 members x 64)
+TALKER: .fill 4                 ; the one talked to (overlay 6 - op 8's $FFFF)
+
 ; CVX, CVY = the view's middle (main.s ViewCenter): CAMON 0 the Avatar, 1 CAMX / CAMY, 2 the one at CAMREC (alive)
 viewctr:
         lda CAMON
@@ -1397,7 +1473,18 @@ drawobjects:
 
 ; the characters of this map in view, alive: their first sprite + facing (main.s DrawCharacters)
 drawchars:
-        ldx #3
+        jsr .list
+        ldx #3                  ; then the party's members (bank 5 - overlay 22)
+.pp:    lda PARTYP,x
+        sta Q32,x
+        dex
+        bpl .pp
+        lda PARTYN
+        sta CNT
+        lda #0
+        sta CNT+1
+        jmp .l
+.list:  ldx #3
 .p:     lda CHRS,x
         sta Q32,x
         dex

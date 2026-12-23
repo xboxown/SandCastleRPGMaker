@@ -321,6 +321,14 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   the faction on the map hostile or friendly by its band). Proven: the slimes' faction (2) set to 80 - the slime beside
   Andrew friendly, so the world goes on; with Change Schedule Pace north-south it paced (b972's schedules shown working at
   last). TODO: EXT 49 FACREL (factions at war - facwar.s); the factions in the saves.
+- b976: THE PARTY - overlay 22 (party.s): op 8 PARTY (map place join; $FFFF the one talked to - overlay 6 keeps TALKER):
+  Join copies the character's 64 bytes into PARTYT (bank 5 $56000, 8 at most; +58 its map, +60 its place; not hostile, not
+  asleep), its map record gone (4 + 8); "The party is full" by PARTYMAX; Leave copies them back (here, or at its home on
+  another map) and the ones after move up; +3 placeparty (each member on a free cell round the Avatar - a new map). The core:
+  followparty (each member to the cell the one before left, facing that way), drawchars draws the members after the
+  characters. Proven: a (friendly) slime joined - PARTYN 1; Andrew walked 3 south, the slime behind him (49,28 / 49,29).
+  TODO: the members' blows in fights, foes going for the nearest of the party, a member's cell blocking others, 0-9 views,
+  solo mode, the party in the saves.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

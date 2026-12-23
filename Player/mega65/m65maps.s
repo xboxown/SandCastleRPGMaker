@@ -387,6 +387,14 @@ changemap:
 
 ; a new map: the queue of the map left forgotten, this one's Always (Arrive) events (events.s NewMapEvents)
 newmapevents:
+        lda #<(OV+3)            ; the party round the Avatar (overlay 22)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #22
+        jsr ovcall
         lda #0                  ; its people to the period's activity (overlay 12)
         jsr people
         lda #0
