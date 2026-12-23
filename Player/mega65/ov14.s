@@ -11,6 +11,365 @@ T_DESTROYED = 22
 H_DESTROYED = 1
         jmp attackthing         ; +0 the Avatar's blow on the thing OBJREC (Attack - overlay 6)
         jmp xtatkobj            ; +3 EXT 2 ATKOBJ
+        jmp keyon               ; +6 a key or lockpick (DROPREC) on the door / container DEFP (keys.s KeyOn)
+        jmp xtpick              ; +9 EXT 4 PICK
+
+; ---- keys and lockpicks (keys.s): a key (flag 512) whose code (+10) fits the door's (+14) / container's (+10) locks or
+; unlocks it ("Unlocked." / "Locked."; another: "The key doesn't fit."); a lockpick (1024) on a locked one: Dexterity against
+; its difficulty (a door's +12, a chest's 10) - 50% at equal, 5% a point either way, 5..95% - "Unlocked.", or the pick
+; breaks. Magically locked (2048): neither works.
+W_UNLOCKED = 47
+W_NOFIT    = 48
+W_PICKBROKE = 49
+H_PICKED = 5
+H_KEY    = 6
+keyon:  jsr lktarget
+        ldz #7                  ; magically locked
+        lda [FP32],z
+        and #8
+        bne .np
+        ldx #3
+.k:     lda DROPREC,x
+        sta Q32,x
+        dex
+        bpl .k
+        ldz #7
+        lda [Q32],z
+        and #2
+        beq .pick
+        jsr lockcode            ; a key: does it fit?
+        ldz #10
+        lda [Q32],z
+        cmp T5
+        bne .nofit
+        inz
+        lda [Q32],z
+        cmp T6
+        beq .fits
+.nofit: lda #W_NOFIT
+        ldx #0
+        jsr printsaid
+        jmp promptline
+.fits:  ldz #6
+        lda [FP32],z
+        and #8
+        beq .lock
+        lda [FP32],z            ; locked -> unlocked
+        and #$f7
+        sta [FP32],z
+        lda #H_KEY
+        jsr lkhist
+        lda #W_UNLOCKED
+        ldx #0
+        jsr printsaid
+        jmp promptline
+.lock:  lda [FP32],z            ; an open door can't be locked
+        and #4+16
+        cmp #4+16
+        beq .np
+        lda [FP32],z
+        ora #8
+        sta [FP32],z
+        lda #14                 ; Locked.
+        ldx #0
+        jsr printsaid
+        jmp promptline
+.np:    lda #9
+        ldx #0
+        jsr format
+        jmp promptline
+.pick:  ldz #6                  ; a lockpick: only on a locked one
+        lda [FP32],z
+        and #8
+        beq .np
+        lda AVREC+C_DEX
+        jsr pickroll            ; (carry clear: it worked)
+        bcs .broke
+        jsr lkopen
+        jmp promptline
+.broke: jsr pickgone
+        jmp promptline
+; FP32 = the target (DEFP)
+lktarget:
+        ldx #3
+.c:     lda DEFP,x
+        sta FP32,x
+        dex
+        bpl .c
+        rts
+; T5, T6 = the key code that fits FP32 (a door's +14, a container's +10)
+lockcode:
+        ldz #6
+        lda [FP32],z
+        and #4
+        beq .c
+        ldz #14
+        bra .g
+.c:     ldz #10
+.g:     lda [FP32],z
+        sta T5
+        inz
+        lda [FP32],z
+        sta T6
+        rts
+; carry set: Dexterity A beats FP32's lock (50% + 5% a point over its difficulty, 5..95%)
+pickroll:
+        sta T5
+        ldz #6                  ; its difficulty: a door's +12, a chest's 10
+        lda [FP32],z
+        and #4
+        beq .ch
+        ldz #12
+        lda [FP32],z
+        bra .df
+.ch:    lda #10
+.df:    sta T6
+        sec
+        lda T5
+        sbc T6
+        bcc .less
+        cmp #10
+        bcc .m
+        lda #9
+.m:     sta T5                  ; 50 + 5 x it
+        asl a
+        asl a
+        clc
+        adc T5
+        clc
+        adc #50
+        bra .ch2
+.less:  eor #$ff
+        clc
+        adc #1
+        cmp #10
+        bcc .m2
+        lda #9
+.m2:    sta T5
+        asl a
+        asl a
+        clc
+        adc T5
+        sta T5
+        sec
+        lda #50
+        sbc T5
+.ch2:   sta PKCH
+        lda #99                 ; 0..99 below it
+        jsr roll0
+        cmp PKCH
+        rts                     ; (carry clear: below - it worked)
+; A = a random number 0..A
+roll0:  sta EXC
+        lda #0
+        sta EXA
+        sta EXA+1
+        sta EXC+1
+        jsr rand1
+        lda EXA
+        rts
+; FP32 unlocked: "Unlocked." (Picklocked)
+lkopen: ldz #6
+        lda [FP32],z
+        and #$f7
+        sta [FP32],z
+        lda #H_PICKED
+        jsr lkhist
+        lda #W_UNLOCKED
+        ldx #0
+        jmp printsaid
+; the pick (Q32) is gone: "the pick broke"
+pickgone:
+        ldz #6
+        lda [Q32],z
+        ora #32
+        sta [Q32],z
+        lda #<(OV+6)            ; the grid again (overlay 8)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #8
+        jsr ovcall
+        lda #W_PICKBROKE
+        ldx #0
+        jmp printsaid
+; history A for the thing FP32 (its name)
+lkhist: sta HSK
+        ldz #8
+        lda [FP32],z
+        sta HSA
+        inz
+        lda [FP32],z
+        sta HSA+1
+        lda #0
+        sta HSB
+        sta HSB+1
+        jmp histrec
+
+; EXT 4 PICK who x y (10 bytes; ext.s XtPick): Picklock Door - the door at x, y, then the one's lockpicks one after another
+; (a try every 1.5 seconds; each that fails breaks) till it is unlocked; none left, or magically locked: given up.
+; (Walking up to it first: with its port.)
+xtpick: jsr readwho2
+        jsr whorec
+        lbcs .done
+        ldx #3
+.w:     lda WP,x
+        sta BRWHO,x
+        dex
+        bpl .w
+        ldz #6                  ; the owner code (carried by them)
+        lda JMAP
+        and JMAP+1
+        cmp #$ff
+        bne .ch
+        lda #$ff
+        sta PKOWN
+        sta PKOWN+1
+        bra .door
+.ch:    lda JMAP
+        lsr a
+        lsr a
+        ora #$80
+        sta PKOWN+1
+        lda JMAP
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        ora JIDX
+        sta PKOWN
+.door:  ldz #6
+        lda [TALKW],z
+        sta BRX
+        ldz #8
+        lda [TALKW],z
+        sta BRY
+.try:   jsr pkdoor
+        bcc .done
+        ldz #6                  ; unlocked already / magically locked
+        lda [FP32],z
+        and #8
+        beq .done
+        inz
+        lda [FP32],z
+        and #8
+        bne .done
+        jsr pkpick              ; a lockpick of theirs
+        bcc .done
+        ldx #3
+.w2:    lda BRWHO,x
+        sta WP,x
+        dex
+        bpl .w2
+        ldz #C_DEX
+        lda [WP],z
+        jsr pickroll
+        bcs .broke
+        jsr lkopen
+        bra .done
+.broke: jsr pickgone
+        jsr drawview
+        lda #90
+        sta BRW
+.t:     jsr tick
+        dec BRW
+        bne .t
+        bra .try
+.done:  jsr drawview
+        lda #10
+        jsr tpcadd
+        jmp runtalk
+; carry set: FP32 = the door at BRX, BRY on this map
+pkdoor: jsr objs0
+.l:     lda CNT
+        ora CNT+1
+        beq .no
+        ldz #6
+        lda [Q32],z
+        and #4+32+64
+        cmp #4
+        bne .n
+        inz
+        lda [Q32],z
+        and #$f1
+        cmp CURBITS
+        bne .n
+        ldz #0
+        lda [Q32],z
+        cmp BRX
+        bne .n
+        ldz #2
+        lda [Q32],z
+        cmp BRY
+        bne .n
+        ldx #3
+.k:     lda Q32,x
+        sta FP32,x
+        dex
+        bpl .k
+        sec
+        rts
+.n:     jsr objs1
+        bra .l
+.no:    clc
+        rts
+; carry set: Q32 = a lockpick PKOWN carries (FP32 kept)
+pkpick: jsr objs0
+.l:     lda CNT
+        ora CNT+1
+        beq .no
+        ldz #6
+        lda [Q32],z
+        and #32+64
+        cmp #64
+        bne .n
+        inz
+        lda [Q32],z
+        and #4
+        beq .n
+        ldz #14
+        lda [Q32],z
+        cmp PKOWN
+        bne .n
+        inz
+        lda [Q32],z
+        cmp PKOWN+1
+        bne .n
+        sec
+        rts
+.n:     jsr objs1
+        bra .l
+.no:    clc
+        rts
+objs0:  ldx #3
+.p:     lda OBJS,x
+        sta Q32,x
+        dex
+        bpl .p
+        lda OBJN
+        sta CNT
+        lda OBJN+1
+        sta CNT+1
+        rts
+objs1:  clc
+        lda Q32
+        adc #16
+        sta Q32
+        bcc .c
+        inc Q32+1
+        bne .c
+        inc Q32+2
+.c:     lda CNT
+        bne .d
+        dec CNT+1
+.d:     dec CNT
+        rts
+PKCH:   .byte 0
+PKOWN:  .word 0
 
 ; the Avatar's blow on the thing DROPREC (the core's: overlay 6's OBJREC - the thing within reach)
 attackthing:

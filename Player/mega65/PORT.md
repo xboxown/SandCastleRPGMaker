@@ -238,6 +238,13 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   container's things out, "{0} breaks apart.". BRHP: 16 things' hit points. Fixed: brkind kept the name in T3 / T4, which part
   uses. Proven: a Mirror made beside Andrew - Attack: "Mirror breaks apart." (then grass); Attack Object the same; a plate
   "No effect.". TODO: Attack Object on Self / a variable's thing, walking up first; kegs, windows, kits; BRHP in the saves.
+- b961: KEYS AND LOCKPICKS (keys.s). Overlay 6: grid Use on a key (flag 512) or lockpick (1024) - "On what?" and the map's
+  cursor (VERB_KEY); its pick: a door or container beside - overlay 14 +6 keyon (DEFP the target, DROPREC the key): a key
+  whose code fits (a door's +14, a container's +10) unlocks / locks ("Unlocked." / "Locked."), else "The key doesn't fit.";
+  a lockpick on a locked one - Dexterity against its difficulty (50% +- 5% a point, 5..95%): "Unlocked." or the pick breaks;
+  magically locked: "Not possible.". Overlay 14 +9 EXT 4 PICK (Picklock Door: the one's lockpicks one after another, 1.5 s
+  apart, till unlocked). Proven: "Use-Key On what? Mirror / Not possible.". NOT TRIED: a fitting key, a lockpick, Picklock
+  Door - the demo has no door and no locked container. TODO: EXT 65 (a variable's door), keychains.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

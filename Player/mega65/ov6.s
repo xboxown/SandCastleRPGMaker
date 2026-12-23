@@ -10,6 +10,7 @@ VERB_TALK = 4
 VERB_ATTACK = 7
 VERB_MOVE = 6
 VERB_DROP = 5
+VERB_KEY = 8
         jmp startverb           ; +0 A = the verb
         jmp cursorkey           ; +3 a key while the cursor is up (MODE 4)
         jmp startverb           ; +6 (spare)
@@ -106,7 +107,20 @@ gridpicked:
         ldx #0
         jsr format
         jmp promptline
-.use:   ldz #11                 ; a weapon or armour (Other: kind bits 14-15, not a special $Dxxx): worn / put away
+.use:   ldz #7                  ; a key (512) or a lockpick (1024): "On what?" and the map's cursor (keys.s KeyPicked)
+        lda [FP32],z
+        and #2+4
+        beq .nkey
+        lda #' '
+        jsr drawch
+        lda #46
+        ldx #0
+        jsr printsaid
+        lda #' '
+        jsr drawch
+        lda #VERB_KEY
+        jmp mapcursor
+.nkey:  ldz #11                 ; a weapon or armour (Other: kind bits 14-15, not a special $Dxxx): worn / put away
         lda [FP32],z
         cmp #$ff
         beq .own
@@ -606,6 +620,10 @@ pickcell:
         jmp movetarget
 .nl:    jsr newline
         lda VERB
+        cmp #VERB_KEY
+        bne .nk
+        jmp keypicked
+.nk:    lda VERB
         cmp #VERB_ATTACK
         bne .nat
         jmp attackpicked
@@ -1176,6 +1194,36 @@ dropsaid:
         lda #17
         ldx #0
         jmp format
+; the key's (DROPREC) cell picked (keys.s KeyOn): a door or container beside the Avatar - overlay 14 (DEFP: it)
+keypicked:
+        lda KIND
+        cmp #3
+        bne .np
+        jsr objflags
+        and #4+128
+        beq .np
+        jsr nextto
+        bcs .near
+        lda #10                 ; Out of range!
+        bra .say
+.np:    lda #9
+.say:   ldx #0
+        jsr format
+        jmp promptline
+.near:  ldx #3
+.c:     lda OBJREC,x
+        sta DEFP,x
+        dex
+        bpl .c
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #14
+        jmp ovcall
+
 ; ---- Drop's pick on the map (inventory.s DropHere): within 5 of the Avatar, ground that can be walked, nothing solid and no
 ; one there - on the map there, no one's; its Drop events (the map's, its own); "{1} drops {0}."
 drophere:
