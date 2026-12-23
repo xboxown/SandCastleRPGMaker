@@ -9,19 +9,17 @@ The detailed history of every build is in `Player/mega65/PORT.md` (one entry per
 - **Test harness note:** copy Editor/bin/Debug/net8.0-windows/SandcastleRpgMaker.*.dll into iigsreal/run/ after editor changes (else the disk silently isn't made).
 - **User rule (2026-12-23):** the editor is closed while this loop runs: install every build into H:\Sand Castle RPG Maker right after committing it.
 - **Running:** the user's /loop (2026-12-23): "finish the still-on-the-list details, complete M65 events C, complete M65 events B, and complete M65 events D; then stop and update me, and if there is any question at that point ask it there".
-- **Installed for the user:** b990, in `H:\Sand Castle RPG Maker`. Install a newer build only when the user says the editor is closed (keep the 9 files in its `Logos` folder).
-- **Running order (the user's /loop):** "keep going until you finish 1,2,3 and 4....and keep going until you finish the event engine 100% then you can stop and update me with changes and wait for my response and if you have questions you can ask it then."
-  - 1 = the MEGA65 event engine, 2 = all maps and floors, 3 = the disk-swap split screen, 4 = verbs, people and schedules, combat, magic.
-- **STATUS:** the user answered (2026-12-23): saves as built in b1001; then CARRY ON with the finer parts still marked "with their port" in the overlays (asking questions when needed). Not a /loop now: keep going and report.
+- **Installed for the user:** the latest build (the user closed the editor for this loop; install each build after committing it, keeping the 9 files in `Logos`).
 - **Next steps, in order:**
-  1. The finer parts: (paths round things: done b1004 - a walked way still to be seen in a test), kegs/windows, stack counts (qty.s - food eaten from a stack loses the stack now),
-     special things part 2 (liquids - liquid.s), spells' square targets, weights, the open bag, combat music, music fades,
-     the map's ambient sounds, weather extras, roofs / caves, walking up to a bed or thing, pets.
-  2. Remaining systems: saving and loading (ASK THE USER first about the save design and size), the map's ambient sounds, combat music and fades, weather's lightning / clouds / overcast / rain sound, eggs, traps, kits, pets, Journey Onward (needs saves).
-  3. Items 2-4 above, then report to the user and wait.
-  4. Final step before the final build: random border colours while loading, error codes as border colours (Amiga Kickstart style).
+  1. The finer parts still to do: stacks part 2 (split on drop / move, join, most a stack holds, slot rules - qty.s), weights (weights.s),
+     pets (pets.s), spells' square targets, the open bag, combat music / music fades / the map's ambient sounds, weather's lightning /
+     clouds / overcast / rain sound, roofs / caves (overlay 36 has underroof), walking up to a bed or thing.
+     Found missing on the way: RANGED WEAPONS (missile.s - shots, ammo) are not on the MEGA65 at all - tell the user.
+  2. Then check M65 events B (map events, triggers, queue), C (ops 6-48 + formulas), D (EXT sub-commands) for anything still
+     stubbed ("with their port" / always false), finish them, stop the loop and report to the user with any questions.
+  3. Final step before the final build: random border colours while loading, error codes as border colours (Amiga Kickstart style).
 - **Queued after the MEGA65 work:** C64 Ultima 5 Summon; then Task E, the per-platform sound composer with AI (see `claude-memory/` or the memory note sound-composer-task-e).
-- **Overlay slots:** 0-41 used (41 = crafting, Use On). Room for 42-47 in the fourth block (OVLS4 $82F0000) in the third block (OVLS3 $8050000); past 39 needs a fourth.
+- **Overlay slots:** 0-41 used (41 = crafting, Use On). Room for 42-47 in the fourth block (OVLS4 $82F0000 - b1008); 48 is the most.
 - **Testing saves:** `xemurun.ps1 -Disk9 <a blank 819200-byte file>`; save and load in ONE run (each game disk build has a new key); a save takes ~8 minutes in xemu - run the emulator in the background and close it yourself after its time.
 
 ## How to build and test (MEGA65)
