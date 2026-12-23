@@ -1,0 +1,528 @@
+; Sandcastle RPG Maker - MEGA65 Ultima 6 player: the talk / event code's interpreter (the IIgs's talk.s RunTalk, events.s EventOp):
+; Engine/AppleIIgsTalk.cs's code at TALKP, TPC the place. (b915: the core - END, SAY, ASK and the typed reply, JUMP, SETV, IFV,
+; the pages' TRIG / ITEM / HIT; the rest ported in the next builds - an op not ported yet ends the code.)
+TALKW  = $d0                    ; TALKP + TPC ([TALKW],z)
+M_VARS = 40
+
+; the game's variables (GAME.DAT: how many, then their starting values) into VARS
+varsinit:
+        lda #M_VARS
+        jsr part
+        jsr countat
+        sta T6
+        stx T7
+        jsr skip2
+        lda #<VARS
+        sta STRT
+        lda #>VARS
+        sta STRT+1
+.l:     lda T6
+        ora T7
+        beq .x
+        ldz #0
+        lda [P32],z
+        ldy #0
+        sta (STRT),y
+        ldz #1
+        lda [P32],z
+        iny
+        sta (STRT),y
+        jsr skip2
+        clc
+        lda STRT
+        adc #2
+        sta STRT
+        bcc .n
+        inc STRT+1
+.n:     lda T6
+        bne .d
+        dec T7
+.d:     dec T6
+        jmp .l
+.x:     rts
+
+; TALKW = TALKP + TPC
+talkat: clc
+        lda TALKP
+        adc TPC
+        sta TALKW
+        lda TALKP+1
+        adc TPC+1
+        sta TALKW+1
+        lda TALKP+2
+        adc #0
+        sta TALKW+2
+        lda TALKP+3
+        adc #0
+        sta TALKW+3
+        rts
+; TPC + A
+tpcadd: clc
+        adc TPC
+        sta TPC
+        bcc .x
+        inc TPC+1
+.x:     rts
+; A, X = the word at TALKW + Z
+tword:  lda [TALKW],z
+        pha
+        inz
+        lda [TALKW],z
+        tax
+        pla
+        rts
+
+runtalk:
+        jsr talkat
+        ldz #0
+        lda [TALKW],z
+        cmp #1
+        bne .o2
+        jmp t_say
+.o2:    cmp #2
+        bne .o3
+        jmp t_ask
+.o3:    cmp #3
+        bne .o4
+        ldz #1                  ; JUMP place
+        jsr tword
+        sta TPC
+        stx TPC+1
+        jmp runtalk
+.o4:    cmp #4
+        bne .o5
+        jmp t_setv
+.o5:    cmp #5
+        bne .o9
+        jmp t_ifv
+.o9:    cmp #9
+        bne .o10
+        ldz #1                  ; TRIG trigger, the next page
+        lda [TALKW],z
+        cmp CURTRIG
+        beq .tok
+        ldz #2
+        jsr tword
+        sta TPC
+        stx TPC+1
+        jmp runtalk
+.tok:   lda #4
+        jsr tpcadd
+        jmp runtalk
+.o10:   cmp #10
+        bne .o11
+        jmp t_item
+.o11:   cmp #48
+        bne .o11b
+        jmp t_ext               ; EXT (m65ext.s)
+.o11b:  cmp #11
+        bne .end
+        lda #1                  ; HIT: this page runs - its words on a new line
+        sta EVHIT
+        jsr newline
+        lda #1
+        jsr tpcadd
+        jmp runtalk
+.end:   jmp endtalk             ; END, or an op not ported yet
+
+; the code is over: an event's - the queue goes on; a talk's - the prompt (talk.s EndTalk)
+endtalk:
+        lda EVRUN
+        beq .talk
+        jmp endevent
+.talk:  lda #0
+        sta MODE
+        jmp promptline
+
+; SAY u16 len, text, 0: the words in the text area
+t_say:  ldz #1
+        jsr tword
+        sta T6
+        stx T7
+        clc                     ; the text: + 3
+        lda TALKW
+        adc #3
+        sta TP32
+        lda TALKW+1
+        adc #0
+        sta TP32+1
+        lda TALKW+2
+        adc #0
+        sta TP32+2
+        lda TALKW+3
+        sta TP32+3
+        lda #1
+        sta SAYON
+        lda #0
+        sta SAYPG
+        jsr saytext
+        lda #0
+        sta SAYON
+        clc                     ; on: 1 + 2 + len + 1
+        lda T6
+        adc #4
+        sta T6
+        bcc .a
+        inc T7
+.a:     clc
+        lda TPC
+        adc T6
+        sta TPC
+        lda TPC+1
+        adc T7
+        sta TPC+1
+        jmp runtalk
+
+; ASK u8 n, n x (u8 len, keyword, u16 place): "you say:" and the player types (MODE 2)
+t_ask:  lda TPC
+        sta ASKPC
+        lda TPC+1
+        sta ASKPC+1
+        lda #0
+        jsr printsaid           ; you say:
+        lda #0
+        sta INLEN
+        lda #2
+        sta MODE
+        rts
+
+; SETV u16 variable, u8 op (0 set 1 add 2 subtract), i16 value
+t_setv: jsr varaddr
+        ldz #3
+        lda [TALKW],z
+        sta T5
+        ldz #4
+        jsr tword
+        sta T3
+        stx T4
+        lda T5
+        beq .set
+        ldy #0
+        cmp #1
+        bne .sub
+        clc
+        lda (STRT),y
+        adc T3
+        sta T3
+        iny
+        lda (STRT),y
+        adc T4
+        sta T4
+        jmp .set
+.sub:   sec
+        lda (STRT),y
+        sbc T3
+        sta T3
+        iny
+        lda (STRT),y
+        sbc T4
+        sta T4
+.set:   ldy #0
+        lda T3
+        sta (STRT),y
+        iny
+        lda T4
+        sta (STRT),y
+        lda #6
+        jsr tpcadd
+        jmp runtalk
+; STRT = VARS + the variable at TALKW + 1 x 2
+varaddr:
+        ldz #1
+        jsr tword
+        sta T3
+        stx T4
+        asl T3
+        rol T4
+        clc
+        lda #<VARS
+        adc T3
+        sta STRT
+        lda #>VARS
+        adc T4
+        sta STRT+1
+        rts
+
+; IFV u16 variable, u8 test (0 == 1 != 2 > 3 < 4 >= 5 <=), i16 value, u16 place if not (signed, as talk.s Compare)
+t_ifv:  jsr varaddr
+        ldz #3
+        lda [TALKW],z
+        sta T5                  ; the test
+        ldz #4
+        jsr tword
+        sta T3
+        stx T4                  ; the value
+        ldy #0
+        lda (STRT),y            ; the variable - the value (signed): CMPR 1 equal, 2 less, 0 more
+        cmp T3
+        bne .ne
+        iny
+        lda (STRT),y
+        cmp T4
+        bne .ne1
+        lda #1
+        bne .r
+.ne1:   dey
+.ne:    sec
+        lda (STRT),y
+        sbc T3
+        iny
+        lda (STRT),y
+        sbc T4
+        bvc .nv
+        eor #$80
+.nv:    bmi .less
+        lda #0
+        beq .r
+.less:  lda #2
+.r:     sta CMPR
+        ldx T5
+        beq .eq
+        cpx #1
+        beq .neq
+        cpx #2
+        beq .gt
+        cpx #3
+        beq .lt
+        cpx #4
+        beq .ge
+        cmp #0                  ; <=
+        bne .yes
+        beq .no
+.eq:    cmp #1
+        beq .yes
+        bne .no
+.neq:   cmp #1
+        bne .yes
+        beq .no
+.gt:    cmp #0
+        beq .yes
+        bne .no
+.lt:    cmp #2
+        beq .yes
+        bne .no
+.ge:    cmp #2
+        bne .yes
+.no:    ldz #6
+        jsr tword
+        sta TPC
+        stx TPC+1
+        jmp runtalk
+.yes:   lda #8
+        jsr tpcadd
+        jmp runtalk
+
+; ITEM u16 name, u8 kind (0 carried, 1 not carried, 2 the thing dropped / picked up is it), u16 the next page
+t_item: ldz #1
+        jsr tword
+        sta EVNAME
+        stx EVNAME+1
+        ldz #3
+        lda [TALKW],z
+        sta EVKIND
+        cmp #2
+        bne .car
+        lda EVITEM
+        cmp EVNAME
+        bne .fail
+        lda EVITEM+1
+        cmp EVNAME+1
+        bne .fail
+        beq .pass
+.car:   jsr hasitem             ; carry: carried
+        lda #0
+        rol a
+        eor EVKIND
+        bne .pass
+.fail:  ldz #4
+        jsr tword
+        sta TPC
+        stx TPC+1
+        jmp runtalk
+.pass:  lda #6
+        jsr tpcadd
+        jmp runtalk
+
+; carry set: the Avatar carries a thing named EVNAME (flags: carried 64, not gone 32 - in the pack or a bag carried)
+hasitem:
+        ldx #3
+.p:     lda OBJS,x
+        sta Q32,x
+        dex
+        bpl .p
+        lda OBJN
+        sta CNT
+        lda OBJN+1
+        sta CNT+1
+.l:     lda CNT
+        ora CNT+1
+        beq .no
+        ldz #8
+        lda [Q32],z
+        cmp EVNAME
+        bne .n
+        inz
+        lda [Q32],z
+        cmp EVNAME+1
+        bne .n
+        ldz #6
+        lda [Q32],z
+        and #$60
+        cmp #$40
+        bne .n
+        sec
+        rts
+.n:     clc
+        lda Q32
+        adc #16
+        sta Q32
+        bcc .d
+        inc Q32+1
+        bne .d
+        inc Q32+2
+.d:     lda CNT
+        bne .d1
+        dec CNT+1
+.d1:    dec CNT
+        jmp .l
+.no:    clc
+        rts
+
+; ---- the player's typed reply (MODE 2, talk.s TalkKey / Submit) ----
+talkkey:
+        cmp #27                 ; Escape: the talk over
+        bne .k1
+        jsr newline
+        jmp endtalk
+.k1:    cmp #13
+        bne .k2
+        jmp submit
+.k2:    cmp #20                 ; (the MEGA65's delete: 20, or 8)
+        beq .del
+        cmp #8
+        beq .del
+        cmp #32
+        bcc .x
+        cmp #128
+        bcs .x
+        ldx INLEN
+        cpx #30
+        bcs .x
+        cmp #'A'                ; lower case, as the keywords (PETSCII letters: A-Z 65-90 / 193-218)
+        bcc .st
+        cmp #'Z'+1
+        bcs .st
+        ora #$20
+.st:    sta INBUF,x
+        inc INLEN
+        pha
+        lda TXTCOL
+        jsr setcolor
+        pla
+        jmp drawch
+.del:   lda INLEN               ; (the letter taken back: the pen stays - the IIgs redraws; this waits for its port)
+        beq .x
+        dec INLEN
+.x:     rts
+
+submit: jsr newline
+        lda INLEN
+        bne .typed
+        ldx #2                  ; nothing typed: "bye"
+.b:     lda byeword,x
+        sta INBUF,x
+        dex
+        bpl .b
+        lda #3
+        sta INLEN
+.typed: lda ASKPC
+        sta TPC
+        lda ASKPC+1
+        sta TPC+1
+        jsr talkat
+        ldz #1
+        lda [TALKW],z
+        sta CNTR                ; how many replies
+        lda #2
+        sta RPOS                ; the first reply (from the op)
+.r:     lda CNTR
+        bne .one
+        jmp .none
+.one:   ldz RPOS
+        lda [TALKW],z
+        sta RLEN                ; its word's length
+        cmp #4                  ; letters to match: at most 4
+        bcc .m
+        lda #4
+.m:     sta RM
+        cmp #0
+        beq .skip
+        cmp INLEN
+        beq .cmp
+        bcs .skip               ; typed shorter than that
+.cmp:   ldx #0
+        lda RPOS
+        clc
+        adc #1
+        taz
+.c:     lda [TALKW],z
+        cmp INBUF,x
+        bne .skip
+        inz
+        inx
+        cpx RM
+        bne .c
+        lda RPOS                ; picked: its place (after the word)
+        clc
+        adc #1
+        adc RLEN
+        taz
+        jsr tword
+        sta TPC
+        stx TPC+1
+        lda #3
+        sta MODE
+        jmp runtalk
+.skip:  lda RPOS                ; the next reply: length byte + word + place
+        clc
+        adc RLEN
+        adc #3
+        sta RPOS
+        dec CNTR
+        jmp .r
+.none:  lda INLEN               ; no reply: "bye" ends the talk, anything else "cannot help"
+        cmp #3
+        bne .help
+        ldx #2
+.nb:    lda INBUF,x
+        cmp byeword,x
+        bne .help
+        dex
+        bpl .nb
+        jmp endtalk
+.help:  lda #2
+        jsr printsaid
+        jsr newline
+        lda #0
+        jsr printsaid
+        lda #0
+        sta INLEN
+        rts
+
+byeword: .text "bye"
+TALKP:  .fill 4
+TPC:    .word 0
+ASKPC:  .word 0
+INLEN:  .byte 0
+INBUF:  .fill 32
+CNTR:   .byte 0
+RPOS:   .byte 0
+RLEN:   .byte 0
+RM:     .byte 0
+CMPR:   .byte 0
+SAYON:  .byte 0
+SAYPG:  .byte 0
+EVITEM: .word $ffff
+EVNAME: .word 0
+EVKIND: .byte 0
+VARS:   .fill 2*1024

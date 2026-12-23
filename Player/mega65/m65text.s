@@ -340,9 +340,35 @@ printword:
         bne .p
 .x:     rts
 
+; a key (the test keys too): waits till there is one
+waitkey:
+        inc DBGWK
+.w:     jsr getkey
+        beq .w
+        sta DBGKEY
+        rts
+
 ; the next line; at the bottom the area scrolls up a line (talk.s NewLine)
 newline:
-        lda TXL
+        inc DBGNL               ; (test counters)
+        lda SAYON               ; a Show Text filling the area: a key first (talk.s SayText - a screenful, then the key)
+        beq .nl
+        inc SAYPG
+        inc DBGSP
+        lda THL                 ; the lines the area holds - 1
+        ldx #0
+.dv:    cmp #LINE_H
+        bcc .dd
+        sbc #LINE_H
+        inx
+        bne .dv
+.dd:    dex
+        cpx SAYPG
+        bcs .nl
+        jsr waitkey
+        lda #0
+        sta SAYPG
+.nl:    lda TXL
         clc
         adc #2
         sta PENX
@@ -577,6 +603,10 @@ promptline:
         lda #'>'
         jmp drawch
 
+DBGNL:  .byte 0
+DBGWK:  .byte 0
+DBGKEY: .byte 0
+DBGSP:  .byte 0
 PENX:   .word 0
 PENY:   .byte 0
 FGCOL:  .byte 1

@@ -47,10 +47,19 @@ main:   lda #0
         sta TP32+3
         jsr saytext
         jsr promptline
+        jsr keyquiet            ; the keys pressed while it loaded: dropped
+        jsr varsinit            ; the variables, the map's events; its Always events (m65talk.s, m65events.s)
+        jsr eventsinit
         jsr drawview
+        jsr arriveevents
 loop:   jsr getkey
         beq loop
-        ldx #1                  ; facing 1 north
+        ldx MODE                ; typing a reply: the key is the reply's (m65talk.s)
+        cpx #2
+        bne .walk
+        jsr talkkey
+        jmp loop
+.walk:  ldx #1                  ; facing 1 north
         ldy #$ff
         cmp #145
         beq .ns
@@ -84,12 +93,27 @@ loop:   jsr getkey
         sta NY
 .try:   jsr mayenter
         bcc .stay
+        lda PX
+        sta OLDX
+        lda PY
+        sta OLDY
         lda NX
         sta PX
         lda NY
         sta PY
+        jsr drawview
+        jsr steppedevents       ; stepped off there, onto here (m65events.s)
+        jmp loop
 .stay:  jsr drawview
         jmp loop
+
+; the keys pressed while the game loaded: dropped (the MEGA65's key queue emptied)
+keyquiet:
+.l:     lda $d610
+        beq .x
+        sta $d610
+        jmp .l
+.x:     rts
 
 ; a key: the next test key (after a pause), else the KERNAL's GETIN (0: none)
 getkey: ldx TKI
@@ -108,7 +132,16 @@ getkey: ldx TKI
         ldx TKI
         lda tkeys-1,x
         rts
-.k:     jmp GETIN
+.k:     lda $d610               ; the MEGA65's own key queue (the keys pressed - the KERNAL's buffer also holds the boot's own
+        beq .kn                 ; typing, HELP and RUN "*"): 0 none; the key taken by writing to it
+        sta $d610
+        ldx KLOGN               ; (test: the keys got)
+        cpx #16
+        bcs .kn
+        sta KLOG,x
+        inc KLOGN
+        cmp #0
+.kn:    rts
 
 ; ---- the game's data: the sections, each to its address ----
 loaddata:
@@ -1460,8 +1493,14 @@ solidat:
 
         .include "m65disk.s"
         .include "m65text.s"
+        .include "m65events.s"
+        .include "m65talk.s"
+        .include "m65ext.s"
 
 TKI:    .byte 0
+KQ:     .byte 0
+KLOGN:  .byte 0
+KLOG:   .fill 16
 HAVE:   .byte 0
 GX:     .byte 0
 GY:     .byte 0

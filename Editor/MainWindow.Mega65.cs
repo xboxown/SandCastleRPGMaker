@@ -90,7 +90,10 @@ public partial class MainWindow
     {
         var settings = Mega65EmulatorSettings.Load();
         if (!File.Exists(settings.EmulatorPath)) { PickMega65Emulator(); settings = Mega65EmulatorSettings.Load(); if (!File.Exists(settings.EmulatorPath)) return; }
-        string disk = Path.Combine(Path.GetTempPath(), "SandcastleMega65Test.d81");
+        // A fresh file each time (an emulator still open holds the last one: the user, 2026-12-22 - "being used by another process");
+        // the old ones not in use are cleared away.
+        foreach (var old in Directory.GetFiles(Path.GetTempPath(), "SandcastleMega65Test*.d81")) { try { File.Delete(old); } catch { } }
+        string disk = Path.Combine(Path.GetTempPath(), $"SandcastleMega65Test_{DateTime.Now:HHmmss}.d81");
         if (BuildMega65Disk(disk) is null) return;
         try { Process.Start(new ProcessStartInfo(settings.EmulatorPath) { ArgumentList = { "-8", disk, "-fastboot" }, UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(settings.EmulatorPath)! }); }
         catch (Exception ex) { MessageBox.Show(this, $"The emulator could not be started: {ex.Message}", "Test on the MEGA65 Emulator", MessageBoxButton.OK, MessageBoxImage.Error); }
