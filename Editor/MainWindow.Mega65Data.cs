@@ -88,6 +88,22 @@ public partial class MainWindow
         W16(1032, pack.TextArea.X & ~7); W16(1034, pack.TextArea.Y); W16(1036, pack.TextArea.Width); W16(1038, pack.TextArea.Height);
         W16(1040, pack.StartX); W16(1042, pack.StartY);
         W16(1044, avatarFirst); W16(1046, avatar.Count); W16(1048, hud is null ? 0 : 1);
+        // The IIgs's 16 colours (its SetColor's numbers: 0x0RGB) as this palette's nearest entries (INFO + 1100, 16 bytes);
+        // the text's and keywords' colours (+ 1116, + 1117: IIgs numbers, $FF the brightest).
+        for (int i = 0; i < 16; i++)
+        {
+            ushort c = pack.Palette[i];
+            uint rgb = (uint)(((c >> 8) & 15) * 17 << 16 | ((c >> 4) & 15) * 17 << 8 | (c & 15) * 17);
+            int best = 0, bd = int.MaxValue;
+            for (int k = 0; k < palette.Count; k++)
+            {
+                int dr = (int)((rgb >> 16) & 255) - (int)((palette[k] >> 16) & 255), dg = (int)((rgb >> 8) & 255) - (int)((palette[k] >> 8) & 255), db = (int)(rgb & 255) - (int)(palette[k] & 255);
+                int d = dr * dr * 3 + dg * dg * 4 + db * db * 2; if (d < bd) { bd = d; best = k; }
+            }
+            info[1100 + i] = (byte)best;
+        }
+        info[1116] = (byte)(pack.TextColor is >= 0 and < 16 ? pack.TextColor : 0xFF);
+        info[1117] = (byte)(pack.KeywordColor is >= 0 and < 16 ? pack.KeywordColor : 0xFF);
         // the font: the in-game font's glyphs, 8 x 8, each its width (1) and rows (8): characters 32-127
         var f8 = Mega65Font();
         for (int ch = 32; ch < 128; ch++)

@@ -37,6 +37,16 @@ main:   lda #0
         jsr screen
         jsr facts
         jsr hudback
+        jsr textinit
+        lda #<title             ; the game's name, then the prompt (m65text.s)
+        sta TP32
+        lda #>title
+        sta TP32+1
+        lda #0
+        sta TP32+2
+        sta TP32+3
+        jsr saytext
+        jsr promptline
         jsr drawview
 loop:   jsr getkey
         beq loop
@@ -1239,8 +1249,20 @@ drawspr:
         jmp .row
 
 ; PIX at (XX, YY): FB + COLOFF[XX >> 3] + YY x 8 + (XX & 7)
-plot:   lda XX
+plot:   lda XX+1                ; off the screen (x 320 on, y 200 on): nothing (QuickDraw's clipping)
+        beq .in
+        cmp #1
+        bne .off
+        lda XX
+        cmp #<320
+        bcs .off
+.in:    lda YY
+        cmp #200
+        bcs .off
+        lda XX+1                ; (XX up to 319: its column from all 9 bits)
         lsr a
+        lda XX
+        ror a
         lsr a
         lsr a
         tax
@@ -1275,7 +1297,7 @@ plot:   lda XX
         ldz #0
         lda PIX
         sta [L32],z
-        rts
+.off:   rts
 
 ; may the Avatar go onto (NX, NY)? inside the map, a tile one can walk on (its flags bit 0), no solid object or character there
 mayenter:
@@ -1437,6 +1459,7 @@ solidat:
         rts
 
         .include "m65disk.s"
+        .include "m65text.s"
 
 TKI:    .byte 0
 HAVE:   .byte 0
