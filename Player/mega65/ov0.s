@@ -476,9 +476,7 @@ t_stat: jsr readwho
         stx GV16+1
         jsr whorec
         bcs .skip
-        lda GWORD               ; (word 20: a combat mode - with the party)
-        cmp #20
-        beq .skip
+        lda GWORD               ; (word 20: a member's combat mode - +56, b997)
         asl a
         clc
         adc #16

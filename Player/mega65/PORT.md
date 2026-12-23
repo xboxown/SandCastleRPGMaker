@@ -443,6 +443,9 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   away; COMMAND: moved by the player - overlay 12 membermoves before a member strikes), after each turn the next Command
   member under the keys (+21, the core's fightturn). The test keys: 32 a pause only now (255), SP a real Space. TRIED: B,
   Space, B - "Begin combat!", "Pass", "Break off combat!". (Combat music: with the music's port of the combat cues.)
+- b997: Set Combat Mode (STAT word 20 - +56) no longer stepped over (overlay 0). whorec (m65who.s) finds a member's party record
+  first (PARTYT by +58 / +60 - talk.s FindMember), so every command naming a member changes the party's record, not the map's
+  old copy. TRIED: a slime joined, Set Combat Mode Retreat - its party record's +56 is 4.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

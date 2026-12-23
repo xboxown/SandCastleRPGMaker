@@ -62,7 +62,40 @@ whorec: lda JMAP
         sta AVREC+2
         clc
         rts
-.c:     lda JMAP+1              ; a map's character: its map's list (MAPTAB - m65maps.s)
+.c:     ldx #3                  ; a member: its party record (PARTYT - P_MAP / P_IDX: +58, +60) - talk.s FindMember
+.pm:    lda PARTYP,x
+        sta WP,x
+        dex
+        bpl .pm
+        ldx PARTYN
+        beq .mc
+.ml:    ldz #58
+        lda [WP],z
+        cmp JMAP
+        bne .mn
+        inz
+        lda [WP],z
+        cmp JMAP+1
+        bne .mn
+        ldz #60
+        lda [WP],z
+        cmp JIDX
+        bne .mn
+        inz
+        lda [WP],z
+        cmp JIDX+1
+        bne .mn
+        clc
+        rts
+.mn:    clc
+        lda WP
+        adc #64
+        sta WP
+        bcc .mx
+        inc WP+1
+.mx:    dex
+        bne .ml
+.mc:    lda JMAP+1              ; a map's character: its map's list (MAPTAB - m65maps.s)
         bne .no
         lda JMAP
         jsr maptable
