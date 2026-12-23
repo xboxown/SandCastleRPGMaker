@@ -446,6 +446,15 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
 - b997: Set Combat Mode (STAT word 20 - +56) no longer stepped over (overlay 0). whorec (m65who.s) finds a member's party record
   first (PARTYT by +58 / +60 - talk.s FindMember), so every command naming a member changes the party's record, not the map's
   old copy. TRIED: a slime joined, Set Combat Mode Retreat - its party record's +56 is 4.
+- b998: THE TITLE MENU (title.s) - overlay 31 (the last slot: the next overlay needs a third block): the game starts at the title
+  (over the title picture - the editor's, $8010000 in the framebuffer's order, the "title" mark 60; none: black): Introduction
+  (only with intro commands - run as an event, then the title again), Create New Character, Acknowledgments (any key back),
+  Journey Onward (with the saves' port). Up / Down / Return; Escape or Q quits (the MEGA65 starts again); a title made as a HUD:
+  its buttons (looks, Return presses: its event, then +9 EXT 50 Title Menu Action's). The Avatar's death: a key - the title. A new
+  game after one was played: a note in the attic ($801FFF0 = $A5), the MEGA65 starts again and the title starts the game at once.
+  GAME 4 / 5 (Return To Title, the title in play - Escape back). The portrait panel's picture now 64 KB at most. TRIED: the title
+  (Introduction, Create New Character, Acknowledgments); Return - the game and its opening event; Up, Return - the Introduction
+  runs. Also RESUME.md at the repository's top: where to resume after any interruption.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

@@ -55,3 +55,4 @@ M_COLOURS   = 56
 M_LIVE      = 57
 M_FACWAR    = 58
 M_PANELWORDS= 59
+M_TITLE     = 60

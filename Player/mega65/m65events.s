@@ -207,6 +207,20 @@ endevent:
         sta EVRUN
         sta MODE
         sta CINON               ; (Cinema Mode: till the event's code ends)
+        lda INTROON             ; the title's event over: what Title Menu Action asked for (overlay 31)
+        beq .ni
+        lda #0
+        sta INTROON
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #31
+        jsr ovcall
+        rts
+.ni:
         lda EVHIT
         beq .q
         jsr promptline

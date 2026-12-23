@@ -76,6 +76,18 @@ main:   lda #0
         bcc .np0
         jsr livedraw
 .np0:
+        lda #<(OV+0)
+        sta OVTGT
+        lda #>(OV+0)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #31
+        jsr ovcall               ; the title menu (overlay 31): the game starts there - or at once (a new game asked for)
+        lda MODE
+        beq .go0
+        jmp loop
+.go0:
         jsr drawview
         jsr arriveevents
 loop:   jsr getkey
@@ -83,9 +95,31 @@ loop:   jsr getkey
         jsr idle                ; nothing pressed: the clock, the people's turns
         jmp loop
 .key:
-        ldx MODE                ; the Avatar dead: nothing more (the title comes with its port)
+        ldx MODE                ; the Avatar dead: a key - the title (overlay 31)
         cpx #7
-        beq loop
+        bne .nd7
+        lda #<(OV+15)
+        sta OVTGT
+        lda #>(OV+15)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #31
+        jsr ovcall
+        jmp loop
+.nd7:   cpx #12                 ; the title menu, its Acknowledgments (overlay 31)
+        bcc .nt12
+        cpx #14
+        bcs .nt12
+        sta OVA
+        lda #<(OV+3)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #31
+        jsr ovcall
+        jmp loop
+.nt12:
         cpx #2                  ; typing a reply: the key is the reply's (m65talk.s)
         bne .pk
         jsr talkkey

@@ -601,6 +601,8 @@ public sealed class AppleIIgsGamePack
     /// <summary>The title menu (System Settings > Ultima 6 > Title): its picture (320 x 200, packed; null: black), the Acknowledgments' words,
     /// the Introduction (the intro commands as talk code; empty: no Introduction).</summary>
     public byte[]? TitlePicture { get; set; }
+    /// <summary>The same title picture in 24-bit colour (the MEGA65's 256 colours are made from it - b998).</summary>
+    public uint[]? ArgbTitle { get; set; }
     /// <summary>A title made as a HUD (System Settings > Title Screen > HUD; title.s): its buttons after the Introduction's code - u16 count,
     /// then 8 words each: x, y, w, h, its sprite, under the mouse / picked, pressed, its event's code (Codes).</summary>
     public List<int[]> TitleButtons { get; } = new();
@@ -1243,6 +1245,7 @@ public sealed class AppleIIgsGamePack
         foreach (var text in Texts.Take(1000)) { w.Write((ushort)text.Length); w.Write(text); }
         Marks["daynight"] = (int)ms.Position;
         w.Write((ushort)(DayNight.On ? 1 : 0)); w.Write((ushort)DayNight.Dawn); w.Write((ushort)DayNight.Day); w.Write((ushort)DayNight.Dusk); w.Write((ushort)DayNight.Night);
+        Marks["title"] = (int)ms.Position; // (the MEGA65 finds the title by it - b998)
         w.Write((ushort)(TitlePicture is null ? 0 : 1));
         if (TitlePicture is not null) w.Write(TitlePicture);
         var acks = Ascii(Acknowledgments.Replace("\r", "").Replace('\n', ' '), 200);

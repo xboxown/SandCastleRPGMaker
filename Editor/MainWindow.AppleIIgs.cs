@@ -2227,6 +2227,7 @@ public partial class MainWindow
         if (swapPicture is not null) pack.SwapPicture = SuperHiRes.Pack(swapPicture, 320, 200, pack.Palette, spriteZeroIsClear: false);
         pack.ArgbSwap = swapPicture;
         if (titlePicture is not null) pack.TitlePicture = SuperHiRes.Pack(titlePicture, 320, 200, pack.Palette, spriteZeroIsClear: false);
+        pack.ArgbTitle = titlePicture;
         pack.SwapText = (swap.TextX, swap.TextY, swap.TextColor.Length > 0 && ColorConverter.ConvertFromString(swap.TextColor) is Color sc ? SuperHiRes.Nearest(pack.Palette, 0xFF000000u | (uint)(sc.R << 16 | sc.G << 8 | sc.B), false) : 0xFFFF);
         if (hud is not null) pack.HudBackground = SuperHiRes.Pack(hud, 320, 200, pack.Palette, spriteZeroIsClear: false);
         if (hud is not null) foreach (var alt in hudAlts) pack.HudAlts.Add(SuperHiRes.Pack(alt, 320, 200, pack.Palette, spriteZeroIsClear: false));

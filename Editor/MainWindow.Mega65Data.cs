@@ -10,12 +10,12 @@ namespace SandcastleRpgMaker.Editor;
 public partial class MainWindow
 {
     // The attic RAM (8 MB, $8000000-$87FFFFF): nothing overlaps - each part's room checked (MakeMega65Data's problems).
-    public const uint M2HudAlt = 0x8780000, M2Panels = 0x8080000, M2PortPanel = 0x8000000, M2Snd = 0x87C0000, M2Ovl = 0x8020000, M2Ovl2 = 0x8060000, M2Info = 0x8040000, M2Game = 0x8300000, M2Maps = 0x8480000, M2MapStride = 0x30000, M2Tiles = 0x8100000,
+    public const uint M2HudAlt = 0x8780000, M2Panels = 0x8080000, M2PortPanel = 0x8000000, M2Title = 0x8010000, M2Snd = 0x87C0000, M2Ovl = 0x8020000, M2Ovl2 = 0x8060000, M2Info = 0x8040000, M2Game = 0x8300000, M2Maps = 0x8480000, M2MapStride = 0x30000, M2Tiles = 0x8100000,
         M2SpriteTable = 0x8180000, M2SpriteData = 0x8190000, M2Font = 0x8048000, M2Hud = 0x8140000, M2Swap = 0x8150000, M2SwapFrames = 0x8160000;
     /// <summary>GAME.DAT's parts, in this order, their offsets at INFO + 800 (4 bytes each; the IIgs writer's Marks).</summary>
     public static readonly string[] M2MarkOrder = { "tiles", "map", "avatar", "sprites", "font", "objects", "characters", "hud", "words",
         "names", "variables", "talks", "sounds", "swap", "events", "avatarstats", "schedules",
-        "levelling", "start", "slots", "spells", "books", "items", "summons", "codes", "charevents", "objevents", "ambient", "music", "weather", "vehicles", "levels", "charids", "textvars", "dials", "specials", "eggs", "bodies", "wraps", "traps", "lights", "levers", "modes", "tempzones", "doors", "joiners", "wornmagic", "responses", "hands", "factions", "money", "liquids", "breakables", "spellsys", "texts", "daynight", "colours", "live", "facwar", "panelwords" };
+        "levelling", "start", "slots", "spells", "books", "items", "summons", "codes", "charevents", "objevents", "ambient", "music", "weather", "vehicles", "levels", "charids", "textvars", "dials", "specials", "eggs", "bodies", "wraps", "traps", "lights", "levers", "modes", "tempzones", "doors", "joiners", "wornmagic", "responses", "hands", "factions", "money", "liquids", "breakables", "spellsys", "texts", "daynight", "colours", "live", "facwar", "panelwords", "title" };
 
     /// <summary>An Apple IIgs key code (AppleIIgsTalk.IIgsKeyCode) as the MEGA65's ($D610): the arrows, Escape, Delete its own;
     /// letters in lower case; 0 none (the player's own key for that action).</summary>
@@ -44,7 +44,7 @@ public partial class MainWindow
         var counts = new Dictionary<uint, int>();
         var hud = pack.Preview?.Hud;
         var avatar = pack.Preview?.Avatar ?? new List<uint[]>();
-        foreach (var c in pack.ArgbTiles.SelectMany(p => p).Concat(pack.ArgbSprites.SelectMany(sp => sp.Px)).Concat(avatar.SelectMany(a => a)).Concat(hud ?? Array.Empty<uint>()).Concat(pack.ArgbSwap ?? Array.Empty<uint>()).Concat(pack.ArgbHudAlts.Take(4).SelectMany(a => a)).Concat(pack.ArgbPanelPictures.Take(8).SelectMany(p => p.Px)).Concat(pack.ArgbPortraitPanel ?? Array.Empty<uint>()))
+        foreach (var c in pack.ArgbTiles.SelectMany(p => p).Concat(pack.ArgbSprites.SelectMany(sp => sp.Px)).Concat(avatar.SelectMany(a => a)).Concat(hud ?? Array.Empty<uint>()).Concat(pack.ArgbSwap ?? Array.Empty<uint>()).Concat(pack.ArgbHudAlts.Take(4).SelectMany(a => a)).Concat(pack.ArgbPanelPictures.Take(8).SelectMany(p => p.Px)).Concat(pack.ArgbPortraitPanel ?? Array.Empty<uint>()).Concat(pack.ArgbTitle ?? Array.Empty<uint>()))
             if ((c >> 24) >= 128) { uint k = c & 0xFFFFFF; counts[k] = counts.GetValueOrDefault(k) + 1; }
         var palette = new List<uint> { 0x000000, 0xFFFFFF, 0xEEEE77, 0xBBBBBB };
         palette.AddRange(MedianCut(counts, 252));
@@ -174,7 +174,7 @@ public partial class MainWindow
             sections.Add((M2Panels + (uint)i * 0x10000, pd));
         }
         // The portrait view (Player/mega65/ov29.s - b994): its place and the name's (INFO + 1128, + 1136), its picture's rows at $8000000.
-        if (pack.ArgbPortraitPanel is { } ppn && pack.PanelRect.Width > 0 && pack.PanelRect.Width * pack.PanelRect.Height <= 0x20000)
+        if (pack.ArgbPortraitPanel is { } ppn && pack.PanelRect.Width > 0 && pack.PanelRect.Width * pack.PanelRect.Height <= 0x10000)
         {
             int pw2 = pack.PanelRect.Width & ~1, ph2 = pack.PanelRect.Height;
             W16(1128, pack.PanelRect.X & ~1); W16(1130, pack.PanelRect.Y); W16(1132, pw2); W16(1134, ph2);
@@ -183,6 +183,13 @@ public partial class MainWindow
             sections.Add((M2PortPanel, pd2));
         }
         W16(1136, pack.NameRect.X); W16(1138, pack.NameRect.Y); W16(1140, pack.NameRect.Width); W16(1142, pack.NameRect.Height);
+        // The title's picture (Player/mega65/ov31.s - b998): as the HUD's, in the framebuffer's order, at $8010000.
+        if (pack.ArgbTitle is { Length: >= 64000 } tpic)
+        {
+            var tf = new byte[64000];
+            for (int y = 0; y < 200; y++) for (int x = 0; x < 320; x++) { uint c = tpic[y * 320 + x]; tf[(x >> 3) * 1600 + y * 8 + (x & 7)] = (c >> 24) < 128 ? (byte)0 : Near(c); }
+            sections.Add((M2Title, tf));
+        }
         // The maker's keys (System Settings > Ultima 6 - actkeys.s), as the MEGA65's key codes, 29 at INFO + 1064 (0: Ultima 6's).
         for (int ak = 0; ak < Math.Min(pack.ActKeys.Length, 29); ak++) info[1064 + ak] = Mega65Key(pack.ActKeys[ak]);
         // The Disk Swap screen's picture, as the HUD's (b934).

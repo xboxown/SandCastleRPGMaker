@@ -776,11 +776,16 @@ t_game: ldz #1
         bne .g6
         jmp quit
 .g6:    cmp #6
+        bcs .g67
+        cmp #4                  ; 4 Return To Title, 5 the title menu in play (overlay 31)
         bcc .later
-        sbc #6                  ; 6 forbid (1), 7 allow (0)
+        lda #31
+        jsr ovload
+        jmp OV+12
+.g67:   sbc #6                  ; 6 forbid (1), 7 allow (0)
         eor #1
         sta SAVEOFF
-.later: lda #2                  ; (save, load, the title: with their ports)
+.later: lda #2                  ; (save, load: with their ports)
         jsr tpcadd
         jmp runtalk
 

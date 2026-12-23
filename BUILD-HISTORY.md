@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b998** (2026-12-21) - MEGA65 Ultima 6: the title menu - Introduction, Create New Character, Acknowledgments, title buttons and Title Menu Action; the Avatar's death and Return To Title come back to it.
 - **b997** (2026-12-21) - MEGA65 Ultima 6: Set Combat Mode for party members, and commands naming a party member now change the member's own record.
 - **b996** (2026-12-21) - MEGA65 Ultima 6: combat mode - B on and off, Space to pass, Attack starts it, the party members' own combat modes (front, rear, flank, berserk, retreat, assault, command).
 - **b995** (2026-12-21) - MEGA65 Ultima 6: solo mode - 1-9 moves that party member alone (the two swap places and belongings as on Windows), 0 party mode; only the Avatar talks or rests.
