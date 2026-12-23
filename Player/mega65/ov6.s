@@ -171,7 +171,20 @@ gridpicked:
         jmp promptline
 
 mapcursor:
-        sta VERB
+        cmp #VERB_TALK          ; only the Avatar talks (overlay 30)
+        bne .mc
+        ldx SOLOCTL
+        beq .mc
+        lda #<(OV+3)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #30
+        jsr ovcall
+        rts
+.mc:    sta VERB
         lda PX
         sta CURX
         lda PY

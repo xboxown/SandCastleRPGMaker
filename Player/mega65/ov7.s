@@ -519,7 +519,18 @@ tellwound:
 ; WP is dead: a character - dead, off the map, Killed in the history, its own By Death event; the Avatar - press a key
 dies:   jsr wpisav
         bcc .npc
-        lda #1
+        lda SOLOCTL             ; a member moved: the Avatar back first - the member dies (overlay 30: WP it)
+        beq .av
+        lda #<(OV+12)
+        sta OVTGT
+        lda #>(OV+12)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #30
+        jsr ovcall
+        bra .npc
+.av:    lda #1
         sta AVDEAD
         jsr drawview
         lda #W_PRESSKEY

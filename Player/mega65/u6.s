@@ -187,16 +187,16 @@ loop:   jsr getkey
         bne .nst
         lda #<(OV+3)
         bra .p29
-.nst:   cmp #'0'                ; 0-9: the portrait view shows the Avatar or member n (Solo mode: with its port)
+.nst:   cmp #'0'                ; 1-9 solo mode on that member, 0 party mode (overlay 30)
         bcc .ndg
         cmp #'9'+1
         bcs .ndg
         sta OVA
-        lda #<(OV+6)
+        lda #<OV
         sta OVTGT
         lda #>OV
         sta OVTGT+1
-        lda #29
+        lda #30
         jsr ovcall
         jmp loop
 .p29:   sta OVTGT
@@ -1158,9 +1158,11 @@ drawview:
 ; ---- the party's members (overlay 22: Join / Leave): PARTYN of them at PARTYP (bank 5), 64 bytes each - each steps to
 ; the cell the one before it left (party.s FollowParty) ----
 followparty:
+        lda SOLOCTL             ; solo mode: no one follows
+        bne .no
         lda PARTYN
         bne .go
-        rts
+.no:    rts
 .go:    lda OLDX
         sta FOX
         lda OLDY

@@ -428,6 +428,13 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   their live values "~A".."~Z"), +3 '*', +6 0-9 (whose), +9 EXT 46 6 HUD Panel, +12 the idle loop's check (the numbers shown
   changed: drawn again). Overlay 8's grid not drawn in the portrait view. TRIED: '*' - the portrait view with "STR 12 / DEX 8 /
   INT 15 / COM 9 / MAG 6 / Hits 12 / Mana 6 / Level 1". (Solo mode's 1-9: with its port.)
+- b995: SOLO MODE (solo.s) - overlay 30: +0 1-9 (that member under the keys: the records swap - all but +58..+61 - and what
+  they carry - owner $FFFF <-> $8000 | map x 64 | place; drawn with its record's sprite through LKAV, the Avatar's own look into
+  its record; "Solo mode: name.") and 0 (party mode: the Avatar back, "Party mode."; not in solo: the portrait view), +3 / +6
+  "Not in solo mode." (Talk - overlay 6's mapcursor, Enter Cave) / "!" (Rest - overlay 23), +9 off before a map change, +12 the
+  moved member dies (the Avatar back, WP the member - overlay 7's dies). The core: SOLOON / SOLOCTL; no one follows in solo.
+  TRIED: a slime joined, 1 - "Solo mode: Green Slime.", it walked two cells, Andrew stayed; 0 - "Party mode.", Andrew back
+  at his place. (Combat modes: with combat mode's port; saving: with its.)
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

@@ -90,7 +90,18 @@ eatuse: ldx #3
         jmp promptline
 
 startrest:
-        lda #W_REST
+        lda SOLOCTL             ; "Not in solo mode!" (overlay 30)
+        beq .rs
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #30
+        jsr ovcall
+        rts
+.rs:    lda #W_REST
         ldx #0
         jsr printsaid
         jsr newline

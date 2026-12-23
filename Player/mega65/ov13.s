@@ -288,7 +288,18 @@ KNBACK: .text "Backspace"
 
 ; EXT 53 CAVE who skip (8 bytes; ext.s XtCave): Enter Cave - the SAY after it (skip: its length) left out when who (not the
 ; Avatar) isn't in the party or is dead, then the MAP after that. (Solo mode, riding: with their ports.)
-xtcave: jsr readwho2
+xtcave: lda SOLOCTL             ; "Not in solo mode." and no further (overlay 30)
+        beq .cv
+        lda #<(OV+3)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #30
+        jsr ovcall
+        jmp endtalk
+.cv:    jsr readwho2
         ldz #6
         jsr tword
         sta CVSKIP

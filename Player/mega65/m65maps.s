@@ -297,7 +297,18 @@ q2:     clc
 
 ; to map GOMAP ($FFFF: this one) at GOX, GOY ($FFFF: the map's start). Carry set: no such map.
 changemap:
-        lda GOMAP+1
+        lda SOLOON              ; the Avatar moved again first (overlay 30)
+        ora SOLOCTL
+        beq .cm
+        lda #<(OV+9)
+        sta OVTGT
+        lda #>(OV+9)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #30
+        jsr ovcall
+.cm:    lda GOMAP+1
         cmp #$ff
         bne .other
         lda CURMAP
