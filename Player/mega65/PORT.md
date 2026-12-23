@@ -187,6 +187,14 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   the Avatar - Use (not locked: "Locked.") or Look - spills what is in it onto its square: "Searching here, you find {0}."
   (the names, ", " between) or "... nothing."; Look at any other thing beside: "Searching here, you find nothing.". Proven:
   the slime killed, a plate moved into its body ("Move-plate Where? Body"), "Use-Body / Searching here, you find plate.".
+- b951: WORN THINGS (wear.s). A worn thing: carried with its slot code in the flags' top 4 bits (+7) - so Get and Move onto
+  the Avatar now clear those bits (they hold the map for things on the ground). Overlay 8: the slots part (code, x, y each)
+  - showworn (each slot's piece of the HUD back, its worn thing's icon); the grid's cursor goes on past the cells into the
+  slots; wearuse (+18, from overlay 6's grid Use on a weapon / armour - Other's kind bits, not a $Dxxx special): readied in
+  its slot (none: the right hand, else the left), what was there back to the pack - "{1} readies {0}."; worn - "{1} puts away
+  {0}."; recalcgear (the Avatar's weapon damage and reach 1/2/4/8, armour = all worn armour's points); its On Equip / On
+  Unequip (20 / 21). Fixed: slotxy kept its slot in T5, which part uses. Proven: the magic sword readied (weapon 20, its
+  icon in the right hand), then put away (weapon 0). TODO: weights (Strength), two-handed rules, Move onto a slot.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

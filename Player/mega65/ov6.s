@@ -106,7 +106,26 @@ gridpicked:
         ldx #0
         jsr format
         jmp promptline
-.use:   jsr ownthing            ; its own Use event
+.use:   ldz #11                 ; a weapon or armour (Other: kind bits 14-15, not a special $Dxxx): worn / put away
+        lda [FP32],z
+        cmp #$ff
+        beq .own
+        and #$c0
+        beq .own
+        lda [FP32],z
+        and #$f0
+        cmp #$d0
+        beq .own
+        jsr newline
+        lda #<(OV+18)
+        sta OVTGT
+        lda #>(OV+18)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #8
+        jmp ovcall
+.own:   jsr ownthing            ; its own Use event
         lda #T_USED
         jsr objevqueue
         bcc .np
@@ -612,7 +631,7 @@ pickcell:
         jsr format
 .lpp:   jmp promptline
 .get:   cmp #VERB_GET
-        bne .use
+        lbne .use
         lda KIND
         cmp #3
         bne .np
@@ -621,8 +640,12 @@ pickcell:
         beq .np
         jsr nextto
         bcc .rg
-        jsr objflags            ; carried now (the Avatar's): off the map
+        jsr objflags            ; carried now (the Avatar's): off the map (no map bits, no slot)
         ora #64
+        sta [FP32],z
+        inz
+        lda [FP32],z
+        and #$0e
         sta [FP32],z
         ldz #14
         lda #$ff
@@ -1007,7 +1030,7 @@ topack: jsr moverec
         sta [FP32],z
         inz
         lda [FP32],z
-        and #$fe
+        and #$0e
         sta [FP32],z
         ldz #14
         lda #$ff

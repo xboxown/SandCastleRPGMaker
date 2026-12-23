@@ -10,6 +10,7 @@ LV_SIZE = 50                    ; kind, panel, x, y, w, h, sprite, key, colour (
         jmp startdrop           ; +9 D: Drop - the grid's cursor
         jmp invkey              ; +12 a key while the grid's cursor is up (MODE 5)
         jmp gridcursor          ; +15 Tab from the map's cursor: the grid's for GVERB
+        jmp wearuse             ; +18 Use on a weapon or armour (DROPREC): readied in its slot / put away
 
 ; LVE = piece A's record (GAME.DAT's "live": panels (count, 12 bytes each), pieces (count, 50 bytes each))
 lvload: sta LVI2
@@ -678,7 +679,7 @@ invdraw:
 .l:     lda ICNT
         ora ICNT+1
         bne .one
-        rts
+        jmp showworn
 .one:   ldz #6                  ; carried, not gone; not inside
         lda [Q32],z
         and #96
@@ -686,7 +687,7 @@ invdraw:
         bne .n
         inz
         lda [Q32],z
-        and #1
+        and #$f1                ; (not worn: a slot in the top 4 bits)
         bne .n
         ldz #14                 ; the Avatar's
         lda [Q32],z
@@ -733,7 +734,7 @@ invdraw:
         dec ICNT+1
 .d:     dec ICNT
         lbra .l
-.x:     rts
+.x:     jmp showworn
 
 ; Q32's icon in the cell at CX, CY (centred, clipped to the grid)
 cellthing:
@@ -918,7 +919,7 @@ invkey: cmp #27
         clc
         lda INVSEL
         adc T3
-        cmp IGMAX
+        cmp ALLMAX
         bcs .o
         sta INVSEL
         bra .draw
@@ -931,9 +932,18 @@ invkey: cmp #27
 .draw:  jsr invdraw
         jmp invcursor
 .o:     rts
-.pick:  lda INVSEL              ; the thing in that cell: the INVSEL-th carried one
+.pick:  lda INVSEL              ; a body slot: its worn thing
+        cmp IGMAX
+        bcc .cell
+        sec
+        sbc IGMAX
+        jsr wornat
+        bcs .has2
+        bra .empty
+.cell:  lda INVSEL              ; the thing in that cell: the INVSEL-th carried one
         cmp ICELLS
         bcc .has
+.empty:
         lda GVERB
         cmp #VERB_DROP
         beq .o
@@ -949,7 +959,7 @@ invkey: cmp #27
         jsr format
         jmp promptline
 .has:   jsr nthcarried
-        lda GVERB
+.has2:  lda GVERB
         cmp #VERB_DROP
         beq .drop
         ldx #3                  ; Look / Use / Move: overlay 6's
@@ -1019,7 +1029,7 @@ nthcarried:
         bne .n
         inz
         lda [Q32],z
-        and #1
+        and #$f1
         bne .n
         ldz #14
         lda [Q32],z
@@ -1043,7 +1053,14 @@ nthcarried:
 
 ; a frame round the picked cell in the keyword colour
 invcursor:
-        lda INVSEL              ; its corner: column, row
+        lda INVSEL              ; a body slot: its place
+        cmp IGMAX
+        bcc .cell
+        sec
+        sbc IGMAX
+        jsr slotxy
+        jmp .cy2
+.cell:  lda INVSEL              ; its corner: column, row
         ldx #0
 .d:     cmp IGC
         bcc .r
@@ -1069,13 +1086,13 @@ invcursor:
         bne .cx
 .cy:    lda IGY
         ldx T5
-        beq .cy2
+        beq .cy3
 .cy1:   clc
         adc IGCELL
         dex
         bne .cy1
-.cy2:   sta CY
-        lda KWCOL
+.cy3:   sta CY
+.cy2:   lda KWCOL
         cmp #16
         bcc .km
         lda #1
@@ -1137,6 +1154,418 @@ invcursor:
         bne .v
         rts
 INVSEL: .byte 0
+
+; ---- worn things (wear.s): a weapon's or armour's slot in its flags' top 4 bits (+7), drawn in that slot's piece of the
+; HUD (the slots part: count, then slot code, x, y each); Use readies it (what was there back to the pack) / puts it away;
+; the Avatar's weapon (damage, reach) and armour from what is worn. (Weights, two-handed rules, Move onto a slot: TODO.)
+W_READIES = 51
+W_UNREADIES = 52
+T_EQUIPPED = 20
+T_UNEQUIPPED = 21
+C_WEAPON = 40
+C_ARMOUR = 38
+C_REACH = 42
+; P32 = the slots part past its count; SLOTN how many
+slotsp: lda #M_SLOTS
+        jsr part
+        ldz #0
+        lda [P32],z
+        cmp #16
+        bcc .s
+        lda #16
+.s:     sta SLOTN
+        clc
+        lda P32
+        adc #2
+        sta P32
+        bcc .o
+        inc P32+1
+        bne .o
+        inc P32+2
+.o:     rts
+; slot A (0..): CX, CY its place, SCODE its code
+slotxy: sta SIDX                ; (part uses T5)
+        jsr slotsp
+        lda SIDX
+        asl a
+        sta T6
+        asl a
+        clc
+        adc T6
+        taz
+        lda [P32],z
+        sta SCODE
+        inz
+        inz
+        lda [P32],z
+        sta CX
+        inz
+        lda [P32],z
+        sta CX+1
+        inz
+        lda [P32],z
+        sta CY
+        rts
+; carry set: Q32 = what is worn in slot A
+wornat: jsr slotxy
+wornin: ldx #3                  ; (code SCODE)
+.p:     lda OBJS,x
+        sta Q32,x
+        dex
+        bpl .p
+        lda OBJN
+        sta WN
+        lda OBJN+1
+        sta WN+1
+        lda SCODE
+        asl a
+        asl a
+        asl a
+        asl a
+        sta T6
+.l:     lda WN
+        ora WN+1
+        beq .no
+        ldz #6
+        lda [Q32],z
+        and #96
+        cmp #64
+        bne .n
+        inz
+        lda [Q32],z
+        and #$f1
+        cmp T6
+        bne .n
+        ldz #14
+        lda [Q32],z
+        inz
+        and [Q32],z
+        cmp #$ff
+        bne .n
+        sec
+        rts
+.n:     clc
+        lda Q32
+        adc #16
+        sta Q32
+        bcc .c
+        inc Q32+1
+        bne .c
+        inc Q32+2
+.c:     lda WN
+        bne .d
+        dec WN+1
+.d:     dec WN
+        bra .l
+.no:    clc
+        rts
+; every slot: its piece of the HUD back, its worn thing's icon
+showworn:
+        jsr slotsp
+        clc
+        lda IGMAX
+        adc SLOTN
+        sta ALLMAX
+        lda #0
+        sta WK
+.l:     lda WK
+        cmp SLOTN
+        bcc .one
+        rts
+.one:   jsr slotxy
+        lda HASHUD
+        beq .t
+        lda #0
+        sta IY
+.ry:    lda #0
+        sta IX
+.rx:    clc
+        lda CX
+        adc IX
+        sta XX
+        lda CX+1
+        adc #0
+        sta XX+1
+        clc
+        lda CY
+        adc IY
+        sta YY
+        jsr hudpix
+        inc IX
+        lda IX
+        cmp IGCELL
+        bne .rx
+        inc IY
+        lda IY
+        cmp IGCELL
+        bne .ry
+.t:     lda WK
+        jsr wornat
+        bcc .n
+        lda CX                  ; its icon there (clipped to the slot)
+        sta SVX
+        lda CX+1
+        sta SVX+1
+        lda CY
+        sta SVY
+        jsr slotthing
+.n:     inc WK
+        bra .l
+slotthing:
+        ldz #12
+        lda [Q32],z
+        sta SPR
+        inz
+        lda [Q32],z
+        sta SPR+1
+        and SPR
+        cmp #$ff
+        bne .go
+        rts
+.go:    jsr sprsetup
+        lda IGCELL
+        sec
+        sbc SW
+        bcs .xp
+        lda #0
+.xp:    lsr a
+        clc
+        adc SVX
+        sta X0
+        sta XBEG
+        lda SVX+1
+        adc #0
+        sta X0+1
+        lda SVX
+        sta XBEG
+        lda SVX+1
+        sta XBEG+1
+        clc
+        lda SVX
+        adc IGCELL
+        sta XEND
+        lda SVX+1
+        adc #0
+        sta XEND+1
+        lda IGCELL
+        sec
+        sbc SH
+        bcs .yp
+        lda #0
+.yp:    lsr a
+        clc
+        adc SVY
+        sta Y0
+        lda #0
+        sta Y0+1
+        lda SVY
+        sta YBEG
+        clc
+        adc IGCELL
+        sta YEND
+        jmp blit
+
+; Use on a weapon or armour (DROPREC): worn - back to the pack; else into its slot (none: a hand - 10, else 11), what is
+; there back to the pack; "{1} readies {0}." / "{1} puts away {0}."; the Avatar's gear again; its On Equip / On Unequip
+wearuse:
+        ldx #3
+.c:     lda DROPREC,x
+        sta FP32,x
+        dex
+        bpl .c
+        ldz #7
+        lda [FP32],z
+        and #$f0
+        beq .ready
+        lda [FP32],z            ; worn: back to the pack
+        and #$0f
+        sta [FP32],z
+        lda #T_UNEQUIPPED
+        sta ETRIG
+        lda #W_UNREADIES
+        jmp .said
+.ready: ldz #11                 ; its slot: Other bits 10-13
+        lda [FP32],z
+        lsr a
+        lsr a
+        and #$0f
+        bne .x
+        lda #10                 ; none: a hand - the right, else the left
+        sta SCODE
+        jsr wornin
+        lda #10
+        bcc .x
+        lda #11
+.x:     sta SCODE
+        jsr wornin              ; what is there: back to the pack
+        bcc .free
+        ldz #7
+        lda [Q32],z
+        and #$0f
+        sta [Q32],z
+.free:  ldx #3
+.c2:    lda DROPREC,x
+        sta FP32,x
+        dex
+        bpl .c2
+        lda SCODE
+        asl a
+        asl a
+        asl a
+        asl a
+        sta T6
+        ldz #7                  ; out of any bag, worn there
+        lda [FP32],z
+        and #$0e
+        ora T6
+        sta [FP32],z
+        ldz #6
+        lda [FP32],z
+        ora #64
+        sta [FP32],z
+        ldz #14
+        lda #$ff
+        sta [FP32],z
+        inz
+        sta [FP32],z
+        lda #T_EQUIPPED
+        sta ETRIG
+        lda #W_READIES
+.said:  pha
+        jsr recalcgear
+        lda #<AVREC             ; {1} the Avatar, {0} the thing
+        sta WP
+        lda #>AVREC
+        sta WP+1
+        lda #0
+        sta WP+2
+        sta WP+3
+        jsr wpname
+        ldx #3
+.c3:    lda DROPREC,x
+        sta FP32,x
+        dex
+        bpl .c3
+        ldz #8
+        lda [FP32],z
+        sta OENAME
+        pha
+        inz
+        lda [FP32],z
+        sta OENAME+1
+        tax
+        pla
+        ldy #1
+        jsr strof
+        ldx #3
+.nm:    lda TP32,x
+        sta FMTNAME,x
+        dex
+        bpl .nm
+        jsr invdraw
+        pla
+        ldx #0
+        jsr format
+        jsr promptline
+        ldx #3                  ; its On Equip / On Unequip
+.oe:    lda DROPREC,x
+        sta OEOBJ,x
+        dex
+        bpl .oe
+        lda ETRIG
+        jsr objevqueue
+        jmp runqueue
+
+; the Avatar's weapon (damage, reach - 1/2/4/8) and armour (all worn armour's points) from what it wears
+recalcgear:
+        lda #0
+        sta AVREC+C_WEAPON
+        sta AVREC+C_WEAPON+1
+        sta AVREC+C_ARMOUR
+        sta AVREC+C_ARMOUR+1
+        sta AVREC+C_REACH+1
+        lda #1
+        sta AVREC+C_REACH
+        ldx #3
+.p:     lda OBJS,x
+        sta Q32,x
+        dex
+        bpl .p
+        lda OBJN
+        sta WN
+        lda OBJN+1
+        sta WN+1
+.l:     lda WN
+        ora WN+1
+        beq .d
+        ldz #6
+        lda [Q32],z
+        and #96
+        cmp #64
+        bne .n
+        inz
+        lda [Q32],z
+        and #$f1
+        cmp #$10
+        bcc .n
+        and #1
+        bne .n
+        ldz #14
+        lda [Q32],z
+        inz
+        and [Q32],z
+        cmp #$ff
+        bne .n
+        ldz #11
+        lda [Q32],z
+        cmp #$ff
+        beq .n
+        and #$c0
+        cmp #$40
+        bne .arm
+        ldz #10                 ; a weapon: its damage, its reach
+        lda [Q32],z
+        sta AVREC+C_WEAPON
+        inz
+        lda [Q32],z
+        and #3
+        tax
+        lda REACHT,x
+        sta AVREC+C_REACH
+        bra .n
+.arm:   cmp #$80
+        bne .n
+        ldz #10
+        clc
+        lda [Q32],z
+        adc AVREC+C_ARMOUR
+        sta AVREC+C_ARMOUR
+        bcc .n
+        inc AVREC+C_ARMOUR+1
+.n:     clc
+        lda Q32
+        adc #16
+        sta Q32
+        bcc .c
+        inc Q32+1
+        bne .c
+        inc Q32+2
+.c:     lda WN
+        bne .dd
+        dec WN+1
+.dd:    dec WN
+        lbra .l
+.d:     rts
+REACHT: .byte 1, 2, 4, 8
+SLOTN:  .byte 0
+SIDX:   .byte 0
+SCODE:  .byte 0
+ALLMAX: .byte 64
+WK:     .byte 0
+WN:     .word 0
+SVX:    .word 0
+SVY:    .byte 0
+ETRIG:  .byte 0
 
 IGX:    .word 0
 IGY:    .byte 0
