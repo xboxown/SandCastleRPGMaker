@@ -277,7 +277,10 @@ runtalk:
         lda #1
         jsr tpcadd
         jmp runtalk
-.end:   jmp endtalk             ; END, or an op not ported yet
+.end:   cmp #0                  ; END; an op not ported yet: stepped over (opskip)
+        bne .skp
+        jmp endtalk
+.skp:   jmp opskip
 
 ; the code is over: an event's - the queue goes on; a talk's - the prompt (talk.s EndTalk)
 endtalk:
@@ -906,3 +909,55 @@ NEWTAG: .byte 0
 SAYLEN: .word 0
 DBGOP:  .byte 0
 DBGPC:  .byte 0
+
+; an op not ported yet: stepped over by its length (Engine/AppleIIgsTalk.cs's layouts), the code goes on
+opskip: ldz #0
+        lda [TALKW],z
+        cmp #49
+        bcs .end
+        tax
+        lda OPLEN,x
+        bne .go
+        cpx #31                 ; HAGGLE: 14 + 5 C strings
+        bne .v34
+        ldz #14
+        ldx #5
+.s:     lda [TALKW],z
+        inz
+        cmp #0
+        bne .s
+        dex
+        bne .s
+        tza
+        bra .go
+.v34:   cpx #34                 ; VOLUME: two formulas
+        bne .v36
+        ldz #1
+        jsr skipexpr
+        jsr skipexpr
+        tza
+        bra .go
+.v36:   cpx #36                 ; WEATHER: 6 if its strength is 0 (a variable's), else 4
+        bne .v37
+        ldz #2
+        lda [TALKW],z
+        bne .w4
+        lda #6
+        bra .go
+.w4:    lda #4
+        bra .go
+.v37:   cpx #37                 ; VEHICLE: 4 (sub 2: + a formula)
+        bne .end
+        ldz #1
+        lda [TALKW],z
+        cmp #2
+        bne .w4
+        ldz #4
+        jsr skipexpr
+        tza
+.go:    jsr tpcadd
+        jmp runtalk
+.end:   jmp endtalk
+; 0-48: 0 = worked out above (or ported)
+OPLEN:  .byte 1, 0, 0, 0, 0, 0, 4, 7, 6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 6, 0, 0, 0, 0, 0, 0, 0, 0, 7, 0, 0, 0, 0, 7, 0, 1, 0, 0
+        .byte 0, 0, 0, 0, 0, 0, 2, 12, 12, 7, 0

@@ -33,10 +33,11 @@ t_ext:  ldz #1
         jsr ovload
 .jp:    jmp OV
 .x51b:  cmp #51
-        bne .x
+        bne .xs
         lda #0
         jsr ovload
         jmp OV+42
+.xs:    jmp extskip
 .x:     jmp endtalk
 
 ; EXT 52 HIST kind a b (7 bytes): something happened (an event's page starting: Event executed 16, Event page executed 17)
@@ -239,3 +240,128 @@ gamenow:
         sta GNOW+2
         rts
 SHIFTS: .byte 5, 7, 8, 10
+
+; an EXT command not ported yet: stepped over (its length - the IIgs's ext.s; the variable ones worked out), the code goes on
+extskip:
+        ldz #1
+        lda [TALKW],z
+        cmp #72
+        bcs .end
+        tax
+        lda EXTLEN,x
+        bne .go
+        cpx #1                  ; POSE: 9 + 3n (n at 6)
+        bne .v3
+        ldz #6
+        lda [TALKW],z
+        ldy #9
+        bra .m3
+.v3:    cpx #3                  ; ANIM: 11 + 3n (n at 8)
+        bne .v26
+        ldz #8
+        lda [TALKW],z
+        ldy #11
+.m3:    sta T3                  ; Y + 3 x A
+        asl a
+        clc
+        adc T3
+        sta T3
+        tya
+        clc
+        adc T3
+        bra .go
+.v26:   cpx #26                 ; EQUIPPED: 12 + 4n (n at 11)
+        bne .v62
+        ldz #11
+        lda [TALKW],z
+        ldy #12
+        bra .m4
+.v62:   cpx #62                 ; SELECT, TILE: 7 + 4n (n at 6)
+        beq .s62
+        cpx #63
+        bne .v46
+.s62:   ldz #6
+        lda [TALKW],z
+        ldy #7
+.m4:    asl a
+        asl a
+        sta T3
+        tya
+        clc
+        adc T3
+        bra .go
+.v46:   cpx #46                 ; HUD: by its mode
+        bne .end
+        ldz #2
+        lda [TALKW],z
+        tax
+        lda HUDLEN,x
+        bne .go
+        ldz #5                  ; mode 3 MOVE i back x-formula y-formula: past both formulas
+        jsr skipexpr
+        jsr skipexpr
+        tza
+.go:    jsr tpcadd
+        jmp runtalk
+.end:   jmp endtalk
+EXTLEN: .byte 9, 0, 11, 0, 8, 12, 11, 7, 2, 8, 6, 5, 3, 9, 6, 10, 8, 14, 17, 8, 2, 12, 11, 15, 13, 13, 0, 20, 18, 18, 17, 15, 12, 28, 4, 8, 7, 4, 14, 7, 3, 7, 3, 8, 23, 0, 0, 10, 16, 10, 4, 3, 7, 8, 6, 6, 6, 11, 3, 5, 20, 6, 0, 0, 13, 8, 0, 0, 0, 0, 0, 0
+HUDLEN: .byte 5, 6, 4, 0, 5, 5, 4, 4
+
+; Z (from TALKW) past the formula there (expr.s's codes and their lengths), without working it out
+skipexpr:
+.l:     lda [TALKW],z
+        inz
+        cmp #0
+        beq .x
+        cmp #1                  ; a number, a variable: 2 bytes
+        beq .w
+        cmp #2
+        beq .w
+        cmp #26                 ; has (u16), a vehicle (u16)
+        beq .w
+        cmp #28
+        beq .w
+        cmp #24                 ; a stat (u8)
+        beq .b
+        cmp #30                 ; an array, a grid (u8)
+        beq .b
+        cmp #31
+        beq .b
+        cmp #34                 ; a function: which, how many
+        beq .w
+        cmp #29                 ; a text: u8 length, the letters
+        bne .n35
+        lda [TALKW],z
+        inz
+        sta T3
+.t:     lda T3
+        beq .l
+        inz
+        dec T3
+        bra .t
+.n35:   cmp #35                 ; the game's: which, map, place (+ a stat byte / a name word)
+        bne .n36
+        lda [TALKW],z
+        inz
+        inz
+        inz
+        inz
+        inz
+        cmp #15
+        beq .b
+        cmp #16
+        beq .w
+        bra .l
+.n36:   cmp #36                 ; a game condition: kind, then its bytes
+        bne .l
+        lda [TALKW],z
+        inz
+        tax
+        lda GCLEN,x
+        sta T3
+        bra .t
+.w:     inz
+.b:     inz
+        bra .l
+.x:     rts
+GCLEN:  .byte 0, 9, 7, 6, 5, 8, 3, 4, 0
