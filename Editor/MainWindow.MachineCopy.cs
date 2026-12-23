@@ -14,7 +14,7 @@ public partial class MainWindow
     {
         // Ultima 6: Windows and the Apple IIgs; Ultima 5: the Commodore 64 too - each of the machines this project isn't for.
         var targets = _currentProjectFilePath is null ? new List<string>()
-            : _projectStyle == GameStyle.Ultima6 ? new List<string> { GameMachine.Any, GameMachine.AppleIIgs }
+            : _projectStyle == GameStyle.Ultima6 ? new List<string> { GameMachine.Any, GameMachine.AppleIIgs, GameMachine.Mega65 }
             : _projectStyle == GameStyle.Ultima5 ? new List<string> { GameMachine.Any, GameMachine.AppleIIgs, GameMachine.Commodore64 } : new List<string>();
         targets.Remove(_projectMachine);
         foreach (var (item, i) in new[] { (MakeMachineCopyMenuItem, 0), (MakeMachineCopyMenuItem2, 1) })
@@ -26,7 +26,7 @@ public partial class MainWindow
         }
     }
 
-    private static string MachineCopyName(string machine) => machine == GameMachine.AppleIIgs ? "Apple IIgs" : machine == GameMachine.Commodore64 ? "Commodore 64" : "Windows";
+    private static string MachineCopyName(string machine) => machine == GameMachine.AppleIIgs ? "Apple IIgs" : machine == GameMachine.Commodore64 ? "Commodore 64" : machine == GameMachine.Mega65 ? "MEGA65" : "Windows";
 
     /// <summary>
     /// The project saved, then written whole into a new folder as a new project for the other machine - Ultima 6 Windows becomes
@@ -82,6 +82,8 @@ public partial class MainWindow
         }
         string limits = target == GameMachine.AppleIIgs
             ? "\n\nThe Apple IIgs has its own limits (16 colours, tiles 16 x 16, sizes): open the copy and use Game > Apple IIgs > Check to see anything that doesn't fit."
+            : target == GameMachine.Mega65
+            ? "\n\nThe MEGA65 has its own limits (16 x 16 tiles, maps of at most 256 x 256): open the copy and use Game > MEGA65 Check to see anything that doesn't fit."
             : target == GameMachine.Commodore64
             ? "\n\nThe Commodore 64 has its own limits (its 16 colours, 16 x 16 tiles, maps of 128 x 128): open the copy and use Tools > Commodore 64 Check to see anything that doesn't fit."
             : "";

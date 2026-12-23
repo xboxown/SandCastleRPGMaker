@@ -36,6 +36,7 @@ public partial class MainWindow
         VideoLibraryMenuItem.Visibility = iigs || IsCommodore64 ? Visibility.Collapsed : Visibility.Visible;
         ApplyMachineCopyMenu(); // (MainWindow.MachineCopy.cs)
         ApplyCommodore64Tools(); // (MainWindow.Commodore64.cs)
+        ApplyMega65Tools(); // (MainWindow.Mega65.cs)
         if (_toolButtons.TryGetValue("Sound Mixer", out var mixer)) mixer.Visibility = SoundMixerMenuItem.Visibility;
         if (_toolButtons.TryGetValue("Video Library", out var video)) video.Visibility = VideoLibraryMenuItem.Visibility;
         AiArtistMenuItem.Visibility = IsCommodore64 ? Visibility.Collapsed : Visibility.Visible; // Commodore 64 mode: no AI Artist (the user, 2026-12-09)

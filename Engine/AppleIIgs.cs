@@ -11,6 +11,9 @@ public static class GameMachine
     /// <summary>Ultima 5 Commodore 64 mode (File > New Project > Style: Ultima 5 Commodore 64): its own 6502 player on a D81, married to
     /// the 1581 drive; the editor keeps the game inside Commodore64Limits (Engine/Commodore64.cs).</summary>
     public const string Commodore64 = "Commodore64";
+    /// <summary>Ultima 6 MEGA65 mode (b909): its own 45GS02 player on an encrypted D81 booted by BASIC65 (Engine/Mega65.cs); the
+    /// MEGA65's own limits, not the Apple IIgs's; nothing tied to one ROM or FPGA core.</summary>
+    public const string Mega65 = "Mega65";
 }
 
 /// <summary>

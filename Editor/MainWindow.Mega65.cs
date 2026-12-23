@@ -1,0 +1,122 @@
+// Ultima 6 MEGA65 mode (b909, the user 2026-12-22): Game > MEGA65 Check / Build Disk / Test on the MEGA65 Emulator / MEGA65
+// Emulator. The disk: Engine/Mega65.cs (an encrypted D81 booted by BASIC65); the player: Player/mega65 (Editor/Runtimes/Mega65).
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using Microsoft.Win32;
+using SandcastleRpgMaker.Engine;
+
+namespace SandcastleRpgMaker.Editor;
+
+public partial class MainWindow
+{
+    private bool IsMega65 => IsUltima6 && _projectMachine == GameMachine.Mega65;
+    private readonly List<object> _mega65Items = new();
+    private static string Mega65RuntimeFolder => Path.Combine(AppContext.BaseDirectory, "Runtimes", "Mega65");
+
+    private void ApplyMega65Tools()
+    {
+        if (_mega65Items.Count == 0)
+        {
+            var check = new MenuItem { Header = "MEGA65 Check...", ToolTip = "Everything in the project the MEGA65 Ultima 6 player can't hold: tile sizes, map sizes" };
+            check.Click += (_, _) => ShowMega65Check(onlyIfProblems: false);
+            var build = new MenuItem { Header = "MEGA65 Build Disk...", ToolTip = "Writes the game's D81: only its BASIC65 boot program shows in the directory; the player and the game are encrypted (a new key every build)" };
+            build.Click += (_, _) => BuildMega65Disk(null);
+            var test = new MenuItem { Header = "Test on the MEGA65 Emulator", ToolTip = "Builds the disk and starts it in the MEGA65 emulator (Game > MEGA65 Emulator...)" };
+            test.Click += (_, _) => TestOnMega65();
+            var emulator = new MenuItem { Header = "MEGA65 Emulator...", ToolTip = "Which MEGA65 emulator to use (xemu's xmega65.exe)" };
+            emulator.Click += (_, _) => PickMega65Emulator();
+            _mega65Items.AddRange(new object[] { new Separator(), check, build, test, emulator });
+            foreach (var item in _mega65Items) GameMenu.Items.Add(item);
+        }
+        foreach (var item in _mega65Items.OfType<Control>()) item.Visibility = IsMega65 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>What doesn't fit the MEGA65 player; true: nothing (or the user goes on anyway).</summary>
+    private bool ShowMega65Check(bool onlyIfProblems)
+    {
+        var problems = new List<string>();
+        if (_tileset is { } ts && (ts.TileWidth != Mega65Limits.TileSize || ts.TileHeight != Mega65Limits.TileSize))
+            problems.Add($"The tiles are {ts.TileWidth} x {ts.TileHeight}: the MEGA65 player draws Ultima 6's 16 x 16 tiles.");
+        foreach (var w in _worlds.Count > 0 ? _worlds : (_map is null ? new List<MapData>() : new List<MapData> { _map }))
+            if (w.Width > Mega65Limits.MaxMapSide || w.Height > Mega65Limits.MaxMapSide)
+                problems.Add($"The map \"{w.MapName}\" is {w.Width} x {w.Height}: at most {Mega65Limits.MaxMapSide} x {Mega65Limits.MaxMapSide} on the MEGA65.");
+        if (problems.Count == 0)
+        {
+            if (!onlyIfProblems) MessageBox.Show(this, "Everything fits the MEGA65.", "MEGA65 Check", MessageBoxButton.OK, MessageBoxImage.Information);
+            return true;
+        }
+        return MessageBox.Show(this, "The MEGA65 can't hold these:\n\n- " + string.Join("\n- ", problems) + (onlyIfProblems ? "\n\nGo on anyway?" : ""),
+            "MEGA65 Check", onlyIfProblems ? MessageBoxButton.YesNo : MessageBoxButton.OK, MessageBoxImage.Warning) == MessageBoxResult.Yes;
+    }
+
+    /// <summary>The D81 written (asked where, or to path); null: not made.</summary>
+    private string? BuildMega65Disk(string? path)
+    {
+        string loaderFile = Path.Combine(Mega65RuntimeFolder, "loader.prg"), playerFile = Path.Combine(Mega65RuntimeFolder, "player.bin");
+        if (!File.Exists(loaderFile) || !File.Exists(playerFile))
+        {
+            MessageBox.Show(this, $"The MEGA65 player isn't beside the editor ({Mega65RuntimeFolder}).", "MEGA65 Build Disk", MessageBoxButton.OK, MessageBoxImage.Error);
+            return null;
+        }
+        if (!ShowMega65Check(onlyIfProblems: true)) return null;
+        if (path is null)
+        {
+            var pick = new SaveFileDialog { Title = "The MEGA65 game disk", Filter = "MEGA65 disk image (*.d81)|*.d81", FileName = (_currentProjectName ?? "game") + ".d81" };
+            if (pick.ShowDialog(this) != true) return null;
+            path = pick.FileName;
+        }
+        try
+        {
+            string title = _currentProjectName ?? "SANDCASTLE";
+            File.WriteAllBytes(path, Mega65Disk.Build(File.ReadAllBytes(loaderFile), File.ReadAllBytes(playerFile), title, title));
+            StatusText.Text = $"MEGA65 disk written: {path}";
+            return path;
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(this, $"The disk could not be made: {ex.Message}", "MEGA65 Build Disk", MessageBoxButton.OK, MessageBoxImage.Error);
+            return null;
+        }
+    }
+
+    private void TestOnMega65()
+    {
+        var settings = Mega65EmulatorSettings.Load();
+        if (!File.Exists(settings.EmulatorPath)) { PickMega65Emulator(); settings = Mega65EmulatorSettings.Load(); if (!File.Exists(settings.EmulatorPath)) return; }
+        string disk = Path.Combine(Path.GetTempPath(), "SandcastleMega65Test.d81");
+        if (BuildMega65Disk(disk) is null) return;
+        try { Process.Start(new ProcessStartInfo(settings.EmulatorPath) { ArgumentList = { "-8", disk, "-fastboot" }, UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(settings.EmulatorPath)! }); }
+        catch (Exception ex) { MessageBox.Show(this, $"The emulator could not be started: {ex.Message}", "Test on the MEGA65 Emulator", MessageBoxButton.OK, MessageBoxImage.Error); }
+    }
+
+    private void PickMega65Emulator()
+    {
+        var settings = Mega65EmulatorSettings.Load();
+        var pick = new OpenFileDialog { Title = "The MEGA65 emulator (xemu's xmega65.exe)", Filter = "MEGA65 emulator (xmega65.exe)|xmega65*.exe|Programs (*.exe)|*.exe",
+            FileName = Path.GetFileName(settings.EmulatorPath), InitialDirectory = File.Exists(settings.EmulatorPath) ? Path.GetDirectoryName(settings.EmulatorPath) : null };
+        if (pick.ShowDialog(this) != true) return;
+        settings.EmulatorPath = pick.FileName;
+        settings.Save();
+        StatusText.Text = $"MEGA65 emulator: {pick.FileName}";
+    }
+}
+
+/// <summary>Game > MEGA65 Emulator...: kept for this Windows user (not in the project).</summary>
+public sealed class Mega65EmulatorSettings
+{
+    public string EmulatorPath { get; set; } = "";
+    private static string FilePath => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SandcastleRpgMaker", "mega65-emulator.json");
+    public static Mega65EmulatorSettings Load()
+    {
+        try { if (File.Exists(FilePath)) return System.Text.Json.JsonSerializer.Deserialize<Mega65EmulatorSettings>(File.ReadAllText(FilePath)) ?? new(); }
+        catch { }
+        return new();
+    }
+    public void Save()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+        File.WriteAllText(FilePath, System.Text.Json.JsonSerializer.Serialize(this, new System.Text.Json.JsonSerializerOptions { WriteIndented = true }));
+    }
+}
