@@ -6,6 +6,7 @@ LISTMAX = 64
         jmp t_input             ; +0  op 41
         jmp inputkey            ; +3  a key while typing (MODE 17)
         jmp t_list              ; +6  op 42
+        jmp t_grid              ; +9  op 43
 
 ; INPUT u8 kind (0 a text, 1 a number), u16 variable, u8 most letters, the words above (C string): the prompt; MODE 17
 t_input:
@@ -776,6 +777,876 @@ storecellnew:
         sta EXA
         jmp storecell
 
+
+; ---- GRID u8 what, u8 grid, ... (texts.s OpGrid) ----
+CELLS2 = 2048                   ; the pool's end (grids from 1024)
+t_grid: ldz #1
+        lda [TALKW],z
+        sta LWHAT
+        ldz #2
+        lda [TALKW],z
+        sta IXL
+        lda #3
+        sta ZP
+        lda LWHAT
+        cmp #11
+        bcs .d
+        asl a
+        tax
+        lda GRIDJUMP,x
+        sta .j+1
+        lda GRIDJUMP+1,x
+        sta .j+2
+.j:     jsr $ffff
+.d:     lda ZP
+        jsr tpcadd
+        jmp runtalk
+GRIDJUMP: .word gcreate, gset, gget, gfill, gsize, gresize, gfind, glinetoarr, garrtoline, gfrommap, gtomap
+
+; a number at most 255 from the formula (columns, rows)
+eval255:
+        jsr evalpos
+        lda EXA+1
+        beq .o
+        lda #255
+        sta EXA
+.o:     lda EXA
+        rts
+gcreate:
+        jsr eval255
+        sta GNC
+        jsr eval255
+        sta GNR
+        jsr eval
+        jsr keepfv
+        jsr gridfreeall
+        jsr gridmake            ; a new block of GNC x GNR
+        bcc .o
+        jmp gridfillall
+.o:     rts
+gset:   jsr eval
+        lda EXA
+        sta GX1
+        jsr eval
+        lda EXA
+        sta GY1
+        lda GX1
+        pha
+        lda GY1
+        pha
+        jsr eval                ; the value (its formula may use grids: IXX / IXY kept)
+        pla
+        sta IXY
+        pla
+        sta IXX
+        jsr gridcell
+        bcc .o
+        jmp storecell
+.o:     rts
+gget:   jsr eval
+        lda EXA
+        sta GX1
+        jsr eval
+        lda EXA
+        sta IXY
+        lda GX1
+        sta IXX
+        jsr gridcell
+        bcs .g
+        lda #0
+        sta EXA
+        sta EXA+1
+        sta PTAG
+        jmp storevarz
+.g:     jsr cellval
+        jmp storevarz
+gfill:  jsr eval                ; the value; the whole grid or an area
+        jsr keepfv
+        ldz ZP
+        lda [TALKW],z
+        inc ZP
+        sta GAREA
+        lda #0
+        sta GAX
+        sta GAY
+        lda #255
+        sta GAW
+        sta GAH
+        lda GAREA
+        beq .all
+        jsr eval
+        lda EXA
+        sta GAX
+        jsr eval
+        lda EXA
+        sta GAY
+        jsr eval255
+        sta GAW
+        jsr eval255
+        sta GAH
+.all:   lda GAY
+        sta IXY
+.r:     lda IXY
+        sec
+        sbc GAY
+        cmp GAH
+        bcs .o
+        lda GAX
+        sta IXX
+.c:     lda IXX
+        sec
+        sbc GAX
+        cmp GAW
+        bcs .nr
+        jsr gridcell
+        bcc .nr
+        lda FV
+        sta EXA
+        lda FV+1
+        sta EXA+1
+        lda FT
+        sta PTAG
+        jsr storecell
+        inc IXX
+        bne .c
+.nr:    inc IXY
+        bne .r
+.o:     rts
+gsize:  ldx IXL
+        lda GCOLS,x
+        sta GNC
+        lda GROWS,x
+        sta GNR
+        lda GNC
+        jsr gsetopt
+        lda GNR
+        jmp gsetopt
+; the variable at ZP ($FFFF: none) = the number A; ZP past it
+gsetopt:
+        sta EXA
+        lda #0
+        sta EXA+1
+        sta PTAG
+        ldz ZP
+        jsr tword
+        inc ZP
+        inc ZP
+        cmp #$ff
+        bne .s
+        cpx #$ff
+        beq .o
+.s:     sta T3
+        stx T4
+        jmp storevar
+.o:     rts
+gresize:                        ; the cells kept where both have them, new ones the fill
+        jsr eval255
+        sta GNC
+        jsr eval255
+        sta GNR
+        jsr eval
+        jsr keepfv
+        ldx IXL
+        lda GCOLS,x
+        sta GOC
+        lda GROWS,x
+        sta GOR
+        txa
+        asl a
+        tax
+        lda GBASE,x
+        sta GOB
+        lda GBASE+1,x
+        sta GOB+1
+        lda GNC                 ; no room after the pool's end: packed first (with this one)
+        ldy GNR
+        jsr mul8
+        clc
+        lda GPN
+        adc GTOP
+        sta T3
+        lda GPN+1
+        adc GTOP+1
+        cmp #>(CELLS2+1)
+        bcc .room
+        bne .pk
+        lda T3
+        cmp #<(CELLS2+1)
+        bcc .room
+.pk:    jsr gridpack
+        lda IXL
+        asl a
+        tax
+        lda GBASE,x
+        sta GOB
+        lda GBASE+1,x
+        sta GOB+1
+.room:  ldx IXL
+        lda #0                  ; (out of the pool while a new block is found)
+        sta GCOLS,x
+        sta GROWS,x
+        jsr gridmake
+        bcs .moved
+        ldx IXL                 ; no room: as it was
+        lda GOC
+        sta GCOLS,x
+        lda GOR
+        sta GROWS,x
+        txa
+        asl a
+        tax
+        lda GOB
+        sta GBASE,x
+        lda GOB+1
+        sta GBASE+1,x
+        rts
+.moved: lda #0
+        sta IXY
+.r:     lda IXY
+        cmp GOR
+        bcs .nf
+        lda #0
+        sta IXX
+.c:     lda IXX
+        cmp GOC
+        bcs .nr
+        jsr oldcell             ; the old cell's value
+        jsr cellval
+        lda IXX
+        cmp GNC
+        bcs .drop
+        lda IXY
+        cmp GNR
+        bcs .drop
+        jsr gridcell            ; into the new cell
+        jsr cellput
+        jsr oldcell             ; (moved: the old place marked $FF - not freed)
+        ldz #0
+        lda #$ff
+        sta [CT32],z
+        bra .n
+.drop:  jsr freecelltext
+.n:     inc IXX
+        bra .c
+.nr:    inc IXY
+        bra .r
+.nf:    lda #0                  ; the new cells: the fill
+        sta IXY
+.r2:    lda IXY
+        cmp GNR
+        bcs .o
+        lda #0
+        sta IXX
+.c2:    lda IXX
+        cmp GNC
+        bcs .nr2
+        lda IXX                 ; kept where both had a cell
+        cmp GOC
+        bcs .f
+        lda IXY
+        cmp GOR
+        bcc .k
+.f:     jsr gridcell
+        lda FV
+        sta EXA
+        lda FV+1
+        sta EXA+1
+        lda FT
+        sta PTAG
+        jsr storecellnew
+.k:     inc IXX
+        bra .c2
+.nr2:   inc IXY
+        bra .r2
+.o:     rts
+; CV32 / CT32 = the old block's cell IXX, IXY: GOB + IXY x GOC + IXX
+oldcell:
+        lda GOC
+        ldy IXY
+        jsr mul8
+        clc
+        lda GPN
+        adc IXX
+        sta CI
+        lda GPN+1
+        adc #0
+        sta CI+1
+        clc
+        lda CI
+        adc GOB
+        sta CI
+        lda CI+1
+        adc GOB+1
+        sta CI+1
+        jmp cellptr
+; GPN = A x Y (8 x 8 bits)
+mul8:   sta T5
+        lda #0
+        sta GPN
+        sta GPN+1
+.l:     cpy #0
+        beq .o
+        clc
+        lda GPN
+        adc T5
+        sta GPN
+        bcc .n
+        inc GPN+1
+.n:     dey
+        bra .l
+.o:     rts
+gfind:  jsr eval
+        jsr keepfv
+        lda #$ff
+        sta GFX
+        sta GFX+1
+        sta GFY
+        sta GFY+1
+        lda #0
+        sta IXY
+.r:     ldx IXL
+        lda IXY
+        cmp GROWS,x
+        bcs .o
+        lda #0
+        sta IXX
+.c:     jsr gridcell
+        bcc .nr
+        jsr cellval
+        lda PTAG
+        sta ATAG
+        lda FV
+        sta EXB
+        lda FV+1
+        sta EXB+1
+        lda FT
+        sta BTAG
+        jsr cmpab
+        lda CMPR2
+        bne .n
+        lda IXX
+        sta GFX
+        lda #0
+        sta GFX+1
+        lda IXY
+        sta GFY
+        lda #0
+        sta GFY+1
+        bra .o
+.n:     inc IXX
+        bra .c
+.nr:    inc IXY
+        bra .r
+.o:     lda GFX
+        sta EXA
+        lda GFX+1
+        sta EXA+1
+        jsr gsetopt2
+        lda GFY
+        sta EXA
+        lda GFY+1
+        sta EXA+1
+; the variable at ZP ($FFFF: none) = the number EXA; ZP past it
+gsetopt2:
+        lda #0
+        sta PTAG
+        ldz ZP
+        jsr tword
+        inc ZP
+        inc ZP
+        cmp #$ff
+        bne .s
+        cpx #$ff
+        beq .o
+.s:     sta T3
+        stx T4
+        jmp storevar
+.o:     rts
+glinetoarr:                     ; a row (or column) into an array
+        ldz ZP
+        lda [TALKW],z
+        inc ZP
+        sta GLINE
+        jsr eval
+        lda EXA
+        sta GLIDX
+        ldz ZP
+        lda [TALKW],z
+        inc ZP
+        sta LFROM               ; (the array)
+        lda IXL
+        sta GG
+        lda LFROM
+        sta IXL
+        jsr listfreeall
+        lda GG
+        sta IXL
+        lda #0
+        sta GK
+.l:     jsr linecell            ; the grid's cell GK of the line
+        bcc .d
+        jsr cellval
+        lda LFROM
+        sta IXL
+        tax
+        lda GK
+        cmp #LISTMAX
+        bcs .full
+        sta IXI
+        lda #0
+        sta IXI+1
+        inc LISTN,x
+        lda EXA
+        pha
+        lda EXA+1
+        pha
+        lda PTAG
+        pha
+        jsr listcell
+        pla
+        sta PTAG
+        pla
+        sta EXA+1
+        pla
+        sta EXA
+        jsr storecellnew
+        lda GG
+        sta IXL
+        inc GK
+        bra .l
+.full:  lda GG
+        sta IXL
+.d:     rts
+garrtoline:                     ; an array into a row (or column)
+        ldz ZP
+        lda [TALKW],z
+        inc ZP
+        sta GLINE
+        jsr eval
+        lda EXA
+        sta GLIDX
+        ldz ZP
+        lda [TALKW],z
+        inc ZP
+        sta LFROM
+        lda IXL
+        sta GG
+        lda #0
+        sta GK
+.l:     lda LFROM
+        sta IXL
+        lda GK
+        sta IXI
+        lda #0
+        sta IXI+1
+        jsr listcell
+        bcc .d
+        jsr cellval
+        lda GG
+        sta IXL
+        lda EXA
+        pha
+        lda EXA+1
+        pha
+        lda PTAG
+        pha
+        jsr linecell
+        bcc .end
+        pla
+        sta PTAG
+        pla
+        sta EXA+1
+        pla
+        sta EXA
+        jsr storecell
+        inc GK
+        bra .l
+.end:   pla
+        pla
+        pla
+.d:     lda GG
+        sta IXL
+        rts
+; the cell GK along line GLIDX (GLINE 0: a row - x = GK; 1: a column - y = GK)
+linecell:
+        lda GLINE
+        bne .col
+        lda GK
+        sta IXX
+        lda GLIDX
+        sta IXY
+        jmp gridcell
+.col:   lda GLIDX
+        sta IXX
+        lda GK
+        sta IXY
+        jmp gridcell
+gfrommap:                       ; the map's tiles of an area into the grid (made that size)
+        jsr eval
+        lda EXA
+        sta GAX
+        lda EXA+1
+        sta GAX+1
+        jsr eval
+        lda EXA
+        sta GAY
+        lda EXA+1
+        sta GAY+1
+        jsr eval255
+        sta GNC
+        jsr eval255
+        sta GNR
+        jsr gridfreeall
+        jsr gridmake
+        bcc .o
+        lda #0
+        sta IXY
+.r:     lda IXY
+        cmp GNR
+        bcs .o
+        lda #0
+        sta IXX
+.c:     lda IXX
+        cmp GNC
+        bcs .nr
+        jsr maptile             ; EXA = the cell (off the map: $FFFF)
+        jsr gridcell
+        lda #0
+        sta PTAG
+        jsr cellput
+        inc IXX
+        bra .c
+.nr:    inc IXY
+        bra .r
+.o:     rts
+gtomap: jsr eval                ; the grid's numbers as the map's tiles there
+        lda EXA
+        sta GAX
+        lda EXA+1
+        sta GAX+1
+        jsr eval
+        lda EXA
+        sta GAY
+        lda EXA+1
+        sta GAY+1
+        lda #0
+        sta IXY
+.r:     ldx IXL
+        lda IXY
+        cmp GROWS,x
+        bcs .o
+        lda #0
+        sta IXX
+.c:     jsr gridcell
+        bcc .nr
+        jsr cellval
+        lda EXA
+        sta GV
+        lda EXA+1
+        and #$3f
+        sta GV+1
+        jsr maptile             ; (P32: the cell)
+        bcc .n
+        ldz #0                  ; its low 14 bits the grid's; its marks kept
+        lda GV
+        sta [P32],z
+        inz
+        lda [P32],z
+        and #$c0
+        ora GV+1
+        sta [P32],z
+.n:     inc IXX
+        bra .c
+.nr:    inc IXY
+        bra .r
+.o:     jmp drawview
+; EXA = the map's cell at GAX + IXX, GAY + IXY (P32 on it, carry set); off the map: $FFFF, carry clear
+maptile:
+        clc
+        lda GAX
+        adc IXX
+        sta MX
+        lda GAX+1
+        adc #0
+        sta MX+1
+        clc
+        lda GAY
+        adc IXY
+        sta MY
+        lda GAY+1
+        adc #0
+        sta MY+1
+        lda MX+1                ; on the map? (negative numbers are big: off too)
+        cmp MAPW+1
+        bcc .xo
+        bne .off
+        lda MX
+        cmp MAPW
+        bcs .off
+.xo:    lda MY+1
+        cmp MAPH+1
+        bcc .in
+        bne .off
+        lda MY
+        cmp MAPH
+        bcs .off
+.in:    jsr cellat
+        stx EXA
+        sta EXA+1
+        sec
+        rts
+.off:   lda #$ff
+        sta EXA
+        sta EXA+1
+        clc
+        rts
+
+; grid IXL's cells' texts given back; it has none
+gridfreeall:
+        ldx IXL
+        lda GCOLS,x
+        ldy GROWS,x
+        jsr mul8
+        lda IXL
+        asl a
+        tax
+        lda GBASE,x
+        sta CI
+        lda GBASE+1,x
+        sta CI+1
+.l:     lda GPN
+        ora GPN+1
+        beq .o
+        jsr cellptr
+        jsr freecelltext
+        inc CI
+        bne .n
+        inc CI+1
+.n:     lda GPN
+        bne .d
+        dec GPN+1
+.d:     dec GPN
+        bra .l
+.o:     ldx IXL
+        lda #0
+        sta GCOLS,x
+        sta GROWS,x
+        rts
+; grid IXL: a block of GNC x GNR cells from the pool (packed first if need be); carry clear: no room (it has none)
+gridmake:
+        lda GNC
+        ldy GNR
+        jsr mul8
+        lda GPN
+        sta GNEED
+        lda GPN+1
+        sta GNEED+1
+        jsr .fits
+        bcc .ok
+        jsr gridpack            ; the others packed together at the start
+        jsr .fits
+        bcs .no
+.ok:    lda IXL
+        asl a
+        tax
+        lda GTOP
+        sta GBASE,x
+        sta CI
+        lda GTOP+1
+        sta GBASE+1,x
+        sta CI+1
+        clc
+        lda GTOP
+        adc GNEED
+        sta GTOP
+        lda GTOP+1
+        adc GNEED+1
+        sta GTOP+1
+        ldx IXL
+        lda GNC
+        sta GCOLS,x
+        lda GNR
+        sta GROWS,x
+        lda GNEED               ; its cells: 0
+        sta GPN
+        lda GNEED+1
+        sta GPN+1
+.z:     lda GPN
+        ora GPN+1
+        beq .d
+        jsr cellptr
+        lda #0
+        sta EXA
+        sta EXA+1
+        sta PTAG
+        jsr cellput
+        inc CI
+        bne .zn
+        inc CI+1
+.zn:    lda GPN
+        bne .zd
+        dec GPN+1
+.zd:    dec GPN
+        bra .z
+.d:     sec
+        rts
+.no:    clc
+        rts
+; carry set if GTOP + GNEED > CELLS2
+.fits:  clc
+        lda GTOP
+        adc GNEED
+        sta T3
+        lda GTOP+1
+        adc GNEED+1
+        cmp #>CELLS2
+        bcc .y
+        bne .n
+        lda T3
+        cmp #<CELLS2
+        beq .y
+        bcs .n
+.y:     clc
+        rts
+.n:     sec
+        rts
+; the grids' blocks moved down together (lowest first), GTOP after the last
+gridpack:
+        lda #<1024
+        sta GPNEXT
+        lda #>1024
+        sta GPNEXT+1
+        lda #0
+        sta GPDONE
+.again: lda #$ff                ; the lowest not yet moved
+        sta GPBEST
+        sta GPBEST+1
+        ldx #0
+.f:     cpx #8
+        bcs .got
+        lda GPDONE
+        and BITS8,x
+        bne .nf
+        lda GCOLS,x
+        beq .nf
+        lda GROWS,x
+        beq .nf
+        txa
+        asl a
+        tay
+        lda GBASE+1,y
+        cmp GPBEST+1
+        bcc .lo
+        bne .nf
+        lda GBASE,y
+        cmp GPBEST
+        bcs .nf
+.lo:    lda GBASE,y
+        sta GPBEST
+        lda GBASE+1,y
+        sta GPBEST+1
+        stx GPWHO
+.nf:    inx
+        bra .f
+.got:   lda GPBEST
+        and GPBEST+1
+        cmp #$ff
+        lbeq .end
+        ldx GPWHO
+        lda BITS8,x
+        ora GPDONE
+        sta GPDONE
+        lda GCOLS,x
+        ldy GROWS,x
+        jsr mul8                ; GPN cells from its base to GPNEXT
+        txa
+        asl a
+        tay
+        lda GBASE,y
+        sta GSRC
+        lda GBASE+1,y
+        sta GSRC+1
+        lda GPNEXT
+        sta GDST
+        lda GPNEXT+1
+        sta GDST+1
+        lda GPN
+        sta GPC
+        lda GPN+1
+        sta GPC+1
+.c:     lda GPC
+        ora GPC+1
+        beq .mv
+        lda GSRC
+        sta CI
+        lda GSRC+1
+        sta CI+1
+        jsr cellptr
+        jsr cellval
+        lda GDST
+        sta CI
+        lda GDST+1
+        sta CI+1
+        jsr cellptr
+        jsr cellput
+        inc GSRC
+        bne .s1
+        inc GSRC+1
+.s1:    inc GDST
+        bne .s2
+        inc GDST+1
+.s2:    lda GPC
+        bne .s3
+        dec GPC+1
+.s3:    dec GPC
+        bra .c
+.mv:    lda GPWHO
+        asl a
+        tay
+        lda GPNEXT
+        sta GBASE,y
+        lda GPNEXT+1
+        sta GBASE+1,y
+        clc
+        lda GPNEXT
+        adc GPN
+        sta GPNEXT
+        lda GPNEXT+1
+        adc GPN+1
+        sta GPNEXT+1
+        jmp .again
+.end:   lda GPNEXT
+        sta GTOP
+        lda GPNEXT+1
+        sta GTOP+1
+        rts
+; every cell of grid IXL = FV (FT)
+gridfillall:
+        lda #0
+        sta IXY
+.r:     lda IXY
+        cmp GNR
+        bcs .o
+        lda #0
+        sta IXX
+.c:     lda IXX
+        cmp GNC
+        bcs .nr
+        jsr gridcell
+        lda FV
+        sta EXA
+        lda FV+1
+        sta EXA+1
+        lda FT
+        sta PTAG
+        jsr storecell
+        inc IXX
+        bra .c
+.nr:    inc IXY
+        bra .r
+.o:     rts
+BITS8:  .byte 1, 2, 4, 8, 16, 32, 64, 128
+
         .include "txhelp.s"
 
 INKIND: .byte 0
@@ -799,3 +1670,31 @@ SVT0:   .byte 0
 SCV:    .word 0
 SCT:    .byte 0
 FNARG:  .word 0
+GNC:    .byte 0
+GNR:    .byte 0
+GX1:    .byte 0
+GY1:    .byte 0
+GAREA:  .byte 0
+GAX:    .word 0
+GAY:    .word 0
+GAW:    .byte 0
+GAH:    .byte 0
+GOC:    .byte 0
+GOR:    .byte 0
+GOB:    .word 0
+GPN:    .word 0
+GFX:    .word 0
+GFY:    .word 0
+GLINE:  .byte 0
+GLIDX:  .byte 0
+GG:     .byte 0
+GK:     .byte 0
+GV:     .word 0
+GNEED:  .word 0
+GPNEXT: .word 0
+GPDONE: .byte 0
+GPBEST: .word 0
+GPWHO:  .byte 0
+GSRC:   .word 0
+GDST:   .word 0
+GPC:    .word 0
