@@ -18,7 +18,21 @@ t_ext:  ldz #1
         lda #2
         jsr ovload
         jmp OV+3
-.x51:   cmp #51
+.x51:   cmp #18                 ; objects (overlay 3): 18-22
+        bcc .x51b
+        cmp #23
+        bcs .x51b
+        sec
+        sbc #18
+        sta T3                  ; x 3
+        asl a
+        clc
+        adc T3
+        sta .jp+1
+        lda #3
+        jsr ovload
+.jp:    jmp OV
+.x51b:  cmp #51
         bne .x
         lda #0
         jsr ovload

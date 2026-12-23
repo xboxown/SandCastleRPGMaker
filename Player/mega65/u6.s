@@ -60,8 +60,12 @@ loop:   jsr getkey
         cpx #7
         beq loop
         cpx #2                  ; typing a reply: the key is the reply's (m65talk.s)
-        bne .walk
+        bne .pk
         jsr talkkey
+        jmp loop
+.pk:    cpx #16                 ; a choice: its key (m65talk.s PICK)
+        bne .walk
+        jsr pickkey
         jmp loop
 .walk:  ldx SCENEON             ; a scene up: the world waits (scene.s)
         bne loop
@@ -1570,6 +1574,9 @@ SCPW:   .fill SC_N*2
 SCPCOL: .fill SC_N
 SCPIC:  .fill SC_N*2
 SCTEXT: .fill SC_N*96
+SELFREC: .byte 0, 0, 0, 0        ; the object whose own event runs (ownev.s SelfRec; 0 none)
+CURBITS: .byte 0                ; this map's bits in an object's flags' high byte (map n: n << 4)
+OLTAB:  .fill 64                ; objects' looks changed: their number + 1 (0 free), their own sprite (EXT 22)
 T0:     .byte 0
 T1:     .byte 0
 T2:     .byte 0

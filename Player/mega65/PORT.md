@@ -59,6 +59,9 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   "colours" marked (the [COLOR] slots: COLTAB). Core: LOG capture (saytext / newline -> LOGBUF while LOGON), the scene's
   state (SCENEON ... SCTEXT; the world waits while a scene is up). Overlay 2 = EXT 40 LOG, EXT 45 SCENE 0-5 (begin,
   picture, text, wait key, remove, end; fillrect: DMA-filled columns, edges by plot). Scene 6-9 (making a character) next.
+- b923: PICK (op 40, core: MODE 16 - Scene Choice's key: 1-n or the answer's first letter). Overlay 3 = objects: EXT 18
+  CREATE, 19 DELOBJ, 20 DELSELF, 21 MOVEOBJ, 22 OBJLOOK (core: SELFREC, CURBITS, OLTAB). farfix: BRA lengthened too, and
+  it fails loudly. Core $3000-$8CFF.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

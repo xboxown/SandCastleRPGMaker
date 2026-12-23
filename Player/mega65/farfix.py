@@ -7,5 +7,6 @@ for _ in range(200):
     if not m: print((r.stdout + r.stderr).strip()); sys.exit(r.returncode)
     f, n = m.group(1), int(m.group(2))
     lines = open(f, encoding='utf8').read().split('\n')
-    lines[n - 1] = re.sub(r'\b(b(pl|mi|vc|vs|cc|cs|ne|eq))\b', r'l\1', lines[n - 1], count=1)
+    lines[n - 1] = re.sub(r'\b(b(pl|mi|vc|vs|cc|cs|ne|eq|ra))\b', r'l\1', lines[n - 1], count=1)
     open(f, 'w', encoding='utf8').write('\n'.join(lines))
+print('farfix: still too far after 200 passes'); sys.exit(1)

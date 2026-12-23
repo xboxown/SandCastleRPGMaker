@@ -217,7 +217,10 @@ runtalk:
         lda #1
         jsr ovload
         jmp OV+3
-.o48e:  cmp #48
+.o48e:  cmp #40
+        bne .o48f
+        jmp t_pick
+.o48f:  cmp #48
         bne .o11b
         jmp t_ext               ; EXT (m65ext.s)
 .o11b:  cmp #11
@@ -603,6 +606,106 @@ t_map:  ldz #1
         jsr tpcadd
         jmp runtalk
 .later: jmp endtalk
+
+; PICK u16 variable, u8 n, n letters: the prompt; the player presses 1-n or an answer's first letter (MODE 16, levels.s
+; OpPick / PickKey) - the variable = its number
+t_pick: ldz #1
+        jsr tword
+        sta PKVAR
+        stx PKVAR+1
+        ldz #3
+        lda [TALKW],z
+        sta PKN
+        clc                     ; the code after: 4 + n
+        adc #4
+        sta PKPC
+        lda TPC
+        sta PKAT                ; (the letters: TPC + 4)
+        lda TPC+1
+        sta PKAT+1
+        lda TXTCOL
+        jsr setcolor
+        lda #'>'
+        jsr drawch
+        lda #16
+        sta MODE
+        rts
+
+pickkey:
+        sta PKCH
+        cmp #'1'
+        bcc .let
+        sec
+        sbc #'0'
+        cmp PKN
+        beq .num
+        bcs .let
+.num:   sta PKNUM
+        bra .got
+.let:   lda PKCH                ; a letter: its first letter (either case - PETSCII's shifted letters too)
+        and #$7f
+        cmp #'a'
+        bcc .u
+        cmp #'z'+1
+        bcs .u
+        and #$df
+.u:     sta T4
+        lda PKAT
+        sta TPC
+        lda PKAT+1
+        sta TPC+1
+        jsr talkat
+        ldx #0
+        ldz #4
+.l:     cpx PKN
+        bcs .o
+        lda [TALKW],z
+        cmp T4
+        beq .hit
+        inz
+        inx
+        bra .l
+.hit:   inx
+        stx PKNUM
+.got:   lda PKCH                ; the key shown
+        jsr drawch
+        jsr newline
+        lda PKVAR               ; the variable = its number
+        sta T3
+        lda PKVAR+1
+        sta T4
+        asl T3
+        rol T4
+        clc
+        lda #<VARS
+        adc T3
+        sta STRT
+        lda #>VARS
+        adc T4
+        sta STRT+1
+        ldy #0
+        lda PKNUM
+        sta (STRT),y
+        iny
+        lda #0
+        sta (STRT),y
+        lda #3
+        sta MODE
+        lda PKAT
+        sta TPC
+        lda PKAT+1
+        sta TPC+1
+        lda PKPC
+        jsr tpcadd
+        jmp runtalk
+.o:     rts
+
+PKVAR:  .word 0
+PKN:    .byte 0
+PKPC:   .byte 0
+PKAT:   .word 0
+PKCH:   .byte 0
+PKNUM:  .byte 0
 
 ; ---- the player's typed reply (MODE 2, talk.s TalkKey / Submit) ----
 talkkey:
