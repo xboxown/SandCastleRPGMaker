@@ -13,6 +13,7 @@ H_DESTROYED = 1
         jmp xtatkobj            ; +3 EXT 2 ATKOBJ
         jmp keyon               ; +6 a key or lockpick (DROPREC) on the door / container DEFP (keys.s KeyOn)
         jmp xtpick              ; +9 EXT 4 PICK
+        jmp xtpickv             ; +12 EXT 65 PICKV - the door a variable holds (its number)
 
 ; ---- keys and lockpicks (keys.s): a key (flag 512) whose code (+10) fits the door's (+14) / container's (+10) locks or
 ; unlocks it ("Unlocked." / "Locked."; another: "The key doesn't fit."); a lockpick (1024) on a locked one: Dexterity against
@@ -211,7 +212,63 @@ lkhist: sta HSK
 ; EXT 4 PICK who x y (10 bytes; ext.s XtPick): Picklock Door - the door at x, y, then the one's lockpicks one after another
 ; (a try every 1.5 seconds; each that fails breaks) till it is unlocked; none left, or magically locked: given up.
 ; (Walking up to it first: with its port.)
-xtpick: jsr readwho2
+; EXT 65 PICKV who thingvar (8 bytes): the same, the door being the thing whose number the variable holds
+xtpickv:
+        lda #8
+        sta PKLEN
+        ldz #6
+        jsr tword
+        sta T3
+        stx T4
+        jsr getvar
+        lda EXA+1
+        bmi .no
+        cmp OBJN+1
+        bcc .in
+        bne .no
+        lda EXA
+        cmp OBJN
+        bcs .no
+.in:    lda EXA                 ; its place: OBJS + n x 16
+        sta T3
+        lda EXA+1
+        sta T4
+        ldx #4
+.m:     asl T3
+        rol T4
+        dex
+        bne .m
+        clc
+        lda OBJS
+        adc T3
+        sta Q32
+        lda OBJS+1
+        adc T4
+        sta Q32+1
+        lda OBJS+2
+        adc #0
+        sta Q32+2
+        lda OBJS+3
+        sta Q32+3
+        ldz #0
+        lda [Q32],z
+        sta BRX
+        ldz #2
+        lda [Q32],z
+        sta BRY
+        jmp pkgo
+.no:    lda #8
+        jsr tpcadd
+        jmp runtalk
+xtpick: lda #10
+        sta PKLEN
+        ldz #6
+        lda [TALKW],z
+        sta BRX
+        ldz #8
+        lda [TALKW],z
+        sta BRY
+pkgo:   jsr readwho2
         jsr whorec
         lbcs .done
         ldx #3
@@ -242,12 +299,7 @@ xtpick: jsr readwho2
         asl a
         ora JIDX
         sta PKOWN
-.door:  ldz #6
-        lda [TALKW],z
-        sta BRX
-        ldz #8
-        lda [TALKW],z
-        sta BRY
+.door:
 .try:   jsr pkdoor
         bcc .done
         ldz #6                  ; unlocked already / magically locked
@@ -280,9 +332,10 @@ xtpick: jsr readwho2
         bne .t
         bra .try
 .done:  jsr drawview
-        lda #10
+        lda PKLEN
         jsr tpcadd
         jmp runtalk
+PKLEN:  .byte 10
 ; carry set: FP32 = the door at BRX, BRY on this map
 pkdoor: jsr objs0
 .l:     lda CNT

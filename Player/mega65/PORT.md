@@ -349,6 +349,9 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   "How many hours?") or own hours / till dawn, a key waited for (0-9; 0 its cancel line), fewest / most, then the rest with no
   guard - the event goes on after. Proven: Sleep On Bed - the bed's question "... wilt thou sleep?", 2 - mealtime, 6:00 to
   8:00, the event on ("Camera moved."). TODO: walking up to the bed first (acts.s AcBeside), the sleeper looks.
+- b981: EXT 65 PICKV (overlay 14 +12: the door whose number a variable holds - on into Picklock's code, 8 bytes; Picklock's
+  length now PKLEN), EXT 53 CAVE (overlay 13 +36: the SAY after it left out when who - not the Avatar - isn't a living member),
+  EXT 59 WIND (overlay 13 +39: kept - the HUD's wind with the weather's port). NOT TRIED: no door, no cave in the demo.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

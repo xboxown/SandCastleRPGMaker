@@ -17,6 +17,71 @@ C_BEHAV = 44
         jmp xtmovef             ; +27 EXT 64 MOVEF
         jmp xtcombine           ; +30 EXT 33 COMBINE
         jmp t_sched             ; +33 op 19 SCHED
+        jmp xtcave              ; +36 EXT 53 CAVE
+        jmp xtwind              ; +39 EXT 59 WIND
+
+; EXT 53 CAVE who skip (8 bytes; ext.s XtCave): Enter Cave - the SAY after it (skip: its length) left out when who (not the
+; Avatar) isn't in the party or is dead, then the MAP after that. (Solo mode, riding: with their ports.)
+xtcave: jsr readwho2
+        ldz #6
+        jsr tword
+        sta CVSKIP
+        lda JMAP
+        and JMAP+1
+        cmp #$ff
+        beq .say                ; the words alone, or the Avatar's
+        ldx #3                  ; a member, alive?
+.p:     lda PARTYP,x
+        sta FP32,x
+        dex
+        bpl .p
+        ldx PARTYN
+        beq .skip
+.l:     ldz #58
+        lda [FP32],z
+        cmp JMAP
+        bne .n
+        ldz #60
+        lda [FP32],z
+        cmp JIDX
+        bne .n
+        ldz #6
+        lda [FP32],z
+        and #4
+        beq .say
+        bra .skip
+.n:     clc
+        lda FP32
+        adc #64
+        sta FP32
+        bcc .c
+        inc FP32+1
+.c:     dex
+        bne .l
+.skip:  lda #8
+        clc
+        adc CVSKIP
+        jsr tpcadd
+        jmp runtalk
+.say:   lda #8
+        jsr tpcadd
+        jmp runtalk
+CVSKIP: .byte 0
+
+; EXT 59 WIND dir hours (5 bytes): Set Wind - this wind (0-7 N..NW, 8 calm; $FF its own again) for so many game hours (kept:
+; the HUD's wind comes with the weather's port)
+xtwind: ldz #2
+        lda [TALKW],z
+        sta WINDDIR
+        ldz #3
+        jsr tword
+        sta WINDHRS
+        stx WINDHRS+1
+        lda #5
+        jsr tpcadd
+        jmp runtalk
+WINDDIR: .byte $ff
+WINDHRS: .word 0
 
 ; SCHED who activity (6 bytes; cmds.s OpSched): a map's character (not the Avatar) now does that activity where it stands
 ; (its schedule's key 0: kept till the next period); $FF: its schedule's activity for now (overlay 12)
