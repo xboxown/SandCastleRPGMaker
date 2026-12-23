@@ -56,6 +56,11 @@ main:   lda #0
         jsr varsinit            ; the variables, the map's events; its Always events (m65talk.s, m65events.s)
         jsr eventsinit
         jsr mapsinit            ; the maps' table (m65maps.s)
+        lda #M_DAYNIGHT         ; night and light: the game's Day / Night on?
+        jsr part
+        ldz #0
+        lda [P32],z
+        sta DKCHK
         lda #0                  ; everyone to the period's activity (overlay 12)
         jsr people
         jsr drawview
@@ -974,7 +979,17 @@ drawview:
         jsr inview
         bcc .noav
         jsr drawspr
-.noav:
+.noav:  lda DKCHK               ; night and light (overlay 15)
+        beq .nd
+        lda #<OV
+        sta OVTGT
+        lda #>OV
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #15
+        jsr ovcall
+.nd:
         lda DSHOLD              ; a faded-out view stays covered (Fade Screen - overlay 11)
         beq .x
         lda DSCOL
@@ -1015,6 +1030,9 @@ viewctr:
         rts
 CAMON:  .byte 0
 PENDKEY: .byte 0
+DKCHK:  .byte 0                 ; night and light on (the game's Day / Night, or Change Day/Night)
+DNOVL:  .byte 0                 ; Change Day/Night's level, till the hour DNOVH is over ($FF none)
+DNOVH:  .byte $ff
 CAMX:   .byte 0
 CAMY:   .byte 0
 CAMREC: .fill 4

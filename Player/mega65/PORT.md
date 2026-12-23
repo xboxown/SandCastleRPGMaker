@@ -245,6 +245,14 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   magically locked: "Not possible.". Overlay 14 +9 EXT 4 PICK (Picklock Door: the one's lockpicks one after another, 1.5 s
   apart, till unlocked). Proven: "Use-Key On what? Mirror / Not possible.". NOT TRIED: a fitting key, a lockpick, Picklock
   Door - the demo has no door and no locked container. TODO: EXT 65 (a variable's door), keychains.
+- b962: NIGHT AND LIGHT - overlay 15 (look.s DarkCompute / DarkPaint / DarkLevel; U6Lighting.cs). The core: DKCHK (the
+  daynight part's on, or Change Day/Night), drawview calls overlay 15 +0 at its end. darklevel (the hour in minutes against
+  dawn / day / dusk / night: 0 day, 10 - step at dusk, 5 + step at dawn, 4 night; Change Day/Night's level till the hour is
+  over); globes added into SHADE (GLOBEOFF / GLOBEDATA - the IIgs's tables): the Avatar's (a lit light carried: 8), each lit
+  light on the map (2, or 3 if it reaches 3+); each cell under 4 dithered 2 x 2 in place (cellfb; 0 black). +3 EXT 12
+  DAYNIGHT. Proven: Change Day/Night Evening - the view dark but a dithered globe round Andrew. NOTE: 16 overlays now (0-15)
+  - the attic's room for them is full (OVLS + 16 x $2000 = INFO): the next ones go elsewhere. TODO: caves, worn magic
+  light, the Light spell, line of sight.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
