@@ -111,6 +111,9 @@ loop:   jsr getkey
         ldx #4
         cmp #'t'
         beq .verb
+        ldx #7                  ; (A: Attack)
+        cmp #'a'
+        beq .verb
         pla
         jmp .walk2
 .verb:  pla
@@ -165,8 +168,10 @@ loop:   jsr getkey
         sta PY
         jsr drawview
         jsr steppedevents       ; stepped off there, onto here (m65events.s)
+        jsr fightturn
         jmp loop
 .stay:  jsr drawview
+        jsr fightturn
         jmp loop
 
 ; the keys pressed while the game loaded: dropped (the MEGA65's key queue emptied)
@@ -1040,17 +1045,33 @@ idle:   lda $d011               ; a frame: the raster's top bit falling
         bne .t
         lda #0
         jsr people
-.t:     lda FR30                ; 25 frames: everyone's turn
+.t:     lda FR30                ; 25 frames: everyone's turn - not in a fight (it waits for the Avatar's)
         cmp #25
         bcc .o
         lda #0
         sta FR30
+        lda #6
+        jsr people
+        bcs .o
         lda #3
         jsr people
         bcc .o
         jsr drawview            ; (someone moved)
 .o:     rts
-; overlay 12's entry A (0 the schedules now, 3 everyone's turn): carry kept
+; the Avatar's turn taken: in a fight the world takes its own (the IIgs's AfterTurn - TurnWorld)
+fightturn:
+        lda MODE
+        ora EVRUN
+        bne .o
+        lda #6
+        jsr people
+        bcc .o
+        lda #3
+        jsr people
+        bcc .o
+        jsr drawview
+.o:     rts
+; overlay 12's entry A (0 the schedules now, 3 everyone's turn, 6 a fight on?): carry kept
 people: clc
         adc #<OV
         sta OVTGT

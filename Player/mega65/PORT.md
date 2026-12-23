@@ -147,6 +147,12 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   stand / wander / sleep / pace / loiter), steptogoal (straight, else one way or the other), trystep (walkable, nothing
   solid, no one). Proven: 18 game minutes in ~93 s; walking unhurt. TODO: paths round things, work, hostile ones (combat),
   the party, animated tiles / background animations, lights burning down, the HUD's clock.
+- b943: COMBAT (first). Overlay 7 +6 strike (combat.s Strike: "{1} attacks {0}.", the die 0..29 + combat - combat - 14, 1..Str/3
+  + 1..weapon - 1..armour, the struck turns hostile, its By Hit event, the wound told, death) - from anywhere through the core's
+  strikec with ATKP / DEFP. Overlay 12: hostile ones after the Avatar (within reach: a blow; within 8: a step its way), fighton
+  (someone hostile within 8: the world waits for the Avatar's turns - the core's fightturn after each step and attack).
+  The A key: Attack (overlay 6 attackpicked: someone within reach). Proven: Andrew vs the Green Slime - "critically wounded!",
+  "Green Slime attacks Andrew. Missed!". TODO: missiles / ammo, the party's blows, Dexterity turn points, blood, bodies, exp.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

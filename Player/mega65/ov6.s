@@ -7,6 +7,7 @@ VERB_LOOK = 1
 VERB_GET  = 2
 VERB_USE  = 3
 VERB_TALK = 4
+VERB_ATTACK = 7
         jmp startverb           ; +0 A = the verb
         jmp cursorkey           ; +3 a key while the cursor is up (MODE 4)
 
@@ -21,6 +22,9 @@ startverb:
         beq .say
         ldx #13
         cmp #VERB_USE
+        beq .say
+        ldx #25
+        cmp #VERB_ATTACK
         beq .say
         ldx #4
 .say:   txa
@@ -457,6 +461,10 @@ pickcell:
         jsr printword
         jsr newline
         lda VERB
+        cmp #VERB_ATTACK
+        bne .nat
+        jmp attackpicked
+.nat:   lda VERB
         cmp #VERB_LOOK
         bne .get
         lda #7                  ; You see {0}.
@@ -592,6 +600,54 @@ ownthing:
         lda [FP32],z
         sta OENAME+1
         rts
+
+; Attack: someone there within the Avatar's reach (1 if none) - the Avatar strikes them (overlay 7); else "Not possible."
+; / "Out of range." (weapons from afar, things: with combat's port)
+attackpicked:
+        lda KIND
+        cmp #2
+        beq .who
+        lda #9
+        bra .say
+.who:   lda CURX
+        sec
+        sbc PX
+        jsr absa
+        sta T5
+        lda CURY
+        sec
+        sbc PY
+        jsr absa
+        cmp T5
+        bcs .m
+        lda T5
+.m:     sta T5
+        lda AVREC+C_REACH
+        bne .r
+        lda #1
+.r:     cmp T5
+        bcs .go
+        lda #10
+.say:   ldx #0
+        jsr format
+        jmp promptline
+.go:    lda #<AVREC
+        sta ATKP
+        lda #>AVREC
+        sta ATKP+1
+        lda #0
+        sta ATKP+2
+        sta ATKP+3
+        ldx #3
+.c:     lda CHRREC,x
+        sta DEFP,x
+        dex
+        bpl .c
+        jsr strikec
+        jsr drawview
+        jsr promptline
+        jmp fightturn           ; (the world's turn after the Avatar's)
+C_REACH = 42
 
 ; FP32 = the picked thing (OBJREC), A = its flags' low byte, Z = 6
 objflags:

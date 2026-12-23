@@ -109,6 +109,8 @@ ovcall: sta OVN
 .go:    jmp (OVTGT)
 
 CUROV:  .byte $ff
+ATKP:   .fill 4                 ; a blow's two (overlay 7 strike)
+DEFP:   .fill 4
 DBGB:   .byte 0
 DBGC:   .byte 0
 DBGD:   .byte 0
@@ -144,4 +146,15 @@ livedraw:
         lda #>OV
         sta OVTGT+1
         lda #8
+        jmp ovcall
+
+; ATKP strikes DEFP (overlay 7): from anywhere, the caller's overlay back after
+strikec:
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #7
         jmp ovcall

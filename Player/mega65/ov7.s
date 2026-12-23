@@ -8,6 +8,7 @@ W_KILLED = 32
 H_KILLED = 11
         jmp xtfire              ; +0 EXT 60
         jmp hurt                ; +3 WP takes A hit points (told; it can kill)
+        jmp strike              ; +6 ATKP strikes DEFP (the core's pointers): told, the die, the damage, the wound, death
 
 ; EXT 60 FIRE sprite min max xvar yvar who range from aim (20 bytes)
 xtfire: ldz #2
@@ -563,6 +564,161 @@ dies:   jsr wpisav
         sta [WP],z
         jmp drawview
 
+; ---- a blow (combat.s Strike) ----
+C_COMBAT = 26
+C_WEAPON = 40
+C_ARMOUR = 38
+W_ATTACKS = 26
+W_MISSED = 27
+strike: ldx #3                  ; {1} the one who strikes, {0} the one struck
+.a:     lda ATKP,x
+        sta WP,x
+        dex
+        bpl .a
+        jsr wpname
+        ldx #3
+.d:     lda DEFP,x
+        sta WP,x
+        dex
+        bpl .d
+        jsr defname
+        jsr newline
+        lda #W_ATTACKS          ; {1} attacks {0}.
+        ldx #0
+        jsr tell
+        lda #0                  ; the die: 0..29 (0 a miss, 29 a hit)
+        ldx #29
+        jsr roll
+        cmp #0
+        beq .miss
+        cmp #29
+        beq .hit
+        sta T3                  ; + its combat - the other's combat - 14: at least 0 a hit
+        ldx #3
+.c1:    lda ATKP,x
+        sta WP,x
+        dex
+        bpl .c1
+        ldz #C_COMBAT
+        clc
+        lda T3
+        adc [WP],z
+        sta T3
+        ldx #3
+.c2:    lda DEFP,x
+        sta WP,x
+        dex
+        bpl .c2
+        ldz #C_COMBAT
+        sec
+        lda T3
+        sbc [WP],z
+        bcc .miss
+        sbc #14
+        bcs .hit
+.miss:  lda #W_MISSED
+        ldx #0
+        jmp tell
+.hit:   lda #0                  ; damage: 1..strength / 3, 1..weapon (bare hands 1), less 1..armour
+        sta DMG
+        ldx #3
+.h1:    lda ATKP,x
+        sta WP,x
+        dex
+        bpl .h1
+        ldz #C_STR
+        lda [WP],z
+        ldx #0
+.d3:    cmp #3
+        bcc .s
+        sbc #3
+        inx
+        bra .d3
+.s:     txa
+        beq .w
+        jsr roll1
+        sta DMG
+.w:     ldz #C_WEAPON
+        lda [WP],z
+        bne .wp
+        lda #1
+.wp:    jsr roll1
+        clc
+        adc DMG
+        sta DMG
+        ldx #3
+.h2:    lda DEFP,x
+        sta WP,x
+        dex
+        bpl .h2
+        ldz #C_ARMOUR
+        lda [WP],z
+        beq .arm
+        jsr roll1
+        sta T3
+        sec
+        lda DMG
+        sbc T3
+        bcs .pos
+        lda #0
+.pos:   sta DMG
+.arm:   ldz #C_FLAGS            ; the one struck turns on them (hostile now - not the Avatar)
+        jsr wpisav
+        bcs .fb
+        lda [WP],z
+        ora #2
+        sta [WP],z
+.fb:    lda DMG
+        bne .hurt
+        rts                     ; no damage: nothing more told (as Windows)
+.hurt:  ldz #C_HP               ; its hit points less the damage (0 or below: killed)
+        sec
+        lda [WP],z
+        sbc DMG
+        sta T3
+        inz
+        lda [WP],z
+        sbc #0
+        bpl .ok
+        lda #0
+        sta T3
+.ok:    ldz #C_HP+1
+        sta [WP],z
+        dez
+        lda T3
+        sta [WP],z
+        lda #T_HIT              ; its own By Hit event
+        jsr charevq
+        jsr tellwound
+        ldz #C_HP
+        lda [WP],z
+        inz
+        ora [WP],z
+        bne .alive
+        jmp dies
+.alive: rts
+; its own event (a map's character only)
+charevq:
+        pha
+        jsr wpisav
+        pla
+        bcs .o
+        jmp charevqueue
+.o:     rts
+; A = a random number 0..X
+roll:   sta EXA
+        stx EXC
+        lda #0
+        sta EXA+1
+        sta EXC+1
+        jsr rand1
+        lda EXA
+        rts
+; A = a random number 1..A
+roll1:  tax
+        lda #1
+        jmp roll
+
 MSPR:   .word 0
 FZMIN:  .byte 0
 FZMAX:  .byte 0
@@ -588,3 +744,4 @@ FLY:    .byte 0
 CNT3:   .word 0
 EAMT:   .byte 0
 TW:     .byte 0
+DMG:    .byte 0

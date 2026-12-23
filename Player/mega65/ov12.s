@@ -9,6 +9,7 @@ S_TY   = 54
 S_KEY  = 56
         jmp applysch            ; +0 the schedules for the period now
         jmp worldturn           ; +3 everyone's turn: carry set if anyone moved
+        jmp fighton             ; +6 carry set: a fight is on (someone hostile, alive, within 8)
 
 ; P32 = this map's schedules (a count, then 10 bytes each: place, period, activity, x, y): map 0's - GAME.DAT's; another's -
 ; after its events in MAP.n
@@ -207,7 +208,17 @@ worldturn:
         lda [Q32],z
         and #4+8+16             ; dead, gone, asleep
         bne .n
-        jsr schstep
+        lda AVDEAD
+        bne .x
+        ldz #6                  ; hostile: after the Avatar - in reach, a blow; near (8), a step its way
+        lda [Q32],z
+        and #2
+        beq .calm
+        jsr hostile
+        bcc .n
+        inc MOVED
+        bra .n
+.calm:  jsr schstep
         bcc .n
         inc MOVED
 .n:     jsr chrnext
@@ -215,6 +226,109 @@ worldturn:
 .x:     lda MOVED
         cmp #1
         rts                     ; (carry set: someone moved)
+
+; carry set: a fight is on - someone hostile, alive and awake, within 8 of the Avatar (the world then waits for its turns)
+fighton:
+        jsr chrfirst
+.l:     lda CNT4
+        ora CNT4+1
+        beq .no
+        ldz #6
+        lda [Q32],z
+        and #4+8+16
+        bne .n
+        lda [Q32],z
+        and #2
+        beq .n
+        ldz #0
+        lda [Q32],z
+        sec
+        sbc PX
+        jsr absa
+        cmp #9
+        bcs .n
+        ldz #2
+        lda [Q32],z
+        sec
+        sbc PY
+        jsr absa
+        cmp #9
+        bcs .n
+        sec
+        rts
+.n:     jsr chrnext
+        bra .l
+.no:    clc
+        rts
+
+; Q32 hostile: the distance to the Avatar (the larger axis); within its reach (1 if none) - it strikes; within 8 - a step
+; toward it (seeing and smelling, paths round things: with their ports). Carry set if it moved.
+C_REACH = 42
+hostile:
+        ldz #0
+        lda [Q32],z
+        sec
+        sbc PX
+        jsr absa
+        sta T5
+        ldz #2
+        lda [Q32],z
+        sec
+        sbc PY
+        jsr absa
+        cmp T5
+        bcs .m
+        lda T5
+.m:     sta T5
+        ldz #C_REACH
+        lda [Q32],z
+        bne .r
+        lda #1
+.r:     cmp T5
+        bcc .far
+        ldx #3                  ; it strikes the Avatar (overlay 7)
+.c:     lda Q32,x
+        sta ATKP,x
+        sta SVQ,x
+        dex
+        bpl .c
+        lda #<AVREC
+        sta DEFP
+        lda #>AVREC
+        sta DEFP+1
+        lda #0
+        sta DEFP+2
+        sta DEFP+3
+        lda PX
+        sta AVREC
+        lda PY
+        sta AVREC+2
+        lda CNT4                ; (kept: overlay 7 may use the counters' places)
+        pha
+        lda CNT4+1
+        pha
+        jsr strikec
+        pla
+        sta CNT4+1
+        pla
+        sta CNT4
+        ldx #3
+.b:     lda SVQ,x
+        sta Q32,x
+        dex
+        bpl .b
+        clc
+        rts
+.far:   lda T5
+        cmp #9
+        bcs .no
+        lda PX
+        sta GX
+        lda PY
+        sta GY
+        jmp steptogoal
+.no:    clc
+        rts
 
 ; Q32's turn by its schedule: to its spot, then its activity there. Carry set if it moved.
 schstep:
