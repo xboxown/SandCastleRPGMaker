@@ -269,7 +269,10 @@ runtalk:
 .o48g:  cmp #48
         bne .o11b
         jmp t_ext               ; EXT (m65ext.s)
-.o11b:  cmp #31                 ; HAGGLE (overlay 0)
+.o11b:  cmp #44                 ; CTL
+        bne .o11j
+        jmp t_ctl
+.o11j:  cmp #31                 ; HAGGLE (overlay 0)
         bne .o11h
         lda #0
         jsr ovload
@@ -325,6 +328,36 @@ endtalk:
 .talk:  lda #0
         sta MODE
         jmp promptline
+
+; CTL n (2 bytes; cmds.s OpCtl): 1 Cinema Mode, 0 End Cinema Mode (no controls till then - or till the event's code ends),
+; 2 Forbid Controls, 3 Allow Controls, 4 / 5 combat mode forbidden / allowed, 6 / 7 keys forbidden (only the arrows walk) /
+; allowed
+t_ctl:  ldz #1
+        lda [TALKW],z
+        cmp #2
+        bcs .forbid
+        sta CINON
+        bra .o
+.forbid:
+        cmp #4
+        bcs .more
+        eor #3
+        sta CTLOFF
+        bra .o
+.more:  cmp #6
+        bcs .keys
+        eor #5
+        sta CBOFF
+        bra .o
+.keys:  eor #7
+        sta KYOFF
+.o:     lda #2
+        jsr tpcadd
+        jmp runtalk
+CINON:  .byte 0
+CTLOFF: .byte 0
+CBOFF:  .byte 0
+KYOFF:  .byte 0
 
 ; SAY u16 len, text, 0: the words in the text area
 t_say:  ldz #1

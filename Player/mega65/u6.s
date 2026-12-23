@@ -149,6 +149,12 @@ loop:   jsr getkey
         lbne loop
         ldx MODE                ; (anything else waiting: nothing)
         lbne loop
+        ldx CINON               ; Cinema Mode / Forbid Controls: no controls
+        lbne loop
+        ldx CTLOFF
+        lbne loop
+        ldx KYOFF               ; keys forbidden: only the arrows walk
+        lbne .walk2
         pha                     ; the verbs' letters, either case: L G U T (overlay 6)
         and #$7f
         ora #$20

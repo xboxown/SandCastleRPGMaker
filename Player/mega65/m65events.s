@@ -206,6 +206,7 @@ endevent:
         lda #0
         sta EVRUN
         sta MODE
+        sta CINON               ; (Cinema Mode: till the event's code ends)
         lda EVHIT
         beq .q
         jsr promptline

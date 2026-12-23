@@ -357,6 +357,9 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   the offer; out of tries: his last price; the five strings with {0} - the core's new fillfmtp takes any string), +57 op 47
   XCHG (Exchange Currency: from one purse, rate 8.8 into another). NOT TRIED: no shop that haggles, no second currency in the
   demo.
+- b983: op 44 CTL (cmds.s OpCtl) in the core: Cinema Mode on / off (CINON - off again when the event's code ends), Forbid /
+  Allow Controls (CTLOFF), combat mode forbidden / allowed (CBOFF - with combat mode's port), keys forbidden / allowed
+  (KYOFF: only the arrows walk); the main loop honours them. Walking and Look checked unchanged; the modes not tried.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
