@@ -8,6 +8,161 @@
         jmp xtareadel           ; +12 EXT 29
         jmp xtfindthing         ; +15 EXT 31
         jmp xtthinginfo         ; +18 EXT 32
+        jmp xtareahurt          ; +21 EXT 30
+
+; EXT 30 AREAHURT amountvar type affects mode who x y cellsvar (17 bytes; ext.s XtAreaHurt): everyone round the area but Who
+; takes the amount (overlay 7's hurt: told; it can kill); affects 1 - Who's enemies (the hostile ones if Who is the Avatar,
+; else the Avatar and the friendly ones), 2 - only those with a rule for the type (the damage types' rules: with their
+; port - none yet, so no one).
+xtareahurt:
+        ldz #2
+        jsr tword
+        sta T3
+        stx T4
+        jsr getvar
+        lda EXA
+        sta AHAMT
+        ldz #5
+        lda [TALKW],z
+        sta AHAFF
+        ldz #6
+        jsr arcentre
+        bcs .go
+        jmp .done
+.go:    lda #$ff                ; Who (never hurt): a spot / this object - no one
+        sta AHBY
+        sta AHBY+1
+        sta AHBY+2
+        lda #0
+        sta AHBYAV
+        lda ARMODE
+        bne .bk
+        ldx #2
+.k:     lda WP,x
+        sta AHBY,x
+        dex
+        bpl .k
+        jsr wpisav
+        bcc .bk
+        inc AHBYAV
+.bk:    lda PX                  ; the Avatar
+        sta AVREC
+        lda PY
+        sta AVREC+2
+        lda #<AVREC
+        sta WP
+        lda #>AVREC
+        sta WP+1
+        lda #0
+        sta WP+2
+        sta WP+3
+        jsr ahone
+        ldx #3                  ; the map's characters
+.p:     lda CHRS,x
+        sta AHCP,x
+        dex
+        bpl .p
+        lda CHRN
+        sta AHN
+        lda CHRN+1
+        sta AHN+1
+.l:     lda AHN
+        ora AHN+1
+        beq .d
+        ldx #3
+.w:     lda AHCP,x
+        sta WP,x
+        dex
+        bpl .w
+        jsr ahone
+        clc
+        lda AHCP
+        adc #64
+        sta AHCP
+        bcc .c
+        inc AHCP+1
+        bne .c
+        inc AHCP+2
+.c:     lda AHN
+        bne .dn
+        dec AHN+1
+.dn:    dec AHN
+        bra .l
+.d:     jsr drawview
+.done:  lda #17
+        jsr tpcadd
+        jmp runtalk
+; WP struck if in the area, alive, not Who, and as Affects says
+ahone:  lda WP                  ; not Who
+        cmp AHBY
+        bne .nb
+        lda WP+1
+        cmp AHBY+1
+        bne .nb
+        lda WP+2
+        cmp AHBY+2
+        bne .nb
+        rts
+.nb:    ldz #6
+        lda [WP],z
+        and #4
+        beq .alive
+        rts
+.alive: ldz #0                  ; in the area
+        lda [WP],z
+        sec
+        sbc ARX
+        jsr absb
+        cmp ARR
+        beq .x
+        bcs .o
+.x:     ldz #2
+        lda [WP],z
+        sec
+        sbc ARY
+        jsr absb
+        cmp ARR
+        beq .y
+        bcs .o
+.y:     lda AHAFF
+        beq .hit
+        cmp #2
+        beq .o                  ; (no rules yet)
+        jsr wpisav              ; Who's enemies
+        bcs .party
+        ldz #6
+        lda [WP],z
+        and #2
+        beq .friend
+        lda AHBYAV              ; a hostile one: an enemy of the Avatar's side
+        bne .hit
+        rts
+.friend: lda AHBYAV
+        beq .hit
+        rts
+.party: lda AHBYAV
+        beq .hit
+.o:     rts
+.hit:   lda AHAMT
+        beq .o
+        sta OVA
+        lda #<(OV+3)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #7
+        jmp ovcall
+absb:   bpl .p
+        eor #$ff
+        clc
+        adc #1
+.p:     rts
+AHAMT:  .byte 0
+AHAFF:  .byte 0
+AHBY:   .fill 3
+AHBYAV: .byte 0
+AHCP:   .fill 4
+AHN:    .word 0
 
 ; Q32 = object A (low), X (high): OBJS + it x 16
 objat:  sta T3

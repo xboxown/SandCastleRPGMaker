@@ -286,6 +286,10 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   MOVEF (Move Thing To the variables' square; free 1: not the Avatar's, nothing solid / no one, ground one can walk on);
   +30 EXT 33 COMBINE (n1 + n2 of the one's things - in bags too - used up, n3 of the made thing theirs in spare slots; else
   the missing line). Proven: two plates combined into a magic sword (the grid: one sword). Move Thing To: not tried.
+- b969: Overlay 10 +21 EXT 30 AREAHURT (ext.s XtAreaHurt / ArOne; arcentre shared with Find / Delete In Area): everyone in
+  the area but Who - the Avatar, then the map's characters - takes the amount through overlay 7's hurt (told, can kill);
+  affects 1: Who's enemies; 2: only those with a rule for the type (the damage types' rules not ported - no one). Proven:
+  Hurt In Area 5 round the Avatar (2 cells) - "Green Slime killed!", Andrew unhurt.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
