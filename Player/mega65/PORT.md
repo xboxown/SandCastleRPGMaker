@@ -269,6 +269,10 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   Proven (a test copy whose plate is a spellbook with In Mani - Heal 4): "Cast-In Mani / In Mani / Andrew has healed.", HP
   6 -> 10; with no book "No spellbook is readied.". TODO: ailments, summons, fields, the other spell systems (fetishes,
   events), After Cast, EXT 35 CAST, wands / scrolls / potions; LEARNT in the saves.
+- b965: Overlay 17 +12 EXT 35 CAST (spellsys.s XtCastCmd): the spellbook system's checks and costs refused quietly (level,
+  magic points, reagents), another system's own magic points if it asks (the spellsys part's word 5); its words said; on
+  who ($FFFF: the Avatar itself, or the hostile ones round it for damage). Proven: Cast Spell Heal from an event - "In Mani
+  / Andrew has healed.", HP 6 -> 10.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

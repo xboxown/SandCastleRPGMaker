@@ -30,6 +30,7 @@ VERB_CAST = 9
         jmp castkey             ; +3 a key while the syllables are typed (MODE 9)
         jmp castat              ; +6 the target picked (overlay 6: KIND in A, CHRREC / the cursor's cell)
         jmp xtlearn             ; +9 EXT 34 LEARN
+        jmp xtcast              ; +12 EXT 35 CAST
 
 ; C: "Cast-", the readied spellbook, the syllables asked for
 startcast:
@@ -344,6 +345,126 @@ castit: jsr newline
 refuse: ldx #0
         jsr printsaid
         jmp promptline
+
+; EXT 35 CAST spell who (8 bytes; spellsys.s XtCastCmd): Cast Spell by the Avatar - the spellbook system's checks and costs
+; (level, magic points, reagents - refused quietly), or another system's own (its magic points if it asks); its words said;
+; on who ($FFFF: on itself, or the hostile ones round it for damage). (After Cast: with the spell systems' port.)
+xtcast: ldz #2
+        jsr tword
+        sta SPNUM
+        stx SPNUM+1
+        ldz #4
+        jsr readwhoz
+        jsr spellat
+        ldz #0
+        ldx #0
+.cp:    lda [SP],z
+        sta SPBUF,x
+        inz
+        inx
+        cpx #64
+        bne .cp
+        lda #M_SPELLSYS         ; the style: 0 the spellbook's; else its own (word 5: it uses magic points)
+        jsr part
+        ldz #0
+        lda [P32],z
+        beq .book
+        ldz #10
+        lda [P32],z
+        beq .go
+        jsr manaok
+        lbcc .done
+        bra .pay
+.book:  lda AVREC+34            ; level, magic points, reagents
+        cmp SPBUF+12
+        lbcc .done
+        jsr manaok
+        lbcc .done
+        ldx #0
+.rg:    lda SPBUF+18,x
+        and SPBUF+19,x
+        cmp #$ff
+        beq .rn
+        phx
+        lda SPBUF+18,x
+        sta RGNAME
+        lda SPBUF+19,x
+        sta RGNAME+1
+        jsr countitem
+        plx
+        cmp SPBUF+20,x
+        bcc .done
+.rn:    inx
+        inx
+        inx
+        inx
+        cpx #16
+        bcc .rg
+        jsr payreagents
+.pay:   sec
+        lda AVREC+C_MANA
+        sbc SPBUF+14
+        sta AVREC+C_MANA
+        lda AVREC+C_MANA+1
+        sbc SPBUF+15
+        sta AVREC+C_MANA+1
+.go:    jsr newline
+        lda SPBUF+2             ; its words
+        ldx SPBUF+3
+        ldy #1
+        jsr strof
+        lda TXTCOL
+        jsr setcolor
+        jsr printword
+        jsr newline
+        lda JMAP                ; on whom
+        and JMAP+1
+        cmp #$ff
+        bne .who
+        jsr hasdamage
+        bcc .me
+        jsr areadamage
+        bra .fin
+.me:    jsr avwp
+        jsr applyspell
+        bra .fin
+.who:   jsr whorec
+        bcs .done
+        jsr applyspell
+.fin:   jsr gridagain
+.done:  lda #8
+        jsr tpcadd
+        jmp runtalk
+; carry set: the Avatar has the spell's magic points
+manaok: lda AVREC+C_MANA+1
+        cmp SPBUF+15
+        bne .c
+        lda AVREC+C_MANA
+        cmp SPBUF+14
+.c:     rts
+; the spell's reagents taken from the Avatar
+payreagents:
+        ldx #0
+.tk:    lda SPBUF+18,x
+        and SPBUF+19,x
+        cmp #$ff
+        beq .tn
+        phx
+        lda SPBUF+18,x
+        sta RGNAME
+        lda SPBUF+19,x
+        sta RGNAME+1
+        lda SPBUF+20,x
+        sta RGLEFT
+        jsr takeitems
+        plx
+.tn:    inx
+        inx
+        inx
+        inx
+        cpx #16
+        bcc .tk
+        rts
 
 ; SP = spell SPNUM's record: the spells part (a count, then 64 bytes each)
 spellat:
