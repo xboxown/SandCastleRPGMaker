@@ -524,6 +524,14 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   core's LVPRESS: each step runs overlay 38 +3). The "lever is on / off" condition (overlay 4's gclever, before always false)
   asks overlay 38 +6. TRIED (a lever placed SE of the start, linked to a shut gate S): without pulling it Andrew is blocked at
   row 26; after Use on the lever he walks through to row 27.
+- b1008: A FOURTH OVERLAY ROOM (OVLS4 $82F0000, the last 64 KB before GAME.DAT - its own megabyte: ovaddr sets OVAM, ovload /
+  ovsave use it; the save keeps the room; the editor's M2Ovl4, 48 overlays, the sprites' room 64 KB smaller). RIDING - overlay
+  39 (ride.s): Use on a vehicle (with its deed, else its words - a code run by queueown) boards it - where it stood, gone from
+  the map (16 + 32), its looks in the core (RIDELOOKS; the Avatar drawn in RIDELOOK - boarded for the way he faces, moving a
+  moment after a step; unset - his own); the core's mayenter: land walking's rules, ocean water only with no one there,
+  flight anywhere; the party aboard with him. Use on yourself: off beside it (walkable ground, not water, no one there), it
+  stays facing his way. Saved with the core. TRIED (the torch as a vehicle): Use boarded it (Andrew on its square 50,27);
+  Use on Andrew got him off at 50,28.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

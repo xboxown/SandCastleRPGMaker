@@ -395,8 +395,12 @@ loop:   jsr getkey
         sta PX
         lda NY
         sta PY
-        jsr followparty         ; the members behind the Avatar
-        jsr drawview
+        lda RIDEON              ; riding: the party aboard (out of sight - with the Avatar); its moving look a moment
+        beq .fp
+        jsr ridestep
+        bra .fd
+.fp:    jsr followparty         ; the members behind the Avatar
+.fd:    jsr drawview
         jsr steppedevents       ; stepped off there, onto here (m65events.s)
         lda LIGHTLEFT           ; the Light spell burns down a turn
         beq .ll
@@ -1183,7 +1187,17 @@ drawview:
 .things:
         jsr drawobjects
         jsr drawchars
-        lda LKAV                ; the Avatar, in the middle (Change Look: as a character's sprite - AVREC + 4)
+        lda RIDEON              ; riding: the vehicle's look (overlay 39; none set - the Avatar's own)
+        beq .nride
+        lda RIDELOOK+1
+        cmp #$ff
+        beq .nride
+        lda RIDELOOK
+        sta SPR
+        lda RIDELOOK+1
+        sta SPR+1
+        bra .av
+.nride: lda LKAV                ; the Avatar, in the middle (Change Look: as a character's sprite - AVREC + 4)
         beq .own
         lda AVREC+4
         clc
@@ -1230,7 +1244,18 @@ drawview:
         sta OVA
         lda #25
         jsr ovcall
-.nw:    lda KGN                 ; powder kegs' fuses (overlay 37)
+.nw:    lda RIDEMV              ; riding: the moving look back to the boarded one a moment after a step
+        beq .nrm
+        sec
+        lda FRAMES
+        sbc RIDET
+        cmp #24
+        bcc .nrm
+        lda #0
+        sta RIDEMV
+        jsr ridelook0
+        jsr drawview
+.nrm:   lda KGN                 ; powder kegs' fuses (overlay 37)
         beq .nkg
         lda #<(OV+9)
         sta OVTGT
@@ -2163,7 +2188,7 @@ mayenter:
         bne .y1
         lda MY
         cmp MAPH
-        bcs .no
+        lbcs .no
 .y1:    lda #3
         sta WHY
         lda PX                  ; (wrapped from 0 to 255: not next to the Avatar)
@@ -2203,6 +2228,19 @@ mayenter:
         ldz #0
         lda [P32],z
         sta WHY+1
+        ldx RIDEKIND            ; riding (overlay 39): flight anywhere; ocean - water, no one there; land - walking's rules
+        beq .walk
+        cpx #2
+        beq .yes
+        and #2
+        beq .no
+        jsr solidat
+        bcs .no
+.yes:   lda #0
+        sta WHY
+        sec
+        rts
+.walk:  lda WHY+1
         and #1
         beq .no
         lda #6
@@ -2215,6 +2253,68 @@ mayenter:
         rts
 .no:    clc
         rts
+; riding, a step: the party aboard (where the Avatar is), its moving look for the way he faces (else boarded) - ride.s RideLook
+ridestep:
+        ldx #3
+.p:     lda PARTYP,x
+        sta WP,x
+        dex
+        bpl .p
+        ldy PARTYN
+.m:     cpy #0
+        beq .lk
+        ldz #0
+        lda PX
+        sta [WP],z
+        ldz #2
+        lda PY
+        sta [WP],z
+        clc
+        lda WP
+        adc #64
+        sta WP
+        bcc .c
+        inc WP+1
+.c:     dey
+        bra .m
+.lk:    lda FRAMES
+        sta RIDET
+        lda FRAMES+1
+        sta RIDET+1
+        lda FACING
+        and #3
+        asl a
+        tax
+        lda RIDELOOKS+17,x
+        cmp #$ff
+        beq ridelook0
+        lda RIDELOOKS+16,x
+        sta RIDELOOK
+        lda RIDELOOKS+17,x
+        sta RIDELOOK+1
+        lda #1
+        sta RIDEMV
+        rts
+; RIDELOOK = the boarded look for the way the Avatar faces (else the empty one)
+ridelook0:
+        lda FACING
+        and #3
+        asl a
+        tax
+        lda RIDELOOKS+9,x
+        cmp #$ff
+        beq .e
+        lda RIDELOOKS+8,x
+        sta RIDELOOK
+        lda RIDELOOKS+9,x
+        sta RIDELOOK+1
+        rts
+.e:     lda RIDELOOKS,x
+        sta RIDELOOK
+        lda RIDELOOKS+1,x
+        sta RIDELOOK+1
+        rts
+
 ; carry set: a solid object (flags bit 0) or a living character at (NX, NY) on this map
 solidat:
         ldx #3

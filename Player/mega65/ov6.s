@@ -801,7 +801,21 @@ pickcell:
         jsr useevent            ; an event there with a Use page: it, not the thing
         bcc .nuse
         rts
-.nuse:  lda KIND
+.nuse:  lda KIND                ; on yourself while riding: off, beside it (overlay 39)
+        cmp #1
+        bne .nme
+        lda RIDEON
+        beq .nme
+        lda #<(OV+3)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #39
+        jsr ovcall
+        rts
+.nme:   lda KIND
         cmp #2                  ; someone: its own Use event, else Not possible
         bne .nchr
         ldx #3
@@ -867,6 +881,15 @@ pickcell:
         lda #0
         sta OVA
         lda #38
+        jsr ovcall
+        bcs .spd
+        lda #<(OV+0)
+        sta OVTGT
+        lda #>(OV+0)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #39
         jsr ovcall
         bcc .nsp
 .spd:   rts

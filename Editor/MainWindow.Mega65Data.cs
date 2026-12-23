@@ -10,7 +10,7 @@ namespace SandcastleRpgMaker.Editor;
 public partial class MainWindow
 {
     // The attic RAM (8 MB, $8000000-$87FFFFF): nothing overlaps - each part's room checked (MakeMega65Data's problems).
-    public const uint M2HudAlt = 0x8780000, M2Panels = 0x8080000, M2PortPanel = 0x8000000, M2Title = 0x8010000, M2Snd = 0x87C0000, M2Ovl = 0x8020000, M2Ovl2 = 0x8060000, M2Ovl3 = 0x8050000, M2Info = 0x8040000, M2Game = 0x8300000, M2Maps = 0x8480000, M2MapStride = 0x30000, M2Tiles = 0x8100000,
+    public const uint M2HudAlt = 0x8780000, M2Panels = 0x8080000, M2PortPanel = 0x8000000, M2Title = 0x8010000, M2Snd = 0x87C0000, M2Ovl = 0x8020000, M2Ovl2 = 0x8060000, M2Ovl3 = 0x8050000, M2Ovl4 = 0x82F0000, M2Info = 0x8040000, M2Game = 0x8300000, M2Maps = 0x8480000, M2MapStride = 0x30000, M2Tiles = 0x8100000,
         M2SpriteTable = 0x8180000, M2SpriteData = 0x8190000, M2Font = 0x8048000, M2Hud = 0x8140000, M2Swap = 0x8150000, M2SwapFrames = 0x8160000;
     /// <summary>GAME.DAT's parts, in this order, their offsets at INFO + 800 (4 bytes each; the IIgs writer's Marks).</summary>
     public static readonly string[] M2MarkOrder = { "tiles", "map", "avatar", "sprites", "font", "objects", "characters", "hud", "words",
@@ -313,18 +313,21 @@ public partial class MainWindow
         string ovFile = Path.Combine(Mega65RuntimeFolder, "overlays.bin");
         if (File.Exists(ovFile))
         {
-            // overlays 0-15 at M2Ovl (up to M2Info), 16-31 at M2Ovl2, 32-39 at M2Ovl3 (Player/mega65/m65ov.s ovaddr - b999)
+            // overlays 0-15 at M2Ovl (up to M2Info), 16-31 at M2Ovl2, 32-39 at M2Ovl3 (Player/mega65/m65ov.s ovaddr - b999),
+            // 40-47 at M2Ovl4 (the last 64 KB before GAME.DAT - b1008)
             var ovl = File.ReadAllBytes(ovFile);
             const int room = 16 * 0x2000;
             sections.Add((M2Ovl, ovl.Length > room ? ovl[..room] : ovl));
             if (ovl.Length > room) sections.Add((M2Ovl2, ovl.Length > 2 * room ? ovl[room..(2 * room)] : ovl[room..]));
-            if (ovl.Length > 2 * room) sections.Add((M2Ovl3, ovl[(2 * room)..]));
-            if (ovl.Length > 2 * room + 8 * 0x2000) problems.Add("More than 40 overlays: the MEGA65 player has room for 40.");
+            const int third = 2 * room + 8 * 0x2000;
+            if (ovl.Length > 2 * room) sections.Add((M2Ovl3, ovl.Length > third ? ovl[(2 * room)..third] : ovl[(2 * room)..]));
+            if (ovl.Length > third) sections.Add((M2Ovl4, ovl[third..]));
+            if (ovl.Length > third + 8 * 0x2000) problems.Add("More than 48 overlays: the MEGA65 player has room for 48.");
         }
         else problems.Add("The MEGA65 player's overlays.bin isn't beside the editor: events won't run.");
         // Each part in its room: the tiles before the HUD, the sprites' pixels before GAME.DAT, GAME.DAT before the maps.
         if (M2Tiles + tiles.Length > M2Hud) problems.Add($"The tiles take {tiles.Length / 1024} KB: the MEGA65 player has room for {(M2Hud - M2Tiles) / 1024} KB.");
-        if (M2SpriteData + spriteData.Length > M2Game) problems.Add($"The sprites take {spriteData.Length / 1024} KB: the MEGA65 player has room for {(M2Game - M2SpriteData) / 1024} KB.");
+        if (M2SpriteData + spriteData.Length > M2Ovl4) problems.Add($"The sprites take {spriteData.Length / 1024} KB: the MEGA65 player has room for {(M2Ovl4 - M2SpriteData) / 1024} KB.");
         if (M2Game + game.Length > M2Maps) problems.Add($"GAME.DAT is {game.Length / 1024} KB: the MEGA65 player has room for {(M2Maps - M2Game) / 1024} KB.");
         if (sections.Count > 32) problems.Add($"{sections.Count} parts of data: the MEGA65 player's loader holds 32.");
         if (maps.Count > 16 || maps.Any(mp => mp.Length > M2MapStride)) problems.Add("More than 16 other maps, or one bigger than 192 KB: the MEGA65 player can't hold it.");

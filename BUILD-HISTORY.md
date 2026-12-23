@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1008** (2026-12-21) - MEGA65 Ultima 6: riding horses, ships, skiffs and balloons; room for 8 more overlays.
 - **b1007** (2026-12-21) - MEGA65 Ultima 6: levers, switches and buttons working their linked doors, lights, levers, windows and kegs; the lever condition.
 - **b1006** (2026-12-21) - MEGA65 Ultima 6: powder kegs with burning fuses and blasts, windows with shutters, and breakable glass.
 - **b1005** (2026-12-21) - MEGA65 Ultima 6: special things - wands, scrolls and potions with their spells and charges, sextants, clocks and sundials, maps, and the keychain.

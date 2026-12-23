@@ -5,6 +5,7 @@ OV     = $a000
 OVLS   = $8020000               ; (the editor's M2Ovl) - overlays 0-15
 OVLS2  = $8060000               ; (the editor's M2Ovl2) - overlays 16-31
 OVLS3  = $8050000               ; (the editor's M2Ovl3) - overlays 32-39
+OVLS4  = $82F0000               ; (the editor's M2Ovl4) - overlays 40-47: another megabyte, before GAME.DAT (b1008)
 
 ; overlay A in the window (if it isn't already)
 ovload: cmp CUROV
@@ -22,7 +23,7 @@ ovload: cmp CUROV
         sta DSRC+1
         lda OVAH
         sta DSRC+2
-        lda #(OVLS >> 20)
+        lda OVAM
         sta DMBS
         lda #0
         sta DSRC
@@ -47,7 +48,7 @@ ovsave: jsr ovaddr
         sta DDST+1
         lda OVAH
         sta DDST+2
-        lda #(OVLS >> 20)
+        lda OVAM
         sta DMBD
         lda #0
         sta DDST
@@ -66,7 +67,23 @@ ovsave: jsr ovaddr
         jmp dmago
 
 ; OVAL, OVAH = overlay A's place in the attic: bits 8-15 and 16-19 of OVLS + A x $2000
-ovaddr: cmp #32                 ; overlays 32-39: a third room (OVLS3 - the same megabyte, b999)
+ovaddr: ldx #(OVLS >> 20)
+        stx OVAM
+        cmp #40                 ; overlays 40-47: a fourth room (OVLS4 - its own megabyte, b1008)
+        bcc .lo3
+        sec
+        sbc #40
+        sta OVAL
+        lsr a
+        lsr a
+        lsr a
+        clc
+        adc #((OVLS4 >> 16) & $0f)
+        sta OVAH
+        lda #(OVLS4 >> 20)
+        sta OVAM
+        bra .lo
+.lo3:   cmp #32                 ; overlays 32-39: a third room (OVLS3 - the same megabyte, b999)
         bcc .lo2
         sec
         sbc #32
@@ -110,6 +127,7 @@ ovaddr: cmp #32                 ; overlays 32-39: a third room (OVLS3 - the same
         rts
 OVAL:   .byte 0
 OVAH:   .byte 0
+OVAM:   .byte 0
 
 ; ovcall: overlay A's entry OVTGT, with OVA as its A - the caller's overlay brought back after (A and carry kept): the
 ; core's formulas call the texts' overlay so, even when an overlay's command asked for the formula
@@ -261,6 +279,13 @@ LASTOK: .byte 1
 ITEMCAST: .word 0               ; a wand's / scroll's / potion's number + 1 waiting for its target (overlay 36 - 17)
 ITEMKIND: .byte 0
 KGN:    .byte 0
+RIDEON: .byte 0                 ; riding a vehicle (overlay 39 - ride.s): its object, kind (0 land, 1 ocean, 2 flight), its looks
+RIDEKIND: .byte 0
+RIDEREC: .fill 4
+RIDELOOK: .word 0               ; (the Avatar drawn so while riding)
+RIDELOOKS: .fill 24             ; empty S N E W, boarded x 4, moving x 4
+RIDET:  .word 0                 ; the frame of the last step (the moving look a moment after it)
+RIDEMV: .byte 0
 LVPRESS: .byte 0                ; buttons pressed, springing back (overlay 38)
 GCNAME: .word 0                 ; the lever condition's name, on / off (overlay 4 - 38)
 GCHOW:  .byte 0                 ; powder kegs' fuses burning (overlay 37's table; a new map forgets them)
