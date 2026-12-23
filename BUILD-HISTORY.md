@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1011** (2026-12-21) - MEGA65 Ultima 6: stacks - how many under a thing on the map and in the grid; eating takes one from a stack.
 - **b1010** (2026-12-21) - MEGA65 Ultima 6: plants, tools, crafting stations, instruments; using a thing on something (By Use Item On).
 - **b1009** (2026-12-21) - MEGA65 Ultima 6: buckets and bottles - drink, douse, fill at wells, put out fires, pour between them, milking.
 - **b1008** (2026-12-21) - MEGA65 Ultima 6: riding horses, ships, skiffs and balloons; room for 8 more overlays.

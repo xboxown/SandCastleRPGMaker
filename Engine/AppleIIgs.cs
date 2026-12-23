@@ -1289,6 +1289,7 @@ public sealed class AppleIIgsGamePack
         w.Write((ushort)CharSprite.X); w.Write((ushort)CharSprite.Y); w.Write((ushort)CharSprite.W); w.Write((ushort)CharSprite.H); // version 74: charspr.s
         w.Write((ushort)CharSpriteCode);
         foreach (int k in MemberKeyCodes) w.Write((ushort)k);
+        Marks["qty"] = (int)ms.Position; // (the MEGA65 finds the stacks by it - b1011)
         w.Write((ushort)QtyDigitSprite); // version 75: stacks (qty.s)
         w.Write((ushort)Quantities.Count);
         foreach (var (o, q) in Quantities) { w.Write((ushort)(o >= 0 && o < _objectPlace.Length ? _objectPlace[o] : 0)); w.Write((ushort)Math.Clamp(q, 1, 999)); }

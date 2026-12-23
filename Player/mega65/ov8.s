@@ -828,6 +828,15 @@ cellthing:
         sta Q32,x
         dex
         bpl .r
+        lda CX                  ; a stack: how many under it (qty.s QtyDrawGrid)
+        sta QDX
+        lda CX+1
+        sta QDX+1
+        lda CY
+        sta QDY
+        lda IGCELL
+        sta QDC
+        jsr qtydigits
         rts
 
 ; the HUD picture's pixel at XX, YY put back on the screen (the same place in HUDFB as in FB - plot's sums)

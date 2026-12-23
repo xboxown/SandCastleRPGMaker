@@ -56,3 +56,4 @@ M_LIVE      = 57
 M_FACWAR    = 58
 M_PANELWORDS= 59
 M_TITLE     = 60
+M_QTY       = 61

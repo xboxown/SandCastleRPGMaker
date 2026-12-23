@@ -548,6 +548,13 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   carried thing used - "On what?", the cursor (VERB 10) - fires someone's / a thing's By Use Item On (13), or the square's map
   event with an item page (EVITEM set for its ITEM kind-2 pages). TRIED (the torch as each): a plant without produce -
   "Nothing happens."; a tool - "On what? Andrew" - "Not possible.".
+- b1011: STACKS (qty.s) - the counts in bank 5's free 4 KB (QTY32 $55000: a word an object, 0 = 1, 2048 objects - saved with
+  the game), from GAME.DAT's stacks (a new mark "qty" - M_QTY 61 - before the digits' sprite) at the start; the count drawn
+  under a thing in tiny digits on the map (drawobjects) and in the grid (overlay 8); eating takes one from a stack (overlay
+  23's two eating places), the last one gone with it. TRIED: 5 Stale Bread placed east of the start - the table holds 5 (and
+  the demo's own two stacks), the "5" drawn under it (Player/mega65/stacks.png). Not yet: a stack split when dropped or moved,
+  stacks joined, the most a stack holds, the slot rules (two-handed things, ammo's slots) - and a shot taking one waits for
+  ranged weapons (missile.s, not on the MEGA65 yet).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

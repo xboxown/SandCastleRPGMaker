@@ -921,6 +921,7 @@ facts:  jsr infop
         sta OBJS,x
         dex
         bpl .o
+        jsr qtyinit             ; the stacks' counts (qty.s)
         lda #M_CHRS             ; the characters: how many, then 64 bytes each
         jsr part
         jsr countat
@@ -1826,6 +1827,28 @@ drawobjects:
         lda [Q32],z
         sta SPR+1
         jsr drawspr
+        lda COL                 ; a stack: how many under it (qty.s QtyDrawMap)
+        asl a
+        asl a
+        asl a
+        asl a
+        clc
+        adc VXL
+        sta QDX
+        lda #0
+        adc #0
+        sta QDX+1
+        lda ROW
+        asl a
+        asl a
+        asl a
+        asl a
+        clc
+        adc VYL
+        sta QDY
+        lda #16
+        sta QDC
+        jsr qtydigits
 .n:     clc
         lda Q32
         adc #16
@@ -2336,6 +2359,278 @@ ridelook0:
         lda RIDELOOKS+1,x
         sta RIDELOOK+1
         rts
+
+; ---- stacks (qty.s): one count an object (0: 1) in bank 5 - QTY32, 2048 objects; GAME.DAT's (M_QTY): the digits' first sprite,
+; then u16 count, each (object, how many) ----
+QTY32  = $55000
+QP     = $fc                    ; (VP32's: free between variable reads)
+qtyinit:
+        lda #0                  ; all 1
+        sta QP
+        lda #>QTY32
+        sta QP+1
+        lda #(QTY32 >> 16)
+        sta QP+2
+        lda #0
+        sta QP+3
+.z:     ldz #0
+        lda #0
+.zz:    sta [QP],z
+        inz
+        bne .zz
+        inc QP+1
+        lda QP+1
+        cmp #(>QTY32)+16
+        bne .z
+        lda #M_QTY
+        jsr part
+        ldz #0
+        lda [P32],z
+        sta QTYDIGIT
+        inz
+        lda [P32],z
+        sta QTYDIGIT+1
+        inz
+        lda [P32],z
+        sta QN2
+        inz
+        lda [P32],z
+        sta QN2+1
+        clc
+        lda P32
+        adc #4
+        sta P32
+        bcc .l
+        inc P32+1
+        bne .l
+        inc P32+2
+.l:     lda QN2
+        ora QN2+1
+        beq .o
+        ldz #0
+        lda [P32],z
+        tax
+        inz
+        lda [P32],z
+        jsr qtyptr
+        bcs .nx
+        ldz #2
+        lda [P32],z
+        ldz #0
+        sta [QP],z
+        ldz #3
+        lda [P32],z
+        ldz #1
+        sta [QP],z
+.nx:    clc
+        lda P32
+        adc #4
+        sta P32
+        bcc .d
+        inc P32+1
+        bne .d
+        inc P32+2
+.d:     lda QN2
+        bne .d2
+        dec QN2+1
+.d2:    dec QN2
+        bra .l
+.o:     rts
+; QP = the count's place of object X (low) A (high); carry set: past the table (2048)
+qtyptr: cmp #8
+        bcs .o
+        sta QP+1
+        txa
+        asl a
+        sta QP
+        rol QP+1
+        lda QP+1
+        and #$0f
+        clc
+        adc #>QTY32
+        sta QP+1
+        lda #(QTY32 >> 16)
+        sta QP+2
+        lda #0
+        sta QP+3
+        clc
+.o:     rts
+; A / X = how many the object Q32 is (1 for most)
+qtyof:  jsr qtyidx
+        jsr qtyptr
+        bcs .one
+        ldz #1
+        lda [QP],z
+        tax
+        dez
+        lda [QP],z
+        bne .o
+        cpx #0
+        bne .o
+.one:   lda #1
+        ldx #0
+.o:     rts
+; one less of the object Q32: carry set if some are left (it stays), clear if that was the last
+qtytake:
+        jsr qtyidx
+        jsr qtyptr
+        bcs .last
+        ldz #1
+        lda [QP],z
+        bne .dec
+        dez
+        lda [QP],z
+        cmp #2
+        bcc .last
+.dec:   ldz #0
+        lda [QP],z
+        sec
+        sbc #1
+        sta [QP],z
+        inz
+        lda [QP],z
+        sbc #0
+        sta [QP],z
+        sec
+        rts
+.last:  clc
+        rts
+; X (low) A (high) = Q32's object number
+qtyidx: sec
+        lda Q32
+        sbc OBJS
+        sta QI
+        lda Q32+1
+        sbc OBJS+1
+        sta QI+1
+        lda Q32+2
+        sbc OBJS+2
+        ldx #4
+.d:     lsr a
+        ror QI+1
+        ror QI
+        dex
+        bne .d
+        ldx QI
+        lda QI+1
+        rts
+; the object Q32's count under it, if more than one - its digits (QTYDIGIT + d) centred at the bottom of the cell QDX, QDY
+; (QDC square), inside the clip set (XBEG..YEND)
+qtydigits:
+        lda QTYDIGIT+1
+        cmp #$ff
+        bne .s
+.o:     rts
+.s:     jsr qtyof
+        cpx #0
+        bne .m
+        cmp #2
+        bcc .o
+.m:     cpx #4                  ; (999 at most)
+        bcc .m2
+        lda #<999
+        ldx #>999
+        bra .m3
+.m2:    cpx #3
+        bne .m3
+        cmp #<1000
+        bcc .m3
+        lda #<999
+.m3:    sta EXA
+        stx EXA+1
+        lda #0                  ; its digits, the last first
+        sta QDN
+.dg:    lda EXA
+        ldx #0
+        ldy EXA+1
+.dv:    cpy #0
+        bne .sb
+        cmp #10
+        bcc .rm
+.sb:    sec
+        sbc #10
+        bcs .sb2
+        dey
+.sb2:   inx
+        bra .dv
+.rm:    ldy QDN
+        sta QDS,y
+        inc QDN
+        stx EXA
+        lda #0
+        sta EXA+1
+        txa
+        bne .dg
+        lda QDN                 ; the first's left: the cell's middle less the number's half width (4 a digit)
+        asl a
+        sta T7
+        lda QDC
+        lsr a
+        sec
+        sbc T7
+        clc
+        adc QDX
+        sta QDXX
+        lda QDX+1
+        adc #0
+        sta QDXX+1
+.e:     lda QDN
+        beq .o
+        dec QDN
+        ldy QDN
+        lda QDS,y
+        clc
+        adc QTYDIGIT
+        sta SPR
+        lda QTYDIGIT+1
+        adc #0
+        sta SPR+1
+        lda Q32
+        pha
+        lda Q32+1
+        pha
+        lda Q32+2
+        pha
+        lda Q32+3
+        pha
+        jsr sprsetup
+        lda QDXX
+        sta X0
+        lda QDXX+1
+        sta X0+1
+        clc
+        lda QDY
+        adc QDC
+        sec
+        sbc SH
+        sta Y0
+        lda #0
+        sta Y0+1
+        jsr blit
+        pla
+        sta Q32+3
+        pla
+        sta Q32+2
+        pla
+        sta Q32+1
+        pla
+        sta Q32
+        clc
+        lda QDXX
+        adc #4
+        sta QDXX
+        bcc .e
+        inc QDXX+1
+        bra .e
+QTYDIGIT: .word $ffff
+QN2:    .word 0
+QI:     .word 0
+QDX:    .word 0
+QDXX:   .word 0
+QDY:    .byte 0
+QDC:    .byte 0
+QDN:    .byte 0
+QDS:    .fill 4
 
 ; carry set: a solid object (flags bit 0) or a living character at (NX, NY) on this map
 solidat:

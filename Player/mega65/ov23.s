@@ -58,11 +58,13 @@ eatuse: ldx #3
         lda [Q32],z
         and #3
         sta FOODSP+1
-        ldz #6                  ; eaten
+        jsr qtytake             ; eaten (a stack: one of it - qty.s)
+        bcs .kept
+        ldz #6
         lda [Q32],z
         ora #32
         sta [Q32],z
-        lda FOODSP
+.kept:  lda FOODSP
         ora FOODSP+1
         beq .g
         lda FOODSP
@@ -855,10 +857,13 @@ eatone: lda RSLOT
         bra .pass
 .no:    clc
         rts
-.eat:   ldz #6                  ; eaten
+.eat:   jsr qtytake             ; eaten (a stack: one of it - qty.s)
+        bcs .ekept
+        ldz #6
         lda [Q32],z
         ora #32
         sta [Q32],z
+.ekept:
         lda #<(OV+6)            ; the grid again (overlay 8)
         sta OVTGT
         lda #>(OV+6)

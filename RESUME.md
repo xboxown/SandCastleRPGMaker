@@ -5,7 +5,7 @@ The detailed history of every build is in `Player/mega65/PORT.md` (one entry per
 
 ## Where I stopped
 
-- **Last build committed and pushed:** b1010, crafting and Use On (overlay 41). See the bottom of `Player/mega65/PORT.md`.
+- **Last build committed and pushed:** b1011, stacks' counts (core qty routines, bank 5 $55000). See the bottom of `Player/mega65/PORT.md`.
 - **Test harness note:** copy Editor/bin/Debug/net8.0-windows/SandcastleRpgMaker.*.dll into iigsreal/run/ after editor changes (else the disk silently isn't made).
 - **User rule (2026-12-23):** the editor is closed while this loop runs: install every build into H:\Sand Castle RPG Maker right after committing it.
 - **Running:** the user's /loop (2026-12-23): "finish the still-on-the-list details, complete M65 events C, complete M65 events B, and complete M65 events D; then stop and update me, and if there is any question at that point ask it there".
