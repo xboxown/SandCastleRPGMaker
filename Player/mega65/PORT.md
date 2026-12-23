@@ -308,6 +308,13 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   steps: given up), 1 Turn To Face, 2 Pickup Item (walks up first; carried, its owner's), 3 Drop Item, 4 Open Door (walks up
   first), 5 Sit, 6 Stand, 7 Attack (hostile), 8 Change Pose Sleeping. Proven: Walk To Location (start + 3 south) - the Avatar
   from 49,26 to 49,29. TODO: 9-12 (pets' Call / Order / Sniff), "last command succeeded".
+- b974: AILMENTS - overlay 20 (ailments.s): AILTAB (10 ailing x 24 bytes: who - its record, bits, their times in half
+  seconds); ailon (its time; its own By Ailment event; asleep / paralyzed - flag 16; charmed - not hostile, remembered),
+  ailoff / undo, +0 ailrun (each half second - the core's idle: the times count down; poison - a hurt of 0..2 every 10-20 s
+  through overlay 7), +3 op 28 AIL (Change State / Modify Ailments), +6 ailspell (magic's Poison, Cure, Curse, Remove Curse,
+  Protection, Invisibility, Sleep, Paralyze, Awaken, Cure Paralysis, Charm - "You are ..." for the Avatar; overlay 17 asks
+  through EFK). Proven: Modify Ailments - the Avatar poisoned: hurts told ("Andrew critically wounded!"), HP 12 -> 1. TODO:
+  cursed / protected in blows, invisible unseen, fear, withstand death; AILTAB in the saves.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

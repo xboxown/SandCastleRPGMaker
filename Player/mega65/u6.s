@@ -1128,14 +1128,14 @@ idle:   lda $d011               ; a frame: the raster's top bit falling
         and #$80
         tax
         eor RASTB
-        beq .o
+        lbeq .o
         stx RASTB
         cpx #0
-        bne .o
+        lbne .o
         lda MODE
         ora SCENEON
         ora EVRUN
-        bne .o
+        lbne .o
         inc FR30
         inc FR300
         bne .m
@@ -1173,6 +1173,14 @@ idle:   lda $d011               ; a frame: the raster's top bit falling
         bcc .o
         lda #0
         sta FR30
+        lda #<OV                ; the ailments' times (overlay 20)
+        sta OVTGT
+        lda #>OV
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #20
+        jsr ovcall
         lda #6
         jsr people
         bcs .o

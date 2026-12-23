@@ -127,6 +127,7 @@ CHG_N = 64                      ; charges (items.s): objects counted, their char
 CHGN:   .byte 0
 CHGOBJ: .fill CHG_N*2
 CHGLEFT: .fill CHG_N*2
+EFK:    .byte 0                 ; a spell's effect kind (overlay 17 asks overlay 20: an ailment's?)
 ACTGX:  .byte 0                 ; ACT's goal (overlay 19 asks overlay 12 for a character's step)
 ACTGY:  .byte 0
 GVERB:  .byte 0                 ; the verb the grid's cursor is for (5 Drop; 1 Look, 3 Use, 6 Move - Tab from the map's)

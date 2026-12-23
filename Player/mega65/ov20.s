@@ -1,0 +1,418 @@
+; Sandcastle RPG Maker - MEGA65 Ultima 6 player: overlay 20 - ailments (the IIgs's ailments.s - U6GameWindow.Vitals.cs, from
+; Exult's timers): poisoned - 0..2 hit points every 10-20 s, wearing off after 60-180 s; asleep 5-10 s; paralyzed, charmed,
+; cursed 60-120 s; invisible, protected 60-80 s. Asleep / paralyzed don't act (flag 16); charmed foes don't fight. AILTAB:
+; 10 of the ailing, 24 bytes each - who (4: its record), bits, then their times in half seconds: poison, poison's next,
+; asleep, paralyzed, charmed, cursed, invisible, protected. b974. (Cursed -3 to hit / protected +3 defence, invisible unseen,
+; fear's running, withstand death: with their ports.)
+A_POISON = 1
+A_SLEEP  = 2
+A_PARA   = 4
+A_CHARM  = 8
+A_CURSE  = 16
+A_INVIS  = 32
+A_PROT   = 64
+A_WASFOE = 128
+W_YOUPOISONED  = 136
+W_YOUCURSED    = 137
+W_YOUPROTECTED = 138
+W_YOUINVISIBLE = 139
+T_AILMENT = 11
+AIL_N = 10                      ; (10 x 24 = 240: an 8-bit index)
+        jmp ailrun              ; +0 every half second: the times, poison's hurts
+        jmp t_ail               ; +3 op 28 AIL
+        jmp ailspell            ; +6 a spell's effect EFK (kind) on WP: carry set if it was an ailment's
+
+; Y = WP's place in AILTAB (carry set), else carry clear
+ailfind:
+        ldy #0
+.l:     cpy #AIL_N*24
+        bcs .no
+        lda AILTAB+4,y
+        beq .n
+        lda AILTAB,y
+        cmp WP
+        bne .n
+        lda AILTAB+1,y
+        cmp WP+1
+        bne .n
+        lda AILTAB+2,y
+        cmp WP+2
+        beq .yes
+.n:     tya
+        clc
+        adc #24
+        tay
+        bra .l
+.no:    clc
+        rts
+.yes:   sec
+        rts
+; A = A + 0..X-1 (random)
+between:
+        sta T5
+        dex
+        stx EXC
+        lda #0
+        sta EXA
+        sta EXA+1
+        sta EXC+1
+        jsr rand1
+        clc
+        lda EXA
+        adc T5
+        rts
+
+; WP gets ailment A: its time, its effect. Carry clear if no room.
+ailon:  sta ABIT
+        jsr ailfind
+        bcs .have
+        ldy #0                  ; a free place
+.f:     cpy #AIL_N*24
+        bcs .full
+        lda AILTAB+4,y
+        beq .take
+        tya
+        clc
+        adc #24
+        tay
+        bra .f
+.full:  clc
+        rts
+.take:  ldx #0
+.c:     lda WP,x
+        sta AILTAB,y
+        iny
+        inx
+        cpx #4
+        bne .c
+        dey
+        dey
+        dey
+        dey
+        lda #0
+        sta AILTAB+4,y
+.have:  sty AY
+        lda ABIT
+        ora AILTAB+4,y
+        sta AILTAB+4,y
+        lda ABIT                ; its time
+        cmp #A_POISON
+        bne .s
+        lda #120                ; 120..359 half seconds (stored 0..255: capped), the first hurt in 10
+        ldx #135
+        jsr between
+        ldy AY
+        sta AILTAB+6,y
+        lda #10
+        sta AILTAB+8,y
+        bra .eff
+.s:     cmp #A_SLEEP
+        bne .p
+        lda #10
+        ldx #10
+        jsr between
+        ldy AY
+        sta AILTAB+10,y
+        bra .eff
+.p:     ldx #12                 ; paralyzed, charmed, cursed: 120..239; invisible, protected: 120..159
+        cmp #A_PARA
+        beq .long
+        ldx #14
+        cmp #A_CHARM
+        beq .long
+        ldx #16
+        cmp #A_CURSE
+        beq .long
+        ldx #18
+        cmp #A_INVIS
+        beq .short
+        ldx #20
+.short: stx T6
+        lda #120
+        ldx #40
+        bra .set
+.long:  stx T6
+        lda #120
+        ldx #120
+.set:   jsr between
+        pha
+        lda AY
+        clc
+        adc T6
+        tay
+        pla
+        sta AILTAB,y
+.eff:   lda ABIT                ; its own By Ailment event (not invisible, protected)
+        and #A_INVIS+A_PROT
+        bne .eff2
+        jsr wpisav
+        bcs .eff2
+        lda #T_AILMENT
+        jsr charevqueue
+.eff2:  lda ABIT                ; asleep / paralyzed: still; charmed: not hostile now
+        and #A_SLEEP+A_PARA
+        beq .ch
+        jsr wpisav
+        bcs .ch
+        ldz #6
+        lda [WP],z
+        ora #16
+        sta [WP],z
+.ch:    lda ABIT
+        cmp #A_CHARM
+        bne .ok
+        jsr wpisav
+        bcs .ok
+        ldz #6
+        lda [WP],z
+        and #2
+        beq .ok
+        lda [WP],z
+        and #$fd
+        sta [WP],z
+        ldy AY
+        lda AILTAB+4,y
+        ora #A_WASFOE
+        sta AILTAB+4,y
+.ok:    sec
+        rts
+
+; WP loses ailment A
+ailoff: sta ABIT
+        jsr ailfind
+        bcc .out
+        sty AY
+        lda ABIT
+        eor #$ff
+        and AILTAB+4,y
+        sta AILTAB+4,y
+        jmp undo
+.out:   rts
+; ABIT ending for the one at AILTAB, AY: awake, hostile again if it was; nothing left - the place free
+undo:   ldy AY
+        ldx #0
+.w:     lda AILTAB,y
+        sta WP,x
+        iny
+        inx
+        cpx #4
+        bne .w
+        ldy AY
+        lda ABIT
+        and #A_SLEEP+A_PARA
+        beq .ch
+        lda AILTAB+4,y
+        and #A_SLEEP+A_PARA
+        bne .ch
+        jsr wpisav
+        bcs .ch
+        ldz #6
+        lda [WP],z
+        and #$ef
+        sta [WP],z
+.ch:    ldy AY
+        lda ABIT
+        cmp #A_CHARM
+        bne .out
+        lda AILTAB+4,y
+        and #A_WASFOE
+        beq .out
+        lda AILTAB+4,y
+        and #$7f
+        sta AILTAB+4,y
+        jsr wpisav
+        bcs .out
+        ldz #6
+        lda [WP],z
+        ora #2
+        sta [WP],z
+.out:   ldy AY
+        lda AILTAB+4,y
+        and #$7f
+        bne .r
+        lda #0
+        sta AILTAB+4,y
+.r:     rts
+
+; every half second: the times, poison's hurts
+ailrun: lda #0
+        sta AY
+.l:     ldy AY
+        cpy #AIL_N*24
+        bcc .one
+        rts
+.one:   lda AILTAB+4,y
+        bne .some
+        jmp .n
+.some:  ldx #0
+.w:     lda AILTAB,y
+        sta WP,x
+        iny
+        inx
+        cpx #4
+        bne .w
+        ldy AY
+        lda AILTAB+4,y          ; poisoned: the next hurt
+        and #A_POISON
+        beq .tm
+        lda AILTAB+8,y
+        sec
+        sbc #1
+        sta AILTAB+8,y
+        bne .tm
+        lda #20                 ; again in 10-20 s
+        ldx #20
+        jsr between
+        ldy AY
+        sta AILTAB+8,y
+        lda #0                  ; 0..2: a hurt if not 0
+        ldx #3
+        jsr between
+        beq .tm
+        sta OVA                 ; (overlay 7's hurt: told; it can kill)
+        lda #<(OV+3)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #7
+        jsr ovcall
+.tm:    ldx #0                  ; the times: poison 6, asleep 10, paralyzed 12, charmed 14, cursed 16, invisible 18, protected 20
+        lda #A_POISON
+        sta ABIT
+.t:     ldy AY
+        lda AILTAB+4,y
+        and ABIT
+        beq .tn
+        lda TIMEOF,x
+        clc
+        adc AY
+        tay
+        lda AILTAB,y
+        sec
+        sbc #1
+        sta AILTAB,y
+        bne .tn
+        phx
+        ldy AY
+        lda ABIT
+        eor #$ff
+        and AILTAB+4,y
+        sta AILTAB+4,y
+        jsr undo
+        plx
+.tn:    asl ABIT
+        inx
+        lda ABIT
+        cmp #A_WASFOE
+        bcc .t
+.n:     lda AY
+        clc
+        adc #24
+        sta AY
+        jmp .l
+TIMEOF: .byte 6, 10, 12, 14, 16, 18, 20
+
+; AIL who bit on/off (7 bytes: Change State, Modify Ailments)
+t_ail:  jsr readwho
+        ldz #5
+        lda [TALKW],z
+        sta AGW
+        ldz #6
+        lda [TALKW],z
+        sta AGO
+        jsr whorec
+        bcs .skip
+        lda AGW
+        ldx AGO
+        beq .off
+        jsr ailon
+        bra .skip
+.off:   jsr ailoff
+.skip:  jsr drawview
+        lda #7
+        jsr tpcadd
+        jmp runtalk
+
+; a spell's effect EFK on WP (magic.s AilEffect): poison, cure, curse, remove curse, protection, invisibility, sleep,
+; paralyze, awaken, cure paralysis, charm. Carry set if it was one of them.
+ailspell:
+        lda EFK
+        cmp #3
+        bne .k2
+        lda #A_POISON
+        jsr ailon
+        lda #W_YOUPOISONED
+        jmp said
+.k2:    cmp #2
+        bne .k8
+        lda #A_POISON
+        jmp offy
+.k8:    cmp #8
+        bne .k9
+        lda #A_CURSE
+        jsr ailon
+        lda #W_YOUCURSED
+        jmp said
+.k9:    cmp #9
+        bne .k10
+        lda #A_CURSE
+        jmp offy
+.k10:   cmp #10
+        bne .k11
+        lda #A_PROT
+        jsr ailon
+        lda #W_YOUPROTECTED
+        jmp said
+.k11:   cmp #11
+        bne .k4
+        lda #A_INVIS
+        jsr ailon
+        lda #W_YOUINVISIBLE
+        jmp said
+.k4:    cmp #4
+        bne .k6
+        lda #A_SLEEP
+        jsr ailon
+        sec
+        rts
+.k6:    cmp #6
+        bne .k5
+        lda #A_PARA
+        jsr ailon
+        sec
+        rts
+.k5:    cmp #5
+        bne .k7
+        lda #A_SLEEP
+        jmp offy
+.k7:    cmp #7
+        bne .k29
+        lda #A_PARA
+        jmp offy
+.k29:   cmp #29
+        bne .no
+        lda #A_CHARM
+        jsr ailon
+        sec
+        rts
+.no:    clc
+        rts
+offy:   jsr ailoff
+        sec
+        rts
+; "You are ..." - the Avatar's only (a line of its own)
+said:   sta ASAID
+        jsr wpisav
+        bcc .o
+        jsr newline
+        lda ASAID
+        ldx #0
+        jsr printsaid
+.o:     sec
+        rts
+ABIT:   .byte 0
+AY:     .byte 0
+AGW:    .byte 0
+AGO:    .byte 0
+ASAID:  .byte 0
+AILTAB: .fill AIL_N*24

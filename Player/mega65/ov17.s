@@ -783,27 +783,19 @@ effect: lda EKIND
         sta OVTGT+1
         lda #7
         jmp ovcall
-.k3:    cmp #E_SLEEP
-        beq .zz
-        cmp #E_PARALYZE
-        bne .k4
-.zz:    jsr wpisav
-        bcs .out
-        ldz #6
-        lda [WP],z
-        ora #16
-        sta [WP],z
+.k3:    sta EFK                 ; an ailment (overlay 20: poison, curse, protection, sleep, paralysis, charm ...)
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #20
+        jsr ovcall
+        bcc .k5
         rts
-.k4:    cmp #E_AWAKEN
-        beq .wk
-        cmp #E_CUREPAR
-        bne .k5
-.wk:    ldz #6
-        lda [WP],z
-        and #$ef
-        sta [WP],z
-        rts
-.k5:    cmp #E_LIGHT            ; light: as many turns x 20
+.k5:    lda EKIND
+        cmp #E_LIGHT            ; light: as many turns x 20
         bne .out
         lda EAMT
         asl a
