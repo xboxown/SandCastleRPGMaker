@@ -11,6 +11,7 @@ LV_SIZE = 50                    ; kind, panel, x, y, w, h, sprite, key, colour (
         jmp invkey              ; +12 a key while the grid's cursor is up (MODE 5)
         jmp gridcursor          ; +15 Tab from the map's cursor: the grid's for GVERB
         jmp wearuse             ; +18 Use on a weapon or armour (DROPREC): readied in its slot / put away
+        jmp xtequip             ; +21 EXT 0 EQUIP
 
 ; LVE = piece A's record (GAME.DAT's "live": panels (count, 12 bytes each), pieces (count, 50 bytes each))
 lvload: sta LVI2
@@ -1236,11 +1237,13 @@ wornin: ldx #3                  ; (code SCODE)
         and #$f1
         cmp T6
         bne .n
-        ldz #14
+        ldz #14                 ; WOWN's
         lda [Q32],z
+        cmp WOWN
+        bne .n
         inz
-        and [Q32],z
-        cmp #$ff
+        lda [Q32],z
+        cmp WOWN+1
         bne .n
         sec
         rts
@@ -1259,6 +1262,168 @@ wornin: ldx #3                  ; (code SCODE)
         bra .l
 .no:    clc
         rts
+WOWN:   .word $ffff             ; whose worn things wornin looks at (the Avatar's - EXT 0: anyone's)
+
+; EXT 0 EQUIP who name on (9 bytes; ext.s XtEquip): Equip Item (on 1) - one of the thing not worn yet readied in its own
+; slot (what is there back to the pack); Unequip Item (on 0) - the worn one back to the pack. Only weapons and armour.
+xtequip:
+        jsr readwho2
+        ldz #6
+        lda [TALKW],z
+        sta EQNAME
+        inz
+        lda [TALKW],z
+        sta EQNAME+1
+        inz
+        lda [TALKW],z
+        sta EQON
+        lda JMAP                ; the owner code: the Avatar $FFFF, else $8000 | map x 64 | place
+        and JMAP+1
+        cmp #$ff
+        bne .ch
+        lda #$ff
+        sta WOWN
+        sta WOWN+1
+        bra .own
+.ch:    lda JMAP
+        lsr a
+        lsr a
+        ora #$80
+        sta WOWN+1
+        lda JMAP
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        ora JIDX
+        sta WOWN
+.own:   lda #0
+        sta EQGOT
+        ldx #3
+.p:     lda OBJS,x
+        sta Q32,x
+        dex
+        bpl .p
+        lda OBJN
+        sta WN
+        lda OBJN+1
+        sta WN+1
+.l:     lda WN
+        ora WN+1
+        bne .one
+        jmp .look
+.one:   ldz #6                  ; carried (not gone, not in a bag), the name, the owner
+        lda [Q32],z
+        and #96
+        cmp #64
+        bne .n
+        inz
+        lda [Q32],z
+        and #1
+        bne .n
+        ldz #8
+        lda [Q32],z
+        cmp EQNAME
+        bne .n
+        inz
+        lda [Q32],z
+        cmp EQNAME+1
+        bne .n
+        ldz #14
+        lda [Q32],z
+        cmp WOWN
+        bne .n
+        inz
+        lda [Q32],z
+        cmp WOWN+1
+        bne .n
+        ldz #7
+        lda [Q32],z
+        and #$f0
+        beq .free
+        lda EQON                ; a worn one: Equip - there already; Unequip - back into the pack
+        lbne .done
+        lda [Q32],z
+        and #$0f
+        sta [Q32],z
+        jmp .gear
+.free:  lda EQGOT               ; the first one not worn
+        bne .n
+        inc EQGOT
+        ldx #3
+.k:     lda Q32,x
+        sta EQP,x
+        dex
+        bpl .k
+.n:     clc
+        lda Q32
+        adc #16
+        sta Q32
+        bcc .c
+        inc Q32+1
+        bne .c
+        inc Q32+2
+.c:     lda WN
+        bne .d
+        dec WN+1
+.d:     dec WN
+        jmp .l
+.look:  lda EQON
+        beq .done               ; Unequip: none worn
+        lda EQGOT
+        beq .done               ; Equip: hasn't got it
+        ldx #3
+.k2:    lda EQP,x
+        sta FP32,x
+        dex
+        bpl .k2
+        ldz #11                 ; a weapon or armour, and its slot
+        lda [FP32],z
+        cmp #$ff
+        beq .done
+        and #$c0
+        beq .done
+        lda [FP32],z
+        lsr a
+        lsr a
+        and #$0f
+        beq .done
+        sta SCODE
+        jsr wornin              ; what is there back into the pack
+        bcc .put
+        ldz #7
+        lda [Q32],z
+        and #$0f
+        sta [Q32],z
+.put:   lda SCODE
+        asl a
+        asl a
+        asl a
+        asl a
+        sta T6
+        ldz #7
+        lda [FP32],z
+        and #$0f
+        ora T6
+        sta [FP32],z
+.gear:  jsr recalcgear
+        lda #$ff
+        sta WOWN
+        sta WOWN+1
+        jsr invdraw
+.done:  lda #$ff
+        sta WOWN
+        sta WOWN+1
+        lda #9
+        jsr tpcadd
+        jmp runtalk
+EQNAME: .word 0
+EQON:   .byte 0
+EQGOT:  .byte 0
+EQP:    .fill 4
+
 ; every slot: its piece of the HUD back, its worn thing's icon
 showworn:
         jsr slotsp

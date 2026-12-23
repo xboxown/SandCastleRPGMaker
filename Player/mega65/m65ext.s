@@ -3,119 +3,29 @@
 HIST_MAX = 256
 HISTW  = $cc                    ; an entry ([HISTW],z: bank 5 - m65data.s HIST32)
 
-t_ext:  ldz #1
-        lda [TALKW],z
+t_ext:  ldz #1                  ; the sub-command: 52 HIST here; the others in their overlays (EXTOV / EXTEN, $FF: not
+        lda [TALKW],z           ; ported yet - stepped over)
         cmp #52
-        bne .x40
+        bne .t
         jmp xthist
-.x40:   cmp #40                 ; LOG (overlay 2)
-        bne .x45
-        lda #2
-        jsr ovload
-        jmp OV+0
-.x45:   cmp #45                 ; SCENE (overlay 2)
-        bne .x51
-        lda #2
-        jsr ovload
-        jmp OV+3
-.x51:   cmp #18                 ; objects (overlay 3): 18-22
-        bcc .x51b
-        cmp #23
-        bcs .x51b
-        sec
-        sbc #18
-        sta T3                  ; x 3
-        asl a
-        clc
-        adc T3
+.t:     cmp #66
+        bcs .xs
+        tax
+        lda EXTOV,x
+        cmp #$ff
+        beq .xs
+        pha
+        lda EXTEN,x
         sta .jp+1
-        lda #3
+        pla
         jsr ovload
 .jp:    jmp OV
-.x51b:  cmp #60                 ; FIRE (overlay 7)
-        bne .x51c
-        lda #7
-        jsr ovload
-        jmp OV+0
-.x51c:  cmp #46                 ; HUD (overlay 8)
-        bne .x51d
-        lda #8
-        jsr ovload
-        jmp OV+3
-.x51d:  cmp #15                 ; LOOK, NAME, RES (overlay 9)
-        bcc .x51e
-        cmp #18
-        bcs .x51e
-        sec
-        sbc #15
-        sta T3
-        asl a
-        clc
-        adc T3
-        sta .j9+1
-        lda #9
-        jsr ovload
-.j9:    jmp OV
-.x51e:  cmp #23                 ; COUNT, INSIDE (overlay 10)
-        bne .x24
-        lda #10
-        jsr ovload
-        jmp OV+0
-.x24:   cmp #24
-        bne .x27
-        lda #10
-        jsr ovload
-        jmp OV+3
-.x27:   ldx #6                  ; 27 28 29 31 32 (overlay 10)
-        cmp #27
-        beq .o10
-        ldx #9
-        cmp #28
-        beq .o10
-        ldx #12
-        cmp #29
-        beq .o10
-        ldx #15
-        cmp #31
-        beq .o10
-        ldx #18
-        cmp #32
-        bne .x51f
-.o10:   stx .j10+1
-        lda #10
-        jsr ovload
-.j10:   jmp OV
-.x51f:  cmp #9                  ; SHAKE, FADE, FLASH (overlay 11)
-        bcc .x51g
-        cmp #12
-        bcs .x51g
-        sec
-        sbc #9
-        sta T3
-        asl a
-        clc
-        adc T3
-        sta .j11+1
-        lda #11
-        jsr ovload
-.j11:   jmp OV
-.x51g:  cmp #3                  ; ANIM, POSE (overlay 11)
-        bne .x1
-        lda #11
-        jsr ovload
-        jmp OV+9
-.x1:    cmp #1
-        bne .x51h
-        lda #11
-        jsr ovload
-        jmp OV+12
-.x51h:  cmp #51
-        bne .xs
-        lda #0
-        jsr ovload
-        jmp OV+42
 .xs:    jmp extskip
 .x:     jmp endtalk
+EXTOV:  .byte $08, $0b, $ff, $0b, $ff, $ff, $ff, $ff, $ff, $0b, $0b, $0b, $ff, $ff, $ff, $09, $09, $09, $03, $03, $03, $03, $03, $0a, $0a, $ff, $ff, $0a, $0a, $0a, $ff, $0a, $0a
+        .byte $ff, $ff, $ff, $ff, $ff, $ff, $ff, $02, $ff, $ff, $ff, $ff, $02, $08, $ff, $ff, $ff, $ff, $00, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $ff, $07, $ff, $ff, $ff, $ff, $ff
+EXTEN:  .byte 21, 12, 0, 9, 0, 0, 0, 0, 0, 0, 3, 6, 0, 0, 0, 0, 3, 6, 0, 3, 6, 9, 12, 0, 3, 0, 0, 6, 9, 12, 0, 15, 18
+        .byte 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 3, 0, 0, 0, 0, 42, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
 
 ; EXT 52 HIST kind a b (7 bytes): something happened (an event's page starting: Event executed 16, Event page executed 17)
 xthist: ldz #2

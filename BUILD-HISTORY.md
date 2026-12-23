@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b952** (2026-12-21) - MEGA65 Ultima 6: the Equip Item and Unequip Item event commands (a weapon or armour readied in its slot, or put away - the Avatar's or anyone's), and a faster table for the event engine's extended commands. Proven in xemu: Equip Item put the magic sword in Andrew's hand.
 - **b951** (2026-12-21) - MEGA65 Ultima 6: weapons and armour - Use on one in the grid readies it into its body slot on the paperdoll (what was there goes back to the pack), Use on a worn one puts it away; the Avatar's damage, reach and armour come from what is worn. Proven in xemu: the magic sword readied into the right hand, then put away.
 - **b950** (2026-12-21) - MEGA65 Ultima 6: containers - Use or Look on a container beside the Avatar spills what is in it ('Searching here, you find plate.'), as on the IIgs; locked ones say Locked. Proven in xemu: a plate moved into the slime's body, then found again with Use.
 - **b949** (2026-12-21) - MEGA65 Ultima 6: Tab moves the verbs' cursor into the Carried Items grid and back - Look, Use (a thing's own Use event) and Move on carried things. Proven in xemu: Andrew looked at a plate in the grid, then moved it onto the grass.

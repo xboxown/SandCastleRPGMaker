@@ -195,6 +195,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   {0}."; recalcgear (the Avatar's weapon damage and reach 1/2/4/8, armour = all worn armour's points); its On Equip / On
   Unequip (20 / 21). Fixed: slotxy kept its slot in T5, which part uses. Proven: the magic sword readied (weapon 20, its
   icon in the right hand), then put away (weapon 0). TODO: weights (Strength), two-handed rules, Move onto a slot.
+- b952: THE EXT DISPATCH IS A TABLE (m65ext.s EXTOV / EXTEN: each sub-command's overlay and entry, $FF not ported - stepped
+  over) in place of the chain of compares. EXT 0 EQUIP (overlay 8 +21 xtequip; ext.s XtEquip): Equip Item - one of the thing
+  not worn yet readied in its own slot (what is there back to the pack); Unequip Item - the worn one back; anyone's (wornin
+  looks at WOWN's things). Proven: a magic sword given then Equip Item - in the right hand, weapon 20; Count Items still
+  "Plates: 2" through the table.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
