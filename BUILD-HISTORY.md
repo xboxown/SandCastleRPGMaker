@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b946** (2026-12-21) - MEGA65 Ultima 6: the Move verb (M) - a thing beside the Avatar, 'Where?', then a square for it: onto the Avatar to carry it, into a container there, or onto open ground. Proven in xemu: the Green Slime's body moved onto Andrew; forest refused it.
 - **b945** (2026-12-21) - MEGA65 Ultima 6: bodies - the dead leave a body where they fell (the game's body picture for them, else their own look), a container holding everything they carried; ones that leave no body drop it all there. Proven in xemu: the Green Slime left a body Andrew could look at.
 - **b944** (2026-12-21) - MEGA65 Ultima 6: experience - whoever makes a kill gets the victim's experience; the Avatar then takes or notices a new level as on the IIgs, and the game's 'When someone earns a level' events run with their variables set. Proven in xemu: Andrew killed the Green Slime and gained its 500 experience.
 - **b943** (2026-12-21) - MEGA65 Ultima 6: combat - the A key attacks someone within reach (the die, strength, weapon and armour as on the IIgs; wounds told; death), hostile ones close in and strike back, and while a fight is on the world waits for the Avatar's turns. Proven in xemu: Andrew fought the Green Slime.

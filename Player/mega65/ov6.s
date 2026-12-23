@@ -8,6 +8,7 @@ VERB_GET  = 2
 VERB_USE  = 3
 VERB_TALK = 4
 VERB_ATTACK = 7
+VERB_MOVE = 6
         jmp startverb           ; +0 A = the verb
         jmp cursorkey           ; +3 a key while the cursor is up (MODE 4)
 
@@ -25,6 +26,9 @@ startverb:
         beq .say
         ldx #25
         cmp #VERB_ATTACK
+        beq .say
+        ldx #18
+        cmp #VERB_MOVE
         beq .say
         ldx #4
 .say:   txa
@@ -143,6 +147,7 @@ cursorkey:
         bne .k1
 .esc:   lda #0
         sta MODE
+        sta MOVEST              ; (Move's thing let go)
         jsr drawview
         jmp promptline
 .k1:    cmp #13
@@ -459,7 +464,15 @@ pickcell:
         lda TXTCOL
         jsr setcolor
         jsr printword
-        jsr newline
+        lda VERB
+        cmp #VERB_MOVE
+        bne .nl
+        lda MOVEST
+        bne .mt
+        jmp movefirst
+.mt:    jsr newline
+        jmp movetarget
+.nl:    jsr newline
         lda VERB
         cmp #VERB_ATTACK
         bne .nat
@@ -648,6 +661,339 @@ attackpicked:
         jsr promptline
         jmp fightturn           ; (the world's turn after the Avatar's)
 C_REACH = 42
+
+; ---- Move (verbs.s MapFirst / MapTarget): a thing beside the Avatar that can be taken, "Where?", then one square on from it
+; (a carried thing: within 5 of the Avatar) - onto the Avatar (carried), into a container there, or onto ground that can be
+; walked with nothing solid and no one there ("{1} drops {0}." if it was carried or inside). (A member's: with the party;
+; By Pushed / Moved own events: with the kits' port.)
+movefirst:
+        lda KIND
+        cmp #3
+        bne .np
+        jsr objflags
+        and #2
+        beq .np
+        jsr nextto
+        bcc .far
+        ldx #3
+.k:     lda OBJREC,x
+        sta MOVEREC,x
+        dex
+        bpl .k
+        lda #' '
+        jsr drawch
+        lda #16                 ; Where?
+        ldx #0
+        jsr printsaid
+        lda #1
+        sta MOVEST
+        lda #4
+        sta MODE
+        jsr drawview
+        jmp drawcursor
+.np:    jsr newline
+        lda #9
+        bra .say
+.far:   jsr newline
+        lda #10
+.say:   ldx #0
+        jsr format
+        jmp promptline
+
+movetarget:
+        lda #0
+        sta MOVEST
+        jsr moverec             ; FP32 = the thing
+        ldz #6
+        lda [FP32],z
+        and #64
+        sta WASIN
+        inz
+        lda [FP32],z
+        and #1
+        ora WASIN
+        sta WASIN
+        bne .carried
+        ldz #0                  ; on the map: one square on from it
+        lda [FP32],z
+        sec
+        sbc CURX
+        jsr absa
+        cmp #2
+        bcs .far
+        ldz #2
+        lda [FP32],z
+        sec
+        sbc CURY
+        jsr absa
+        cmp #2
+        bcs .far
+        bra .near
+.carried:
+        lda CURX
+        sec
+        sbc PX
+        jsr absa
+        cmp #6
+        bcs .far
+        lda CURY
+        sec
+        sbc PY
+        jsr absa
+        cmp #6
+        bcs .far
+.near:  lda KIND
+        cmp #1
+        bne .k2
+        jmp topack
+.k2:    cmp #2
+        beq .np
+        cmp #3
+        bne .ground
+        jsr objflags            ; a container there (not the thing itself)
+        and #128
+        beq .ground
+        ldx #3
+.s:     lda OBJREC,x
+        cmp MOVEREC,x
+        bne .into
+        dex
+        bpl .s
+        bra .ground
+.into:  jmp intocontainer
+.far:   lda #10
+        bra .say
+.np:    lda #9
+.say:   ldx #0
+        jsr format
+        jmp movedone
+.ground:
+        lda CURX                ; ground that can be walked, nothing solid, no one there
+        sta MX
+        sta NX
+        lda #0
+        sta MX+1
+        sta MY+1
+        lda CURY
+        sta MY
+        sta NY
+        jsr cellat
+        and #$1f
+        sta T4
+        stx T3
+        clc
+        lda TFLAGS
+        adc T3
+        sta P32
+        lda TFLAGS+1
+        adc T4
+        sta P32+1
+        lda TFLAGS+2
+        adc #0
+        sta P32+2
+        lda TFLAGS+3
+        sta P32+3
+        ldz #0
+        lda [P32],z
+        and #1
+        beq .np
+        jsr solidat
+        bcs .np
+        jsr moverec
+        ldz #0                  ; there: on this map, neither carried nor inside
+        lda CURX
+        sta [FP32],z
+        inz
+        lda #0
+        sta [FP32],z
+        inz
+        lda CURY
+        sta [FP32],z
+        inz
+        lda #0
+        sta [FP32],z
+        ldz #6
+        lda [FP32],z
+        and #$ff-64
+        sta [FP32],z
+        inz
+        lda [FP32],z
+        and #$0e
+        ora CURBITS
+        sta [FP32],z
+        ldz #14
+        lda #$ff
+        sta [FP32],z
+        inz
+        sta [FP32],z
+        lda WASIN
+        beq movedone
+        jsr dropsaid            ; {1} drops {0}.
+movedone:
+        lda #0
+        sta MOVEST
+        jsr drawview
+        jmp promptline
+
+; onto the Avatar: carried (not if it is already)
+topack: jsr moverec
+        ldz #6
+        lda [FP32],z
+        and #64
+        beq .ok
+        ldz #14
+        lda [FP32],z
+        inz
+        and [FP32],z
+        cmp #$ff
+        bne .ok
+        lda #9
+        ldx #0
+        jsr format
+        jmp movedone
+.ok:    ldz #6
+        lda [FP32],z
+        ora #64
+        sta [FP32],z
+        inz
+        lda [FP32],z
+        and #$fe
+        sta [FP32],z
+        ldz #14
+        lda #$ff
+        sta [FP32],z
+        inz
+        sta [FP32],z
+        jmp movedone
+
+; into the container OBJREC (not locked; never into itself or what it holds)
+intocontainer:
+        jsr objflags
+        and #8
+        beq .ok
+        lda #14                 ; Locked.
+        ldx #0
+        jsr format
+        jmp movedone
+.ok:    sec                     ; its number: (OBJREC - OBJS) / 16
+        lda OBJREC
+        sbc OBJS
+        sta INTO
+        lda OBJREC+1
+        sbc OBJS+1
+        sta INTO+1
+        ldx #4
+.dv:    lsr INTO+1
+        ror INTO
+        dex
+        bne .dv
+        lda OBJREC              ; what holds the container, up the chain: never the thing
+        sta FP32
+        lda OBJREC+1
+        sta FP32+1
+        lda OBJREC+2
+        sta FP32+2
+        lda OBJREC+3
+        sta FP32+3
+        ldy #16
+.up:    ldx #3
+.cmp:   lda FP32,x
+        cmp MOVEREC,x
+        bne .nx
+        dex
+        bpl .cmp
+        lda #9
+        ldx #0
+        jsr format
+        jmp movedone
+.nx:    ldz #7
+        lda [FP32],z
+        and #1
+        beq .in
+        ldz #14                 ; its holder: OBJS + in x 16
+        lda [FP32],z
+        sta T3
+        inz
+        lda [FP32],z
+        sta T4
+        ldx #4
+.ml:    asl T3
+        rol T4
+        dex
+        bne .ml
+        clc
+        lda OBJS
+        adc T3
+        sta FP32
+        lda OBJS+1
+        adc T4
+        sta FP32+1
+        lda OBJS+2
+        adc #0
+        sta FP32+2
+        lda OBJS+3
+        sta FP32+3
+        dey
+        bne .up
+.in:    jsr moverec
+        ldz #6
+        lda [FP32],z
+        and #$ff-64
+        sta [FP32],z
+        inz
+        lda [FP32],z
+        ora #1
+        sta [FP32],z
+        ldz #0
+        lda #$ff
+        sta [FP32],z
+        inz
+        sta [FP32],z
+        inz
+        sta [FP32],z
+        inz
+        sta [FP32],z
+        ldz #14
+        lda INTO
+        sta [FP32],z
+        inz
+        lda INTO+1
+        sta [FP32],z
+        jmp movedone
+
+; {1} drops {0}: {1} the Avatar, {0} the thing
+dropsaid:
+        lda #<AVREC
+        sta WP
+        lda #>AVREC
+        sta WP+1
+        lda #0
+        sta WP+2
+        sta WP+3
+        jsr wpname
+        jsr moverec
+        ldz #8
+        lda [FP32],z
+        pha
+        inz
+        lda [FP32],z
+        tax
+        pla
+        jsr namenumber
+        lda #17
+        ldx #0
+        jmp format
+moverec:
+        ldx #3
+.c:     lda MOVEREC,x
+        sta FP32,x
+        dex
+        bpl .c
+        rts
+MOVEST: .byte 0
+MOVEREC: .fill 4
+WASIN:  .byte 0
+INTO:   .word 0
 
 ; FP32 = the picked thing (OBJREC), A = its flags' low byte, Z = 6
 objflags:

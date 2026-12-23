@@ -114,6 +114,9 @@ loop:   jsr getkey
         ldx #7                  ; (A: Attack)
         cmp #'a'
         beq .verb
+        ldx #6                  ; (M: Move)
+        cmp #'m'
+        beq .verb
         pla
         jmp .walk2
 .verb:  pla

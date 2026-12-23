@@ -162,6 +162,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   bodies part's picture for its name (else its own look), a container (portable unless too heavy) named the body's name -
   holding all they carried (flags 256, in = the body's number); one with no body (flag 1) drops it all there. Proven: the
   slime killed - "Look-Body / You see Body." at its square. TODO: blood, knocked out (0 HP) before dead.
+- b946: MOVE (the M key; overlay 6 movefirst / movetarget - verbs.s MapFirst / MapTarget): a thing beside the Avatar that can be
+  taken, "Where?", then one square on from it (carried: within 5) - onto the Avatar (carried), into a container there (not
+  locked, never into itself or what it holds), or onto walkable ground with nothing solid and no one ("{1} drops {0}." if it
+  was carried or inside). Proven: the slime's body moved onto Andrew (carried); onto forest - "Not possible.". TODO: a
+  member's (the party), By Pushed / Moved own events, the grid (Tab) for carried things.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
