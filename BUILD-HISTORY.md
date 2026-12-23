@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b984** (2026-12-21) - MEGA65 Ultima 6: sounds - the game's sounds packed for the MEGA65 and played by Play Sound through its audio DMA; Stop Sound too.
 - **b983** (2026-12-21) - MEGA65 Ultima 6: Cinema Mode, Forbid / Allow Controls and the keys forbidden (only the arrows walk) - the event commands that take the controls away while a scene plays.
 - **b982** (2026-12-21) - MEGA65 Ultima 6: haggling in shops (the offer typed; counters, refusals and the last price as Serpent Isle's) and Exchange Currency. Not tried yet: the demo has no haggling shop or second currency.
 - **b981** (2026-12-21) - MEGA65 Ultima 6: Picklock a door a variable holds, Enter Cave (its line said only when the one named comes along) and Set Wind event commands. Not tried yet: the demo has no door or cave.

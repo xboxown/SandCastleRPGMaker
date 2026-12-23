@@ -360,6 +360,12 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
 - b983: op 44 CTL (cmds.s OpCtl) in the core: Cinema Mode on / off (CINON - off again when the event's code ends), Forbid /
   Allow Controls (CTLOFF), combat mode forbidden / allowed (CBOFF - with combat mode's port), keys forbidden / allowed
   (KYOFF: only the arrows walk); the main loop honours them. Walking and Look checked unchanged; the modes not tried.
+- b984: SOUNDS - the editor packs the game's sounds into the attic at $8780000 (512 KB at most, past the 16 maps: a count,
+  then offset / length / the audio DMA's step = rate x 2^24 / 40.5 MHz; 38 KB a sound). Overlay 24: +0 op 6 PLAY (the sound
+  copied by DMA into chip RAM $56400 - the audio DMA reads only there - and played on channels 0 and 2, 8-bit unsigned, at
+  the event's volume; documented registers $D711, $D720-$D75F), +3 EXT 37 STOPSND, +6 playsnd. The loader's section table
+  now 32 (the maps alone can be 16; the editor warns past it). TRIED: a test tone's samples land in the buffer exactly and
+  the event goes on; heard: not yet (xemu's sound not checked by ear).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

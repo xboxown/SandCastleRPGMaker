@@ -10,7 +10,7 @@ namespace SandcastleRpgMaker.Editor;
 public partial class MainWindow
 {
     // The attic RAM (8 MB, $8000000-$87FFFFF): nothing overlaps - each part's room checked (MakeMega65Data's problems).
-    public const uint M2Ovl = 0x8020000, M2Ovl2 = 0x8060000, M2Info = 0x8040000, M2Game = 0x8300000, M2Maps = 0x8480000, M2MapStride = 0x30000, M2Tiles = 0x8100000,
+    public const uint M2Snd = 0x8780000, M2Ovl = 0x8020000, M2Ovl2 = 0x8060000, M2Info = 0x8040000, M2Game = 0x8300000, M2Maps = 0x8480000, M2MapStride = 0x30000, M2Tiles = 0x8100000,
         M2SpriteTable = 0x8180000, M2SpriteData = 0x8190000, M2Font = 0x8048000, M2Hud = 0x8140000, M2Swap = 0x8150000, M2SwapFrames = 0x8160000;
     /// <summary>GAME.DAT's parts, in this order, their offsets at INFO + 800 (4 bytes each; the IIgs writer's Marks).</summary>
     public static readonly string[] M2MarkOrder = { "tiles", "map", "avatar", "sprites", "font", "objects", "characters", "hud", "words",
@@ -171,6 +171,26 @@ public partial class MainWindow
             sections.Insert(Math.Min(3, sections.Count), (M2SwapFrames, fr.ToArray()));
         }
         for (int i = 0; i < maps.Count; i++) if (maps[i].Length > 0) sections.Add((M2Maps + (uint)i * M2MapStride, maps[i]));
+        // The sounds (Player/mega65/ov24.s): a count, then each its offset (4), length (2) and the audio DMA's step for its rate (2) - 8-bit unsigned samples, at
+        // most 38 KB each (the player's sound buffer in chip RAM, bank 5 - the audio DMA reads only the first 16 MB).
+        if (pack.Sounds.Count > 0)
+        {
+            const int sndMax = 38 * 1024;
+            var snd = new List<byte>();
+            int n = Math.Min(pack.Sounds.Count, 255), at = 2 + n * 8;
+            snd.AddRange(BitConverter.GetBytes((ushort)n));
+            var datas = new List<byte[]>();
+            for (int i = 0; i < n; i++)
+            {
+                var d = pack.Sounds[i].Data.Length > sndMax ? pack.Sounds[i].Data[..sndMax] : pack.Sounds[i].Data;
+                datas.Add(d);
+                snd.AddRange(BitConverter.GetBytes((uint)at)); snd.AddRange(BitConverter.GetBytes((ushort)d.Length)); snd.AddRange(BitConverter.GetBytes((ushort)Math.Min(65535L, (long)pack.Sounds[i].Rate * (1L << 24) / 40_500_000))); // the audio DMA's step (40.5 MHz)
+                at += d.Length;
+            }
+            foreach (var d in datas) snd.AddRange(d);
+            if (snd.Count > 512 * 1024) problems.Add($"The sounds come to {snd.Count / 1024} KB: the MEGA65 player has room for 512 KB of them.");
+            else sections.Add((M2Snd, snd.ToArray()));
+        }
         // The player's overlays (Player/mega65/mkov.py: 8 KB each - the commands, DMA-copied to $A000 when needed).
         string ovFile = Path.Combine(Mega65RuntimeFolder, "overlays.bin");
         if (File.Exists(ovFile))
@@ -186,6 +206,7 @@ public partial class MainWindow
         if (M2Tiles + tiles.Length > M2Hud) problems.Add($"The tiles take {tiles.Length / 1024} KB: the MEGA65 player has room for {(M2Hud - M2Tiles) / 1024} KB.");
         if (M2SpriteData + spriteData.Length > M2Game) problems.Add($"The sprites take {spriteData.Length / 1024} KB: the MEGA65 player has room for {(M2Game - M2SpriteData) / 1024} KB.");
         if (M2Game + game.Length > M2Maps) problems.Add($"GAME.DAT is {game.Length / 1024} KB: the MEGA65 player has room for {(M2Maps - M2Game) / 1024} KB.");
+        if (sections.Count > 32) problems.Add($"{sections.Count} parts of data: the MEGA65 player's loader holds 32.");
         if (maps.Count > 16 || maps.Any(mp => mp.Length > M2MapStride)) problems.Add("More than 16 other maps, or one bigger than 192 KB: the MEGA65 player can't hold it.");
         return sections;
     }

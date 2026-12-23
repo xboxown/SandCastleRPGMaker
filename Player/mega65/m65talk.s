@@ -162,9 +162,9 @@ runtalk:
         jmp t_more
 .o6:    cmp #6
         bne .o7
-        lda #4                  ; PLAY u16 sound, u8 volume - the sounds come later: on
-        jsr tpcadd
-        jmp runtalk
+        lda #24                 ; PLAY u16 sound, u8 volume (overlay 24)
+        jsr ovload
+        jmp OV
 .o7:    cmp #7
         bne .o48
         jmp t_map

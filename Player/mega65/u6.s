@@ -2141,6 +2141,6 @@ PIX:    .byte 0
 WHY:    .byte 0, 0
 COLLO:  .fill 40
 COLHI:  .fill 40
-SECT:   .fill 128               ; 16 sections: address, length
+SECT:   .fill 256               ; 32 sections: address, length (the maps alone can be 16)
         .fill (256 - (* & 255)) & 255
 buf:    .fill 256
