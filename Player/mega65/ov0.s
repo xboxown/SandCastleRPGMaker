@@ -785,7 +785,19 @@ t_game: ldz #1
 .g67:   sbc #6                  ; 6 forbid (1), 7 allow (0)
         eor #1
         sta SAVEOFF
-.later: lda #2                  ; (save, load: with their ports)
+.later: cmp #2                  ; 2 save, 3 load (overlay 34)
+        bcc .lt
+        cmp #4
+        bcs .lt
+        pha
+        lda #34
+        jsr ovload
+        pla
+        cmp #3
+        beq .ld
+        jmp OV+6
+.ld:    jmp OV+9
+.lt:    lda #2
         jsr tpcadd
         jmp runtalk
 

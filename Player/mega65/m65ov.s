@@ -228,6 +228,7 @@ mapkey: cmp #'A'
         rts
 MKK:    .byte 0
 
+DSKBORDER = 0                   ; 1: a disk error flashes the border orange as well (plan Z - the user's)
 FT_N = 8
 FIGHTTAB: .fill FT_N*4          ; fights: pairs of owner codes (who, whom) - overlay 12 (Fight), 21 (factions at war)
 DRVV:   .byte $ff               ; the vehicle being driven (overlay 26; $FF none)

@@ -467,6 +467,23 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   move; Escape or the last move: the view back, the event on), +6 its keys, +9 / +12 for the spells (with magic's port of their
   effects). TRIED: Show Map View (the whole map) - drawn; Wizard Eye range 20, 3 moves - three moves right (49 -> 52), shut, the
   event went on ("Camera moved."). (The 256-wide map: its width's low byte 0 - checked by the high byte first, as b955.)
+- b1001: SAVING AND LOADING (the user's design, 2026-12-23) - overlay 34. A saved-game disk of its own (drive 8 - swap the floppies -
+  or 9: asked), in Sandcastle's own filesystem, every block encrypted with the game disk's key: 1/0 the header ("SANDCASTLE SAVE ",
+  the key, its state, the image's length, its regions), 1/1-1/16 the checksums, the image from 1/17 (track 40 the DOS's). A disk
+  that isn't one: asked (Y/N), "Formatting..." (CBM DOS's N0: through the KERNAL - the channels opened again after: formatting
+  closes them, "70 NO CHANNEL" otherwise), then the header. Saving is the user's transaction: 1 requested (every overlay's state
+  in its place, solo mode off, the disk asked for and checked / prepared); 2 a 40-second preparation (the image built in the attic
+  - INFO + 1148, 512 KB past the last map, the editor's - the core, bank 5's data, the three overlay rooms, the objects, every
+  map's characters; each block's checksum; the blocks allocated; the drive's header read every 128 frames); 3 the write (the
+  header "being written" first, the checksums, the image); 4 every block read back and checked (a bad one written again once);
+  5 the header marked saved and read back - only then "Game saved." Loading (Ctrl+R, GAME 3, Journey Onward - a game played
+  already: the MEGA65 starts again with the note $A6, then loads): every block read into the image and checked (a damaged save
+  changes nothing), then each region into its place, the core last, the stack begun again, into the loop. Ctrl+S, GAME 2. A
+  disk error: the drive's LED flashes ($D080 bit 6, the idle loop) till the drive is used again (dopen); the orange border too
+  behind DSKBORDER (plan Z, off). A save belongs to the game disk that made it (its key: each disk build a new one). TRIED: a
+  blank disk in drive 9 - Ctrl+S, 9, Y: "Formatting...", the 40 seconds, written (1500 image blocks + 17), checked, "Game
+  saved."; the disk's blocks unreadable (encrypted); save, two steps, Ctrl+R, 9 - "Thy journey continues.", Andrew back where
+  he saved. The LED's flashing: not seen (xemu shows it only with -driveled).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

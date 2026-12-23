@@ -17,14 +17,19 @@ XS     = $f0                    ; the keystream state (4 bytes)
 PR     = $f4                    ; n x $9E3779B1 (4 bytes)
 CK     = $f8                    ; the constant (4 bytes)
 
-; OPEN 15,8,15 and OPEN 2,8,2,"#"
+; OPEN 15,8,15 and OPEN 2,8,2,"#" (a disk error's flashing stops: the drive in use again)
 dopen:  lda #0
+        sta DSKERR
+        lda $d080               ; (the drive's LED off: the F011's LED bit)
+        and #$bf
+        sta $d080
+        lda #0
         tax
         jsr SETBNK
         lda #0
         jsr SETNAM
         lda #15
-        ldx #8
+        ldx DEVNO
         ldy #15
         jsr SETLFS
         jsr OPEN
@@ -33,7 +38,7 @@ dopen:  lda #0
         ldy #>hash
         jsr SETNAM
         lda #2
-        ldx #8
+        ldx DEVNO
         ldy #2
         jsr SETLFS
         jmp OPEN
@@ -243,6 +248,8 @@ decrypt:
 NL:     .byte 0
 NH:     .byte 0
 IDX:    .byte 0
+DEVNO:  .byte 8
+DSKERR: .byte 0                 ; a disk error: the drive's LED flashes (the idle loop), as a 1541-II's - till the drive is used again                 ; the drive (8; the saved-game disk: 8 or 9 - overlay 34)
 hash:   .text "#"
 u1:     .text "U1 2 0 "
         .byte 0

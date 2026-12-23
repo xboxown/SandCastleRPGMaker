@@ -227,7 +227,19 @@ loop:   jsr getkey
 .npk:   jsr mapkey              ; (the keys changed in play - actkeys.s)
         cmp #0
         lbeq loop
-        cmp #'b'                ; B: combat mode on / off (overlay 30)
+        cmp #19                 ; Ctrl+S: save, Ctrl+R: load (overlay 34)
+        bne .nsv
+        lda #34
+        jsr ovload
+        jsr OV
+        jmp loop
+.nsv:   cmp #18
+        bne .nld
+        lda #34
+        jsr ovload
+        jsr OV+3
+        jmp loop
+.nld:   cmp #'b'                ; B: combat mode on / off (overlay 30)
         bne .nb
         lda #<(OV+15)
         sta OVTGT
@@ -1418,7 +1430,20 @@ idle:   lda $d011               ; a frame: the raster's top bit falling
         inc FRAMES              ; (vehicles' speed - overlay 26)
         bne .fr
         inc FRAMES+1
-.fr:
+.fr:    lda DSKERR              ; a disk error: the drive's LED flashes ($D080 bit 6, every 16 frames)
+        beq .nde
+        lda FRAMES
+        and #15
+        bne .nde
+        lda $d080
+        eor #$40
+        sta $d080
+        lda #DSKBORDER          ; (plan Z, off: the border flashing orange too)
+        beq .nde
+        lda $d020
+        eor #8
+        sta $d020
+.nde:
         lda MODE
         ora SCENEON
         ora EVRUN

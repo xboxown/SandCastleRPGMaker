@@ -21,7 +21,15 @@ titlestart:
         jsr note
         ldz #0
         lda [NOTE32],z
-        cmp #$a5
+        cmp #$a6                ; a saved game asked for: loaded at once
+        bne .nl
+        lda #0
+        sta [NOTE32],z
+        lda #1
+        sta PLAYED
+        jsr loadit
+        jmp showtitle
+.nl:    cmp #$a5
         lbne showtitle
         lda #0                  ; a new game asked for: at once (the core goes on into the game)
         sta [NOTE32],z
@@ -138,9 +146,7 @@ offered:
         beq .no
         sec
         rts
-.c3:    cmp #3                  ; Journey Onward: no saved game yet
-        beq .no
-        sec
+.c3:    sec                     ; (Journey Onward: always - the saved-game disk is asked for)
         rts
 .no:    clc
         rts
@@ -294,7 +300,25 @@ titlekey:
 .p2:    cmp #2
         bne .p3
         jmp showacks
-.p3:    jmp newgame             ; (Journey Onward: then the saved game - with the saves' port)
+.p3:    lda PLAYED              ; Journey Onward: a game played already - the MEGA65 starts again, then loads (the note $A6)
+        beq .p4
+        jsr note
+        ldz #0
+        lda #$a6
+        sta [NOTE32],z
+        jmp ($fffc)
+.p4:    lda #1
+        sta PLAYED
+        jsr loadit              ; (back here: none loaded - the title again)
+        jmp showtitle
+loadit: lda #<(OV+3)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #34
+        jmp ovcall
 
 ; Acknowledgments: the maker's words on black (any key back)
 showacks:
