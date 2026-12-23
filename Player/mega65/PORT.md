@@ -455,6 +455,12 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   GAME 4 / 5 (Return To Title, the title in play - Escape back). The portrait panel's picture now 64 KB at most. TRIED: the title
   (Introduction, Create New Character, Acknowledgments); Return - the game and its opening event; Up, Return - the Introduction
   runs. Also RESUME.md at the repository's top: where to resume after any interruption.
+- b999: A THIRD OVERLAY ROOM - overlays 32-39 at $8050000 (OVLS3; ovaddr; the editor's M2Ovl3 - overlays.bin split in three).
+  PLAY ANIMATION SCENE (anim.s) - overlay 32: +0 EXT 54 ANIM: the editor packs the scenes after GAME.DAT (64 KB aligned, their
+  place at INFO + 1144; a count, offsets, then each scene: frames of ticks / sound / runs - a run is a framebuffer offset, a
+  length and the bytes that differ from the frame before, in the MEGA65's colours); each run one DMA copy, its sound (overlay 24
+  +18), its ticks x 5 / 6 frames, a key skips it (if so); then the HUD and the view again. TRIED: a 9-frame scene in the Game
+  View - the event went on after it ("Camera moved."), the screen back; the frames themselves not seen (under a second).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

@@ -10,7 +10,7 @@ namespace SandcastleRpgMaker.Editor;
 public partial class MainWindow
 {
     // The attic RAM (8 MB, $8000000-$87FFFFF): nothing overlaps - each part's room checked (MakeMega65Data's problems).
-    public const uint M2HudAlt = 0x8780000, M2Panels = 0x8080000, M2PortPanel = 0x8000000, M2Title = 0x8010000, M2Snd = 0x87C0000, M2Ovl = 0x8020000, M2Ovl2 = 0x8060000, M2Info = 0x8040000, M2Game = 0x8300000, M2Maps = 0x8480000, M2MapStride = 0x30000, M2Tiles = 0x8100000,
+    public const uint M2HudAlt = 0x8780000, M2Panels = 0x8080000, M2PortPanel = 0x8000000, M2Title = 0x8010000, M2Snd = 0x87C0000, M2Ovl = 0x8020000, M2Ovl2 = 0x8060000, M2Ovl3 = 0x8050000, M2Info = 0x8040000, M2Game = 0x8300000, M2Maps = 0x8480000, M2MapStride = 0x30000, M2Tiles = 0x8100000,
         M2SpriteTable = 0x8180000, M2SpriteData = 0x8190000, M2Font = 0x8048000, M2Hud = 0x8140000, M2Swap = 0x8150000, M2SwapFrames = 0x8160000;
     /// <summary>GAME.DAT's parts, in this order, their offsets at INFO + 800 (4 bytes each; the IIgs writer's Marks).</summary>
     public static readonly string[] M2MarkOrder = { "tiles", "map", "avatar", "sprites", "font", "objects", "characters", "hud", "words",
@@ -44,7 +44,7 @@ public partial class MainWindow
         var counts = new Dictionary<uint, int>();
         var hud = pack.Preview?.Hud;
         var avatar = pack.Preview?.Avatar ?? new List<uint[]>();
-        foreach (var c in pack.ArgbTiles.SelectMany(p => p).Concat(pack.ArgbSprites.SelectMany(sp => sp.Px)).Concat(avatar.SelectMany(a => a)).Concat(hud ?? Array.Empty<uint>()).Concat(pack.ArgbSwap ?? Array.Empty<uint>()).Concat(pack.ArgbHudAlts.Take(4).SelectMany(a => a)).Concat(pack.ArgbPanelPictures.Take(8).SelectMany(p => p.Px)).Concat(pack.ArgbPortraitPanel ?? Array.Empty<uint>()).Concat(pack.ArgbTitle ?? Array.Empty<uint>()))
+        foreach (var c in pack.ArgbTiles.SelectMany(p => p).Concat(pack.ArgbSprites.SelectMany(sp => sp.Px)).Concat(avatar.SelectMany(a => a)).Concat(hud ?? Array.Empty<uint>()).Concat(pack.ArgbSwap ?? Array.Empty<uint>()).Concat(pack.ArgbHudAlts.Take(4).SelectMany(a => a)).Concat(pack.ArgbPanelPictures.Take(8).SelectMany(p => p.Px)).Concat(pack.ArgbPortraitPanel ?? Array.Empty<uint>()).Concat(pack.ArgbTitle ?? Array.Empty<uint>()).Concat(pack.AnimScenes.SelectMany(a => a.Frames).SelectMany(f => f.Px)))
             if ((c >> 24) >= 128) { uint k = c & 0xFFFFFF; counts[k] = counts.GetValueOrDefault(k) + 1; }
         var palette = new List<uint> { 0x000000, 0xFFFFFF, 0xEEEE77, 0xBBBBBB };
         palette.AddRange(MedianCut(counts, 252));
@@ -190,6 +190,59 @@ public partial class MainWindow
             for (int y = 0; y < 200; y++) for (int x = 0; x < 320; x++) { uint c = tpic[y * 320 + x]; tf[(x >> 3) * 1600 + y * 8 + (x & 7)] = (c >> 24) < 128 ? (byte)0 : Near(c); }
             sections.Add((M2Title, tf));
         }
+        // Play Animation Scene's scenes (Player/mega65/ov32.s - b999), after GAME.DAT (64 KB aligned; their place at INFO + 1144): how
+        // many, each its offset (4), then each scene - u16 frames; a frame: u16 ticks (60ths), u16 sound, u16 runs; a run: u16 the
+        // framebuffer's offset (its columns of 8 pixels), u16 length, the bytes - only what differs from the frame before (the first: all).
+        if (pack.AnimScenes.Count > 0)
+        {
+            uint animAt = (M2Game + (uint)game.Length + 0xFFFF) & ~0xFFFFu;
+            var blobs = new List<byte[]>();
+            foreach (var (ax, ay, aw, ah, frames) in pack.AnimScenes)
+            {
+                var o = new List<byte>();
+                void W2(int v) { o.Add((byte)v); o.Add((byte)(v >> 8)); }
+                W2(frames.Count);
+                byte[]? prevF = null;
+                foreach (var (px, ticks, sound) in frames)
+                {
+                    var now = new byte[64000];
+                    var mask = new bool[64000];
+                    for (int y = 0; y < ah; y++)
+                        for (int x = 0; x < aw; x++)
+                        {
+                            int sx = ax + x, sy = ay + y;
+                            if (sx < 0 || sx >= 320 || sy < 0 || sy >= 200) continue;
+                            int k = (sx >> 3) * 1600 + sy * 8 + (sx & 7);
+                            uint c = y * aw + x < px.Length ? px[y * aw + x] : 0;
+                            now[k] = (c >> 24) < 128 ? (byte)0 : Near(c);
+                            mask[k] = true;
+                        }
+                    var runs = new List<(int Off, int Len)>();
+                    int i2 = 0;
+                    while (i2 < 64000)
+                    {
+                        if (!mask[i2] || (prevF is not null && prevF[i2] == now[i2])) { i2++; continue; }
+                        int start = i2, same = 0;
+                        while (i2 < 64000 && mask[i2] && same < 4) // a run, bridging gaps of under 4 unchanged bytes
+                        {
+                            if (prevF is not null && prevF[i2] == now[i2]) same++; else same = 0;
+                            i2++;
+                        }
+                        runs.Add((start, i2 - start - same));
+                    }
+                    W2(Math.Clamp(ticks, 1, 65535)); W2(sound); W2(runs.Count);
+                    foreach (var (off, len) in runs) { W2(off); W2(len); for (int b = 0; b < len; b++) o.Add(now[off + b]); }
+                    prevF = now;
+                }
+                blobs.Add(o.ToArray());
+            }
+            var all = new List<byte>(); all.AddRange(BitConverter.GetBytes((ushort)blobs.Count));
+            int at2 = 2 + blobs.Count * 4;
+            foreach (var bl in blobs) { all.AddRange(BitConverter.GetBytes((uint)at2)); at2 += bl.Length; }
+            foreach (var bl in blobs) all.AddRange(bl);
+            if (animAt + all.Count > M2Maps) problems.Add($"The animation scenes take {all.Count / 1024} KB: there isn't room for them after GAME.DAT on the MEGA65.");
+            else { sections.Add((animAt, all.ToArray())); W32(1144, animAt); }
+        }
         // The maker's keys (System Settings > Ultima 6 - actkeys.s), as the MEGA65's key codes, 29 at INFO + 1064 (0: Ultima 6's).
         for (int ak = 0; ak < Math.Min(pack.ActKeys.Length, 29); ak++) info[1064 + ak] = Mega65Key(pack.ActKeys[ak]);
         // The Disk Swap screen's picture, as the HUD's (b934).
@@ -253,11 +306,13 @@ public partial class MainWindow
         string ovFile = Path.Combine(Mega65RuntimeFolder, "overlays.bin");
         if (File.Exists(ovFile))
         {
-            // overlays 0-15 at M2Ovl (up to M2Info), 16-31 at M2Ovl2 (Player/mega65/m65ov.s ovaddr)
+            // overlays 0-15 at M2Ovl (up to M2Info), 16-31 at M2Ovl2, 32-39 at M2Ovl3 (Player/mega65/m65ov.s ovaddr - b999)
             var ovl = File.ReadAllBytes(ovFile);
             const int room = 16 * 0x2000;
             sections.Add((M2Ovl, ovl.Length > room ? ovl[..room] : ovl));
-            if (ovl.Length > room) sections.Add((M2Ovl2, ovl[room..]));
+            if (ovl.Length > room) sections.Add((M2Ovl2, ovl.Length > 2 * room ? ovl[room..(2 * room)] : ovl[room..]));
+            if (ovl.Length > 2 * room) sections.Add((M2Ovl3, ovl[(2 * room)..]));
+            if (ovl.Length > 2 * room + 8 * 0x2000) problems.Add("More than 40 overlays: the MEGA65 player has room for 40.");
         }
         else problems.Add("The MEGA65 player's overlays.bin isn't beside the editor: events won't run.");
         // Each part in its room: the tiles before the HUD, the sprites' pixels before GAME.DAT, GAME.DAT before the maps.

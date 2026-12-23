@@ -4,6 +4,7 @@
 OV     = $a000
 OVLS   = $8020000               ; (the editor's M2Ovl) - overlays 0-15
 OVLS2  = $8060000               ; (the editor's M2Ovl2) - overlays 16-31
+OVLS3  = $8050000               ; (the editor's M2Ovl3) - overlays 32-39
 
 ; overlay A in the window (if it isn't already)
 ovload: cmp CUROV
@@ -65,7 +66,19 @@ ovsave: jsr ovaddr
         jmp dmago
 
 ; OVAL, OVAH = overlay A's place in the attic: bits 8-15 and 16-19 of OVLS + A x $2000
-ovaddr: cmp #16                 ; overlays 16 on: their own room (OVLS2 - the same megabyte)
+ovaddr: cmp #32                 ; overlays 32-39: a third room (OVLS3 - the same megabyte, b999)
+        bcc .lo2
+        sec
+        sbc #32
+        sta OVAL
+        lsr a
+        lsr a
+        lsr a
+        clc
+        adc #((OVLS3 >> 16) & $0f)
+        sta OVAH
+        bra .lo
+.lo2:   cmp #16                 ; overlays 16 on: their own room (OVLS2 - the same megabyte)
         bcs .hi
         sta OVAL                ; A x $20: low 8 bits, and A >> 3 carried into the bank
         lsr a

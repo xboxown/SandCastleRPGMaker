@@ -5,17 +5,17 @@ The detailed history of every build is in `Player/mega65/PORT.md` (one entry per
 
 ## Where I stopped
 
-- **Last build committed and pushed:** b998, the MEGA65 title menu (overlay 31). See the bottom of `Player/mega65/PORT.md`.
+- **Last build committed and pushed:** b999, a third overlay room (32-39 at $8050000) and Play Animation Scene (overlay 32). See the bottom of `Player/mega65/PORT.md`.
 - **Installed for the user:** b990, in `H:\Sand Castle RPG Maker`. Install a newer build only when the user says the editor is closed (keep the 9 files in its `Logos` folder).
 - **Running order (the user's /loop):** "keep going until you finish 1,2,3 and 4....and keep going until you finish the event engine 100% then you can stop and update me with changes and wait for my response and if you have questions you can ask it then."
   - 1 = the MEGA65 event engine, 2 = all maps and floors, 3 = the disk-swap split screen, 4 = verbs, people and schedules, combat, magic.
 - **Next steps, in order:**
-  1. Remaining event commands: EXT 54 ANIM (Play Animation Scene, anim.s), EXT 55 MAPVIEW and EXT 56 EYE (eye.s - Show Map View / Peer, Wizard Eye).
+  1. Remaining event commands: EXT 55 MAPVIEW and EXT 56 EYE (eye.s - Show Map View / Peer, Wizard Eye).
   2. Remaining systems: saving and loading (ASK THE USER first about the save design and size), the map's ambient sounds, combat music and fades, weather's lightning / clouds / overcast / rain sound, eggs, traps, kits, pets, Journey Onward (needs saves).
   3. Items 2-4 above, then report to the user and wait.
   4. Final step before the final build: random border colours while loading, error codes as border colours (Amiga Kickstart style).
 - **Queued after the MEGA65 work:** C64 Ultima 5 Summon; then Task E, the per-platform sound composer with AI (see `claude-memory/` or the memory note sound-composer-task-e).
-- **Overlay slots:** 0-31 are all used (31 is the title). A new overlay needs a third block (OVLS3) first: see `m65ov.s` ovaddr and the editor's `M2Ovl2` split in `Editor/MainWindow.Mega65Data.cs`.
+- **Overlay slots:** 0-32 used (32 = animation scenes). Room for 33-39 in the third block (OVLS3 $8050000); past 39 needs a fourth.
 
 ## How to build and test (MEGA65)
 
