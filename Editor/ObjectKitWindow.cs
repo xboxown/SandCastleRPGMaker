@@ -379,7 +379,9 @@ public class ObjectKitWindow : Window
         {
             Snap();
             _kit.LocalVariables ??= new List<VariableDefinition>();
-            new EventEditorWindow(ev.Event, _resources, _variables, _books, _objects, _sprites, _stats, _containers, _kit.LocalVariables) { Owner = this }.ShowDialog();
+            ProjectSession.EditingKit = _kit; // its commands can name its own pieces (b905)
+            try { new EventEditorWindow(ev.Event, _resources, _variables, _books, _objects, _sprites, _stats, _containers, _kit.LocalVariables) { Owner = this }.ShowDialog(); }
+            finally { ProjectSession.EditingKit = null; }
         }
         else if (item is KitSpawn sp && _characters is not null && _poses is not null)
         {

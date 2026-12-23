@@ -82,6 +82,8 @@ public sealed class AppleIIgsTalk
         public Func<string, string, bool, int>? AnimScene;
         /// <summary>An item (Category, ItemId) -> its name, sprite, icon and object flags in the game.</summary>
         public Func<string, string, (int Name, int Sprite, int Icon, int Flags, int Other)?>? Item;
+        /// <summary>"KitPiece:Object:71:0" in the Object Kit copy whose event this is -> its place in the copy's pieces (kit.s KitPieceThing, b905); null: none.</summary>
+        public Func<string, int?>? KitPiece;
         /// <summary>Fire Missile: a Projectile object (its id) -> its damage (min, max); null: not a projectile.</summary>
         public Func<string, (int Min, int Max)?>? Projectile;
         /// <summary>How far a missile flies, in squares (its Projectile range, 8px tiles halved) - Fire Missile.</summary>
@@ -1138,9 +1140,10 @@ public sealed class AppleIIgsTalk
                     // EXT 19 / 21 / 22 (ext.s): the thing - the one of that name at its spot (a thing from a variable: Find Thing, item 20).
                     var tp = cmd.Get("Thing").Split(':');
                     bool fromVar = cmd.Get("Thing").StartsWith("Var:");
-                    int? tn = cmd.Get("Thing") == "Self" ? 0xFFFD : fromVar ? 0xFFFE : tp.Length == 3 && tp[0] is "Object" or "Item" ? Extra?.Item?.Invoke(tp[0] == "Object" ? "Object" : tp[1], tp[2])?.Name : null;
+                    int? kitPiece = cmd.Get("Thing").StartsWith("KitPiece:") ? Extra?.KitPiece?.Invoke(cmd.Get("Thing")) : null;
+                    int? tn = kitPiece is not null ? 0xFFFC : cmd.Get("Thing").StartsWith("KitPiece:") ? null : cmd.Get("Thing") == "Self" ? 0xFFFD : fromVar ? 0xFFFE : tp.Length == 3 && tp[0] is "Object" or "Item" ? Extra?.Item?.Invoke(tp[0] == "Object" ? "Object" : tp[1], tp[2])?.Name : null;
                     if (tn is null) { Unsupported.Add($"{ScriptCommands.Of(cmd.Type)?.Name ?? cmd.Type.ToString()} (a thing not on the IIgs)"); break; }
-                    int tx = fromVar ? _variable(cmd.Get("Thing")[4..]) : Number(cmd.Get("X")), ty = fromVar ? 0 : Number(cmd.Get("Y"));
+                    int tx = kitPiece ?? (fromVar ? _variable(cmd.Get("Thing")[4..]) : Number(cmd.Get("X"))), ty = fromVar || kitPiece is not null ? 0 : Number(cmd.Get("Y"));
                     if (cmd.Type == EventCommandType.DeleteObject) { B(Ext); B((int)ExtOp.DeleteObject); W(tx); W(ty); W(tn.Value); }
                     else if (cmd.Type == EventCommandType.MoveObject && (cmd.Get("OnlyIfFree") == "True" || cmd.Get("FormulaX").Trim().Length > 0 && cmd.Get("FormulaY").Trim().Length > 0))
                     {

@@ -441,7 +441,11 @@ AoAttack:
 
 ; ItemPtr = the object named AoName at AoX, AoY (on this map, not gone, not carried): carry set.
 AoFind:
-        lda AoName              ; $FFFD: this object - the one whose own event this is (ownev.s SelfRec; b845)
+        lda AoName              ; $FFFC: a piece of the Object Kit copy whose event runs (kit.s KitPieceThing; b905)
+        cmp #$FFFC
+        bne .self
+        jmp KitPieceThing
+.self:  lda AoName              ; $FFFD: this object - the one whose own event this is (ownev.s SelfRec; b845)
         cmp #$FFFD
         bne .any
         jmp ThingOfSelf

@@ -54,6 +54,43 @@ public static class ObjectKitBuilder
     }
 
     /// <summary>Is this one of the map's Object Kit bodies' pieces, books, containers?</summary>
+    /// <summary>A kit's pieces as Thing keys (b905): "KitPiece:Object:71:0" - the first object 71 of the copy, wherever it stands.
+    /// Every look (facing) and kits inside counted; each different piece once per how many there are at most.</summary>
+    public static List<(string Key, KitPieceKind Kind, int Id, int Nth)> PieceKeys(WorldObject kit, ObjectDatabase objects)
+    {
+        var most = new Dictionary<(KitPieceKind, int), int>();
+        if (kit.Kit is null) return new();
+        foreach (var look in kit.Kit.Looks.Values)
+        {
+            var count = new Dictionary<(KitPieceKind, int), int>();
+            void Walk(ObjectKitLook l, int depth)
+            {
+                foreach (var p in l.Pieces)
+                {
+                    if (p.Kind == KitPieceKind.Object && depth < 8 && objects.Objects.FirstOrDefault(d => d.Id == p.Id) is { Type: ObjectType.Custom, Kit: { } inner }) { Walk(inner.LookFor(p.Facing), depth + 1); continue; }
+                    count[(p.Kind, p.Id)] = count.GetValueOrDefault((p.Kind, p.Id)) + 1;
+                }
+            }
+            Walk(look, 0);
+            foreach (var (k, n) in count) most[k] = Math.Max(most.GetValueOrDefault(k), n);
+        }
+        var list = new List<(string, KitPieceKind, int, int)>();
+        foreach (var ((kind, id), n) in most.OrderBy(m => m.Key.Item1).ThenBy(m => m.Key.Item2))
+            for (int i = 0; i < n; i++) list.Add(($"KitPiece:{kind}:{id}:{i}", kind, id, i));
+        return list;
+    }
+
+    /// <summary>"KitPiece:Object:71:0" in the copy whose body is bodyId: that piece of it (the nth of that kind, in the order glued), or null.</summary>
+    public static object? FindPiece(MapData map, int bodyId, string key)
+    {
+        var parts = key.Split(':');
+        if (bodyId == 0 || parts.Length != 4 || parts[0] != "KitPiece" || !Enum.TryParse<KitPieceKind>(parts[1], out var kind) || !int.TryParse(parts[2], out int id) || !int.TryParse(parts[3], out int nth)) return null;
+        IEnumerable<(object Thing, int Index)> pieces = kind == KitPieceKind.Object
+            ? map.Objects.Where(o => o.KitBodyId == bodyId && o.ObjectId == id).Select(o => ((object)o, o.KitIndex))
+            : map.Items.Where(i => i.KitBodyId == bodyId && i.ItemId == id && i.Category == (kind == KitPieceKind.Book ? ReferencedItemCategory.Book : ReferencedItemCategory.Container)).Select(i => ((object)i, i.KitIndex));
+        return pieces.OrderBy(p => p.Index).Skip(nth).Select(p => p.Thing).FirstOrDefault();
+    }
+
     public static int BodyOf(object thing) => thing switch { ObjectInstance o => o.KitBodyId, PlacedItemInstance i => i.KitBodyId, _ => 0 };
 
     /// <summary>The body taken off the map to be carried or moved: its anchor back among the map's objects (the game then lifts it as one thing), its parts gone.</summary>

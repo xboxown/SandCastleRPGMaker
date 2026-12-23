@@ -1798,6 +1798,17 @@ static int thing_of(const Cmd *c)
     int a1, a2, x = atoi(param(c, "X")), y = atoi(param(c, "Y"));
     if (thing_is_self(c)) return thing_self();
     if (thing_is_var(c)) return thing_from_var(c);
+    if (!strncmp(param(c, "Thing"), "KitPiece:", 9)) /* a piece of the Object Kit copy whose event runs (b905) - wherever the copy is */
+    {
+        char pk[16] = ""; int pid = -1, nth = 0;
+        const char *s = param(c, "Thing") + 9, *colon = strchr(s, ':');
+        if (!colon || colon - s >= (int)sizeof pk) return -1;
+        memcpy(pk, s, colon - s); pk[colon - s] = 0;
+        if (sscanf(colon + 1, "%d:%d", &pid, &nth) != 2) return -1;
+        int body = execRun && !strncmp(execRun->scope, "kit", 3) ? atoi(execRun->scope + 3) : execRun && execRun->ownerUid > 0 ? world_thing_kit_body(execRun->ownerUid) : 0;
+        int cat = !strcmp(pk, "Book") ? 3 : !strcmp(pk, "Container") ? 5 : 4;
+        return world_kit_piece(body, cat, pid, nth);
+    }
     if (!sscanf_like(param(c, "Thing"), kind, cat, &a1, &a2)) return -1;
     if (!strcmp(kind, "Object")) return world_find_object(a1, a2, x, y);
     return world_find_item(category_of(cat), a2, x, y);

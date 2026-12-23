@@ -561,3 +561,93 @@ KbPlace:  .dw 0
 KbDrew:   .dw 0
 KbStruck: .dw 0
 KitTab:   .ds 20*KB_SIZE        ; (20 bodies a game: the program's data is one 64 KB segment)
+
+; AoName $FFFC (ext.s AoFind; b905): piece number AoX of the Object Kit copy whose event runs - wherever the copy is now.
+; A map event: the body listing it (event EvScan - 1 of this map); a thing's own event: the body its thing (SelfRec) is a
+; piece of. ItemPtr on the piece, carry set if it is on this map (not gone, carried or inside); AoX, AoY, AoName its own.
+KitPieceThing:
+        lda RunIsOwn
+        beq .map
+        lda SelfRec+2
+        bne .sr
+        brl .no
+.sr:    sta ItemPtr+2
+        lda SelfRec
+        sta ItemPtr
+        jsr IndexOf
+        jsr KitFind
+        bcs .gotj
+        brl .no
+.gotj:  brl .got
+.map:   lda EvScan
+        dec a
+        sta KbRun
+        stz KbI
+        stz KbBase
+.b:     lda KbI
+        cmp KitN
+        bcc .bb
+        brl .no
+.bb:    ldx KbBase
+        lda KitTab+KB_NE,x
+        beq .nb
+        sta KbT
+        txa
+        clc
+        adc #KB_E
+        tax
+.e:     lda KitTab,x            ; its map, its event number
+        cmp CurMap
+        bne .ne
+        lda KitTab+2,x
+        cmp KbRun
+        bne .ne
+        brl .got
+.ne:    txa
+        clc
+        adc #8
+        tax
+        dec KbT
+        bne .e
+.nb:    lda KbBase
+        clc
+        adc #KB_SIZE
+        sta KbBase
+        inc KbI
+        bra .b
+.got:   ldx KbBase
+        lda AoX
+        cmp KitTab+KB_NP,x
+        bcs .no
+        asl a                   ; 6 bytes a piece
+        sta KbT
+        asl a
+        clc
+        adc KbT
+        clc
+        adc KbBase
+        tax
+        lda KitTab+KB_P,x
+        cmp ObjCount
+        bcs .no
+        jsr ObjAt
+        ldy #6
+        lda [ItemPtr],y
+        and #$F000+32+64+256
+        cmp CurBits
+        bne .no
+        lda [ItemPtr]
+        sta AoX
+        ldy #2
+        lda [ItemPtr],y
+        sta AoY
+        ldy #8
+        lda [ItemPtr],y
+        sta AoName
+        sec
+        rts
+.no:    clc
+        rts
+
+KbRun:    .dw 0
+RunIsOwn: .dw 0

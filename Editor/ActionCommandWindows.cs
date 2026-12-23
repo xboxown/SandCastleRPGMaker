@@ -28,6 +28,10 @@ internal sealed class MapThingField
     private readonly CheckBox _self = new() { Content = "This object (the one whose own event this is)", Margin = new Thickness(0, 3, 0, 0),
         ToolTip = "On an object's own event page (Object Editor > Events): the very copy whose event is running - wherever it is placed, however many copies there are. No map pick needed, nothing to change when it is moved." };
 
+    /// <summary>A piece of the Object Kit whose events these are (b905): found in the copy whose event runs - wherever it is placed.</summary>
+    private readonly ComboBox _piece = new() { Width = 300, Margin = new Thickness(6, 0, 0, 0), ToolTip = "One of this Object Kit's own pieces: in play, that piece of the very copy whose event is running - wherever the copy is placed, however many copies there are. No map pick needed." };
+    private sealed record PieceChoice(string Key, string Name, string Folder) { public override string ToString() => Name; }
+
     public MapThingField(Window owner, StackPanel rows, EventCommand? existing, string what, Func<string, bool> accepts)
     {
         _owner = owner;
@@ -48,6 +52,30 @@ internal sealed class MapThingField
         rows.Children.Add(fromVariable);
         rows.Children.Add(_self);
         string saved = existing?.Get("Thing") ?? "";
+        if (ProjectSession.EditingKit is { } kit && ProjectSession.ObjectsProvider?.Invoke() is { } db)
+        {
+            var folders = db.Folders.ToDictionary(f => f.Id, f => f.Name);
+            var keys = ObjectKitBuilder.PieceKeys(kit, db);
+            var choices = new List<PieceChoice>();
+            foreach (var (key, kind, id, nth) in keys.Where(p => accepts(p.Key)))
+            {
+                string name, folder;
+                if (kind == KitPieceKind.Object && db.Objects.FirstOrDefault(o => o.Id == id) is { } od) { name = od.Name; folder = folders.TryGetValue(od.FolderId, out var fn) ? fn : "(no folder)"; }
+                else if (kind == KitPieceKind.Book) { name = ProjectSession.BooksProvider?.Invoke()?.Books.FirstOrDefault(b => b.Id == id)?.Name ?? $"Book {id}"; folder = "Books"; }
+                else { name = ProjectSession.ContainersProvider?.Invoke()?.Containers.FirstOrDefault(c => c.Id == id)?.Name ?? $"Container {id}"; folder = "Containers"; }
+                int ofKind = keys.Count(p => p.Kind == kind && p.Id == id);
+                choices.Add(new PieceChoice(key, $"{folder}  >  {name}{(ofKind > 1 ? $"  (#{nth + 1} of {ofKind})" : "")}", folder));
+            }
+            choices = choices.OrderBy(c => c.Folder).ThenBy(c => c.Name).ToList();
+            choices.Insert(0, new PieceChoice("", "(not a piece of this kit)", ""));
+            _piece.ItemsSource = choices;
+            var pieceRow = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 3, 0, 0) };
+            pieceRow.Children.Add(new TextBlock { Text = "or A piece of this kit:", VerticalAlignment = VerticalAlignment.Center, Width = 120 });
+            pieceRow.Children.Add(_piece);
+            rows.Children.Add(pieceRow);
+            _piece.SelectedItem = choices.FirstOrDefault(c => c.Key.Length > 0 && c.Key == saved) ?? choices[0];
+            if (saved.StartsWith("KitPiece:")) saved = "";
+        }
         if (saved == "Self") { _self.IsChecked = true; saved = ""; }
         if (saved.StartsWith("Var:")) { _variable.Text = saved[4..]; saved = ""; }
         Fill(saved, existing?.Get("ThingName"));
@@ -81,7 +109,7 @@ internal sealed class MapThingField
 
     public bool Validate()
     {
-        if (_self.IsChecked == true || _variable.Text.Trim().Length > 0) return true;
+        if (_self.IsChecked == true || _variable.Text.Trim().Length > 0 || _piece.SelectedItem is PieceChoice { Key.Length: > 0 }) return true;
         if (_cell is not null && _things.SelectedItem is ThingChoice) return true;
         MessageBox.Show(_owner, $"Pick the {_what} on the map.", _owner.Title, MessageBoxButton.OK, MessageBoxImage.Information);
         return false;
@@ -89,6 +117,14 @@ internal sealed class MapThingField
 
     public void Save(EventCommand command)
     {
+        if (_piece.SelectedItem is PieceChoice { Key.Length: > 0 } piece)
+        {
+            command.Parameters["Thing"] = piece.Key;
+            command.Parameters["ThingName"] = piece.Name.Split("  >  ").Last() + " (this kit)";
+            command.Parameters["X"] = "";
+            command.Parameters["Y"] = "";
+            return;
+        }
         if (_self.IsChecked == true)
         {
             command.Parameters["Thing"] = "Self";
@@ -127,6 +163,7 @@ internal sealed class MapThingField
 
     public static string Describe(EventCommand command) =>
         command.Get("Thing") == "Self" ? "this object"
+        : command.Get("Thing").StartsWith("KitPiece:") ? command.Get("ThingName")
         : command.Get("Thing").StartsWith("Var:") ? $"the thing in {command.Get("Thing")[4..]}"
             : $"{(command.Get("ThingName") is { Length: > 0 } n ? n : "?")} at ({command.Get("X")}, {command.Get("Y")})";
 }

@@ -6153,6 +6153,25 @@ int world_character_source(int characterId) { return characterId >= 0 ? characte
 /* ---------------- Object Kits' bodies (b889 - Engine/ObjectKitBuilder.cs) ---------------- */
 
 int world_thing_kit_body(int uid) { Thing *t = thing_by_uid(uid); return t && !t->gone ? t->kitBody : 0; }
+/* A piece of an Object Kit copy (b905): the nth thing of that category / id in body, in the order glued; -1 none. */
+int world_kit_piece(int body, int category, int itemId, int nth)
+{
+    int best = -1, bestIndex = 0, seen = -1, lastIndex = -1;
+    for (int k = 0; k <= nth; k++)
+    {
+        best = -1; bestIndex = 0x7FFFFFFF;
+        for (int i = 0; i < thingCount; i++)
+        {
+            const Thing *t = &things[i];
+            if (t->gone || !body || t->kitBody != body || t->category != category || t->itemId != itemId) continue;
+            if (t->kitIndex > lastIndex && t->kitIndex < bestIndex) { bestIndex = t->kitIndex; best = t->uid; }
+        }
+        if (best < 0) return -1;
+        lastIndex = bestIndex; seen = k;
+    }
+    (void)seen;
+    return best;
+}
 static KitAnchor *kit_anchor(int body)
 {
     for (int i = 0; i < kitAnchorCount; i++) if (kitAnchors[i].instanceId == body && !kitAnchors[i].gone) return &kitAnchors[i];

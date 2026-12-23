@@ -1037,6 +1037,7 @@ public partial class MainWindow
         var pendingLevers = new List<(MapData World, ObjectInstance Instance, WorldObject Def, int At, int Other, bool On)>();
         // Object Kits (kit.s): each body's pieces as their objects are made, its events as they are compiled (map number, body).
         var kitPieces = new Dictionary<(int Map, int Body), (MapData World, List<(int Obj, int X, int Y)> Pieces)>();
+        var objNumberOf = new Dictionary<ObjectInstance, int>(ReferenceEqualityComparer.Instance); // a placed copy -> its object number here (a kit piece's, b905)
         var kitEvents = new List<(int Map, int Body, int Event, int X, int Y)>();
         int kitMapNo = 0;
         void KitPieceAt(MapData world, int map, int body, int obj, int x, int y)
@@ -1134,7 +1135,7 @@ public partial class MainWindow
               finally
               {
                 if (objects.Count > objAt && instance.InstanceId > 0) instanceAt[(world, instance.InstanceId)] = objAt;
-                if (instance.KitBodyId != 0 && objects.Count > objAt) KitPieceAt(world, bits >> 12, instance.KitBodyId, objAt, instance.X, instance.Y); // an Object Kit's piece (kit.s)
+                if (instance.KitBodyId != 0 && objects.Count > objAt) { KitPieceAt(world, bits >> 12, instance.KitBodyId, objAt, instance.X, instance.Y); objNumberOf[instance] = objAt; } // an Object Kit's piece (kit.s)
                 // A piece of a vehicle: the vehicle (its footprint, settings), the piece's role and its turned looks.
                 if (instance.VehicleStateId != 0 && objects.Count > objAt) VehiclePiece(world, instance, objAt, bits >> 12);
               }
@@ -1872,7 +1873,12 @@ public partial class MainWindow
                 var pages = IIgsEventPages(ev, out _);
                 if (pages.Count == 0) { ScriptScope.Current = null; continue; }
                 ScriptExpression.IIgsSelfSquare = (ev.X, ev.Y); // Self_X, Self_Y: its own square
+                // A piece of this Object Kit copy (b905): its place among the copy's pieces - found in play wherever the copy is.
+                talkEnv.KitPiece = ev.KitBodyId <= 0 ? null : key =>
+                    ObjectKitBuilder.FindPiece(world, ev.KitBodyId, key) is ObjectInstance piece && objNumberOf.TryGetValue(piece, out int pn)
+                    && kitPieces.TryGetValue((kitMapNo, ev.KitBodyId), out var kp) && kp.Pieces.FindIndex(p => p.Obj == pn) is int at and >= 0 and < 12 ? at : null;
                 AppleIIgsTalk.CompileEvent(pages, VariableOf, out var code, out int mask, id => soundIndex.TryGetValue(id, out int n) ? n : -1, WorldIndex, WhereIs, talkEnv, ev.Name);
+                talkEnv.KitPiece = null;
                 ScriptExpression.IIgsSelfSquare = null;
                 ScriptScope.Current = null;
                 if (ev.KitBodyId > 0) kitEvents.Add((kitMapNo, ev.KitBodyId, list.Count, ev.X, ev.Y)); // an Object Kit's event (kit.s): its number here
@@ -2654,7 +2660,9 @@ public partial class MainWindow
             var rep = objects[kPieces[0].Obj];
             var body = new AppleIIgsGamePack.IIgsKitBody
             {
-                Sprite = LookOf(ks, kf) is int kn and >= 0 ? kn : rep.Sprite, Name = pack.NameOf(kd.Name), Icon = IconLookOf(ks, kf), Takeable = kd.IsPortable ? 1 : 0,
+                // Its name never its first piece's: folded is told by the name (kit.s KitFolded) - a kit "Mirror" whose piece is a
+                // "Mirror" looked folded always and was unfolded after every command (b905: a trailing space, not seen).
+                Sprite = LookOf(ks, kf) is int kn and >= 0 ? kn : rep.Sprite, Name = pack.NameOf(kd.Name) == rep.Name ? pack.NameOf(kd.Name + " ") : pack.NameOf(kd.Name), Icon = IconLookOf(ks, kf), Takeable = kd.IsPortable ? 1 : 0,
                 RepSprite = rep.Sprite, RepName = rep.Name, RepIcon = rep.Icon, RepOther = rep.Other, RepFlags = rep.Flags
             };
             foreach (var (po, px, py) in kPieces) body.Pieces.Add((po, px - rx, py - ry));

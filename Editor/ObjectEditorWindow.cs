@@ -126,7 +126,7 @@ public partial class ObjectEditorWindow : Window
         root.Children.Add(grid);
         Content = root;
 
-        Closed += (_, _) => AnimationPreviewButton.StopAll();
+        Closed += (_, _) => { AnimationPreviewButton.StopAll(); ProjectSession.EditingKit = null; };
         RefreshList();
         ShowCurrent();
     }
@@ -1059,6 +1059,7 @@ public partial class ObjectEditorWindow : Window
         _conditions.CurrentBookLocalVariables = obj.LocalVariables;
         _conditions.SetDatabases(_books, _db, _containers, _sprites, _variables, _stats);
         _conditions.ApplyOwnTriggers(ObjectTriggers(obj)); // the object type's own triggers (the spring cleaning)
+        ProjectSession.EditingKit = obj.Type == ObjectType.Custom ? obj : null; // an Object Kit's own pages: its commands can name its pieces (b905)
         _conditions.Conditions = obj.EventPages[0].Conditions;
 
         var debug = new Button { Content = "Debug", Padding = new Thickness(10, 4, 10, 4) };

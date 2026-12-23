@@ -74,6 +74,8 @@ CodeAt:
 
 ; The queue's first entry is a character's or thing's own: its code runs (the entry gone).
 RunOwn:
+        lda #1                  ; a thing's own event (kit.s KitPieceThing: its body by SelfRec)
+        sta RunIsOwn
         lda QT
         sta CurTrig
         cmp #21                 ; a leveling event: its variables (levels.s)

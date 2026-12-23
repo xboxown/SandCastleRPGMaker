@@ -28,6 +28,9 @@ internal static class ProjectSession
 
     /// <summary>The project's style (GameStyle): an Ultima 8 project's editors show what Ultima 8 adds. MainWindow sets it.</summary>
     public static Func<string>? StyleProvider;
+    /// <summary>The Object Kit whose events are being edited now (its own pages, or an event in its Object Kit window): commands' Thing
+    /// can be one of its pieces - "the first Mirror of this copy", wherever the copy is placed (b905). Null: none.</summary>
+    public static WorldObject? EditingKit;
     public static bool IsUltima8 => StyleProvider?.Invoke() == GameStyle.Ultima8;
     /// <summary>An Ultima 6 project (Savage Empire, Martian Dreams): its HUD Editor, its own engine (Editor/U6).</summary>
     /// <summary>The Ultima 6 engine runs this project: an Ultima 6 project - or an Ultima 5 one, built on it (ultima5.txt item 2).</summary>

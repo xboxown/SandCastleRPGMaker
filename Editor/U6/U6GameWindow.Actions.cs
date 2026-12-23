@@ -327,6 +327,18 @@ public partial class U6GameWindow
     private object? ThingOf(EventCommand command)
     {
         if (command.Get("Thing").StartsWith("Var:")) return ThingFromVariable(command); // Find Thing's handle (.FindThing.cs)
+        if (command.Get("Thing").StartsWith("KitPiece:")) // a piece of the Object Kit copy whose event runs (b905) - wherever the copy is
+        {
+            int body = _firingOwner switch
+            {
+                GameEvent e => e.KitBodyId,
+                ObjectInstance o when o.KitBodyId != 0 => o.KitBodyId,
+                ObjectInstance o when _map.KitAnchors.Contains(o) => o.InstanceId,
+                PlacedItemInstance i => i.KitBodyId,
+                _ => 0
+            };
+            return ObjectKitBuilder.FindPiece(_map, body, command.Get("Thing"));
+        }
         if (command.Get("Thing") == "Self") return _firingOwner is ObjectInstance or PlacedItemInstance ? _firingOwner : null; // this object: the very copy whose own event this is (Object Kit)
         var parts = command.Get("Thing").Split(':');
         int.TryParse(command.Get("X"), out int x);

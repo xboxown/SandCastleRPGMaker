@@ -217,6 +217,7 @@ RunQueue:
         stz TPC
         lda #3
         sta Mode
+        stz RunIsOwn            ; a map event (kit.s KitPieceThing: event EvScan - 1)
         jmp RunTalk
 .skip:  jsr Advance
         bra .w
