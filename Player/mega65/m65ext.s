@@ -99,7 +99,17 @@ t_ext:  ldz #1
         lda #11
         jsr ovload
 .j11:   jmp OV
-.x51g:  cmp #51
+.x51g:  cmp #3                  ; ANIM, POSE (overlay 11)
+        bne .x1
+        lda #11
+        jsr ovload
+        jmp OV+9
+.x1:    cmp #1
+        bne .x51h
+        lda #11
+        jsr ovload
+        jmp OV+12
+.x51h:  cmp #51
         bne .xs
         lda #0
         jsr ovload

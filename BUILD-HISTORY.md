@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b941** (2026-12-21) - MEGA65 Ultima 6 event engine: Play Animation (at a square or over someone, its frames for its time) and Play Pose (someone - the Avatar too - shown in a pose's frames, then their own look). Proven in xemu: an animation played for two seconds, then the event went on.
 - **b940** (2026-12-21) - MEGA65 Ultima 6 event engine: Fade Screen (the view dissolving into a colour in Ultima 6's dithered steps, staying covered till it fades back in), Flash Screen and Shake Screen / Earthquake. Proven in xemu: faded out and covered; faded back in and shaken - the world as it was.
 - **b939** (2026-12-21) - MEGA65 Ultima 6 event engine: Set Container Contents, Find Objects In Area, Delete Objects In Area, Find Thing (the nearest of a thing to someone or a spot, the thing on top at a spot) and Thing Info (where it is and its name). Proven in xemu: a plate found beside the Avatar - 'plate at 51,27', '1 near'.
 - **b938** (2026-12-21) - MEGA65 Ultima 6 event engine: Count Items (what someone carries, bags too; the party's; a container on the map) and Items Inside (in a bag of that name, and taking them away). Proven in xemu: two plates given, 'Plates: 2'.

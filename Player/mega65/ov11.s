@@ -5,6 +5,8 @@
         jmp xtshake
         jmp xtfade
         jmp xtflash
+        jmp xtanim              ; +9 EXT 3
+        jmp xtpose              ; +12 EXT 1
 
 ; a colour (an IIgs colour, 0-15) as the MEGA65's
 colof:  and #15
@@ -200,6 +202,262 @@ cover:  sta FD
         dec FROWS
         bne .r
         rts
+; EXT 3 ANIM where a b wait n ticks, then n frames (sprite word, ticks byte) - 11 + 3n bytes: where 0 at the cell a, b; 1 over
+; the character a, b (map, place). Played through before the event goes on (the game's clock - the IIgs's background
+; animations - comes with the people's port).
+xtanim: ldz #2
+        lda [TALKW],z
+        sta XAWHERE
+        ldz #3
+        jsr tword
+        sta XAA
+        stx XAA+1
+        ldz #5
+        jsr tword
+        sta XAB
+        stx XAB+1
+        ldz #8
+        lda [TALKW],z
+        sta XAN
+        ldz #9                  ; its ticks in all (the frames round again till then)
+        jsr tword
+        sta POLEFT
+        stx POLEFT+1
+        lda #11
+        sta XAFR                ; the frames' place
+        lda XAN
+        lbeq .done
+        cmp #9
+        lbcs .done
+        lda XAWHERE             ; over a character: where it stands
+        beq .cell
+        lda XAA
+        sta JMAP
+        lda XAA+1
+        sta JMAP+1
+        lda XAB
+        sta JIDX
+        lda XAB+1
+        sta JIDX+1
+        jsr whorec
+        lbcs .done
+        jsr wpisav
+        bcc .wc
+        lda PX
+        sta XAA
+        lda PY
+        sta XAB
+        bra .cell
+.wc:    ldz #0
+        lda [WP],z
+        sta XAA
+        ldz #2
+        lda [WP],z
+        sta XAB
+.cell:  lda #0
+        sta XAK
+.f:     lda XAK                 ; this frame: its sprite, its ticks
+        asl a
+        clc
+        adc XAK
+        clc
+        adc XAFR
+        taz
+        lda [TALKW],z
+        sta SPR
+        inz
+        lda [TALKW],z
+        sta SPR+1
+        inz
+        lda [TALKW],z
+        sta FPER
+        jsr drawview
+        lda XAA
+        sta MX
+        lda #0
+        sta MX+1
+        sta MY+1
+        lda XAB
+        sta MY
+        jsr inview
+        bcc .w
+        jsr drawspr
+.w:     lda FPER                ; its ticks (at most what is left)
+        bne .t
+        inc FPER
+.t:     jsr tick
+        lda POLEFT
+        bne .d1
+        dec POLEFT+1
+.d1:    dec POLEFT
+        lda POLEFT
+        ora POLEFT+1
+        beq .end
+        dec FPER
+        bne .t
+        inc XAK                 ; the next frame (round again)
+        lda XAK
+        cmp XAN
+        bcc .f2
+        lda #0
+        sta XAK
+.f2:    jmp .f
+.end:   jsr drawview
+.done:  lda XAN                 ; 11 + 3n
+        asl a
+        clc
+        adc XAN
+        clc
+        adc #11
+        jsr tpcadd
+        jmp runtalk
+
+; EXT 1 POSE who n ticks, then n frames (sprite word, ticks byte) - 9 + 3n bytes: the pose's frames shown in place of its
+; look, frame after frame, for so many ticks (0: once through); then its own look again. The event waits for it.
+xtpose: jsr readwho2
+        ldz #6
+        lda [TALKW],z
+        sta XAN
+        ldz #7
+        jsr tword
+        sta POLEFT
+        stx POLEFT+1
+        lda #9
+        sta XAFR
+        jsr whorec
+        bcc .got
+        jmp .done
+.got:   lda XAN
+        bne .g1
+        jmp .done
+.g1:    lda POLEFT              ; once through: all the frames' ticks
+        ora POLEFT+1
+        bne .keep
+        ldx XAN
+        ldz #11
+.sum:   clc
+        lda [TALKW],z
+        adc POLEFT
+        sta POLEFT
+        bcc .s1
+        inc POLEFT+1
+.s1:    inz
+        inz
+        inz
+        dex
+        bne .sum
+.keep:  jsr wpisav              ; its own look kept
+        sta POAV
+        lda #0
+        rol a
+        sta POAV
+        beq .kc
+        lda LKAV
+        sta POL1
+        lda AVREC+4
+        sta POL2
+        lda AVREC+5
+        sta POL3
+        lda FACING
+        sta POL4
+        bra .go
+.kc:    ldz #4
+        lda [WP],z
+        sta POL2
+        inz
+        lda [WP],z
+        sta POL3
+        ldz #8
+        lda [WP],z
+        sta POL4
+.go:    lda #0
+        sta XAK
+.f:     lda XAK                 ; this frame
+        asl a
+        clc
+        adc XAK
+        clc
+        adc XAFR
+        taz
+        lda [TALKW],z
+        sta T3
+        inz
+        lda [TALKW],z
+        sta T4
+        inz
+        lda [TALKW],z
+        sta FPER
+        lda POAV
+        beq .fc
+        lda #1
+        sta LKAV
+        lda T3
+        sta AVREC+4
+        lda T4
+        sta AVREC+5
+        lda #0
+        sta FACING
+        bra .dr
+.fc:    ldz #4
+        lda T3
+        sta [WP],z
+        inz
+        lda T4
+        sta [WP],z
+        ldz #8
+        lda #0
+        sta [WP],z
+.dr:    jsr drawview
+        lda FPER                ; its ticks (at most what is left)
+        bne .t
+        inc FPER
+.t:     jsr tick
+        lda POLEFT
+        bne .d1
+        dec POLEFT+1
+.d1:    dec POLEFT
+        lda POLEFT
+        ora POLEFT+1
+        beq .end
+        dec FPER
+        bne .t
+        inc XAK                 ; the next frame (round again)
+        lda XAK
+        cmp XAN
+        bcc .f2
+        lda #0
+        sta XAK
+.f2:    jmp .f
+.end:   lda POAV                ; its own look again
+        beq .ec
+        lda POL1
+        sta LKAV
+        lda POL2
+        sta AVREC+4
+        lda POL3
+        sta AVREC+5
+        lda POL4
+        sta FACING
+        bra .ed
+.ec:    ldz #4
+        lda POL2
+        sta [WP],z
+        inz
+        lda POL3
+        sta [WP],z
+        ldz #8
+        lda POL4
+        sta [WP],z
+.ed:    jsr drawview
+.done:  lda XAN                 ; 9 + 3n
+        asl a
+        clc
+        adc XAN
+        clc
+        adc #9
+        jsr tpcadd
+        jmp runtalk
+
 DITH:   .byte 0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5
 
 SHAMP:  .byte 0
@@ -213,3 +471,15 @@ FD:     .byte 0
 FROWS:  .byte 0
 FXO:    .byte 0
 FN:     .byte 0
+XAWHERE: .byte 0
+XAA:    .word 0
+XAB:    .word 0
+XAN:    .byte 0
+XAFR:   .byte 0
+XAK:    .byte 0
+POLEFT: .word 0
+POAV:   .byte 0
+POL1:   .byte 0
+POL2:   .byte 0
+POL3:   .byte 0
+POL4:   .byte 0

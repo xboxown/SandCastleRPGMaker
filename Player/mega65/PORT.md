@@ -136,6 +136,10 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
 - b940: overlay 11 = the screen's effects: EXT 9 SHAKE (the whole picture moved each way: VIC-IV TEXTXPOS $D04C; the sound
   with the sounds' port), 10 FADE (16 dithered steps; out: DSHOLD - the core's drawview covers the view again), 11 FLASH
   (covered, then back - before the event goes on, unlike the IIgs). Core: tick (a frame: $D011 bit 7), viewfill (DMA).
+- b941: overlay 11 + EXT 3 ANIM (at a cell or over a character; its frames round again for its ticks - played before the
+  event goes on: the game's clock and background animations come with the people's port) and EXT 1 POSE (the frames in
+  place of its look - the Avatar through LKAV - for its ticks, then its own look). Proven: an animation, then "Played.".
+  TODO: a real-time clock in the main loop (the IIgs's ClockRun: animations, people, lights, day / night).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
