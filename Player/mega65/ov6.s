@@ -714,6 +714,31 @@ pickcell:
         lda #17
         jmp ovcall
 .ncs:   lda VERB
+        cmp #12                 ; a liquid poured (overlay 40): on DROPREC - the character or the thing there
+        bne .npo
+        ldx #3
+.pq:    lda OBJREC,x
+        ldy KIND
+        cpy #2
+        bne .pq2
+        lda CHRREC,x
+.pq2:   sta DROPREC,x
+        dex
+        bpl .pq
+        lda CURX                ; (and the cell: NX, NY)
+        sta NX
+        lda CURY
+        sta NY
+        lda #<(OV+3)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda KIND
+        sta OVA
+        lda #40
+        jsr ovcall
+        rts
+.npo:   lda VERB
         cmp #VERB_KEY
         bne .nk
         jmp keypicked
@@ -890,6 +915,15 @@ pickcell:
         lda #0
         sta OVA
         lda #39
+        jsr ovcall
+        bcs .spd
+        lda #<(OV+0)
+        sta OVTGT
+        lda #>(OV+0)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #40
         jsr ovcall
         bcc .nsp
 .spd:   rts

@@ -9,6 +9,26 @@
         jmp struck              ; +6 DROPREC struck (overlay 14): carry set - a keg that went off
         jmp kegrun              ; +9 the idle loop: fuses burnt down go off
         jmp linked              ; +12 a lever's linked thing DROPREC (overlay 38): a window's shutters, a keg lit - carry set
+        jmp douse               ; +15 a liquid on DROPREC (overlay 40): carry set - its burning fuse put out (its unlit look)
+
+douse:  jsr dropq
+        jsr kegfind
+        bcc .no
+        txa
+        clc
+        adc #6
+        tay
+        ldz #4
+        lda KGTAB,y
+        sta [SQ32],z
+        inz
+        lda KGTAB+1,y
+        sta [SQ32],z
+        jsr kegdrop
+        sec
+        rts
+.no:    clc
+        rts
 
 linked: jsr dropq
         jsr specrec

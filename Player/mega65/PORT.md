@@ -532,6 +532,13 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   flight anywhere; the party aboard with him. Use on yourself: off beside it (walkable ground, not water, no one there), it
   stays facing his way. Saved with the core. TRIED (the torch as a vehicle): Use boarded it (Andrew on its square 50,27);
   Use on Andrew got him off at 50,28.
+- b1009: LIQUIDS - overlay 40, the first in the fourth room (liquid.s): Use on a bucket / bottle - "On what?", the map's cursor
+  (VERB 12; overlay 6 hands the pick over in DROPREC, the cell in NX / NY): the Avatar drinks (its spell through overlay 17;
+  "No, thank thee." if it can't be drunk); a giver (a cow) is milked into it (milking.uc's words, its sound three times, its
+  bark, 1 in 3 a member's "Don't we have a quest?"); anyone else doused and woken; another container - poured between them; a
+  source (a well) fills it; a burning fuse (overlay 37's new +15) or a lit light put out if the liquid puts out fires; else
+  spilt there (a spare object becomes the spill). What it holds is its look; used up when poured out (if set). TRIED (the
+  torch as a bucket, from the fourth room): "On what? Andrew" - "The Torch is empty.".
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

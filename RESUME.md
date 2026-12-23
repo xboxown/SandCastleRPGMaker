@@ -5,7 +5,8 @@ The detailed history of every build is in `Player/mega65/PORT.md` (one entry per
 
 ## Where I stopped
 
-- **Last build committed and pushed:** b1008, a fourth overlay room (40-47) and riding (overlay 39). See the bottom of `Player/mega65/PORT.md`.
+- **Last build committed and pushed:** b1009, liquids (overlay 40, the fourth room). See the bottom of `Player/mega65/PORT.md`.
+- **Test harness note:** copy Editor/bin/Debug/net8.0-windows/SandcastleRpgMaker.*.dll into iigsreal/run/ after editor changes (else the disk silently isn't made).
 - **User rule (2026-12-23):** the editor is closed while this loop runs: install every build into H:\Sand Castle RPG Maker right after committing it.
 - **Running:** the user's /loop (2026-12-23): "finish the still-on-the-list details, complete M65 events C, complete M65 events B, and complete M65 events D; then stop and update me, and if there is any question at that point ask it there".
 - **Installed for the user:** b990, in `H:\Sand Castle RPG Maker`. Install a newer build only when the user says the editor is closed (keep the 9 files in its `Logos` folder).
@@ -20,7 +21,7 @@ The detailed history of every build is in `Player/mega65/PORT.md` (one entry per
   3. Items 2-4 above, then report to the user and wait.
   4. Final step before the final build: random border colours while loading, error codes as border colours (Amiga Kickstart style).
 - **Queued after the MEGA65 work:** C64 Ultima 5 Summon; then Task E, the per-platform sound composer with AI (see `claude-memory/` or the memory note sound-composer-task-e).
-- **Overlay slots:** 0-39 used (39 = riding). Room for 40-47 in the fourth block (OVLS4 $82F0000) in the third block (OVLS3 $8050000); past 39 needs a fourth.
+- **Overlay slots:** 0-40 used (40 = liquids). Room for 41-47 in the fourth block (OVLS4 $82F0000) in the third block (OVLS3 $8050000); past 39 needs a fourth.
 - **Testing saves:** `xemurun.ps1 -Disk9 <a blank 819200-byte file>`; save and load in ONE run (each game disk build has a new key); a save takes ~8 minutes in xemu - run the emulator in the background and close it yourself after its time.
 
 ## How to build and test (MEGA65)
