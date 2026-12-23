@@ -120,7 +120,10 @@ gridpicked:
         jsr drawch
         lda #VERB_KEY
         jmp mapcursor
-.nkey:  ldz #11                 ; a weapon or armour (Other: kind bits 14-15, not a special $Dxxx): worn / put away
+.nkey:  jsr islight              ; a light: lit / put out (overlay 16)
+        bcc .nlt2
+        jmp uselight
+.nlt2:  ldz #11                 ; a weapon or armour (Other: kind bits 14-15, not a special $Dxxx): worn / put away
         lda [FP32],z
         cmp #$ff
         beq .own
@@ -728,7 +731,10 @@ pickcell:
         jsr objevqueue
         bcc .nown
         jmp runqueue
-.nown:  jsr objflags            ; a container: locked, else it spills
+.nown:  jsr islight              ; a light: lit / put out (overlay 16)
+        bcc .nlt
+        jmp uselight
+.nlt:   jsr objflags            ; a container: locked, else it spills
         and #128
         beq .ndoor
         jsr objflags
@@ -1512,6 +1518,49 @@ MOVEST: .byte 0
 MOVEREC: .fill 4
 WASIN:  .byte 0
 INTO:   .word 0
+
+; carry set: OBJREC is a light (Other $Fxxx, below $FFFC, bits 9-11 clear)
+islight:
+        ldx #3
+.c:     lda OBJREC,x
+        sta FP32,x
+        dex
+        bpl .c
+        ldz #11
+        lda [FP32],z
+        cmp #$ff
+        bne .a
+        ldz #10
+        lda [FP32],z
+        cmp #$fc
+        bcs .no
+        ldz #11
+        lda [FP32],z
+.a:     and #$f0
+        cmp #$f0
+        bne .no
+        lda [FP32],z
+        and #$0e
+        bne .no
+        sec
+        rts
+.no:    clc
+        rts
+; Use on the light OBJREC: overlay 16 (DROPREC)
+uselight:
+        ldx #3
+.c:     lda OBJREC,x
+        sta DROPREC,x
+        dex
+        bpl .c
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #16
+        jmp ovcall
 
 ; FP32 = the picked thing (OBJREC), A = its flags' low byte, Z = 6
 objflags:

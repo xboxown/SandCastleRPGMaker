@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b963** (2026-12-21) - MEGA65 Ultima 6: lights - Use lights or puts out a light (a carried one goes into a free hand first), lit lights burn down by the game's minutes and burn out, and the Light Source event command; also more room for the player's overlays. Proven in xemu: at night Andrew lit a Torch and its light showed in the dark.
 - **b962** (2026-12-21) - MEGA65 Ultima 6: night and light - with Day / Night on, dusk, night and dawn darken the view beyond globes of light (the Avatar's, lit lights carried or on the map), in Ultima 6's dithered shading; and the Change Day/Night event command. Proven in xemu: Change Day/Night to evening - dark but for a globe round Andrew.
 - **b961** (2026-12-21) - MEGA65 Ultima 6: keys and lockpicks - Use a key or lockpick in the grid, 'On what?', then a door or chest beside the Avatar (the key that fits locks or unlocks it; a lockpick is a Dexterity roll that may break it) - and the Picklock Door event command. Only the asking was tried: the demo has no door or locked chest.
 - **b960** (2026-12-21) - MEGA65 Ultima 6: breaking things - Attack on a breakable thing (blows by Strength against its defense; at 0 hit points it breaks apart, a container spills, its Destroy event runs) and the Attack Object event command. Proven in xemu: a Mirror broke apart both ways; a plate had no effect.

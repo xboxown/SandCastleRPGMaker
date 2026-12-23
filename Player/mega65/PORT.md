@@ -253,6 +253,13 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   DAYNIGHT. Proven: Change Day/Night Evening - the view dark but a dithered globe round Andrew. NOTE: 16 overlays now (0-15)
   - the attic's room for them is full (OVLS + 16 x $2000 = INFO): the next ones go elsewhere. TODO: caves, worn magic
   light, the Light spell, line of sight.
+- b963: A SECOND ROOM FOR OVERLAYS: 16-31 at OVLS2 $8060000 (m65ov.s ovaddr; the editor's M2Ovl2 - overlays.bin split at
+  128 KB). LIGHTS - overlay 16 (look.s ToggleLight, floor.s BurnMinute / BurnLeft / LightNamed, ext.s XtLight): +0 burnminute
+  (each game minute - the core's idle: lit lights with burn minutes in the lights part burn down; at 0 spent: "{0} has burnt
+  out." if the Avatar's, history, its stay event), +3 EXT 38 LIGHT (light / out / switch / burn out / fresh / set minutes /
+  read minutes, lit, spent), +6 togglelight (Use on a light - on the map beside, or carried: held in a free hand first, "no
+  free hand"; lit / put out, history). Proven: a Torch made beside Andrew at night - "Use-Torch": lit, its globe in the dark.
+  TODO: EXT 38 on a variable's thing; BNTAB in the saves.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

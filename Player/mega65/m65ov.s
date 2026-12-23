@@ -2,7 +2,8 @@
 ; and the commands come in groups of 8 KB: each kept in the attic RAM (OVLS + n x $2000, put there by the disk's data), DMA-copied
 ; to OV ($A000-$BFFF) when needed - a fraction of a millisecond. An overlay begins with a jump per entry (OVn_* below x 3).
 OV     = $a000
-OVLS   = $8020000               ; (the editor's M2Ovl)
+OVLS   = $8020000               ; (the editor's M2Ovl) - overlays 0-15
+OVLS2  = $8060000               ; (the editor's M2Ovl2) - overlays 16-31
 
 ; overlay A in the window (if it isn't already)
 ovload: cmp CUROV
@@ -64,13 +65,26 @@ ovsave: jsr ovaddr
         jmp dmago
 
 ; OVAL, OVAH = overlay A's place in the attic: bits 8-15 and 16-19 of OVLS + A x $2000
-ovaddr: sta OVAL                ; A x $20: low 8 bits, and A >> 3 carried into the bank
+ovaddr: cmp #16                 ; overlays 16 on: their own room (OVLS2 - the same megabyte)
+        bcs .hi
+        sta OVAL                ; A x $20: low 8 bits, and A >> 3 carried into the bank
         lsr a
         lsr a
         lsr a
         clc
         adc #((OVLS >> 16) & $0f)
         sta OVAH
+        bra .lo
+.hi:    sec
+        sbc #16
+        sta OVAL
+        lsr a
+        lsr a
+        lsr a
+        clc
+        adc #((OVLS2 >> 16) & $0f)
+        sta OVAH
+.lo:
         lda OVAL
         asl a
         asl a

@@ -1122,6 +1122,14 @@ idle:   lda $d011               ; a frame: the raster's top bit falling
         sta FR300
         sta FR300+1
         jsr addminute
+        lda #<OV                ; lights burn down (overlay 16)
+        sta OVTGT
+        lda #>OV
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #16
+        jsr ovcall
         lda MINUTE              ; a new period every 3 hours
         bne .t
         lda HOUR
