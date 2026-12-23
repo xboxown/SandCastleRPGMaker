@@ -933,7 +933,9 @@ attackpicked:
 .say:   ldx #0
         jsr format
         jmp promptline
-.go:    lda #<AVREC
+.go:    lda #1                  ; Attack starts combat (as Windows)
+        sta COMBATON
+        lda #<AVREC
         sta ATKP
         lda #>AVREC
         sta ATKP+1

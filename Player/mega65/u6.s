@@ -183,7 +183,30 @@ loop:   jsr getkey
 .npk:   jsr mapkey              ; (the keys changed in play - actkeys.s)
         cmp #0
         lbeq loop
-        cmp #'*'                ; the panel's other view (overlay 29)
+        cmp #'b'                ; B: combat mode on / off (overlay 30)
+        bne .nb
+        lda #<(OV+15)
+        sta OVTGT
+        lda #>(OV+15)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #30
+        jsr ovcall
+        jmp loop
+.nb:    cmp #' '                ; Space: Pass, a turn
+        bne .nsp
+        lda #<(OV+18)
+        sta OVTGT
+        lda #>(OV+18)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #30
+        jsr ovcall
+        jsr fightturn
+        jmp loop
+.nsp:   cmp #'*'                ; the panel's other view (overlay 29)
         bne .nst
         lda #<(OV+3)
         bra .p29
@@ -358,7 +381,10 @@ getkey: lda PENDKEY             ; Do Verb's key (overlay 13), once the event is 
         bne .w
         ldx TKI
         lda tkeys-1,x
-        rts
+        cmp #$ff                ; (255: a pause only)
+        bne .tk
+        lda #0
+.tk:    rts
 .k:     lda $d610               ; the MEGA65's own key queue (the keys pressed - the KERNAL's buffer also holds the boot's own
         beq .kn                 ; typing, HELP and RUN "*"): 0 none; the key taken by writing to it
         sta $d610
@@ -1471,7 +1497,20 @@ fightturn:
         jsr people
         bcc .o
         jsr drawview
-.o:     rts
+.o:     lda SOLOON              ; combat mode: the next Command member is moved (overlay 30 - solo.s NextCommander)
+        bne .x
+        lda COMBATON
+        ora SOLOCTL
+        beq .x
+        lda #<(OV+21)
+        sta OVTGT
+        lda #>(OV+21)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #30
+        jsr ovcall
+.x:     rts
 ; overlay 12's entry A (0 the schedules now, 3 everyone's turn, 6 a fight on?): carry kept
 people: clc
         adc #<OV

@@ -72,8 +72,9 @@ public partial class MainWindow
             string title = _currentProjectName ?? "SANDCASTLE";
             var problems = new List<string>();
             var data = Mega65Stream(MakeMega65Data(problems)); // (b913: the IIgs's own game data + the 256-colour pictures)
-            // (a test run: SANDCASTLE_M65_KEYS - PETSCII codes, comma-separated - typed by the player before the keyboard)
-            byte[]? keys = Environment.GetEnvironmentVariable("SANDCASTLE_M65_KEYS") is { Length: > 0 } k ? k.Split(',').Select(byte.Parse).ToArray() : null;
+            // (a test run: SANDCASTLE_M65_KEYS - PETSCII codes, comma-separated - typed by the player before the keyboard; 32 a pause
+            // only - 255 - and SP a real Space, Pass: b996)
+            byte[]? keys = Environment.GetEnvironmentVariable("SANDCASTLE_M65_KEYS") is { Length: > 0 } k ? k.Split(',').Select(t => t == "SP" ? (byte)32 : t == "32" ? (byte)255 : byte.Parse(t)).ToArray() : null;
             var disks = Mega65Disk.BuildSet(File.ReadAllBytes(loaderFile), File.ReadAllBytes(playerFile), title, title, data, keys);
             File.WriteAllBytes(path, disks[0]);
             // More disks (b934): beside the first, "<name> 2.d81" ... - the player asks for each as it loads (the Disk Swap words).

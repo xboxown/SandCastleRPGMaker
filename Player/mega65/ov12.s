@@ -730,7 +730,11 @@ FTMOVED: .byte 0
 
 ; carry set: a fight is on - someone hostile, alive and awake, within 8 of the Avatar (the world then waits for its turns)
 fighton:
-        jsr chrfirst
+        lda COMBATON            ; combat mode: a fight is on
+        beq .f
+        sec
+        rts
+.f:     jsr chrfirst
 .l:     lda CNT4
         ora CNT4+1
         beq .no
@@ -901,8 +905,15 @@ partyturn:
 .l:     ldz #6                  ; dead or knocked out: no blow
         lda [MP],z
         and #4+32
-        bne .n
-        jsr chrfirst
+        lbne .n
+        lda COMBATON            ; combat mode: a Command member is moved by the player; the others by their mode
+        beq .mv
+        ldz #C_MODE
+        lda [MP],z
+        cmp #MODE_COMMAND
+        lbeq .n
+        jsr membermoves
+.mv:    jsr chrfirst
 .c:     lda CNT4
         ora CNT4+1
         beq .n
@@ -959,6 +970,133 @@ partyturn:
         lbne .l
         rts
 MP      = $b8
+C_MODE  = 56                    ; a member's combat mode (solo.s): 0 FRONT, 1 REAR, 2 FLANK, 3 BERSERK, 4 RETREAT, 5 ASSAULT,
+MODE_REAR = 1                   ; 6 COMMAND
+MODE_RETREAT = 4
+MODE_ASSAULT = 5
+MODE_COMMAND = 6
+; in combat mode, before a member strikes: MP moves by its mode - FRONT, FLANK, BERSERK, ASSAULT step toward their foe (the
+; nearest; ASSAULT the one with the most hit points), REAR holds, RETREAT steps away from the nearest foe (solo.s MemberMoves)
+membermoves:
+        ldz #C_MODE
+        lda [MP],z
+        cmp #MODE_REAR
+        bne .go
+        rts
+.go:    sta MMODE
+        lda #0                  ; its foe: a hostile character, awake, within 8
+        sta MFOUND
+        lda #$ff
+        sta MBEST
+        lda #0
+        sta MBEST+1
+        jsr chrfirst
+.l:     lda CNT4
+        ora CNT4+1
+        beq .d
+        ldz #6
+        lda [Q32],z
+        and #2+4+8+32
+        cmp #2
+        bne .n
+        ldz #0
+        lda [Q32],z
+        ldz #0
+        sec
+        sbc [MP],z
+        jsr absa
+        sta T5
+        ldz #2
+        lda [Q32],z
+        sec
+        sbc [MP],z
+        jsr absa
+        cmp T5
+        bcc .m
+        sta T5
+.m:     lda T5
+        cmp #9
+        bcs .n
+        lda MMODE               ; ASSAULT: the most hit points; else the nearest
+        cmp #MODE_ASSAULT
+        bne .near
+        ldz #16
+        lda [Q32],z
+        eor #$ff                ; (the most: the least of its complement)
+        sta T5
+.near:  lda T5
+        cmp MBEST
+        bcs .n
+        sta MBEST
+        inc MFOUND
+        ldz #0
+        lda [Q32],z
+        sta MFX
+        ldz #2
+        lda [Q32],z
+        sta MFY
+.n:     jsr chrnext
+        bra .l
+.d:     lda MFOUND
+        bne .f
+        rts
+.f:     ldz #0                  ; how far
+        sec
+        lda MFX
+        sbc [MP],z
+        sta MDX
+        ldz #2
+        sec
+        lda MFY
+        sbc [MP],z
+        sta MDY
+        lda MMODE
+        cmp #MODE_RETREAT
+        beq .away
+        lda MDX                 ; already in reach (or next to it): no step
+        jsr absa
+        sta T5
+        lda MDY
+        jsr absa
+        cmp T5
+        bcs .mx
+        lda T5
+.mx:    cmp #2
+        bcc .o
+        sta T5
+        ldz #C_REACH
+        lda [MP],z
+        cmp T5
+        bcs .o
+        lda MFX                 ; a step toward it
+        sta GX
+        lda MFY
+        sta GY
+        bra .st
+.away:  ldz #0                  ; a step away: the cell the other way
+        lda [MP],z
+        sec
+        sbc MDX
+        sta GX
+        ldz #2
+        lda [MP],z
+        sec
+        sbc MDY
+        sta GY
+.st:    ldx #3
+.c:     lda MP,x
+        sta Q32,x
+        dex
+        bpl .c
+        jmp steptogoal
+.o:     rts
+MMODE:  .byte 0
+MFOUND: .byte 0
+MBEST:  .word 0
+MFX:    .byte 0
+MFY:    .byte 0
+MDX:    .byte 0
+MDY:    .byte 0
 HTX:    .byte 0
 HTY:    .byte 0
 HTX2:   .byte 0

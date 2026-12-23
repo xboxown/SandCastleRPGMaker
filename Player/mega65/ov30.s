@@ -8,6 +8,9 @@
         jmp notsolorest         ; +6 "Not in solo mode!" (Rest)
         jmp solooff             ; +9 the Avatar moved again, solo mode off
         jmp solodies            ; +12 the moved member dies: the Avatar back; WP = the member
+        jmp togglecombat        ; +15 B
+        jmp passturn            ; +18 Space
+        jmp nextcommander       ; +21 after each turn in combat mode
 W_SOLO      = 85
 W_PARTYMODE = 86
 W_NOTSOLO   = 87
@@ -293,6 +296,90 @@ solodies:
         bpl .w
         rts
 
+; ---- combat mode (combat.s ToggleCombat / PassTurn, solo.s NextCommander) ----
+W_BEGIN = 33
+W_BREAK = 34
+W_PASS  = 35
+C_MODE  = 56
+MODE_COMMAND = 6
+togglecombat:
+        jsr newline
+        lda CBOFF               ; forbidden (Allow / Forbid Controls): Not possible.
+        beq .ok
+        lda #9
+        ldx #0
+        jsr format
+        jsr newline
+        jmp promptline
+.ok:    lda COMBATON
+        eor #1
+        sta COMBATON
+        jsr nextcommander       ; (combat over: the Avatar moved again)
+        lda COMBATON
+        beq .off
+        lda #W_BEGIN
+        bra .say
+.off:   lda #W_BREAK
+.say:   ldx #0
+        jsr printsaid
+        jsr newline
+        jmp promptline
+passturn:
+        jsr newline
+        lda #W_PASS
+        ldx #0
+        jsr printsaid
+        jsr newline
+        jmp promptline
+; after each turn in combat mode: the next Command member (in the party's order, the Avatar among them) is moved; out of combat
+; mode (or in solo mode): the Avatar again
+nextcommander:
+        lda SOLOON
+        bne .o
+        lda COMBATON
+        bne .c
+        jmp soloback
+.c:     lda SOLOCTL             ; from the one moved now, round the party (0 = the Avatar)
+        sta SOK
+        ldx PARTYN
+        inx
+        stx SOLEFT
+.l:     dec SOLEFT
+        beq .o
+        inc SOK
+        lda SOK
+        cmp PARTYN
+        beq .k
+        bcc .k
+        lda #0                  ; past the last member: the Avatar
+        sta SOK
+        lda SOLOCTL
+        beq .o
+        jsr soloback
+        jmp drawview
+.k:     lda SOK
+        cmp SOLOCTL
+        beq .o
+        jsr memberat
+        lda SOLOCTL             ; (the slot holding the Avatar holds the Avatar's mode: Command)
+        beq .m
+        cmp SOK
+        beq .o
+.m:     ldz #6
+        lda [MP32],z
+        and #4+32
+        bne .l
+        ldz #C_MODE
+        lda [MP32],z
+        cmp #MODE_COMMAND
+        bne .l
+        jsr soloback
+        lda SOK
+        jsr soloto
+        jmp drawview
+.o:     rts
+SOK:    .byte 0
+SOLEFT: .byte 0
 SON:    .byte 0
 SOLOLK: .byte 0
 SOCODE: .word 0

@@ -435,6 +435,14 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   moved member dies (the Avatar back, WP the member - overlay 7's dies). The core: SOLOON / SOLOCTL; no one follows in solo.
   TRIED: a slime joined, 1 - "Solo mode: Green Slime.", it walked two cells, Andrew stayed; 0 - "Party mode.", Andrew back
   at his place. (Combat modes: with combat mode's port; saving: with its.)
+- b996: COMBAT MODE (combat.s ToggleCombat / PassTurn, solo.s NextCommander / MemberMoves) - the core's COMBATON: B on / off
+  (overlay 30 +15: "Begin combat!" / "Break off combat!"; forbidden by Forbid Controls' combat: "Not possible."; forbidding it
+  ends it), Space Pass (+18, then the world's turn), Attack starts it (overlay 6), Rest refused in it ("Not in combat mode!" -
+  overlay 23), a fight is on while it is (overlay 12's fighton: the world waits for the Avatar's turns). The members by their
+  combat modes (+56: FRONT, FLANK, BERSERK, ASSAULT - the most hit points - step toward their foe, REAR holds, RETREAT steps
+  away; COMMAND: moved by the player - overlay 12 membermoves before a member strikes), after each turn the next Command
+  member under the keys (+21, the core's fightturn). The test keys: 32 a pause only now (255), SP a real Space. TRIED: B,
+  Space, B - "Begin combat!", "Pass", "Break off combat!". (Combat music: with the music's port of the combat cues.)
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

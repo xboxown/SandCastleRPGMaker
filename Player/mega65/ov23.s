@@ -101,7 +101,13 @@ startrest:
         lda #30
         jsr ovcall
         rts
-.rs:    lda #W_REST
+.rs:    lda COMBATON            ; "Not in combat mode!"
+        beq .rs2
+        lda #42
+        ldx #0
+        jsr printsaid
+        jmp promptline
+.rs2:   lda #W_REST
         ldx #0
         jsr printsaid
         jsr newline

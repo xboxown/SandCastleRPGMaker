@@ -384,6 +384,9 @@ t_ctl:  ldz #1
         bcs .keys
         eor #5
         sta CBOFF
+        beq .o
+        lda #0                  ; forbidden: combat mode off now
+        sta COMBATON
         bra .o
 .keys:  eor #7
         sta KYOFF
