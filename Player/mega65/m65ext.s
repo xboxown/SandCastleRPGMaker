@@ -23,9 +23,9 @@ t_ext:  ldz #1                  ; the sub-command: 52 HIST here; the others in t
 .xs:    jmp extskip
 .x:     jmp endtalk
 EXTOV:  .byte $08, $0b, $0e, $0b, $0e, $0d, $0c, $0d, $ff, $0b, $0b, $0b, $0f, $0b, $0b, $09, $09, $09, $03, $03, $03, $03, $03, $0a, $0a, $0d, $08, $0a, $0a, $0a, $ff, $0a, $0a
-        .byte $ff, $11, $11, $ff, $ff, $10, $ff, $02, $ff, $ff, $0d, $ff, $02, $08, $0c, $00, $ff, $ff, $00, $ff, $ff, $ff, $ff, $ff, $ff, $0d, $ff, $07, $0d, $ff, $0d, $ff, $ff
+        .byte $ff, $11, $11, $ff, $ff, $10, $ff, $02, $ff, $ff, $0d, $ff, $02, $08, $0c, $00, $ff, $ff, $00, $ff, $ff, $ff, $ff, $ff, $0d, $0d, $ff, $07, $0d, $ff, $0d, $ff, $ff
 EXTEN:  .byte 21, 12, 3, 9, 9, 15, 12, 3, 0, 0, 3, 6, 3, 15, 18, 0, 3, 6, 0, 3, 6, 9, 12, 0, 3, 18, 24, 6, 9, 12, 0, 15, 18
-        .byte 0, 9, 12, 0, 0, 3, 0, 0, 0, 0, 6, 0, 3, 3, 9, 48, 0, 0, 42, 0, 0, 0, 0, 0, 0, 12, 0, 0, 9, 0, 0, 0, 0
+        .byte 0, 9, 12, 0, 0, 3, 0, 0, 0, 0, 6, 0, 3, 3, 9, 48, 0, 0, 42, 0, 0, 0, 0, 0, 21, 12, 0, 0, 9, 0, 0, 0, 0
 
 ; EXT 52 HIST kind a b (7 bytes): something happened (an event's page starting: Event executed 16, Event page executed 17)
 xthist: ldz #2

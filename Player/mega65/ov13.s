@@ -12,6 +12,207 @@ C_BEHAV = 44
         jmp xtverb              ; +12 EXT 58
         jmp xttakec             ; +15 EXT 5
         jmp xtcharges           ; +18 EXT 25
+        jmp xtaskdir            ; +21 EXT 57 ASKDIR
+        jmp askdirkey           ; +24 a key while it waits (MODE 22)
+
+; EXT 57 ASKDIR xvar yvar dirvar thingvar need (11 bytes; cmds2.s XtAskDir): the event waits for a cursor key (Escape: on,
+; nothing set) - the square that way from the party into xvar, yvar; the direction's word into dirvar (a text); the thing
+; there's handle (its number, -1 none) into thingvar ($FFFF none). ("Last command succeeded" with its port.)
+xtaskdir:
+        ldx #0
+        ldz #2
+.r:     lda [TALKW],z
+        sta ADVARS,x
+        inz
+        inx
+        cpx #8
+        bne .r
+        clc
+        lda TPC
+        adc #11
+        sta ADPC
+        lda TPC+1
+        adc #0
+        sta ADPC+1
+        lda #22
+        sta MODE
+        rts
+askdirkey:
+        sta T1KEY
+        cmp #27
+        beq .esc
+        cmp #3
+        bne .k
+.esc:   jmp adback
+.k:     ldx #$ff                ; left / right / down / up
+        ldy #0
+        lda #ADWEST-ADWORDS
+        sta ADW
+        lda T1KEY
+        cmp #157
+        beq .ok
+        ldx #1
+        lda #ADEAST-ADWORDS
+        sta ADW
+        lda T1KEY
+        cmp #29
+        beq .ok
+        ldx #0
+        ldy #1
+        lda #ADSOUTH-ADWORDS
+        sta ADW
+        lda T1KEY
+        cmp #17
+        beq .ok
+        ldy #$ff
+        lda #ADNORTH-ADWORDS
+        sta ADW
+        lda T1KEY
+        cmp #145
+        beq .ok
+        rts                     ; not a direction: it waits on
+.ok:    stx ADDX
+        sty ADDY
+        ldx #0                  ; the word: shown, and into FMTBUF (the core's - overlay 4 reads it)
+        ldy ADW
+.w:     lda ADWORDS,y
+        sta FMTBUF,x
+        beq .wd
+        phx
+        phy
+        jsr drawch
+        ply
+        plx
+        inx
+        iny
+        bra .w
+.wd:    clc
+        lda PX
+        adc ADDX
+        sta ADTX
+        clc
+        lda PY
+        adc ADDY
+        sta ADTY
+        lda ADVARS              ; xvar, yvar
+        and ADVARS+1
+        cmp #$ff
+        beq .ny
+        lda ADVARS
+        sta T3
+        lda ADVARS+1
+        sta T4
+        lda ADTX
+        sta EXA
+        lda #0
+        sta EXA+1
+        jsr setvarnum
+.ny:    lda ADVARS+2
+        and ADVARS+3
+        cmp #$ff
+        beq .nd
+        lda ADVARS+2
+        sta T3
+        lda ADVARS+3
+        sta T4
+        lda ADTY
+        sta EXA
+        lda #0
+        sta EXA+1
+        jsr setvarnum
+.nd:    lda ADVARS+4            ; dirvar: the word, a text
+        and ADVARS+5
+        cmp #$ff
+        beq .nt
+        lda #<FMTBUF
+        sta FP32
+        lda #>FMTBUF
+        sta FP32+1
+        lda #0
+        sta FP32+2
+        sta FP32+3
+        lda #0
+        ldx #45
+        jsr txcall
+        lda ADVARS+4
+        sta T3
+        lda ADVARS+5
+        sta T4
+        lda #9
+        ldx #9
+        jsr txcall
+.nt:    lda ADVARS+6            ; thingvar: the topmost thing there, -1 none
+        and ADVARS+7
+        cmp #$ff
+        beq adback
+        lda #$ff
+        sta EXA
+        sta EXA+1
+        jsr objfirst
+.l:     lda CNT
+        ora CNT+1
+        beq .st
+        ldz #6
+        lda [Q32],z
+        and #96
+        bne .n
+        inz
+        lda [Q32],z
+        and #$f1
+        cmp CURBITS
+        bne .n
+        ldz #0
+        lda [Q32],z
+        cmp ADTX
+        bne .n
+        ldz #2
+        lda [Q32],z
+        cmp ADTY
+        bne .n
+        sec
+        lda Q32
+        sbc OBJS
+        sta EXA
+        lda Q32+1
+        sbc OBJS+1
+        sta EXA+1
+        ldx #4
+.dv:    lsr EXA+1
+        ror EXA
+        dex
+        bne .dv
+.n:     jsr objnext
+        bra .l
+.st:    lda ADVARS+6
+        sta T3
+        lda ADVARS+7
+        sta T4
+        jsr setvarnum
+adback: jsr newline
+        lda #3
+        sta MODE
+        lda ADPC
+        sta TPC
+        lda ADPC+1
+        sta TPC+1
+        jmp runtalk
+ADVARS: .fill 8
+ADPC:   .word 0
+ADDX:   .byte 0
+ADDY:   .byte 0
+ADTX:   .byte 0
+ADTY:   .byte 0
+ADW:    .byte 0
+T1KEY:  .byte 0
+ADWORDS:
+ADNORTH: .text "North"
+        .byte 0
+ADSOUTH: .text "South"
+        .byte 0
+ADEAST: .text "East"
+        .byte 0
+ADWEST: .text "West"
+        .byte 0
 
 ; EXT 25 CHARGES who name op var amountvar (13 bytes; ext.s XtCharges): Item Charges - the first thing of that name the one
 ; carries (bags too): op 0 read, 1 set, 2 add (the amount from amountvar); its charges then into var ($FFFF none). Charges:

@@ -89,7 +89,15 @@ loop:   jsr getkey
         pla
         jsr OV+3
         jmp loop
-.in17:  cpx #9                  ; the syllables typed (overlay 17: Cast)
+.in17:  cpx #22                 ; Ask Direction waits (overlay 13)
+        bne .in22
+        pha
+        lda #13
+        jsr ovload
+        pla
+        jsr OV+24
+        jmp loop
+.in22:  cpx #9                  ; the syllables typed (overlay 17: Cast)
         bne .in17a
         pha
         lda #17
@@ -116,7 +124,7 @@ loop:   jsr getkey
 .walk:  ldx SCENEON             ; a scene up: the world waits (scene.s)
         bne loop
         ldx MODE                ; (anything else waiting: nothing)
-        bne loop
+        lbne loop
         pha                     ; the verbs' letters, either case: L G U T (overlay 6)
         and #$7f
         ora #$20

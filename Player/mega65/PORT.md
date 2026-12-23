@@ -273,6 +273,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   magic points, reagents), another system's own magic points if it asks (the spellsys part's word 5); its words said; on
   who ($FFFF: the Avatar itself, or the hostile ones round it for damage). Proven: Cast Spell Heal from an event - "In Mani
   / Andrew has healed.", HP 6 -> 10.
+- b966: EXT 57 ASKDIR (overlay 13 +21 / +24; cmds2.s XtAskDir / AskDirKey): the event waits (MODE 22 - the core hands the key
+  to overlay 13) for a cursor key (Escape: on, nothing set); the square that way from the party into xvar / yvar, the word
+  ("North" ...) shown and into dirvar - a text through FMTBUF (the core's: overlay 4 reads it), the topmost thing there's
+  number (-1 none) into thingvar; then the event goes on from its place. Proven: "Which way? / South / South at 49,27".
+  TODO: "last command succeeded" (need / Escape).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

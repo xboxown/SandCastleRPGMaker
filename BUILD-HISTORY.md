@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b966** (2026-12-21) - MEGA65 Ultima 6: the Ask Direction event command (the event waits for a cursor key; the square that way, the direction's word and the thing there into variables). Proven in xemu: 'Which way? South - South at 49,27'.
 - **b965** (2026-12-21) - MEGA65 Ultima 6: the Cast Spell event command (the Avatar casts a spell with Ultima 6's checks and costs, on itself, on someone, or on the foes round it). Proven in xemu: an event cast In Mani and Andrew healed.
 - **b964** (2026-12-21) - MEGA65 Ultima 6: magic - C casts from a readied spellbook by typing the syllables' first letters (shown as words), with Ultima 6's checks (in the book, circle, magic points, reagents), 'On whom?' for a target, and the effects Heal, Restore Mana, Damage, Sleep, Paralyze, Awaken, Cure and Light; and Learn Spell. Proven in xemu: Andrew cast In Mani and healed.
 - **b963** (2026-12-21) - MEGA65 Ultima 6: lights - Use lights or puts out a light (a carried one goes into a free hand first), lit lights burn down by the game's minutes and burn out, and the Light Source event command; also more room for the player's overlays. Proven in xemu: at night Andrew lit a Torch and its light showed in the dark.
