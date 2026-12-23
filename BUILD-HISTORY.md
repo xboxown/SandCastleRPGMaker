@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b987** (2026-12-21) - MEGA65 Ultima 6: vehicles - take the controls with Use (deeds checked), drive with the arrows (turning, everything aboard moving along, land / sea / air), wheels and sounds, and the Drive / Stop / Speed / Travel Vehicle commands.
 - **b986** (2026-12-21) - MEGA65 Ultima 6: weather - rain, storms, snow and hail over the view, each map's own weather, hourly changes and Change Weather.
 - **b985** (2026-12-21) - MEGA65 Ultima 6: music - Play Music (looping), Stop Music, Set Volume and Resume, on channels of its own so sounds play over it.
 - **b984** (2026-12-21) - MEGA65 Ultima 6: sounds - the game's sounds packed for the MEGA65 and played by Play Sound through its audio DMA; Stop Sound too.

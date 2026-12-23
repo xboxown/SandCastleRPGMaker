@@ -764,7 +764,22 @@ pickcell:
         jsr objevqueue
         bcc .nown
         jmp runqueue
-.nown:  jsr objflags            ; a special ($Dxxx): a bed? (overlay 23)
+.nown:  ldx #3                  ; a vehicle's controls or seat (overlay 26)
+.vh:    lda OBJREC,x
+        sta DROPREC,x
+        dex
+        bpl .vh
+        lda #<OV
+        sta OVTGT
+        lda #>OV
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #26
+        jsr ovcall
+        bcc .nveh
+        rts
+.nveh:  jsr objflags            ; a special ($Dxxx): a bed? (overlay 23)
         ldz #11
         lda [FP32],z
         and #$f0

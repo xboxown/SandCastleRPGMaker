@@ -144,6 +144,13 @@ DBGL:   .fill 32
 OVN:    .byte 0
 OVA:    .byte 0
 OVTGT:  .word 0
+DRVV:   .byte $ff               ; the vehicle being driven (overlay 26; $FF none)
+VAUTO:  .byte $ff               ; the one travelling by itself
+VAUTOT: .word $ffff             ; its template (the formulas' op 28)
+VMOVING: .byte 0                ; one rolling
+FRAMES: .word 0                 ; frames counted (the idle loop's)
+SREQ:   .word 0                 ; a sound asked of overlay 24 (+18 / +21)
+SREQL:  .byte 0                 ; (looping)
 OVSP:   .byte 0
 OVSTK:  .fill 8
 FREEMAP: .fill 96               ; the text slots kept (overlay 4; saved with the game)

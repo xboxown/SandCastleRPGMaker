@@ -288,7 +288,12 @@ runtalk:
         lda #25
         jsr ovload
         jmp OV+9
-.o11w:  cmp #44                 ; CTL
+.o11w:  cmp #37                 ; VEHICLE (overlay 26 +9)
+        bne .o11v2
+        lda #26
+        jsr ovload
+        jmp OV+9
+.o11v2: cmp #44                 ; CTL
         bne .o11j
         jmp t_ctl
 .o11j:  cmp #31                 ; HAGGLE (overlay 0)

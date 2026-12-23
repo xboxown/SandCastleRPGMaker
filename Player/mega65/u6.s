@@ -239,7 +239,19 @@ loop:   jsr getkey
         sta NX
         lda PY
         sta NY
-.try:   jsr mayenter
+.try:   lda DRVV                ; driving: the vehicle (overlay 26 +3)
+        cmp #$ff
+        beq .try2
+        lda #<(OV+3)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #26
+        jsr ovcall
+        jmp loop
+.try2:  jsr mayenter
         bcc .stay
         lda PX
         sta OLDX
@@ -1257,6 +1269,10 @@ idle:   lda $d011               ; a frame: the raster's top bit falling
         stx RASTB
         cpx #0
         lbne .o
+        inc FRAMES              ; (vehicles' speed - overlay 26)
+        bne .fr
+        inc FRAMES+1
+.fr:
         lda MODE
         ora SCENEON
         ora EVRUN
@@ -1275,6 +1291,19 @@ idle:   lda $d011               ; a frame: the raster's top bit falling
         lda #0
         sta OVA
         lda #25
+        jsr ovcall
+        lda VMOVING             ; a vehicle rolling or travelling (overlay 26 +6)
+        bne .vr
+        lda VAUTO
+        cmp #$ff
+        beq .w7
+.vr:    lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #26
         jsr ovcall
 .w7:    inc FR300
         bne .m

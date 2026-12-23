@@ -376,6 +376,13 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   chance: clear, or the map's own at 20-100), +9 op 36 WEATHER (kind, strength or a variable's, clouds). TRIED: Change
   Weather storm 100 - streaks over the view; snow - flakes. TODO: lightning and thunder, cloud shadows, the overcast, the
   rain sound, roofs and Caves.
+- b987: VEHICLES - overlay 26 (vehicles.s, all of it): +0 Use on a piece (ov6 asks before the bed: the controls or the
+  driver's seat - the deed carried, taken / let go, a flier lands only on clear dry ground), +3 the arrows while driving
+  (the core's .try: DRVV - turning first round its middle, then a cell at its speed counted in FRAMES; everything aboard -
+  things, characters, members, the Avatar - moved or turned with it; land / sea / air ground checked with solidat), +6 each
+  7 frames (stopped rolling after half a second; Travel Vehicle a side at a time), +9 op 37 (drive, stop, speed, travel);
+  wheels' moving looks; start / moving (looping) / stop sounds through overlay 24's new +18 / +21; the formulas' op 28 (a
+  vehicle travelling). NOT TRIED: no vehicle in the test copies. Checked: Use on a torch still passes through to it.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

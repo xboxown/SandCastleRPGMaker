@@ -7,6 +7,23 @@
         jmp t_music             ; +9 op 33 MUSIC song loop volume fade
         jmp t_volume            ; +12 op 34 VOLUME music% sound% (two formulas)
         jmp t_resume            ; +15 op 35 RESUME: the event's music stops
+        jmp playreq             ; +18 sound SREQ at full volume (SREQL: looping) - for other overlays (vehicles)
+        jmp stopreq             ; +21 sound SREQ stopped, if it is the one playing
+
+playreq:
+        lda SREQ
+        ldx SREQ+1
+        ldy #255
+        jmp playsnd
+stopreq:
+        lda SREQ
+        cmp SNDNOW
+        bne .o
+        lda SREQ+1
+        cmp SNDNOW+1
+        bne .o
+        jmp sndoff
+.o:     rts
 
 SNDBUF = $56400                 ; sound effects: 12 KB at most (channels 0 and 2)
 SNDCAP = 12288
@@ -166,6 +183,7 @@ playsnd:
         sta SNDV
         lda #0
         sta SKIND
+        lda SREQL               ; (a vehicle's moving sound: looping)
         sta SLOOP
 ; SNDN at SNDV, SKIND 0 a sound effect / 1 music, SLOOP looping
 playany:
