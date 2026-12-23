@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b937** (2026-12-21) - MEGA65 Ultima 6 event engine: Change Look (a character - or the Avatar - looks like another, and back), Change Name (the Avatar's name changes everywhere it is said), Resurrect / Heal Fully. Proven in xemu: Change Name, then 'I am Rowena.' and Look-Rowena.
 - **b936** (2026-12-21) - MEGA65 Ultima 6: the HUD's live pieces - its labels and buttons drawn over the HUD as the game's HUD commands leave them (Show / Hide / Toggle, Set HUD Piece Picture, Set HUD Piece Text, Move). Fixed: the player's ninth overlay and on were loaded from the first's place.
 - **b935** (2026-12-21) - MEGA65 Ultima 6 event engine: Fire Missile - the missile flies square by square from the one who fires (or from this object, a cannon) toward its target; the first one in its path is hurt and told how badly, or killed (off the map, in the game's history, its own By Death event); solid things and tiles that block missiles stop it. Proven in xemu: a cannonball kills the demo's Green Slime.
 - **b934** (2026-12-21) - MEGA65 Ultima 6: games bigger than one disk - the MEGA65 build writes as many D81s as the game needs (the first boots), and while it loads the player shows the game's own Disk Swap screen (its picture in 256 colours, its words with the disk's name and number, its animation) asking for the next disk, checks it is the right one, and goes on. Upper floors work as other maps (stairs and ladders take the Avatar between them).

@@ -42,7 +42,21 @@ t_ext:  ldz #1
         lda #8
         jsr ovload
         jmp OV+3
-.x51d:  cmp #51
+.x51d:  cmp #15                 ; LOOK, NAME, RES (overlay 9)
+        bcc .x51e
+        cmp #18
+        bcs .x51e
+        sec
+        sbc #15
+        sta T3
+        asl a
+        clc
+        adc T3
+        sta .j9+1
+        lda #9
+        jsr ovload
+.j9:    jmp OV
+.x51e:  cmp #51
         bne .xs
         lda #0
         jsr ovload

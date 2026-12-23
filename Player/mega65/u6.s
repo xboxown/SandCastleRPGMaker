@@ -912,13 +912,24 @@ drawview:
 .things:
         jsr drawobjects
         jsr drawchars
-        lda AVFIRST             ; the Avatar, in the middle
+        lda LKAV                ; the Avatar, in the middle (Change Look: as a character's sprite - AVREC + 4)
+        beq .own
+        lda AVREC+4
+        clc
+        adc FACING
+        sta SPR
+        lda AVREC+5
+        adc #0
+        sta SPR+1
+        bra .av
+.own:   lda AVFIRST
         clc
         adc FACING
         sta SPR
         lda AVFIRST+1
         adc #0
         sta SPR+1
+.av:
         lda HALFC
         sta COL
         lda HALFR

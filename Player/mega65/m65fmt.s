@@ -95,6 +95,22 @@ fillfmt:
 ; FP32 = the Avatar's name (the last word)
 avname: stx AVX                 ; (no phx on the 45GS02: kept here)
         phz
+        lda AVNAMEN+1           ; Change Name: the name it was given (a name's number)
+        cmp #$ff
+        beq .word
+        lda TP32
+        pha
+        lda TP32+1
+        pha
+        lda TP32+2
+        pha
+        lda TP32+3
+        pha
+        lda AVNAMEN
+        ldx AVNAMEN+1
+        ldy #1
+        jmp .got
+.word:
         lda TP32                ; (strof uses TP32: kept)
         pha
         lda TP32+1
@@ -112,7 +128,7 @@ avname: stx AVX                 ; (no phx on the 45GS02: kept here)
         tax
         pla
         ldy #0
-        jsr strof
+.got:   jsr strof
         lda TP32
         sta FP32
         lda TP32+1
@@ -133,6 +149,9 @@ avname: stx AVX                 ; (no phx on the 45GS02: kept here)
         ldx AVX
         rts
 AVX:    .byte 0
+AVNAMEN: .word $ffff                ; the Avatar's name if Change Name gave it one (a name's number)
+LKAV:   .byte 0                 ; the Avatar's look changed (Change Look - overlay 9)
+LKTAB:  .fill 96                ; looks changed: 16 x (owner code, own sprite, own pose flag)
 
 ; NUMBUF = EXA in figures (signed: a minus below 0)
 decimals:

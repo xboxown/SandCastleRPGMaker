@@ -26,10 +26,19 @@ avinit: lda #M_AVSTATS
 ; ReadWho: JMAP, JIDX from TALKW + 1 (u16 map, u16 place in its list; $FFFF $FFFF the Avatar)
 readwho:
         ldz #1
+        bra readwhoz
+; the same at TALKW + 2 (an EXT command's: after its sub-command)
+readwho2:
+        ldz #2
+; JMAP, JIDX from TALKW + Z
+readwhoz:
+        phz
         jsr tword
         sta JMAP
         stx JMAP+1
-        ldz #3
+        plz
+        inz
+        inz
         jsr tword
         sta JIDX
         stx JIDX+1
