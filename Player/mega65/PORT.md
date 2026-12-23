@@ -461,6 +461,12 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   length and the bytes that differ from the frame before, in the MEGA65's colours); each run one DMA copy, its sound (overlay 24
   +18), its ticks x 5 / 6 frames, a key skips it (if so); then the HUD and the view again. TRIED: a 9-frame scene in the Game
   View - the event went on after it ("Camera moved."), the screen back; the frames themselves not seen (under a second).
+- b1000: PEER AND WIZARD EYE (eye.s) - overlay 33: +0 EXT 55 MAPVIEW (the land drawn small over the Game View - each square its
+  tile's middle pixel, at least 2 x 2; the whole map or Peer's square round the party; the party in the brightest colour; a key
+  puts it away), +3 EXT 56 EYE (the camera held on an eye - CAMON, lit; MODE 20: the arrows move it, never past its range; each a
+  move; Escape or the last move: the view back, the event on), +6 its keys, +9 / +12 for the spells (with magic's port of their
+  effects). TRIED: Show Map View (the whole map) - drawn; Wizard Eye range 20, 3 moves - three moves right (49 -> 52), shut, the
+  event went on ("Camera moved."). (The 256-wide map: its width's low byte 0 - checked by the high byte first, as b955.)
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

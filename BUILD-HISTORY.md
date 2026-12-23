@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1000** (2026-12-21) - MEGA65 Ultima 6: Peer's map view (the whole map or around the party, drawn small) and Wizard Eye (an eye moved round the map, then the view back).
 - **b999** (2026-12-21) - MEGA65 Ultima 6: Play Animation Scene - cutscenes of pictures in 256 colours, with their sounds and timing; and room for more of the player's parts.
 - **b998** (2026-12-21) - MEGA65 Ultima 6: the title menu - Introduction, Create New Character, Acknowledgments, title buttons and Title Menu Action; the Avatar's death and Return To Title come back to it.
 - **b997** (2026-12-21) - MEGA65 Ultima 6: Set Combat Mode for party members, and commands naming a party member now change the member's own record.

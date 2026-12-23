@@ -119,7 +119,17 @@ loop:   jsr getkey
         lda #31
         jsr ovcall
         jmp loop
-.nt12:
+.nt12:  cpx #20                 ; Wizard Eye open (overlay 33)
+        bne .nt20
+        sta OVA
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #33
+        jsr ovcall
+        jmp loop
+.nt20:
         cpx #2                  ; typing a reply: the key is the reply's (m65talk.s)
         bne .pk
         jsr talkkey
