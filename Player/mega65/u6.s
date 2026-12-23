@@ -40,6 +40,7 @@ main:   lda #0
         jsr facts
         jsr hudback
         jsr textinit
+        jsr livedraw            ; the HUD's live pieces (overlay 8: the font is in now)
         lda #<title             ; the game's name, then the prompt (m65text.s)
         sta TP32
         lda #>title

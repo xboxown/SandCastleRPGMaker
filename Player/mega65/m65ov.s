@@ -15,15 +15,10 @@ ovload: cmp CUROV
         jsr ovsave
 .ld:    pla
         sta CUROV               ; the source: OVLS + A x $2000 (T3 and the like untouched: callers keep values there)
-        asl a
-        asl a
-        asl a
-        asl a
-        asl a
-        clc
-        adc #((OVLS >> 8) & $ff)
+        jsr ovaddr              ; (b936: A x $2000 past 8 bits - overlays 8 on)
+        lda OVAL
         sta DSRC+1
-        lda #((OVLS >> 16) & $0f)
+        lda OVAH
         sta DSRC+2
         lda #(OVLS >> 20)
         sta DMBS
@@ -45,15 +40,10 @@ ovload: cmp CUROV
 .x:     rts
 
 ; the window ($A000-$BFFF) back into overlay CUROV's place in the attic
-ovsave: asl a
-        asl a
-        asl a
-        asl a
-        asl a
-        clc
-        adc #((OVLS >> 8) & $ff)
+ovsave: jsr ovaddr
+        lda OVAL
         sta DDST+1
-        lda #((OVLS >> 16) & $0f)
+        lda OVAH
         sta DDST+2
         lda #(OVLS >> 20)
         sta DMBD
@@ -72,6 +62,27 @@ ovsave: asl a
         lda #6
         sta DTRANS
         jmp dmago
+
+; OVAL, OVAH = overlay A's place in the attic: bits 8-15 and 16-19 of OVLS + A x $2000
+ovaddr: sta OVAL                ; A x $20: low 8 bits, and A >> 3 carried into the bank
+        lsr a
+        lsr a
+        lsr a
+        clc
+        adc #((OVLS >> 16) & $0f)
+        sta OVAH
+        lda OVAL
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        clc
+        adc #((OVLS >> 8) & $ff)
+        sta OVAL
+        rts
+OVAL:   .byte 0
+OVAH:   .byte 0
 
 ; ovcall: overlay A's entry OVTGT, with OVA as its A - the caller's overlay brought back after (A and carry kept): the
 ; core's formulas call the texts' overlay so, even when an overlay's command asked for the formula
@@ -99,6 +110,8 @@ ovcall: sta OVN
 
 CUROV:  .byte $ff
 DBGB:   .byte 0
+DBGC:   .byte 0
+DBGD:   .byte 0
 FNCODE: .byte 0, 0              ; (a function call built by overlay 5 for overlay 4: which, how many)
 DBGN:   .byte 0
 DBGL:   .fill 32
@@ -114,3 +127,21 @@ GCOLS:  .fill 8                 ; the grids' columns, rows, first cells (from 10
 GROWS:  .fill 8
 GBASE:  .fill 16
 GTOP:   .word 1024              ; the grids' next free cell
+LVHIDE: .fill 24                ; the HUD's live pieces as the HUD commands left them (overlay 8): hidden,
+LVSPR:  .fill 48                ; another picture (+1; 0 its own),
+LVX:    .fill 48                ; moved (+1; 0 its own place)
+LVY:    .fill 24
+LVTXTOWN: .fill 8               ; Set HUD Piece Text: whose words (+1) in each of 8 slots of 32
+LVTXT:  .fill 256
+
+; the HUD's picture and its live pieces (overlay 8) - for everything that draws the HUD again
+hudall: jsr hudback
+livedraw:
+        lda #0
+        sta OVA
+        lda #<OV
+        sta OVTGT
+        lda #>OV
+        sta OVTGT+1
+        lda #8
+        jmp ovcall

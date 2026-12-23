@@ -574,7 +574,7 @@ t_pic:  ldz #1
 
 ; ERASE: the game drawn again (the HUD, the view)
 t_erase:
-        jsr hudback
+        jsr hudall
         jsr drawview
         lda #1
         jsr tpcadd

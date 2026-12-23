@@ -52,3 +52,4 @@ M_SPELLSYS  = 53
 M_TEXTS     = 54
 M_DAYNIGHT  = 55
 M_COLOURS   = 56
+M_LIVE      = 57

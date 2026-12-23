@@ -293,7 +293,7 @@ scend:  lda SCENEON
         beq .o
         lda #0
         sta SCENEON
-        jsr hudback
+        jsr hudall
         jsr drawview
 .o:     lda #3
         jsr tpcadd

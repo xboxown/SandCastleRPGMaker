@@ -53,6 +53,7 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   attic place before bringing another in, so an overlay's own variables survive every swap (one more 8 KB DMA a swap).
   RULE 2: never hand another overlay a POINTER into your own memory (it isn't there while the other runs) - data passed
   between overlays goes through the core (b927: FNCODE).
+  (b936 FIX: an overlay's attic place was worked out in 8 bits - overlay 8 landed on overlay 0's; ovaddr now carries.)
   Overlay 0 = TIME, DOOR, GIVE, TAKE, HP, STAT, KILL, PLACE, PIC, ERASE, GAME, PAY, SELL, PAYV, PURSE.
 - b921: GAME.DAT's sub-parts marked (Engine AppleIIgsGamePack.Marks: 39 more - levelling, start, slots, spells ... daynight;
   INFO + 800 now holds all 56, m65marks.s). Core: m65fmt.s (format / tell / decimal: {0} {1} {2}), the level rules (lvinit),
@@ -118,6 +119,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   critically / killed), dies (a character dead, off the map, Killed in the history, its By Death event; the Avatar: press a
   key). Entry +3 hurt for other overlays. Proven: a cannonball kills the demo's Green Slime ("Green Slime killed!").
   TODO with combat: blood, bodies, rising again, withstanding death, experience, the party in the band.
+- b936: overlay 8 = the HUD's live pieces (hudlive.s): the "live" mark (GAME.DAT's panels + pieces); every piece on the HUD
+  itself drawn (a picture, or a Label's words in its colour) as the HUD commands left it (core LVHIDE / LVSPR / LVX / LVY /
+  LVTXTOWN / LVTXT); EXT 46 HUD 0 show / hide / toggle, 1 picture, 2 words, 3 move (its old place given back from the HUD's
+  picture, M2Hud). Core hudall = hudback + the pieces (livedraw after textinit at the start). Custom panels (4-6): stepped
+  over, with their port. NOT TESTED with real pieces (the demo has none). FIX: overlays 8+ (ovaddr).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

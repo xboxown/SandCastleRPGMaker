@@ -37,7 +37,12 @@ t_ext:  ldz #1
         lda #7
         jsr ovload
         jmp OV+0
-.x51c:  cmp #51
+.x51c:  cmp #46                 ; HUD (overlay 8)
+        bne .x51d
+        lda #8
+        jsr ovload
+        jmp OV+3
+.x51d:  cmp #51
         bne .xs
         lda #0
         jsr ovload

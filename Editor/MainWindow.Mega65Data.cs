@@ -15,7 +15,7 @@ public partial class MainWindow
     /// <summary>GAME.DAT's parts, in this order, their offsets at INFO + 800 (4 bytes each; the IIgs writer's Marks).</summary>
     public static readonly string[] M2MarkOrder = { "tiles", "map", "avatar", "sprites", "font", "objects", "characters", "hud", "words",
         "names", "variables", "talks", "sounds", "swap", "events", "avatarstats", "schedules",
-        "levelling", "start", "slots", "spells", "books", "items", "summons", "codes", "charevents", "objevents", "ambient", "music", "weather", "vehicles", "levels", "charids", "textvars", "dials", "specials", "eggs", "bodies", "wraps", "traps", "lights", "levers", "modes", "tempzones", "doors", "joiners", "wornmagic", "responses", "hands", "factions", "money", "liquids", "breakables", "spellsys", "texts", "daynight", "colours" };
+        "levelling", "start", "slots", "spells", "books", "items", "summons", "codes", "charevents", "objevents", "ambient", "music", "weather", "vehicles", "levels", "charids", "textvars", "dials", "specials", "eggs", "bodies", "wraps", "traps", "lights", "levers", "modes", "tempzones", "doors", "joiners", "wornmagic", "responses", "hands", "factions", "money", "liquids", "breakables", "spellsys", "texts", "daynight", "colours", "live" };
 
     internal List<(uint Address, byte[] Data)> MakeMega65Data(List<string> problems)
     {

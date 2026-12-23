@@ -1258,6 +1258,7 @@ public sealed class AppleIIgsGamePack
         Marks["colours"] = (int)ms.Position;
         w.Write((ushort)Math.Min(AppleIIgsTalk.Colours.Count, 64));
         foreach (uint c in AppleIIgsTalk.Colours.Take(64)) w.Write((ushort)Math.Max(0, SuperHiRes.Nearest(Palette, c, false)));
+        Marks["live"] = (int)ms.Position;
         w.Write((ushort)Math.Min(HudPanels.Count, 8));
         foreach (var (px, py, pw, ph, pk, po) in HudPanels.Take(8)) { w.Write((ushort)px); w.Write((ushort)py); w.Write((ushort)pw); w.Write((ushort)ph); w.Write((ushort)pk); w.Write((ushort)(po ? 1 : 0)); }
         w.Write((ushort)Math.Min(LivePieces.Count, 24));
