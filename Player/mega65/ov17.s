@@ -32,6 +32,36 @@ VERB_CAST = 9
         jmp xtlearn             ; +9 EXT 34 LEARN
         jmp xtcast              ; +12 EXT 35 CAST
         jmp spellon             ; +15 spell SPNUM's effects on WP (food's - overlay 23)
+        jmp itemcast            ; +18 a wand's / scroll's / potion's spell SPNUM: A 1 "On whom?" (then castat), 0 on the Avatar
+
+itemcast:
+        pha
+        jsr spellat
+        ldz #0
+        ldx #0
+.cp:    lda [SP],z
+        sta SPBUF,x
+        inz
+        inx
+        cpx #64
+        bne .cp
+        pla
+        beq .me
+        lda #W_ONWHOM
+        ldx #0
+        jsr printsaid
+        lda #' '
+        jsr drawch
+        lda #VERB_CAST          ; the map's cursor (overlay 6)
+        sta OVA
+        lda #<(OV+15)
+        sta OVTGT
+        lda #>(OV+15)
+        sta OVTGT+1
+        lda #6
+        jmp ovcall
+.me:    jsr avwp
+        jmp applyspell
 
 spellon:
         jsr spellat
@@ -578,6 +608,9 @@ castat: cmp #1
         bra .go
 .c2:    cmp #2
         beq .chr
+        lda #0                  ; (a wand's / potion's target refused: nothing spent)
+        sta ITEMCAST
+        sta ITEMCAST+1
         lda #9                  ; Not possible. (a spell on a square: with its port)
         ldx #0
         jsr format
@@ -588,7 +621,18 @@ castat: cmp #1
         dex
         bpl .c
 .go:    jsr applyspell
-        jmp promptline
+        lda ITEMCAST            ; a wand's / scroll's / potion's: it spent (overlay 36)
+        ora ITEMCAST+1
+        beq .p
+        lda #<(OV+3)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #36
+        jsr ovcall
+.p:     jmp promptline
 
 ; carry set: the spell (SPBUF) does damage
 hasdamage:

@@ -107,10 +107,30 @@ gridpicked:
         ldx #0
         jsr format
         jmp promptline
-.use:   ldz #7                  ; a key (512) or a lockpick (1024): "On what?" and the map's cursor (keys.s KeyPicked)
+.use:   lda #0                  ; the keychain: as a key (overlay 36 - travel.s)
+        sta RINGON
+        lda #<(OV+9)
+        sta OVTGT
+        lda #>(OV+9)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #36
+        jsr ovcall
+        bcc .nrg
+        lda #1
+        sta RINGON
+        bra .key
+.nrg:   ldx #3                  ; (FP32 again: the thing)
+.f:     lda OBJREC,x
+        sta FP32,x
+        dex
+        bpl .f
+        ldz #7                  ; a key (512) or a lockpick (1024): "On what?" and the map's cursor (keys.s KeyPicked)
         lda [FP32],z
         and #2+4
         beq .nkey
+.key:
         lda #' '
         jsr drawch
         lda #46
@@ -120,7 +140,23 @@ gridpicked:
         jsr drawch
         lda #VERB_KEY
         jmp mapcursor
-.nkey:  jsr islight              ; a light: lit / put out (overlay 16)
+.nkey:
+        lda #<OV
+        sta OVTGT
+        lda #>OV
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #36
+        jsr ovcall
+        bcc .nsp2               ; a special thing (overlay 36: DROPREC the picked)
+        rts
+.nsp2:  ldx #3
+.f2:    lda OBJREC,x
+        sta FP32,x
+        dex
+        bpl .f2
+        jsr islight              ; a light: lit / put out (overlay 16)
         bcc .nlt2
         jmp uselight
 .nlt2:  jsr istext               ; a book: read (overlay 18)
@@ -792,7 +828,22 @@ pickcell:
         jsr ovcall
         bcc .nveh
         rts
-.nveh:  jsr objflags            ; a special ($Dxxx): a bed? (overlay 23)
+.nveh:  ldx #3                  ; a special thing: a wand, potion, sextant, clock, map (overlay 36)
+.sp:    lda OBJREC,x
+        sta DROPREC,x
+        dex
+        bpl .sp
+        lda #<(OV+0)
+        sta OVTGT
+        lda #>(OV+0)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #36
+        jsr ovcall
+        bcc .nsp
+        rts
+.nsp:   jsr objflags            ; a special ($Dxxx): a bed? (overlay 23)
         ldz #11
         lda [FP32],z
         and #$f0
@@ -1289,7 +1340,23 @@ dropsaid:
         jmp format
 ; the key's (DROPREC) cell picked (keys.s KeyOn): a door or container beside the Avatar - overlay 14 (DEFP: it)
 keypicked:
+        lda RINGON              ; the keychain on the Avatar: every key carried onto it (overlay 36)
+        beq .kp
         lda KIND
+        cmp #1
+        bne .kp
+        lda #0
+        sta RINGON
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #36
+        jsr ovcall
+        rts
+.kp:    lda KIND
         cmp #3
         bne .np
         jsr objflags

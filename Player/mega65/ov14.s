@@ -28,13 +28,36 @@ keyon:  jsr lktarget
         ldz #7                  ; magically locked
         lda [FP32],z
         and #8
-        bne .np
+        lbne .np
         ldx #3
 .k:     lda DROPREC,x
         sta Q32,x
         dex
         bpl .k
-        ldz #7
+        lda RINGON              ; the keychain: whichever key on it fits (travel.s RingFits)
+        beq .nr
+        lda #0
+        sta RINGON
+        jsr lockcode
+        ldx #0
+.rl:    txa
+        lsr a
+        cmp RINGN
+        bcs .rno
+        lda RINGKEYS,x
+        cmp T5
+        bne .rn
+        lda RINGKEYS+1,x
+        cmp T6
+        beq .fits
+.rn:    inx
+        inx
+        bra .rl
+.rno:   lda #103                ; It's not on the keyring.
+        ldx #0
+        jsr printsaid
+        jmp promptline
+.nr:    ldz #7
         lda [Q32],z
         and #2
         beq .pick

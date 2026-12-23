@@ -501,6 +501,15 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   save's image room + $7E000. Overlay 35's entries keep $B0-$BF for their caller. The test keys' pause counts its frames now (as
   the idle loop would: the 5-frame limit). TRIED: a hostile slime behind the long hedge north of Andrew - searched; nothing
   nearer within 600 squares (the hedge is longer), so it stays, as on the IIgs. A way actually walked: not seen yet.
+- b1005: SPECIAL THINGS, part 1 - overlay 36 (items.s, travel.s): a special's record (GAME.DAT's specials: count, offsets, size,
+  the records); Use (on the map - overlay 6 before the bed; carried - the grid's Use) on 5 useable / 6 potion (its sound, its
+  spell through overlay 17's new +18 - on the Avatar, or "On whom?" and castat, then +3 here: the thing spent; charges in the
+  core's table, used up: gone or its used-up look; a potion leaves what it leaves), 7 sextant (degrees from the origin; no sky
+  under a roof), 8 clock / sundial, 9 map (Peer / Wizard Eye - overlay 33 - or its picture over the view with a cross where the
+  party is: shown, outdoors only, a sextant carried, its area), 10 keychain (as a key - RINGON: on the Avatar every key carried
+  goes onto it, the core's RINGKEYS; on a door or chest - overlay 14's keyon - whichever key on it fits, "It's not on the
+  keyring."). The under-a-roof check (look.s UnderRoof - objects with Other $FFFD). TRIED (the torch made each kind): sextant -
+  "122 North, 143 West."; clock - " 6:00am"; Use on a torch unchanged. Wands, potions, maps, the keychain: not tried.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

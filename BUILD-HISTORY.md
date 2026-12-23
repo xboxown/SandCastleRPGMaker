@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1005** (2026-12-21) - MEGA65 Ultima 6: special things - wands, scrolls and potions with their spells and charges, sextants, clocks and sundials, maps, and the keychain.
 - **b1004** (2026-12-21) - MEGA65 Ultima 6: path finding - people find their way round things in their way, as on the Apple IIgs.
 - **b1003** (2026-12-21) - MEGA65 Ultima 6: Light Control on a light held in a variable; the Peer and Wizard Eye spells.
 - **b1002** (2026-12-21) - MEGA65 Ultima 6: 'last command succeeded' - commands that can fail say so, and events can test it.

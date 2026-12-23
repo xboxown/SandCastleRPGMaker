@@ -257,7 +257,12 @@ PGX:    .byte 0
 PGY:    .byte 0
 PDX:    .byte 0
 PDY:    .byte 0
-LASTOK: .byte 1                 ; the last command that can fail worked (hist.s LastOk: EXT commands but HIST, ACT)
+LASTOK: .byte 1
+ITEMCAST: .word 0               ; a wand's / scroll's / potion's number + 1 waiting for its target (overlay 36 - 17)
+ITEMKIND: .byte 0
+RINGON: .byte 0                 ; the keychain is the key being used (overlay 6 - 14)
+RINGN:  .byte 0                 ; the keychain's keys (their codes: 32 at most - travel.s RingKeys)
+RINGKEYS: .fill 64                 ; the last command that can fail worked (hist.s LastOk: EXT commands but HIST, ACT)
 COMBATON: .byte 0               ; combat mode (B - overlay 30)
 SOLOON: .byte 0                 ; solo mode on (overlay 30)
 SOLOCTL: .byte 0                ; the member moved now (0 the Avatar)
