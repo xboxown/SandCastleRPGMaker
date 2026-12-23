@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b950** (2026-12-21) - MEGA65 Ultima 6: containers - Use or Look on a container beside the Avatar spills what is in it ('Searching here, you find plate.'), as on the IIgs; locked ones say Locked. Proven in xemu: a plate moved into the slime's body, then found again with Use.
 - **b949** (2026-12-21) - MEGA65 Ultima 6: Tab moves the verbs' cursor into the Carried Items grid and back - Look, Use (a thing's own Use event) and Move on carried things. Proven in xemu: Andrew looked at a plate in the grid, then moved it onto the grass.
 - **b948** (2026-12-21) - MEGA65 Ultima 6: Drop (D) - a cursor in the Carried Items grid picks the thing, then 'Where?' and the map's cursor: a square within 5 of the Avatar; the map's and the thing's own Drop events run. Proven in xemu: Andrew dropped one of two plates on the grass and Looked at it there.
 - **b947** (2026-12-21) - MEGA65 Ultima 6: the HUD's Carried Items grid shows what the Avatar carries, each thing's icon in its own cell, updated after Get and Move. Proven in xemu: the Green Slime's body appeared in the grid once Andrew carried it.

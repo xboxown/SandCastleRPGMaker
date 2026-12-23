@@ -596,7 +596,21 @@ pickcell:
         lda #7                  ; You see {0}.
         ldx #0
         jsr format
-        jmp promptline
+        lda KIND                ; a thing beside the Avatar: searched too (Nuvie lookAtCursor) - a container spills
+        cmp #3
+        bne .lpp
+        jsr nextto
+        bcc .lpp
+        jsr newline
+        jsr objflags
+        and #128+8
+        cmp #128
+        bne .lnone
+        jmp searchspill
+.lnone: lda #20                 ; Searching here, you find nothing.
+        ldx #0
+        jsr format
+.lpp:   jmp promptline
 .get:   cmp #VERB_GET
         bne .use
         lda KIND
@@ -673,7 +687,16 @@ pickcell:
         jsr objevqueue
         bcc .nown
         jmp runqueue
-.nown:  jsr objflags            ; a door
+.nown:  jsr objflags            ; a container: locked, else it spills
+        and #128
+        beq .ndoor
+        jsr objflags
+        and #8
+        beq .spill
+        lda #14
+        bra .say
+.spill: jmp searchspill
+.ndoor: jsr objflags            ; a door
         and #4
         beq .np
         jsr objflags
@@ -1225,6 +1248,167 @@ drophere:
 .say:   ldx #0
         jsr format
         jmp promptline
+
+; ---- the container OBJREC (on the map, beside the Avatar): what is in it spills out (verbs.s SearchSpill) - "Searching
+; here, you find {0}." (their names, ", " between) or "... nothing."
+searchspill:
+        sec                     ; its number
+        lda OBJREC
+        sbc OBJS
+        sta INTO
+        lda OBJREC+1
+        sbc OBJS+1
+        sta INTO+1
+        ldx #4
+.dv:    lsr INTO+1
+        ror INTO
+        dex
+        bne .dv
+        ldx #3
+.c:     lda OBJREC,x
+        sta FP32,x
+        dex
+        bpl .c
+        ldz #0
+        lda [FP32],z
+        sta SPX
+        ldz #2
+        lda [FP32],z
+        sta SPY
+        lda #0
+        sta LISTLEN
+        sta LISTBUF
+        ldx #3
+.p:     lda OBJS,x
+        sta FP32,x
+        dex
+        bpl .p
+        lda OBJN
+        sta CNT2
+        lda OBJN+1
+        sta CNT2+1
+.l:     lda CNT2
+        ora CNT2+1
+        bne .one
+        jmp .done
+.one:   ldz #6                  ; inside (not gone), in this one
+        lda [FP32],z
+        and #32
+        bne .n
+        inz
+        lda [FP32],z
+        and #1
+        beq .n
+        ldz #14
+        lda [FP32],z
+        cmp INTO
+        bne .n
+        inz
+        lda [FP32],z
+        cmp INTO+1
+        bne .n
+        ldz #7                  ; out, on this map, at the container's square
+        lda [FP32],z
+        and #$0e
+        ora CURBITS
+        sta [FP32],z
+        ldz #0
+        lda SPX
+        sta [FP32],z
+        inz
+        lda #0
+        sta [FP32],z
+        inz
+        lda SPY
+        sta [FP32],z
+        inz
+        lda #0
+        sta [FP32],z
+        ldz #14
+        lda #$ff
+        sta [FP32],z
+        inz
+        sta [FP32],z
+        ldx #3                  ; its name onto the list
+.k:     lda FP32,x
+        sta SPQ,x
+        dex
+        bpl .k
+        ldz #8
+        lda [FP32],z
+        pha
+        inz
+        lda [FP32],z
+        tax
+        pla
+        jsr namenumber
+        jsr addtolist
+        ldx #3
+.r:     lda SPQ,x
+        sta FP32,x
+        dex
+        bpl .r
+.n:     clc
+        lda FP32
+        adc #16
+        sta FP32
+        bcc .nc
+        inc FP32+1
+        bne .nc
+        inc FP32+2
+.nc:    lda CNT2
+        bne .nd
+        dec CNT2+1
+.nd:    dec CNT2
+        jmp .l
+.done:  lda LISTLEN
+        bne .some
+        lda #20                 ; Searching here, you find nothing.
+        ldx #0
+        jsr format
+        bra .shown
+.some:  lda #<LISTBUF
+        sta FMTNAME
+        lda #>LISTBUF
+        sta FMTNAME+1
+        lda #0
+        sta FMTNAME+2
+        sta FMTNAME+3
+        lda #19                 ; Searching here, you find {0}.
+        ldx #0
+        jsr format
+.shown: jsr drawview
+        jmp promptline
+; FMTNAME's name (at TP32) added to LISTBUF, ", " between, up to 100 letters
+addtolist:
+        ldx LISTLEN
+        beq .first
+        cpx #96
+        bcs .full
+        lda #','
+        sta LISTBUF,x
+        inx
+        lda #' '
+        sta LISTBUF,x
+        inx
+.first: ldz #0
+.c:     lda [TP32],z
+        beq .end
+        cpx #100
+        bcs .end
+        sta LISTBUF,x
+        inx
+        inz
+        bra .c
+.end:   stx LISTLEN
+        lda #0
+        sta LISTBUF,x
+.full:  rts
+SPX:    .byte 0
+SPY:    .byte 0
+SPQ:    .fill 4
+LISTLEN: .byte 0
+LISTBUF: .fill 102
 
 moverec:
         ldx #3

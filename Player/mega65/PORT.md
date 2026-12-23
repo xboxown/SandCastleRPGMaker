@@ -183,6 +183,10 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   possible."), Move "Where?" and the map's cursor (movetarget: carried - within 5). Overlay 8 invkey: Tab back to the map's
   cursor, an empty cell "nothing / Not possible.". Proven: Look-plate (in the grid) "You see plate."; Move-plate onto the grass
   south "Andrew drops plate.". TODO: Use on bags (open in the grid), keys, weapons / armour (worn), food, lights, books.
+- b950: CONTAINERS SEARCHED (verbs.s SearchSpill, Nuvie lookAtCursor). Overlay 6 searchspill: a container on the map beside
+  the Avatar - Use (not locked: "Locked.") or Look - spills what is in it onto its square: "Searching here, you find {0}."
+  (the names, ", " between) or "... nothing."; Look at any other thing beside: "Searching here, you find nothing.". Proven:
+  the slime killed, a plate moved into its body ("Move-plate Where? Body"), "Use-Body / Searching here, you find plate.".
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
