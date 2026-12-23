@@ -233,7 +233,15 @@ worldturn:
         bcc .n
         inc MOVED
         bra .n
-.calm:  jsr schstep
+.calm:  ldz #44                 ; a pet (behaviour 3): keeps near the Avatar - two cells (pets.s PetFollow)
+        lda [Q32],z
+        cmp #3
+        bne .sch
+        jsr petfollow
+        bcc .n
+        inc MOVED
+        bra .n
+.sch:   jsr schstep
         bcc .n
         inc MOVED
 .n:     jsr chrnext
@@ -244,6 +252,38 @@ worldturn:
 .x2:    lda MOVED
         cmp #1
         rts                     ; (carry set: someone moved)
+
+; carry set: the pet Q32 stepped toward the Avatar (3 or more cells away)
+petfollow:
+        ldz #0
+        lda [Q32],z
+        sec
+        sbc PX
+        bpl .x
+        eor #$ff
+        clc
+        adc #1
+.x:     sta T5
+        ldz #2
+        lda [Q32],z
+        sec
+        sbc PY
+        bpl .y
+        eor #$ff
+        clc
+        adc #1
+.y:     cmp T5
+        bcs .m
+        lda T5
+.m:     cmp #3
+        bcc .no
+        lda PX
+        sta GX
+        lda PY
+        sta GY
+        jmp steptogoal
+.no:    clc
+        rts
 
 ; ---- Fight (ext.s XtFightCmd / FightTurn): FIGHTTAB - pairs of owner codes (who, whom); a character of this map in it
 ; strikes its target in reach, steps toward it, or runs when badly hurt (under 3 HP); the target dead or gone: the pair (and

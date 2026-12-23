@@ -560,6 +560,13 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   heavy!" - wearuse); the HUD's Weights piece ("E:3/23s I:9/46s" - a new mark "weights", M_WEIGHTS 62) drawn under the grid
   whenever it is (invdraw = the grid, then the piece). The MEGA65 shows only the Avatar's things, so only he is weighed. TRIED:
   the demo (no Weights piece) starts and draws as before. Not seen: the piece drawn, "Too heavy!" (the demo has neither).
+- b1013: PETS (pets.s) - overlay 12's calm turn: behaviour 3 keeps near the Avatar (3 cells or more away: a step his way);
+  overlay 19's ACT 9 Call Character (off the screen: put at the view's edge on its side, then it walks up beside him; a = 1
+  it follows from then on), 10 Order On A Target (its prompt, the map's cursor - VERB 11, overlay 6 hands back what is there
+  in DROPREC / PTKIND / NX, NY - Esc: no order; attack - up to it, blows till it is dead, 20 at most; fetch - takes it; go
+  to), 11 / 12 Sniff And Lead (here: it walks to the character's place / the nearest thing of that name - the IIgs's leading
+  the Avatar with its Sniffing look waits for pets part 2). TRIED: Call Character on the demo's Green Slime - it came round
+  the hedge and stood beside Andrew (it is hostile in the demo, so it then attacks, as on the IIgs). Order, Sniff: not tried.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

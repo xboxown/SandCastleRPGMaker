@@ -746,6 +746,29 @@ pickcell:
         lda #17
         jmp ovcall
 .ncs:   lda VERB
+        cmp #11                 ; a pet's order (overlay 19 waits for it): what is there, where
+        bne .nor
+        ldx #3
+.oq:    lda OBJREC,x
+        ldy KIND
+        cpy #2
+        bne .oq2
+        lda CHRREC,x
+.oq2:   sta DROPREC,x
+        dex
+        bpl .oq
+        lda CURX
+        sta NX
+        lda CURY
+        sta NY
+        lda KIND
+        sta PTKIND
+        lda #1
+        sta PTPICK
+        lda #0
+        sta MODE
+        rts
+.nor:   lda VERB
         cmp #12                 ; a liquid poured (overlay 40), Use On (10 - overlay 41): on DROPREC - the character or thing there
         beq .pqo
         cmp #10

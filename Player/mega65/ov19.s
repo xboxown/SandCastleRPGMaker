@@ -16,6 +16,8 @@ t_act:  lda #1                  ; Last command succeeded: so, unless it fails
         jsr tword
         sta ACA
         stx ACA+1
+        sta ACA0                ; (as it came: pets' order / follows, the thing's name)
+        stx ACA0+1
         ldz #8
         jsr tword
         sta ACB
@@ -29,8 +31,12 @@ t_act:  lda #1                  ; Last command succeeded: so, unless it fails
         sta ACLEN
 .ln:    jsr whorec
         bcs .done
+        ldz #10
+        jsr tword
+        sta ACC
+        stx ACC+1
         lda ACWHAT
-        cmp #9
+        cmp #13
         bcs .done
         asl a
         tax
@@ -43,7 +49,266 @@ t_act:  lda #1                  ; Last command succeeded: so, unless it fails
         lda ACLEN
         jsr tpcadd
         jmp runtalk
-ACJUMP: .word acwalk, acface, acpickup, acdrop, acdoor, acsit, acstand, acattack, acsleep
+ACJUMP: .word acwalk, acface, acpickup, acdrop, acdoor, acsit, acstand, acattack, acsleep, accall, acorder, acsniff, acsniff
+
+; ---- pets (the IIgs's pets.s - U6GameWindow.Pets.cs): a creature that follows the Avatar without joining (its behaviour 3 -
+; overlay 12), told what to do. b1013. ----
+C_BEHAV = 44
+; 9 Call Character (a: 1 it follows after): off the screen it is put at the view's edge on its side, then it walks up
+accall: jsr wpisav
+        bcc .c
+        rts
+.c:     jsr acwhere
+        lda VCL                 ; on the screen: within half the view of the Avatar
+        lsr a
+        sta T6
+        lda ACX
+        sec
+        sbc PX
+        sta T3
+        jsr absa
+        cmp T6
+        bcs .off
+        lda VRL
+        lsr a
+        sta T7
+        lda ACY
+        sec
+        sbc PY
+        jsr absa
+        cmp T7
+        bcc .walk
+.off:   lda VRL
+        lsr a
+        sta T7
+        lda T3                  ; at the view's edge, on its side
+        jsr sign
+        sta T4
+        lda ACY
+        sec
+        sbc PY
+        jsr sign
+        sta T5
+        ora T4
+        bne .e
+        lda #1
+        sta T4
+.e:     lda T6
+        sec
+        sbc #1
+        ldx T4
+        jsr times
+        clc
+        adc PX
+        ldz #0
+        sta [WP],z
+        lda T7
+        sec
+        sbc #1
+        ldx T5
+        jsr times
+        clc
+        adc PY
+        ldz #2
+        sta [WP],z
+        jsr drawview
+.walk:  lda PX
+        sta ACA
+        lda PY
+        sta ACB
+        jsr acbeside
+        lda ACA0                ; it follows from now on
+        beq .o
+        ldz #C_BEHAV
+        lda #3
+        sta [WP],z
+.o:     rts
+; A x X (X -1, 0 or 1)
+times:  cpx #0
+        beq .z
+        cpx #1
+        beq .r
+        eor #$ff
+        clc
+        adc #1
+.r:     rts
+.z:     lda #0
+        rts
+; 10 Order On A Target (a: 0 attack, 1 fetch, 2 go to; c: the prompt's name): the map's cursor - the player picks someone or
+; something (Esc: no order) - it goes there and attacks it (blows till it is dead), takes it, or just goes
+acorder:
+        jsr wpisav
+        bcc .c
+        rts
+.c:     ldx #3                  ; (the pet kept)
+.k:     lda WP,x
+        sta PTP,x
+        dex
+        bpl .k
+        lda ACC+1               ; its prompt
+        cmp #$ff
+        beq .np
+        lda ACC
+        ldx ACC+1
+        ldy #1
+        jsr strof
+        lda TXTCOL
+        jsr setcolor
+        jsr printword
+        jsr newline
+.np:    lda #0
+        sta PTPICK
+        lda MODE
+        sta PTMODE
+        lda #11                 ; the map's cursor (overlay 6), its keys here till picked or Esc
+        sta OVA
+        lda #<(OV+15)
+        sta OVTGT
+        lda #>(OV+15)
+        sta OVTGT+1
+        lda #6
+        jsr ovcall
+.l:     jsr getkey
+        beq .l
+        sta OVA
+        lda #<(OV+3)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #6
+        jsr ovcall
+        lda MODE
+        cmp #4
+        beq .l
+        lda PTMODE              ; (the event goes on)
+        sta MODE
+        ldx #3
+.r:     lda PTP,x
+        sta WP,x
+        dex
+        bpl .r
+        lda PTPICK
+        bne .go
+        rts
+.go:    lda NX                  ; the picked cell
+        sta ACA
+        lda NY
+        sta ACB
+        lda ACA0
+        beq .atk
+        cmp #1
+        bne .to
+        jmp acpickup            ; fetch
+.to:    jmp acbeside            ; go to
+.atk:   lda PTKIND              ; attack a character: up to it, blows till it is dead (20 at most)
+        cmp #2
+        bne .to
+        jsr acbeside
+        lda #20
+        sta PTBLOWS
+.b:     ldx #3
+.s:     lda PTP,x
+        sta ATKP,x
+        lda DROPREC,x
+        sta DEFP,x
+        dex
+        bpl .s
+        ldz #6
+        lda [DEFP],z
+        and #4
+        bne .o
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #7
+        jsr ovcall
+        jsr drawview
+        ldx #20
+.w:     jsr tick
+        dex
+        bne .w
+        dec PTBLOWS
+        bne .b
+.o:     ldx #3
+.r2:    lda PTP,x
+        sta WP,x
+        dex
+        bpl .r2
+        rts
+; 11 / 12 Sniff And Lead (to a character at a's map / b's place; to the nearest thing named a): here it walks there (the
+; IIgs's leading the Avatar along the scent, waiting with its Sniffing look: with the pets' second part)
+acsniff:
+        lda ACWHAT
+        cmp #12
+        beq .thing
+        lda ACB                 ; (b: its place - x low, y high)
+        sta T3
+        lda ACB+1
+        sta ACB
+        lda T3
+        sta ACA
+        jmp acbeside
+.thing: jsr objs0               ; the nearest thing named a on this map
+        lda #$ff
+        sta PTBEST
+.l:     lda CNT
+        ora CNT+1
+        beq .d
+        ldz #8
+        lda [Q32],z
+        cmp ACA0
+        bne .n
+        inz
+        lda [Q32],z
+        cmp ACA0+1
+        bne .n
+        jsr onmapq
+        bcc .n
+        jsr acwhere
+        ldz #0
+        lda [Q32],z
+        sec
+        sbc ACX
+        jsr absa
+        sta T3
+        ldz #2
+        lda [Q32],z
+        sec
+        sbc ACY
+        jsr absa
+        clc
+        adc T3
+        cmp PTBEST
+        bcs .n
+        sta PTBEST
+        ldz #0
+        lda [Q32],z
+        sta PTX
+        ldz #2
+        lda [Q32],z
+        sta PTY
+.n:     jsr objs1
+        bra .l
+.d:     lda PTBEST
+        cmp #$ff
+        beq .o
+        lda PTX
+        sta ACA
+        lda PTY
+        sta ACB
+        jmp acbeside
+.o:     rts
+ACC:    .word 0
+ACA0:   .word 0
+PTP:    .fill 4
+PTMODE: .byte 0
+PTBLOWS: .byte 0
+PTBEST: .byte 0
+PTX:    .byte 0
+PTY:    .byte 0
 
 ; ---- walking: to ACA, ACB (acbeside: next to it); blocked three times or 80 steps - given up ----
 acwalk: lda #0

@@ -279,6 +279,8 @@ LASTOK: .byte 1
 ITEMCAST: .word 0               ; a wand's / scroll's / potion's number + 1 waiting for its target (overlay 36 - 17)
 ITEMKIND: .byte 0
 KGN:    .byte 0
+PTPICK: .byte 0                 ; a pet's order: picked (overlay 6 - 19), what was there
+PTKIND: .byte 0
 LQREC:  .fill 4
 USEREC: .fill 4                 ; the thing used on something (overlay 41 - Use On)
 JOBN:   .byte 0                 ; crafting stations at work (overlay 41)
