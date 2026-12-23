@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b980** (2026-12-21) - MEGA65 Ultima 6: beds - Use on a bed rests as R does, bedrolls and the Sleep On Bed event command ask the bed's own question and hours, then rest. Proven in xemu: Sleep On Bed asked its question, Andrew slept two hours and the event went on.
 - **b979** (2026-12-21) - MEGA65 Ultima 6: eating - Use on food eats it ('You eat the food.') with its effects, as on the IIgs. Proven in xemu: Andrew ate the Stale Bread.
 - **b978** (2026-12-21) - MEGA65 Ultima 6: Rest (R) - refused with foes or others near; the hours asked, who guards with a party; mealtime, the hours passing, and the fed healing. Proven in xemu: Andrew rested three hours (no food: no healing).
 - **b977** (2026-12-21) - MEGA65 Ultima 6: the party in fights - members strike foes within reach after each turn, and foes go for the nearest of the party. Not tried yet: the demo can't put a hostile one beside a member.

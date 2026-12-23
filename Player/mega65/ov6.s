@@ -764,7 +764,28 @@ pickcell:
         jsr objevqueue
         bcc .nown
         jmp runqueue
-.nown:  jsr islight              ; a light: lit / put out (overlay 16)
+.nown:  jsr objflags            ; a special ($Dxxx): a bed? (overlay 23)
+        ldz #11
+        lda [FP32],z
+        and #$f0
+        cmp #$d0
+        bne .nbd
+        ldx #3
+.bd:    lda OBJREC,x
+        sta DROPREC,x
+        dex
+        bpl .bd
+        lda #<(OV+15)
+        sta OVTGT
+        lda #>(OV+15)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #23
+        jsr ovcall
+        bcc .nbd
+        rts
+.nbd:   jsr islight              ; a light: lit / put out (overlay 16)
         bcc .nlt
         jmp uselight
 .nlt:   jsr istext               ; a book or sign: read (overlay 18)
@@ -777,16 +798,16 @@ pickcell:
         and #8
         beq .spill
         lda #14
-        bra .say
+        lbra .say
 .spill: jmp searchspill
 .ndoor: jsr objflags            ; a door
         and #4
-        beq .np
+        lbeq .np
         jsr objflags
         and #8
         beq .open
         lda #14                 ; Locked.
-        bra .say
+        lbra .say
 .open:  jsr objflags            ; open <-> shut: its looks swap, it stops walkers only shut
         eor #16+1
         sta [FP32],z

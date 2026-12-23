@@ -21,6 +21,8 @@ P_IDX = 60
         jmp restkey             ; +3 the hours (MODE 8)
         jmp guardkey            ; +6 who guards (MODE 15)
         jmp eatuse              ; +9 Use on the food DROPREC (ailments.s EatIt): "{1} eats {0}.", its effects
+        jmp xtbed               ; +12 EXT 8 BED: Sleep On Bed - the bed nearest the Avatar
+        jmp usebed              ; +15 Use on DROPREC (a special): carry set if it was a bed (bed.s BedUse)
 
 W_EATS = 70
 eatuse: ldx #3
@@ -191,6 +193,314 @@ chrs1:  clc
         dec CNT+1
 .d:     dec CNT
         rts
+
+; ---- beds and bedrolls (bed.s): special kind 12 - +1 flags (1 asks the hours, 2 a bedroll, 4 till dawn), +2 its question
+; ($FFFF "How many hours?"), +4 fewest, +5 most, +6 own hours, +7 its cancel line ($FFFF none) ----
+SP_BED = 12
+W_PUTDOWN  = 116
+W_FOESREST = 117
+W_ECHO     = 118
+xtbed:  lda #1
+        sta BDEVENT
+        lda #$ff                ; the nearest bed on this map
+        sta BDBEST
+        lda #0
+        sta BDGOT
+        ldx #3
+.p:     lda OBJS,x
+        sta Q32,x
+        dex
+        bpl .p
+        lda OBJN
+        sta CNT
+        lda OBJN+1
+        sta CNT+1
+.l:     lda CNT
+        ora CNT+1
+        beq .found
+        ldz #6
+        lda [Q32],z
+        and #96
+        bne .n
+        inz
+        lda [Q32],z
+        and #$f1
+        cmp CURBITS
+        bne .n
+        jsr bedrec              ; a bed?
+        bcc .n
+        jsr distq               ; how far
+        cmp BDBEST
+        bcs .n
+        sta BDBEST
+        ldx #3
+.k:     lda Q32,x
+        sta DROPREC,x
+        dex
+        bpl .k
+        inc BDGOT
+.n:     jsr chrsn
+        bra .l
+.found: lda BDGOT
+        beq .done
+        jsr beduse
+.done:  lda #0
+        sta BDEVENT
+        lda #2
+        jsr tpcadd
+        jmp runtalk
+; Use in play on the special DROPREC: carry set if it was a bed
+usebed: lda #0
+        sta BDEVENT
+        ldx #3
+.c:     lda DROPREC,x
+        sta Q32,x
+        dex
+        bpl .c
+        jsr bedrec
+        bcs beduse
+        rts
+; the bed DROPREC (BDSP its record): carried - a bedroll to put down first; foes near - no; in play a bed that asks rests
+; as R does (else just walked up to); Sleep On Bed or a bedroll - its own question / hours, rests with no guard
+beduse: ldx #3
+.c:     lda DROPREC,x
+        sta Q32,x
+        dex
+        bpl .c
+        jsr bedrec
+        ldz #6
+        lda [Q32],z
+        and #64
+        beq .laid
+        lda #W_PUTDOWN
+        ldx #0
+        jsr printsaid
+        jmp bdend
+.laid:  jsr foesnear
+        bcc .calm
+        lda #W_FOESREST
+        ldx #0
+        jsr printsaid
+        jmp bdend
+.calm:  ldz #1                  ; flags
+        lda [BDSP],z
+        sta BDFL
+        lda BDEVENT
+        bne .old
+        lda BDFL
+        and #2
+        bne .old
+        lda BDFL
+        and #1
+        bne .rest
+        jmp bdend
+.rest:  jsr startrest
+        sec
+        rts
+.old:   lda BDFL
+        and #1
+        beq .own
+        ldz #2                  ; its question
+        lda [BDSP],z
+        sta T5
+        inz
+        lda [BDSP],z
+        sta T6
+        and T5
+        cmp #$ff
+        bne .q
+        lda #W_HOURS
+        ldx #0
+        jsr printsaid
+        bra .ask
+.q:     lda T5
+        ldx T6
+        jsr bdsay
+.ask:   jsr bdhours             ; A = 0-9
+        cmp #0
+        bne .h
+        ldz #7                  ; no sleep: its cancel line
+        lda [BDSP],z
+        sta T5
+        inz
+        lda [BDSP],z
+        sta T6
+        and T5
+        cmp #$ff
+        beq .nl
+        jsr newline
+        lda T5
+        ldx T6
+        jsr bdsay
+.nl:    jmp bdend
+.h:     sta RESTH
+        ldz #4                  ; at least its fewest, at most its most
+        lda [BDSP],z
+        cmp RESTH
+        bcc .mx
+        sta RESTH
+.mx:    ldz #5
+        lda [BDSP],z
+        beq .go
+        cmp RESTH
+        bcs .go
+        sta RESTH
+        bra .go
+.own:   lda BDFL                ; a bedroll that doesn't ask: its hours, or till dawn
+        and #4
+        beq .oh
+        lda #30                 ; (6 - hour + 24) mod 24, 0: 24
+        sec
+        sbc HOUR
+        cmp #24
+        bcc .dw
+        sbc #24
+.dw:    cmp #0
+        bne .set
+        lda #24
+        bra .set
+.oh:    ldz #6
+        lda [BDSP],z
+        bne .set
+        lda #8
+.set:   sta RESTH
+.go:    lda #$ff                ; no guard
+        sta RGUARD
+        jsr newline
+        jsr dorest
+        sec
+        rts
+bdend:  lda BDEVENT
+        bne .e
+        jsr promptline
+.e:     sec
+        rts
+; name A / X written (W_ECHO {0})
+bdsay:  ldy #1
+        jsr strof
+        ldx #3
+.c:     lda TP32,x
+        sta FMTNAME,x
+        dex
+        bpl .c
+        lda #W_ECHO
+        ldx #0
+        jmp format
+; A = the hours typed: 0-9 (Escape: 0) - waited for here
+bdhours:
+.l:     jsr getkey
+        beq .l
+        cmp #27
+        beq .esc
+        cmp #3
+        beq .esc
+        cmp #'0'
+        bcc .l
+        cmp #'9'+1
+        bcs .l
+        pha
+        jsr drawch
+        pla
+        sec
+        sbc #'0'
+        rts
+.esc:   lda #0
+        rts
+; carry set: Q32 is a bed (Other $Dxxx: the specials part's record - kind 12); BDSP its record
+bedrec: ldz #11
+        lda [Q32],z
+        and #$f0
+        cmp #$d0
+        lbne .no
+        lda [Q32],z
+        and #$0f
+        sta BDN+1
+        dez
+        lda [Q32],z
+        sta BDN
+        lda #M_SPECIALS         ; count, offsets, size, the records
+        jsr part
+        ldz #1
+        lda [P32],z
+        cmp BDN+1
+        lbcc .no
+        bne .ok
+        ldz #0
+        lda [P32],z
+        cmp BDN
+        lbcc .no
+        lbeq .no
+.ok:    ldz #0
+        lda [P32],z
+        sta T5
+        ldz #1
+        lda [P32],z
+        sta T6
+        asl T5                  ; the blob: P32 + 4 + count x 2
+        rol T6
+        clc
+        lda T5
+        adc #4
+        sta T5
+        bcc .b
+        inc T6
+.b:     lda BDN                 ; its offset at 2 + n x 2
+        asl a
+        sta T3
+        lda BDN+1
+        rol a
+        sta T4
+        clc
+        lda P32
+        adc T3
+        sta BDSP
+        lda P32+1
+        adc T4
+        sta BDSP+1
+        lda P32+2
+        adc #0
+        sta BDSP+2
+        lda P32+3
+        sta BDSP+3
+        ldz #2
+        lda [BDSP],z
+        sta T3
+        inz
+        lda [BDSP],z
+        sta T4
+        clc
+        lda P32
+        adc T5
+        sta BDSP
+        lda P32+1
+        adc T6
+        sta BDSP+1
+        lda P32+2
+        adc #0
+        sta BDSP+2
+        clc
+        lda BDSP
+        adc T3
+        sta BDSP
+        lda BDSP+1
+        adc T4
+        sta BDSP+1
+        bcc .c2
+        inc BDSP+2
+.c2:    ldz #0
+        lda [BDSP],z
+        cmp #SP_BED
+        bne .no
+        sec
+        rts
+.no:    clc
+        rts
+BDSP    = $bc                   ; (a bed's record)
+BDEVENT: .byte 0
+BDBEST: .byte 0
+BDGOT:  .byte 0
+BDFL:   .byte 0
+BDN:    .word 0
 
 ; the hours: a figure 0-9 (Escape: none); with a party - who guards?
 restkey:
@@ -444,8 +754,11 @@ dorest: lda #0
 .hn:    inc RSLOT
         jmp .heal
 .done:  jsr drawview
+        lda BDEVENT             ; (Sleep On Bed in an event: the event goes on)
+        bne .ev
         jsr promptline
         jmp runqueue
+.ev:    rts
 
 ; carry set: member RSLOT ate one food - their own first, then anyone's in the party (carried)
 eatone: lda RSLOT

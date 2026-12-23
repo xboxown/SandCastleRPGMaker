@@ -343,6 +343,12 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   eaten, its effects' spell (Other's low bits - 1; FOODSP in the core is overlay 17's SPNUM) through overlay 17 +15 spellon.
   The grid's Use checks food before weapons (its bits 10-13 would read as a slot). Proven: Stale Bread given - "Use-Stale
   Bread / You eat the food.". TODO: stacks (one off the count).
+- b980: BEDS (bed.s BedUse / XtBedCmd) - overlay 23: bedrec (Other $Dxxx - the specials part's record, kind 12); +12 EXT 8
+  BED (Sleep On Bed: the nearest bed on the map), +15 usebed (Use in play on a special - overlay 6 asks it first: a bed that
+  asks rests as R; a bedroll; carried - "put it down first"; foes near - no). Sleep On Bed / a bedroll: its question ($FFFF:
+  "How many hours?") or own hours / till dawn, a key waited for (0-9; 0 its cancel line), fewest / most, then the rest with no
+  guard - the event goes on after. Proven: Sleep On Bed - the bed's question "... wilt thou sleep?", 2 - mealtime, 6:00 to
+  8:00, the event on ("Camera moved."). TODO: walking up to the bed first (acts.s AcBeside), the sleeper looks.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
