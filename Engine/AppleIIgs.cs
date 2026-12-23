@@ -1016,15 +1016,19 @@ public sealed class AppleIIgsGamePack
         AppleIIgsMap.WriteEvents(w, Events, EventMasks);
         Marks["avatarstats"] = (int)ms.Position;
         WriteStats(w, AvatarStats);
+        Marks["levelling"] = (int)ms.Position;
         w.Write((ushort)(U6Levels ? 1 : 0)); w.Write((ushort)HitsPerLevel); w.Write((ushort)MostHits);
         w.Write((ushort)Math.Min(LevelNeeds.Count, 16));
         foreach (int need in LevelNeeds.Take(16)) w.Write((ushort)Math.Clamp(need, 0, 65535));
         Marks["schedules"] = (int)ms.Position;
         WriteSchedules(w, Schedules);
+        Marks["start"] = (int)ms.Position;
         w.Write((ushort)Math.Clamp(StartHour, 0, 23));
         w.Write((ushort)Math.Clamp(PartySize, 1, 9));
+        Marks["slots"] = (int)ms.Position;
         w.Write((ushort)Math.Min(BodySlots.Count, 16));
         foreach (var (slot, x, y) in BodySlots.Take(16)) { w.Write((ushort)slot); w.Write((ushort)(x & ~1)); w.Write((ushort)y); }
+        Marks["spells"] = (int)ms.Position;
         w.Write((ushort)Math.Min(Spells.Count, 128));
         foreach (var sp in Spells.Take(128))
         {
@@ -1037,6 +1041,7 @@ public sealed class AppleIIgsGamePack
             w.Write((ushort)sp.Radius);
             for (int i = 0; i < 4; i++) w.Write((ushort)0); // 64 bytes
         }
+        Marks["books"] = (int)ms.Position;
         w.Write((ushort)Math.Min(Books.Count, 64));
         for (int bi = 0; bi < Math.Min(Books.Count, 64); bi++)
         {
@@ -1044,28 +1049,36 @@ public sealed class AppleIIgsGamePack
             w.Write((ushort)(Math.Min(book.Count, 64) | (LearnOnlyBooks.Contains(bi) ? 0x8000 : 0)));
             foreach (int i in book.Take(64)) w.Write((ushort)i);
         }
+        Marks["items"] = (int)ms.Position;
         w.Write((ushort)Math.Min(Items.Count, 64));
         foreach (var it in Items.Take(64)) { w.Write((ushort)it.Name); w.Write((ushort)it.Sprite); w.Write((ushort)it.Icon); w.Write((ushort)it.Flags); w.Write((ushort)it.Other); }
+        Marks["summons"] = (int)ms.Position;
         w.Write((ushort)Math.Min(Summons.Count, 32));
         foreach (var (sprite, name, st) in Summons.Take(32))
         {
             w.Write((ushort)0); w.Write((ushort)0); w.Write((ushort)sprite); w.Write((ushort)1); w.Write((ushort)0); w.Write((ushort)0xFFFF); w.Write((ushort)0xFFFF); w.Write((ushort)name);
             WriteStats(w, st);
         }
+        Marks["codes"] = (int)ms.Position;
         w.Write((ushort)Math.Min(Codes.Count, 255));
         foreach (var code in Codes.Take(255)) { w.Write((ushort)code.Length); w.Write(code); }
+        Marks["charevents"] = (int)ms.Position;
         w.Write((ushort)Math.Min(CharEvents.Count, 256));
         foreach (var (cm, ci, cc) in CharEvents.Take(256)) { w.Write((ushort)cm); w.Write((ushort)ci); w.Write((ushort)cc); }
+        Marks["objevents"] = (int)ms.Position;
         w.Write((ushort)Math.Min(ObjEvents.Count, 128));
         foreach (var (n, c) in ObjEvents.Take(128)) { w.Write((ushort)n); w.Write((ushort)c); }
+        Marks["ambient"] = (int)ms.Position;
         w.Write((ushort)Ambient.Count);
         foreach (var (a, b, c, d) in Ambient) { w.Write((ushort)a); w.Write((ushort)b); w.Write((ushort)c); w.Write((ushort)d); }
+        Marks["music"] = (int)ms.Position;
         w.Write((ushort)Math.Min(MusicZones.Count, 256));
         foreach (var z in MusicZones.Take(256)) { w.Write((ushort)z.Map); w.Write((ushort)z.X); w.Write((ushort)z.Y); w.Write((ushort)z.W); w.Write((ushort)z.H); w.Write((ushort)z.Sound); w.Write((ushort)(z.Cave ? 1 : 0)); }
         for (int i = 0; i < 9; i++) { var (snd, loop) = i < CombatCues.Count ? CombatCues[i] : (0xFFFF, false); w.Write((ushort)snd); w.Write((ushort)(loop ? 1 : 0)); }
         w.Write((ushort)TalkMusic);
         w.Write((ushort)(AfterTalkRandom ? 1 : 0));
         // The weather: each map's, then the colours drops are drawn in (the palette's nearest) and the overcast strength.
+        Marks["weather"] = (int)ms.Position;
         w.Write((ushort)Weather.Count);
         foreach (var wt in Weather) for (int i = 0; i < 10; i++) w.Write((ushort)(i < wt.Length ? wt[i] : 0));
         w.Write((ushort)SuperHiRes.NearestColour(Palette, 0xA, 0xB, 0xD));   // rain
@@ -1074,6 +1087,7 @@ public sealed class AppleIIgsGamePack
         w.Write((ushort)Math.Clamp(Overcast16, 0, 16));
         // Vehicles, their pieces, their deeds' words.
         var vtext = new List<byte>();
+        Marks["vehicles"] = (int)ms.Position;
         w.Write((ushort)Math.Min(Vehicles.Count, 16));
         foreach (var v in Vehicles.Take(16))
         {
@@ -1089,25 +1103,30 @@ public sealed class AppleIIgsGamePack
         w.Write((ushort)vtext.Count);
         w.Write(vtext.ToArray());
         // Ultima 6 leveling.
+        Marks["levels"] = (int)ms.Position;
         w.Write((ushort)(RiseByThemselves ? 1 : 0));
         w.Write((ushort)Math.Clamp(StatCap, 1, 255));
         foreach (int v in LevelVars) w.Write((ushort)v);
         w.Write((ushort)AvatarId);
         w.Write((ushort)Math.Min(LevelEvents.Count, 32));
         foreach (var (t, c) in LevelEvents.Take(32)) { w.Write((ushort)t); w.Write((ushort)c); }
+        Marks["charids"] = (int)ms.Position;
         w.Write((ushort)Math.Min(CharIds.Count, 256));
         foreach (var (n, i) in CharIds.Take(256)) { w.Write((ushort)n); w.Write((ushort)i); }
         // Texts and lists.
+        Marks["textvars"] = (int)ms.Position;
         w.Write((ushort)Math.Min(TextVariables.Count, 256));
         foreach (int v in TextVariables.Take(256)) w.Write((ushort)v);
         w.Write((ushort)Math.Min(MapNames.Count, 16));
         foreach (int n in MapNames.Take(16)) w.Write((ushort)n);
         // The HUD's dials and date words.
+        Marks["dials"] = (int)ms.Position;
         w.Write((ushort)Math.Min(Dials.Count, 8));
         foreach (var d in Dials.Take(8)) { w.Write((ushort)d.Kind); w.Write((ushort)d.X); w.Write((ushort)d.Y); w.Write((ushort)d.W); w.Write((ushort)d.H); w.Write((ushort)d.First); w.Write((ushort)d.Frames); }
         w.Write((ushort)Math.Min(DateTexts.Count, 4));
         foreach (var d in DateTexts.Take(4)) { w.Write((ushort)d.X); w.Write((ushort)d.Y); w.Write((ushort)d.Color); }
         // Plants, tools, stations, instruments: their places, then their records.
+        Marks["specials"] = (int)ms.Position;
         var specs = Specials.Take(256).ToList();
         w.Write((ushort)specs.Count);
         int specAt = 0;
@@ -1115,25 +1134,31 @@ public sealed class AppleIIgsGamePack
         w.Write((ushort)specAt);
         foreach (var sp in specs) { w.Write(sp); if ((sp.Length & 1) == 1) w.Write((byte)0); }
         // Eggs and their characters.
+        Marks["eggs"] = (int)ms.Position;
         w.Write((ushort)Math.Min(Eggs.Count, 64));
         foreach (var e in Eggs.Take(64)) for (int i = 0; i < 18; i++) w.Write((ushort)(i < e.Length ? e[i] : 0));
         w.Write((ushort)Math.Min(EggChars.Count, 128));
         foreach (var (em, ix, eg, pc) in EggChars.Take(128)) { w.Write((ushort)em); w.Write((ushort)ix); w.Write((ushort)eg); w.Write((ushort)pc); }
         // Bodies.
+        Marks["bodies"] = (int)ms.Position;
         w.Write((ushort)AvatarBody); w.Write((ushort)BodyName);
         w.Write((ushort)Math.Min(CharBodies.Count, 128));
         foreach (var (n, sp, f) in CharBodies.Take(128)) { w.Write((ushort)n); w.Write((ushort)sp); w.Write((ushort)f); }
         // Maps that wrap around; weights (moves.s).
+        Marks["wraps"] = (int)ms.Position;
         w.Write((ushort)Math.Min(WrapMaps.Count, 32));
         foreach (int wm in WrapMaps.Take(32)) w.Write((ushort)wm);
         w.Write((ushort)Math.Min(Weights.Count, 256));
         foreach (var (n, t, bag) in Weights.Take(256)) { w.Write((ushort)n); w.Write((ushort)Math.Clamp(t, 0, 65535)); w.Write((ushort)(bag ? 1 : 0)); }
         w.Write((ushort)AvatarSprite);
+        Marks["traps"] = (int)ms.Position;
         w.Write((ushort)Math.Min(Traps.Count, 32));
         foreach (var t in Traps.Take(32)) for (int i = 0; i < 12; i++) w.Write((ushort)(i < t.Length ? t[i] : 0));
+        Marks["lights"] = (int)ms.Position;
         w.Write((ushort)Math.Min(Lights.Count, 64));
         foreach (var l in Lights.Take(64)) { w.Write((ushort)l.Name); w.Write((ushort)l.Minutes); w.Write((ushort)l.FireMin); w.Write((ushort)l.FireMax); }
         w.Write((ushort)Blood.First); w.Write((ushort)Blood.Frames); w.Write((ushort)Blood.Name);
+        Marks["levers"] = (int)ms.Position;
         w.Write((ushort)Math.Min(Levers.Count, 32));
         foreach (var l in Levers.Take(32))
         {
@@ -1143,32 +1168,40 @@ public sealed class AppleIIgsGamePack
             for (int i = 0; i < 4; i++) w.Write((ushort)(i < l.Links.Length ? Place(l.Links[i]) : 0));
             for (int i = 0; i < 4; i++) w.Write((ushort)0);
         }
+        Marks["modes"] = (int)ms.Position;
         w.Write((ushort)Math.Min(Modes.Count, 64));
         foreach (var (mn, mm) in Modes.Take(64)) { w.Write((ushort)mn); w.Write((ushort)mm); }
+        Marks["tempzones"] = (int)ms.Position;
         w.Write((ushort)Math.Min(TempZones.Count, 32));
         foreach (var z in TempZones.Take(32)) { w.Write((ushort)z.Map); w.Write((ushort)z.X); w.Write((ushort)z.Y); w.Write((ushort)z.W); w.Write((ushort)z.H); w.Write((ushort)z.Kind); }
         w.Write((ushort)Math.Min(Gear.Count, 64));
         foreach (var g in Gear.Take(64)) { w.Write((ushort)g.Name); w.Write((short)Math.Clamp(g.Warmth, -999, 999)); w.Write((short)Math.Clamp(g.Cooling, -999, 999)); }
         w.Write((ushort)Math.Min(TempImmune.Count, 32));
         foreach (var t in TempImmune.Take(32)) { w.Write((ushort)t.Name); w.Write((ushort)t.Flags); }
+        Marks["doors"] = (int)ms.Position;
         w.Write((ushort)Math.Min(Doors.Count, 24));
         foreach (var d in Doors.Take(24)) for (int i = 0; i < 12; i++) w.Write((ushort)(i < d.Length ? d[i] : 0));
+        Marks["joiners"] = (int)ms.Position;
         w.Write((ushort)Math.Min(Joiners.Count, 16));
         foreach (var (jn, jf, jl) in Joiners.Take(16)) { w.Write((ushort)jn); w.Write((ushort)jf); w.Write((ushort)jl); }
         w.Write((ushort)Math.Min(JoinRules.Count, 16));
         foreach (var r in JoinRules.Take(16)) for (int i = 0; i < 8; i++) w.Write((ushort)(i < r.Length ? r[i] : 0));
+        Marks["wornmagic"] = (int)ms.Position;
         w.Write((ushort)Math.Min(WornMagic.Count, 32));
         foreach (var wmg in WornMagic.Take(32)) for (int i = 0; i < 8; i++) w.Write((ushort)(i < wmg.Length ? wmg[i] : 0));
         w.Write((ushort)Math.Min(WeaponTypes.Count, 32));
         foreach (var (wn, wt) in WeaponTypes.Take(32)) { w.Write((ushort)wn); w.Write((ushort)wt); }
+        Marks["responses"] = (int)ms.Position;
         w.Write((ushort)Math.Min(Responses.Count, 48));
         foreach (var r in Responses.Take(48)) { w.Write((ushort)r.Name); w.Write((ushort)r.Type); w.Write((ushort)r.Kind); w.Write((ushort)r.Amount); }
         w.Write((ushort)Math.Min(Risers.Count, 16));
         foreach (var r in Risers.Take(16)) { w.Write((ushort)r.Name); w.Write((ushort)r.Least); w.Write((ushort)r.Most); w.Write((ushort)r.NotFrom); }
+        Marks["hands"] = (int)ms.Position;
         w.Write((ushort)Math.Min(Hands.Count, 128));
         foreach (var hp in Hands.Take(128)) { w.Write((ushort)hp.Sprite); w.Write((short)hp.X); w.Write((short)hp.Y); w.Write((ushort)(hp.Behind ? 1 : 0)); }
         w.Write((ushort)Math.Min(HeldWeapons.Count, 32));
         foreach (var hw in HeldWeapons.Take(32)) { w.Write((ushort)hw.Name); w.Write((ushort)hw.Held); w.Write((ushort)hw.Mirrored); w.Write((short)hw.GripX); w.Write((short)hw.GripY); }
+        Marks["factions"] = (int)ms.Position;
         w.Write((ushort)AvatarFaction);
         w.Write((ushort)Math.Min(FactionBands.Count, 8));
         foreach (var (be, ba) in FactionBands.Take(8)) { w.Write((ushort)be); w.Write((ushort)(ba ? 1 : 0)); }
@@ -1176,24 +1209,30 @@ public sealed class AppleIIgsGamePack
         foreach (var (fi, fr) in Factions.Take(32)) { w.Write((ushort)fi); w.Write((ushort)fr); }
         w.Write((ushort)Math.Min(CharFactions.Count, 64));
         foreach (var (cn, cf) in CharFactions.Take(64)) { w.Write((ushort)cn); w.Write((ushort)cf); }
+        Marks["money"] = (int)ms.Position;
         w.Write((ushort)Math.Min(MoneyKinds.Count, 16));
         foreach (var (mn, mp) in MoneyKinds.Take(16)) { w.Write((ushort)mn); w.Write((ushort)mp); }
         for (int p = 1; p < 8; p++) w.Write((ushort)Math.Clamp(StartPurses[p], 0, 65535));
+        Marks["liquids"] = (int)ms.Position;
         w.Write((ushort)Math.Min(Liquids.Count, 16));
         foreach (var (ln, lf, ls) in Liquids.Take(16)) { w.Write((ushort)ln); w.Write((ushort)lf); w.Write((ushort)ls); }
         w.Write((ushort)Math.Min(LiquidSources.Count, 16));
         foreach (var (sn, sl) in LiquidSources.Take(16)) { w.Write((ushort)sn); w.Write((ushort)sl); }
         w.Write((ushort)Math.Min(LiquidGivers.Count, 8));
         foreach (var (gn, gl, gs, gb) in LiquidGivers.Take(8)) { w.Write((ushort)gn); w.Write((ushort)gl); w.Write((ushort)gs); w.Write((ushort)gb); }
+        Marks["breakables"] = (int)ms.Position;
         w.Write((ushort)Math.Min(Breakables.Count, 32));
         foreach (var (bn, bh, bd, bs, bf) in Breakables.Take(32)) { w.Write((ushort)bn); w.Write((ushort)Math.Clamp(bh, 1, 32767)); w.Write((ushort)Math.Clamp(bd, 0, 255)); w.Write((ushort)bs); w.Write((ushort)bf); }
+        Marks["spellsys"] = (int)ms.Position;
         foreach (int v in SpellSys) w.Write((ushort)v);
         w.Write((ushort)Math.Min(Fetishes.Count, 8));
         foreach (int f in Fetishes.Take(8)) w.Write((ushort)f);
         w.Write((ushort)Math.Min(Recipes.Count, 16));
         foreach (var (ri, rs, ru) in Recipes.Take(16)) { w.Write((ushort)ri); w.Write((ushort)rs); w.Write((ushort)(ru ? 1 : 0)); }
+        Marks["texts"] = (int)ms.Position;
         w.Write((ushort)Math.Min(Texts.Count, 1000));
         foreach (var text in Texts.Take(1000)) { w.Write((ushort)text.Length); w.Write(text); }
+        Marks["daynight"] = (int)ms.Position;
         w.Write((ushort)(DayNight.On ? 1 : 0)); w.Write((ushort)DayNight.Dawn); w.Write((ushort)DayNight.Day); w.Write((ushort)DayNight.Dusk); w.Write((ushort)DayNight.Night);
         w.Write((ushort)(TitlePicture is null ? 0 : 1));
         if (TitlePicture is not null) w.Write(TitlePicture);

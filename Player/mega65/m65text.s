@@ -62,6 +62,10 @@ textinit:
         ldx #<WORDP
         ldy #>WORDP
         jsr strtab
+        lda STRN                ; how many words (the last: the Avatar's name - m65fmt.s)
+        sta WORDN
+        lda STRN+1
+        sta WORDN+1
         lda #M_NAMES
         ldx #<NAMEP
         ldy #>NAMEP
@@ -74,6 +78,8 @@ strtab: stx STRT
         jsr countat
         sta T6
         stx T7
+        sta STRN
+        stx STRN+1
         jsr skip2
         ldy #0
 .l:     lda T6
@@ -88,6 +94,7 @@ strtab: stx STRT
         pha
         lda P32+2
         adc #0
+        ldy #0
         sta (STRT),y            ; (bank byte first, then high, low - read back as such)
         iny
         pla
@@ -95,8 +102,11 @@ strtab: stx STRT
         iny
         pla
         sta (STRT),y
-        iny
-        bne .ny
+        clc                     ; (STRT on by 3: Y would wrap at 256, not a multiple of 3 - b921)
+        lda STRT
+        adc #3
+        sta STRT
+        bcc .ny
         inc STRT+1
 .ny:    ldz #0                  ; the next: + length + 2
         lda [P32],z
@@ -603,6 +613,7 @@ promptline:
         lda #'>'
         jmp drawch
 
+STRN:   .word 0
 DBGNL:  .byte 0
 DBGWK:  .byte 0
 DBGKEY: .byte 0

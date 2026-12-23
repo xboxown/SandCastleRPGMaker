@@ -207,7 +207,17 @@ runtalk:
         lda #0                  ; (overlay 0)
         jsr ovload
         jmp OV+39
-.o48d:  cmp #48
+.o48d:  cmp #38
+        bne .o39
+        lda #1                  ; (overlay 1)
+        jsr ovload
+        jmp OV+0
+.o39:   cmp #39
+        bne .o48e
+        lda #1
+        jsr ovload
+        jmp OV+3
+.o48e:  cmp #48
         bne .o11b
         jmp t_ext               ; EXT (m65ext.s)
 .o11b:  cmp #11

@@ -50,9 +50,14 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   with a jmp per entry (ov0.ent's order); the dispatcher does lda #n / jsr ovload / jmp OV+3k. RULE: variables that must
   outlive a swap live in the core (m65cmds2.s's list), never in an overlay; an overlay calls only the core and itself.
   Overlay 0 = TIME, DOOR, GIVE, TAKE, HP, STAT, KILL, PLACE, PIC, ERASE, GAME, PAY, SELL, PAYV, PURSE.
+- b921: GAME.DAT's sub-parts marked (Engine AppleIIgsGamePack.Marks: 39 more - levelling, start, slots, spells ... daynight;
+  INFO + 800 now holds all 56, m65marks.s). Core: m65fmt.s (format / tell / decimal: {0} {1} {2}), the level rules (lvinit),
+  wpname; readwho / whorec / wpisav moved to the core. Overlay 1 = SAYF (texts, numbers, LevelWho / RestGuard names), RISE
+  (riseone, the gains told). FIXED: strtab's word table broke past 85 words (Y wrapped at 256) - word lookups were garbage.
+  asm45: phx / plx / phy / ply.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
-19 SCHED, 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
+19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
 35 RESUME, 36 WEATHER, 37 VEHICLE, 38 SAYF, 39 RISE, 40 PICK, 41 INPUT, 42 LIST, 43 GRID, 44-47 (CTL, ACTS, FAC, MONEY),
 EXT 0-65 but 52; formula ops 24 (stat), 28-36 (vehicle, texts, arrays, grids, functions, game conditions); texts.s.
 Memory: bank 0 RAM $2000-$BFFF (ROM / I/O from $C000) - the player has room to $BFFF.

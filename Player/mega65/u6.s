@@ -49,6 +49,7 @@ main:   lda #0
         jsr promptline
         jsr keyquiet            ; the keys pressed while it loaded: dropped
         jsr avinit              ; the Avatar's record (m65who.s)
+        jsr lvinit              ; the leveling rules
         jsr varsinit            ; the variables, the map's events; its Always events (m65talk.s, m65events.s)
         jsr eventsinit
         jsr drawview
@@ -1525,6 +1526,8 @@ solidat:
         .include "m65who.s"
         .include "m65cmds2.s"
         .include "m65ov.s"
+        .include "m65fmt.s"
+        .include "m65marks.s"
 
 TKI:    .byte 0
 KQ:     .byte 0
