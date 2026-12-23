@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1004** (2026-12-21) - MEGA65 Ultima 6: path finding - people find their way round things in their way, as on the Apple IIgs.
 - **b1003** (2026-12-21) - MEGA65 Ultima 6: Light Control on a light held in a variable; the Peer and Wizard Eye spells.
 - **b1002** (2026-12-21) - MEGA65 Ultima 6: 'last command succeeded' - commands that can fail say so, and events can test it.
 - **b1001** (2026-12-21) - MEGA65 Ultima 6: saving and loading - a saved-game disk of its own with Sandcastle's own encrypted filesystem, formatted when needed; every save built, checksummed, written, read back and checked before 'Game saved.'; the drive's LED flashes on a disk error.

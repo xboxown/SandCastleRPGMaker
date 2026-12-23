@@ -492,6 +492,15 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
 - b1003: Light Control on a variable's thing (name $FFFE: the object whose number the variable in x's word holds - on this map,
   not carried or gone; ext.s ThingOfVar) - overlay 16. The Peer and Wizard Eye spells (effects 44, 45 - spells2.s EPeer / EEye):
   overlay 17 calls overlay 33's +9 / +12. NOT TRIED (no such light or spell in the demo).
+- b1004: PATH FINDING (path.s) - overlay 35: a breadth-first search over a 64 x 64 window round the walker and its goal when
+  stepping straight doesn't work (overlay 12's steptogoal: its kept way first - pfollow; blocked straight, or in line and blocked
+  - pstep, then the diagonals as the IIgs's); the way to the goal, else to the reachable cell nearest it; 8 ways kept (64 steps
+  each), followed step by step - overlay 12's trystep takes each step (a step that can't be made: the way forgotten); ground that
+  can't be walked and solid things stop a way (characters don't); at most 600 squares looked at; one search each 5 frames for
+  all walkers; no way: the next 8 tries skip the search. The window's map (4 KB) in the overlay; the queue in the attic at the
+  save's image room + $7E000. Overlay 35's entries keep $B0-$BF for their caller. The test keys' pause counts its frames now (as
+  the idle loop would: the 5-frame limit). TRIED: a hostile slime behind the long hedge north of Andrew - searched; nothing
+  nearer within 600 squares (the hedge is longer), so it stays, as on the IIgs. A way actually walked: not seen yet.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

@@ -252,6 +252,11 @@ GTOP:   .word 1024              ; the grids' next free cell
 INTROON: .byte 0                ; the title's event (the Introduction, a button's) running (overlay 31)
 TTBACTION: .byte $ff            ; Title Menu Action: what after it
 TITLEINPLAY: .byte 0            ; the title brought up in play (Escape: back to the game)
+PQV:    .fill 4                 ; path finding (overlay 35): the walker's record, its goal, the step found
+PGX:    .byte 0
+PGY:    .byte 0
+PDX:    .byte 0
+PDY:    .byte 0
 LASTOK: .byte 1                 ; the last command that can fail worked (hist.s LastOk: EXT commands but HIST, ACT)
 COMBATON: .byte 0               ; combat mode (B - overlay 30)
 SOLOON: .byte 0                 ; solo mode on (overlay 30)

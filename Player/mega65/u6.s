@@ -426,14 +426,14 @@ getkey: lda PENDKEY             ; Do Verb's key (overlay 13), once the event is 
         lda tkeys,x
         beq .k
         inc TKI
-        ldy #0                  ; (a pause: ~half a second)
-        ldx #0
-        ldz #40
-.w:     dex
-        bne .w
-        dey
-        bne .w
-        dez
+        ldx #25                 ; (a pause: half a second - frames counted, as the idle loop would)
+.w:     phx
+        jsr tick
+        plx
+        inc FRAMES
+        bne .w1
+        inc FRAMES+1
+.w1:    dex
         bne .w
         ldx TKI
         lda tkeys-1,x

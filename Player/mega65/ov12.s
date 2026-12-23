@@ -1240,7 +1240,10 @@ random: sta EXA
 
 ; toward GX, GY: straight, else along one way or the other (paths round things: with their port)
 steptogoal:
-        lda GX
+        jsr pfollow             ; a way kept round something: its next step (overlay 35)
+        bcc .st
+        rts
+.st:    lda GX
         ldz #0
         sec
         sbc [Q32],z
@@ -1270,9 +1273,80 @@ steptogoal:
         sta SDX
         lda TDY
         sta SDY
+        jsr trystep
+        bcs .out
+        jmp pstep               ; blocked: a way round (overlay 35)
+.no:    jsr pstep               ; in line with it and blocked: a way round, else one diagonal or the other
+        bcs .out
+        lda TDY
+        bne .vert
+        lda TDX
+        sta SDX
+        lda #1
+        sta SDY
+        jsr trystep
+        bcs .out
+        lda #$ff
+        sta SDY
         jmp trystep
-.no:    clc
+.vert:  lda TDY
+        sta SDY
+        lda #1
+        sta SDX
+        jsr trystep
+        bcs .out
+        lda #$ff
+        sta SDX
+        jmp trystep
 .out:   rts
+; ---- path finding (overlay 35: path.s) - Q32 toward GX, GY ----
+pset:   ldx #3
+.c:     lda Q32,x
+        sta PQV,x
+        dex
+        bpl .c
+        lda GX
+        sta PGX
+        lda GY
+        sta PGY
+        rts
+p35:    sta OVTGT
+        lda #>OV
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #35
+        jmp ovcall
+; its kept way's next step taken: carry set if it stepped; a step that can't be made: the way forgotten
+pfollow:
+        jsr pset
+        lda #<OV
+        jsr p35
+        bcc .no
+        lda PDX
+        sta SDX
+        lda PDY
+        sta SDY
+        jsr trystep
+        bcc .f
+        jsr pset
+        lda #<(OV+6)
+        jsr p35
+        sec
+        rts
+.f:     jsr pset
+        lda #<(OV+9)
+        jsr p35
+.no:    clc
+        rts
+; stepping straight didn't work: a way round searched, kept, its first step taken
+pstep:  jsr pset
+        lda #<(OV+3)
+        jsr p35
+        bcc .no
+        jmp pfollow
+.no:    clc
+        rts
 
 ; carry set if Q32's step SDX, SDY keeps it within A of GX, GY
 nearspot:
