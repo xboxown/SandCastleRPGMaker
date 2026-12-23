@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b993** (2026-12-21) - MEGA65 Ultima 6: the HUD's custom panels - their pictures in 256 colours, opened and closed by their keys or Show / Hide HUD Panel, Enable / Disable Panel Key, their own pieces. Not tried yet: the demo has no custom panel.
 - **b992** (2026-12-21) - MEGA65 Ultima 6: Conversation Style's own box (its colour, picture, the portrait inside), the talker's portrait in the HUD, and a fix: talking to a character with its own conversation now finds it.
 - **b991** (2026-12-21) - MEGA65 Ultima 6: Conversation Style, part 1 - replies picked from a numbered list (1-9, Enter) and the keywords' own colour.
 - **b990** (2026-12-21) - MEGA65 Ultima 6: changeable keys - the maker's keys from System Settings, and Set Key, Ask For Key, Get Key Name and Reset Keys in events.

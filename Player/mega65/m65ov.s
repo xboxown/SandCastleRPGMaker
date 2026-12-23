@@ -233,6 +233,45 @@ GCOLS:  .fill 8                 ; the grids' columns, rows, first cells (from 10
 GROWS:  .fill 8
 GBASE:  .fill 16
 GTOP:   .word 1024              ; the grids' next free cell
+; the custom panels (overlay 28 - hudlive.s): how many, each its place (x word, y, w word, h), key (the MEGA65's), open at
+; the start; Show / Hide HUD Panel's (0 as at the start, 1 open, 2 closed), its key switched off
+PNN:    .byte 0
+PNX:    .fill 16
+PNY:    .fill 8
+PNW:    .fill 16
+PNH:    .fill 8
+PNKEY:  .fill 8
+PNDEF:  .fill 8
+PNST:   .fill 8
+PNKEYOFF: .fill 8
+; carry set: panel A open now
+pnisopen:
+        tax
+        lda PNST,x
+        beq .own
+        cmp #1
+        beq .y
+        clc
+        rts
+.own:   lda PNDEF,x
+        bne .y
+        clc
+        rts
+.y:     sec
+        rts
+; any panel open (carry set)
+pnany:  ldx #0
+.l:     cpx PNN
+        bcs .n
+        phx
+        txa
+        jsr pnisopen
+        plx
+        bcs .y
+        inx
+        bra .l
+.n:     clc
+.y:     rts
 LVHIDE: .fill 24                ; the HUD's live pieces as the HUD commands left them (overlay 8): hidden,
 LVSPR:  .fill 48                ; another picture (+1; 0 its own),
 LVX:    .fill 48                ; moved (+1; 0 its own place)
@@ -243,6 +282,17 @@ LVTXT:  .fill 256
 ; the HUD's picture and its live pieces (overlay 8) - for everything that draws the HUD again
 hudall: jsr hudback
 livedraw:
+        jsr pnany               ; the open custom panels first (overlay 28)
+        bcc .np
+        lda #<OV
+        sta OVTGT
+        lda #>OV
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #28
+        jsr ovcall
+.np:
         lda #0
         sta OVA
         lda #<OV

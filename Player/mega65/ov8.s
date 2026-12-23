@@ -88,10 +88,18 @@ lvplace:
 ; piece LVI2 (loaded) drawn if shown (on the HUD itself, not hidden)
 lvdraw: ldx LVI2
         lda LVHIDE,x
-        bne .o
-        lda LVE+2               ; (a panel's: with the panels' port)
+        lbne .o
+        lda LVE+2               ; a custom panel's piece: only while it is open
         ora LVE+3
-        bne .o
+        beq .hud
+        lda LVE+2
+        sec
+        sbc #1
+        cmp PNN
+        bcs .o
+        jsr pnisopen
+        bcc .o
+.hud:
         jsr lvplace
         lda LVE
         cmp #2
@@ -289,7 +297,14 @@ xthud:  lda #0
         sta LVIDX
         lda LVMODE
         cmp #4
-        lbcs .skip
+        bcc .pc
+        cmp #6                  ; 4 PANEL, 5 KEY: overlay 28
+        bcs .m6
+        lda #28
+        jsr ovload
+        jmp OV+6
+.m6:    lbra .skip
+.pc:
         lda LVIDX
         cmp #LV_N
         lbcs .skip

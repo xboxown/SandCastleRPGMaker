@@ -833,6 +833,8 @@ public sealed class AppleIIgsGamePack
     /// <summary>Custom panels (hudlive.s): their place, key (the IIgs's key code; 0 none), open at the start - and their pictures (HUDP.n).</summary>
     public List<(int X, int Y, int W, int H, int Key, bool Open)> HudPanels { get; } = new();
     public List<byte[]> PanelPictures { get; } = new();
+    /// <summary>The same custom panels' pictures in 24-bit colour (the MEGA65's 256 colours are made from them - b993).</summary>
+    public List<(uint[] Px, int W, int H)> ArgbPanelPictures { get; } = new();
 
     /// <summary>Animation scenes (Play Animation Scene, IIgs list item 69): each its place on the screen (X even), size, and frames -
     /// the picture (ARGB, W x H), its ticks (60ths of a second), its sound ($FFFF none). Written as ANIM.n (AnimFile).</summary>

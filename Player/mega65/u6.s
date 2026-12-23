@@ -64,6 +64,18 @@ main:   lda #0
         lda #0                  ; everyone to the period's activity (overlay 12)
         jsr people
         jsr keysinit            ; the maker's keys (actkeys.s)
+        lda #<(OV+9)            ; the custom panels (overlay 28)
+        sta OVTGT
+        lda #>(OV+9)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #28
+        jsr ovcall
+        jsr pnany               ; (one open at the start: the HUD's pieces again, with it)
+        bcc .np0
+        jsr livedraw
+.np0:
         jsr drawview
         jsr arriveevents
 loop:   jsr getkey
@@ -154,7 +166,21 @@ loop:   jsr getkey
         lbne loop
         ldx CTLOFF
         lbne loop
-        jsr mapkey              ; (the keys changed in play - actkeys.s)
+        ldx PNN                 ; a custom panel's key (overlay 28): taken
+        beq .npk
+        pha
+        lda #<(OV+3)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        pla
+        pha
+        sta OVA
+        lda #28
+        jsr ovcall
+        pla
+        lbcs loop
+.npk:   jsr mapkey              ; (the keys changed in play - actkeys.s)
         cmp #0
         lbeq loop
         ldx KYOFF               ; keys forbidden: only the arrows walk
@@ -1087,7 +1113,17 @@ drawview:
         sta OVA
         lda #25
         jsr ovcall
-.nw:
+.nw:    jsr pnany               ; an open panel: drawn again over the view (hudlive.s LiveOverView)
+        bcc .npv
+        lda #<OV
+        sta OVTGT
+        lda #>OV
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #28
+        jsr ovcall
+.npv:
         lda DSHOLD              ; a faded-out view stays covered (Fade Screen - overlay 11)
         beq .x
         lda DSCOL

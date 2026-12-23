@@ -414,6 +414,13 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   takes HUDNOW's picture (b989's slip: always the HUD's own). FIXED: Talk with a character's own conversation never found it
   - the talk's number was kept in T3 / T4, which part overwrites (overlay 6 TKNO now). TRIED: a slime with a talk - "Talk-Green
   Slime", the box with the words and "1. name / 2. job"; 1 picked - the box gone, the HUD, view and text area back.
+- b993: CUSTOM HUD PANELS (hudlive.s) - the editor packs each custom panel's picture (pack.ArgbPanelPictures, in the 256) at
+  $8080000, 64 KB apart (8 at most), rows of MEGA65 colours. The core keeps the panels (PNN, places, keys as MEGA65 codes, open
+  at the start, Show / Hide's state, key off) and pnisopen / pnany; overlay 28: +0 the open panels drawn (from livedraw, before
+  the pieces, and after each drawview - a panel over the view), +3 a panel's key while walking (before mapkey; not while the
+  controls are off), +6 EXT 46 4 PANEL / 5 KEY (overlay 8 hands them on), +9 the panels read at the start. Overlay 8's pieces in
+  a panel drawn while it is open. NOT TRIED: no custom panel in the demo. Checked: keys and walking unchanged (X looks, down
+  walks). EXT 46 6 (HUD Panel: the portrait-and-stats view): with that view's port, next.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
