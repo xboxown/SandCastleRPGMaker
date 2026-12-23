@@ -1,0 +1,35 @@
+# The MEGA65 Ultima 6 player - the port plan (started b913, 2026-12-22)
+
+The user's order: Ultima 6 on the MEGA65, the Windows U6 engine the reference (it matches the Apple IIgs); events 100%.
+
+## Decisions
+- **The same game data as the Apple IIgs**: `MakeAppleIIgsPack()` builds GAME.DAT and MAP.n for the MEGA65 too (one compiler for
+  events, talk, formulas - `Engine/AppleIIgsTalk.cs`; every event compiled for the IIgs means the same here). The MEGA65 gets, beside
+  them, the same tiles and sprites in 256 colours (the builder's full-colour pictures, before the IIgs's 16-colour packing).
+- **The player is a port of the IIgs player** (Player/iigs, 65816) to the 45GS02, module by module, the same names and data layouts.
+  The IIgs's 24-bit `[Ptr],y` becomes the 45GS02's 32-bit flat `[zp],z`; GAME.DAT and the maps live in the attic RAM.
+- **The screen**: 320 x 200, 256 colours, a framebuffer made of full-colour (FCM) characters in COLUMN order (each column of 25
+  characters one after another): pixel (x, y) = FB + (x >> 3) x 1600 + y x 8 + (x & 7). The IIgs draws into its 320 x 200 SHR
+  screen the same way (pixels, its own font) - its drawing code ports with the address formula changed.
+- Nothing tied to one ROM or core: the KERNAL jump table (keys, disk), CBM DOS block reads, VIC-IV / DMA / palette registers only.
+
+## Memory
+- bank 0: the player's code ($2001 loader, $3000 on); banks 0-1 the system's, 2-3 the C65 ROM.
+- bank 4: the framebuffer $40000-$4F9FF (64000); bank 5: the screen RAM $50000 (2000), spare.
+- attic: $8000000 maps, $8040000 facts / GAME.DAT, $8100000 pictures (8 bpp).
+
+## Order
+1. Renderer: the framebuffer, tiles / sprites blitted at pixel positions (DMA for tiles, CPU or DMA see-through for sprites).
+2. GAME.DAT parsing (main.s Parse*), the map view (maps.s), walking (main.s), the HUD (hud.s) and text (texts.s, the IIgs font).
+3. The event engine: events.s, talk.s (RunTalk), cmds.s, cmds2.s, ext.s, expr.s (formulas), ownev.s - all ops of AppleIIgsTalk.
+4. Maps and floors (Change Map, Teleport, stairs), the disk-swap split screen.
+5. The systems the ops touch: inventory, verbs, look, people / schedules, combat, magic, sound...
+
+## Memory (attic, MainWindow.Mega65Data.cs): INFO $8040000, tiles $8100000, HUD $8140000, sprite table $8180000, sprite pixels
+$8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room checked by the builder.
+
+## Done
+- b907-b912: assembler, encrypted disk + loader, the editor's MEGA65 machine, first stage (own data format), packed loading.
+- b913: the core on the IIgs's data (u6.s): GAME.DAT's parts by the writer's Marks (INFO + 800), the framebuffer, the HUD's
+  background in 256 colours, the view (tiles & $1FFF), objects (the IIgs's visibility test), characters (sprite + facing), the
+  Avatar, walking (the tiles' flags bit 0, solid objects, characters).

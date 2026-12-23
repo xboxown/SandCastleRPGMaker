@@ -2236,7 +2236,7 @@ public partial class MainWindow
             if (pack.DateTexts[i].Color < 0) pack.DateTexts[i] = pack.DateTexts[i] with { Color = SuperHiRes.Nearest(pack.Palette, (uint)(-pack.DateTexts[i].Color - 1) | 0xFF000000u, false) };
         for (int i = 0; i < pack.Labels.Count; i++)
             if (pack.Labels[i].Color < 0) pack.Labels[i] = pack.Labels[i] with { Color = SuperHiRes.Nearest(pack.Palette, (uint)(-pack.Labels[i].Color - 1) | 0xFF000000u, false) };
-        foreach (var px in tilePixels) pack.Tiles.Add(SuperHiRes.Pack(px, 16, 16, pack.Palette, spriteZeroIsClear: false));
+        foreach (var px in tilePixels) { pack.Tiles.Add(SuperHiRes.Pack(px, 16, 16, pack.Palette, spriteZeroIsClear: false)); pack.ArgbTiles.Add(px); }
         pack.TileFlags.AddRange(flags);
         pack.TileNames.AddRange(tileNames.Select(pack.NameOf));
         foreach (var px in avatar) pack.AvatarFrames.Add(SuperHiRes.Pack(px, 16, 16, pack.Palette, spriteZeroIsClear: true));
@@ -2440,7 +2440,7 @@ public partial class MainWindow
                     }
             }
         }
-        foreach (var (px, w, h) in spritePixels) pack.Sprites.Add((w, h, SuperHiRes.Pack(px, w, h, pack.Palette, spriteZeroIsClear: true)));
+        foreach (var (px, w, h) in spritePixels) { pack.Sprites.Add((w, h, SuperHiRes.Pack(px, w, h, pack.Palette, spriteZeroIsClear: true))); pack.ArgbSprites.Add((px, w, h)); }
         pack.Font = IIgsFont();
         // Plants', tools', stations' and instruments' records (Engine/AppleIIgs.cs Specials); carried ones get their code too.
         {
@@ -2876,6 +2876,7 @@ public partial class MainWindow
         {
             var (px, w, h) = spritePixels[i];
             pack.Sprites.Add((w, h, SuperHiRes.Pack(px, w, h, pack.Palette, spriteZeroIsClear: true)));
+            pack.ArgbSprites.Add((px, w, h));
         }
         return pack;
     }

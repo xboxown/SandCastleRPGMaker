@@ -1,0 +1,1515 @@
+; Sandcastle RPG Maker - the MEGA65 Ultima 6 player (b913: the port of the Apple IIgs player begins - Player/mega65/PORT.md).
+; The game's data is the IIgs's own (GAME.DAT and the maps, MakeAppleIIgsPack) in the attic RAM, beside it the same pictures in
+; 256 colours (MainWindow.Mega65Data.cs). The screen: a 320 x 200 framebuffer of full-colour characters in column order - pixel
+; (x, y) at FB + (x >> 3) x 1600 + y x 8 + (x & 7), as the IIgs's 320 x 200 SHR screen. Loaded at $3000 by loader.s.
+P32    = $e0                    ; flat addresses ([zp],z)
+L32    = $e4
+Q32    = $e8
+S32    = $ec
+FB     = $40000                 ; the framebuffer (bank 4, 64000 bytes)
+SCRN   = $50000                 ; the screen RAM: 40 x 25 characters, 2 bytes each
+FBCH   = FB / 64                ; the framebuffer's first character
+INFO   = $8040000               ; the facts (MainWindow.Mega65Data.cs)
+GAME   = $8300000               ; GAME.DAT (the attic RAM's map: MainWindow.Mega65Data.cs)
+TILEMB = $81                    ; the tiles: $8100000 + tile x 256 (two strips of 8 x 16)
+SPRT   = $8180000               ; the sprites' table (offset 4, width 2, height 2)
+SPRD   = $8190000               ; the sprites' pixels
+HUDFB  = $8140000               ; the HUD's background, in the framebuffer's order
+M_TILES = 0                     ; GAME.DAT's parts: their offsets at INFO + 800 + n x 4
+M_MAP   = 4
+M_OBJS  = 20
+M_CHRS  = 24
+
+* = $3000
+start:  jmp main
+title:  .fill 41                ; $3003: the game's name (the disk builder)
+dtrk:   .byte 0                 ; $302C: where the game's data is (the disk builder)
+dsec:   .byte 0
+dcount: .word 0
+dkey:   .fill 4
+tkeys:  .fill 32                ; $3034: test keys (a test disk only)
+
+main:   lda #0
+        sta $d020
+        jsr loaddata
+        jsr video
+        jsr palette
+        jsr screen
+        jsr facts
+        jsr hudback
+        jsr drawview
+loop:   jsr getkey
+        beq loop
+        ldx #1                  ; facing 1 north
+        ldy #$ff
+        cmp #145
+        beq .ns
+        ldx #0                  ; south
+        ldy #1
+        cmp #17
+        beq .ns
+        ldx #2                  ; east
+        ldy #1
+        cmp #29
+        beq .ew
+        ldx #3                  ; west
+        ldy #$ff
+        cmp #157
+        beq .ew
+        jmp loop
+.ns:    stx FACING
+        tya
+        clc
+        adc PY
+        sta NY
+        lda PX
+        sta NX
+        jmp .try
+.ew:    stx FACING
+        tya
+        clc
+        adc PX
+        sta NX
+        lda PY
+        sta NY
+.try:   jsr mayenter
+        bcc .stay
+        lda NX
+        sta PX
+        lda NY
+        sta PY
+.stay:  jsr drawview
+        jmp loop
+
+; a key: the next test key (after a pause), else the KERNAL's GETIN (0: none)
+getkey: ldx TKI
+        lda tkeys,x
+        beq .k
+        inc TKI
+        ldy #0                  ; (a pause: ~half a second)
+        ldx #0
+        ldz #40
+.w:     dex
+        bne .w
+        dey
+        bne .w
+        dez
+        bne .w
+        ldx TKI
+        lda tkeys-1,x
+        rts
+.k:     jmp GETIN
+
+; ---- the game's data: the sections, each to its address ----
+loaddata:
+        jsr dopen
+        lda #0
+        sta HAVE
+        jsr getb
+        sta NSEC
+        jsr getb                ; (at most 255 sections)
+        ldx #0
+.h:     cpx NSEC
+        beq .hd
+        stx T0
+        ldy #0
+.h1:    jsr getb                ; address (4), length (4)
+        ldx T0
+        pha
+        txa
+        asl a
+        asl a
+        asl a
+        sta T1
+        tya
+        clc
+        adc T1
+        tax
+        pla
+        sta SECT,x
+        iny
+        cpy #8
+        bne .h1
+        ldx T0
+        inx
+        jmp .h
+.hd:    lda #0
+        sta T0
+.s:     lda T0
+        cmp NSEC
+        lbeq .done
+        asl a
+        asl a
+        asl a
+        tax
+        lda SECT,x
+        sta P32
+        lda SECT+1,x
+        sta P32+1
+        lda SECT+2,x
+        sta P32+2
+        lda SECT+3,x
+        sta P32+3
+        lda SECT+4,x
+        sta L32
+        lda SECT+5,x
+        sta L32+1
+        lda SECT+6,x
+        sta L32+2
+        lda SECT+7,x
+        sta L32+3
+.b:     lda L32                 ; the section unpacked into its own memory (MainWindow.Mega65Pack.cs Mega65Pack)
+        ora L32+1
+        ora L32+2
+        ora L32+3
+        bne .tok
+        jmp .nexts
+.tok:   inc LOADED              ; (the border flickers while loading)
+        lda LOADED
+        and #$0f
+        bne .t
+        inc $d020
+.t:     jsr getb
+        bmi .match
+        tax                     ; $00-$7F: that many + 1 bytes as they are
+        inx
+.lit:   jsr getb
+        ldz #0
+        sta [P32],z
+        jsr p32inc
+        jsr ldec
+        dex
+        bne .lit
+        jmp .b
+.match: and #$7f                ; $80 on: (it - $80) + 3 bytes from the distance back that follows
+        clc
+        adc #3
+        tax
+        jsr getb
+        sta T1
+        jsr getb
+        sta T2
+        sec
+        lda P32
+        sbc T1
+        sta Q32
+        lda P32+1
+        sbc T2
+        sta Q32+1
+        lda P32+2
+        sbc #0
+        sta Q32+2
+        lda P32+3
+        sbc #0
+        sta Q32+3
+.cp:    ldz #0
+        lda [Q32],z
+        sta [P32],z
+        jsr p32inc
+        inc Q32
+        bne .q
+        inc Q32+1
+        bne .q
+        inc Q32+2
+        bne .q
+        inc Q32+3
+.q:     jsr ldec
+        dex
+        bne .cp
+        jmp .b
+.nexts: inc T0
+        jmp .s
+.done:  jsr dclose
+        lda #0
+        sta $d020
+        rts
+
+p32inc: inc P32
+        bne .x
+        inc P32+1
+        bne .x
+        inc P32+2
+        bne .x
+        inc P32+3
+.x:     rts
+; L32 one fewer
+ldec:   lda L32
+        bne .d0
+        lda L32+1
+        bne .d1
+        lda L32+2
+        bne .d2
+        dec L32+3
+.d2:    dec L32+2
+.d1:    dec L32+1
+.d0:    dec L32
+        rts
+
+; the data's next byte (the sectors read and decrypted as they are needed)
+getb:   stx GX                  ; (X and Y kept: the reading and decrypting use them)
+        sty GY
+        lda HAVE
+        bne .h
+        jsr readsec
+        jsr decrypt
+        jsr dnext
+        lda #0
+        sta BPOS
+        lda #1
+        sta HAVE
+.h:     ldx BPOS
+        lda buf,x
+        inx
+        stx BPOS
+        bne .r
+        ldx #0
+        stx HAVE
+.r:     pha                     ; (the flags: the byte's own, after X and Y are back)
+        ldx GX
+        ldy GY
+        pla
+        rts
+
+
+; ---- the VIC-IV: 40 x 25, 16-bit character numbers, every character full colour (the framebuffer) ----
+video:  lda #$47
+        sta $d02f
+        lda #$53
+        sta $d02f
+        lda $d031               ; 40 columns, 200 lines
+        and #%01110111
+        sta $d031
+        lda $d05d               ; the hot registers off
+        and #$7f
+        sta $d05d
+        lda #0
+        sta $d020
+        sta $d021
+        lda $d054               ; CHR16 + FCLRHI (the framebuffer's characters are all above 255)
+        ora #%00000101
+        sta $d054
+        lda #80
+        sta $d058
+        lda #0
+        sta $d059
+        lda #40
+        sta $d05e
+        lda $d063
+        and #%11001111
+        sta $d063
+        lda #<SCRN
+        sta $d060
+        lda #>SCRN
+        sta $d061
+        lda #(SCRN >> 16)
+        sta $d062
+        lda #0
+        sta $d064
+        sta $d065
+        rts
+
+; the palette: INFO + 14 how many, + 16 on red, green, blue
+palette:
+        lda $d070
+        and #%00001111
+        sta $d070
+        jsr infop
+        ldz #14
+        lda [P32],z
+        sta PALN
+        lda #16
+        sta P32
+        lda #0
+        sta T0
+.p:     ldz #0
+        lda [P32],z
+        jsr swapn
+        ldx T0
+        sta $d100,x
+        ldz #1
+        lda [P32],z
+        jsr swapn
+        ldx T0
+        sta $d200,x
+        ldz #2
+        lda [P32],z
+        jsr swapn
+        ldx T0
+        sta $d300,x
+        clc
+        lda P32
+        adc #3
+        sta P32
+        bcc .n
+        inc P32+1
+.n:     inc T0
+        beq .x
+        lda T0
+        cmp PALN
+        bne .p
+.x:     rts
+swapn:  sta T1                  ; a colour value as the palette wants it: its nybbles swapped
+        asl a
+        asl a
+        asl a
+        asl a
+        sta T2
+        lda T1
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        ora T2
+        rts
+
+; P32 = INFO
+infop:  lda #<INFO
+        sta P32
+        lda #>INFO
+        sta P32+1
+        lda #((INFO >> 16) & 255)
+        sta P32+2
+        lda #(INFO >> 24)
+        sta P32+3
+        rts
+
+; ---- the screen RAM: character (column c, row r) = FBCH + c x 25 + r - the framebuffer; the colour RAM all 0 ----
+screen: lda #<SCRN
+        sta P32
+        lda #>SCRN
+        sta P32+1
+        lda #(SCRN >> 16)
+        sta P32+2
+        lda #0
+        sta P32+3
+        sta T1                  ; r
+.r:     lda #0
+        sta T2                  ; c
+        lda T1                  ; CH = FBCH + r
+        clc
+        adc #<FBCH
+        sta CH
+        lda #>FBCH
+        adc #0
+        sta CH+1
+.c:     ldz #0
+        lda CH
+        sta [P32],z
+        ldz #1
+        lda CH+1
+        sta [P32],z
+        clc
+        lda P32
+        adc #2
+        sta P32
+        bcc .c1
+        inc P32+1
+.c1:    clc                     ; the next column: + 25
+        lda CH
+        adc #25
+        sta CH
+        bcc .c2
+        inc CH+1
+.c2:    inc T2
+        lda T2
+        cmp #40
+        bne .c
+        inc T1
+        lda T1
+        cmp #25
+        bne .r
+        lda #0                  ; the colour RAM ($FF80000): 2000 bytes of 0
+        sta DSRC
+        sta DSRC+1
+        sta DSRC+2
+        sta DDST
+        sta DDST+1
+        lda #$08
+        sta DDST+2
+        lda #$ff
+        sta DMBD
+        lda #0
+        sta DMBS
+        lda #<2000
+        sta DCNT
+        lda #>2000
+        sta DCNT+1
+        lda #3
+        sta DCMD
+        lda #6
+        sta DTRANS
+        jmp dmago
+
+; ---- the game's facts: the view, the start, GAME.DAT's parts ----
+facts:  jsr infop
+        ldx #0
+.v:     txa                     ; INFO + 1024 on: VX VY VC VR TX TY TW TH SX SY AVFIRST AVN HASHUD (words)
+        clc
+        adc #<1024
+        taz
+        lda #>1024
+        clc
+        adc #>INFO
+        sta P32+1
+        lda [P32],z
+        sta VXL,x
+        lda #>INFO
+        sta P32+1
+        inx
+        cpx #26
+        bne .v
+        lda SXL                 ; the Avatar where the game starts
+        sta PX
+        lda SYL
+        sta PY
+        lda #0
+        sta FACING
+        lda #M_MAP              ; the map: width, height (GAME.DAT's first map)
+        jsr part
+        ldz #0
+        lda [P32],z
+        sta MAPW
+        ldz #1
+        lda [P32],z
+        sta MAPW+1
+        ldz #2
+        lda [P32],z
+        sta MAPH
+        ldz #3
+        lda [P32],z
+        sta MAPH+1
+        clc                     ; its cells: + 8
+        lda P32
+        adc #8
+        sta CELLS
+        lda P32+1
+        adc #0
+        sta CELLS+1
+        lda P32+2
+        adc #0
+        sta CELLS+2
+        lda P32+3
+        sta CELLS+3
+        lda #M_TILES            ; the tiles' flags: + 2 + count x 128
+        jsr part
+        ldz #0
+        lda [P32],z
+        sta T3
+        ldz #1
+        lda [P32],z
+        sta T4
+        lda #0                  ; count x 128 = count << 7
+        sta T5
+        ldx #7
+.sh:    asl T3
+        rol T4
+        rol T5
+        dex
+        bne .sh
+        clc
+        lda P32
+        adc #2
+        sta P32
+        bcc .t1
+        inc P32+1
+        bne .t1
+        inc P32+2
+.t1:    clc
+        lda P32
+        adc T3
+        sta TFLAGS
+        lda P32+1
+        adc T4
+        sta TFLAGS+1
+        lda P32+2
+        adc T5
+        sta TFLAGS+2
+        lda P32+3
+        adc #0
+        sta TFLAGS+3
+        lda #M_OBJS             ; the objects: how many, then 16 bytes each
+        jsr part
+        jsr countat
+        sta OBJN
+        stx OBJN+1
+        jsr skip2
+        ldx #3
+.o:     lda P32,x
+        sta OBJS,x
+        dex
+        bpl .o
+        lda #M_CHRS             ; the characters: how many, then 64 bytes each
+        jsr part
+        jsr countat
+        sta CHRN
+        stx CHRN+1
+        jsr skip2
+        ldx #3
+.ch:    lda P32,x
+        sta CHRS,x
+        dex
+        bpl .ch
+        ldx #0                  ; the framebuffer's columns: COLOFF[c] = c x 1600
+        lda #0
+        sta T3
+        sta T4
+.co:    lda T3
+        sta COLLO,x
+        lda T4
+        sta COLHI,x
+        clc
+        lda T3
+        adc #<1600
+        sta T3
+        lda T4
+        adc #>1600
+        sta T4
+        inx
+        cpx #40
+        bne .co
+        lda VCL                 ; half the view (the Avatar in the middle)
+        lsr a
+        sta HALFC
+        lda VRL
+        lsr a
+        sta HALFR
+        rts
+; P32 = GAME + GAME.DAT's part A (its offset at INFO + 800 + A)
+part:   clc
+        adc #<(800)
+        taz
+        jsr infop
+        lda #>(INFO+800)
+        sta P32+1
+        lda [P32],z
+        sta T3
+        inz
+        lda [P32],z
+        sta T4
+        inz
+        lda [P32],z
+        sta T5
+        lda #<GAME
+        clc
+        adc T3
+        sta P32
+        lda #>GAME
+        adc T4
+        sta P32+1
+        lda #((GAME >> 16) & 255)
+        adc T5
+        sta P32+2
+        lda #(GAME >> 24)
+        adc #0
+        sta P32+3
+        rts
+; A, X = the word at P32
+countat: ldz #1
+        lda [P32],z
+        tax
+        ldz #0
+        lda [P32],z
+        rts
+skip2:  clc
+        lda P32
+        adc #2
+        sta P32
+        bcc .x
+        inc P32+1
+        bne .x
+        inc P32+2
+.x:     rts
+
+; ---- the HUD's background into the framebuffer (none: black) ----
+hudback:
+        lda #0
+        sta DDST
+        sta DDST+1
+        lda #(FB >> 16)
+        sta DDST+2
+        lda #0
+        sta DMBD
+        lda #<64000
+        sta DCNT
+        lda #>64000
+        sta DCNT+1
+        lda #6
+        sta DTRANS
+        lda HASHUD
+        beq .black
+        lda #<HUDFB
+        sta DSRC
+        lda #>HUDFB
+        sta DSRC+1
+        lda #((HUDFB >> 16) & 15)
+        sta DSRC+2
+        lda #(HUDFB >> 20)
+        sta DMBS
+        lda #0
+        sta DCMD
+        jmp dmago
+.black: lda #0
+        sta DSRC
+        sta DSRC+1
+        sta DSRC+2
+        sta DMBS
+        lda #3
+        sta DCMD
+        jmp dmago
+
+; ---- the DMA: one job (DCMD 0 copy / 3 fill, DCNT bytes, DSRC / DDST: low, high, bank (bits 16-19); DMBS / DMBD their MB) ----
+dmago:  lda #0
+        sta $d702
+        sta $d704
+        lda #>dmalist
+        sta $d701
+        lda #<dmalist
+        sta $d705
+        rts
+dmalist:
+        .byte $0b
+        .byte $80
+DMBS:   .byte 0
+        .byte $81
+DMBD:   .byte 0
+        .byte $86, 0
+DTRANS: .byte $06
+        .byte 0
+DCMD:   .byte 0
+DCNT:   .word 0
+DSRC:   .byte 0, 0, 0
+DDST:   .byte 0, 0, 0
+        .byte 0
+        .word 0
+
+; ---- the view (main.s DrawView): the tiles, the objects, the characters, the Avatar ----
+drawview:
+        sec                     ; the corner: PX - HALFC, PY - HALFR (16-bit)
+        lda PX
+        sbc HALFC
+        sta CX0
+        lda #0
+        sbc #0
+        sta CX0+1
+        sec
+        lda PY
+        sbc HALFR
+        sta CY0
+        lda #0
+        sbc #0
+        sta CY0+1
+        lda #0
+        sta ROW
+.r:     lda #0
+        sta COL
+.c:     clc                     ; the cell: (CX0 + COL, CY0 + ROW) - outside the map: black
+        lda CX0
+        adc COL
+        sta MX
+        lda CX0+1
+        adc #0
+        bne .out
+        lda MX
+        ldx MAPW+1
+        bne .xin
+        cmp MAPW
+        bcs .out
+.xin:   clc
+        lda CY0
+        adc ROW
+        sta MY
+        lda CY0+1
+        adc #0
+        bne .out
+        lda MY
+        ldx MAPH+1
+        bne .yin
+        cmp MAPH
+        bcs .out
+.yin:   jsr cellat
+        and #$1f                ; (bits 13-15: sight and sound marks - sight.s, senses.s)
+        sta DSRC+2              ; $8100000 + tile x 256: bank = tile >> 8, high byte = tile & 255
+        stx DSRC+1
+        lda #0
+        sta DSRC
+        lda #TILEMB
+        sta DMBS
+        lda #0
+        sta DCMD
+        jmp .go
+.out:   lda #0
+        sta DSRC
+        sta DSRC+1
+        sta DSRC+2
+        lda #3
+        sta DCMD
+.go:    jsr cellfb              ; T3, T4: the cell's top left strip in the framebuffer
+        lda #6
+        sta DTRANS
+        lda #0
+        sta DMBD
+        lda #128
+        sta DCNT
+        lda #0
+        sta DCNT+1
+        lda T3
+        sta DDST
+        lda T4
+        sta DDST+1
+        lda #(FB >> 16)
+        sta DDST+2
+        jsr dmago               ; the left strip
+        lda DCMD
+        bne .f2
+        lda #128                ; (a copy: the right strip's pixels 128 on)
+        sta DSRC
+.f2:    clc
+        lda T3
+        adc #<1600
+        sta DDST
+        lda T4
+        adc #>1600
+        sta DDST+1
+        jsr dmago               ; the right strip
+        inc COL
+        lda COL
+        cmp VCL
+        beq .nr
+        jmp .c
+.nr:    inc ROW
+        lda ROW
+        cmp VRL
+        beq .things
+        jmp .r
+.things:
+        jsr drawobjects
+        jsr drawchars
+        lda AVFIRST             ; the Avatar, in the middle
+        clc
+        adc FACING
+        sta SPR
+        lda AVFIRST+1
+        adc #0
+        sta SPR+1
+        lda HALFC
+        sta COL
+        lda HALFR
+        sta ROW
+        jmp drawspr
+
+; the map cell (MX, MY): X = its low byte, A = its high byte (bits 13-15 marks)
+cellat: lda MY                  ; CELLS + (MY x width + MX) x 2
+        sta T3
+        lda #0
+        sta T4
+        sta T5
+        lda MAPW                ; MY x width (width up to 256)
+        sta T6
+        lda MAPW+1
+        sta T7
+        lda #0
+        sta MUL
+        sta MUL+1
+        sta MUL+2
+        ldx #8
+.m:     lsr T3
+        bcc .m1
+        clc
+        lda MUL
+        adc T6
+        sta MUL
+        lda MUL+1
+        adc T7
+        sta MUL+1
+        lda MUL+2
+        adc #0
+        sta MUL+2
+.m1:    asl T6
+        rol T7
+        dex
+        bne .m
+        clc
+        lda MUL
+        adc MX
+        sta MUL
+        bcc .m2
+        inc MUL+1
+        bne .m2
+        inc MUL+2
+.m2:    asl MUL
+        rol MUL+1
+        rol MUL+2
+        clc
+        lda CELLS
+        adc MUL
+        sta P32
+        lda CELLS+1
+        adc MUL+1
+        sta P32+1
+        lda CELLS+2
+        adc MUL+2
+        sta P32+2
+        lda CELLS+3
+        adc #0
+        sta P32+3
+        ldz #0                  ; X = the low byte, A = the high one (the tile: A & $1F, X)
+        lda [P32],z
+        tax
+        ldz #1
+        lda [P32],z
+        rts
+
+; T3, T4 = the framebuffer offset of view cell (COL, ROW): ((VX >> 3) + COL x 2) x 1600 + (VY + ROW x 16) x 8
+cellfb: lda VXL
+        lsr a
+        lsr a
+        lsr a
+        sta T5
+        lda COL
+        asl a
+        clc
+        adc T5
+        tax
+        lda ROW                 ; (VY + ROW x 16) x 8 = VY x 8 + ROW x 128
+        sta T5
+        lda #0
+        sta T6
+        ldy #7
+.y:     asl T5
+        rol T6
+        dey
+        bne .y
+        lda VYL
+        sta T7
+        lda #0
+        sta MUL
+        ldy #3
+.v:     asl T7
+        rol MUL
+        dey
+        bne .v
+        clc
+        lda T5
+        adc T7
+        sta T5
+        lda T6
+        adc MUL
+        sta T6
+        clc
+        lda COLLO,x
+        adc T5
+        sta T3
+        lda COLHI,x
+        adc T6
+        sta T4
+        rts
+
+; the objects on this map in view (main.s DrawObjects: not carried, gone, inside or on another map; roofs not drawn here)
+drawobjects:
+        ldx #3
+.p:     lda OBJS,x
+        sta Q32,x
+        dex
+        bpl .p
+        lda OBJN
+        sta CNT
+        lda OBJN+1
+        sta CNT+1
+.l:     lda CNT
+        ora CNT+1
+        bne .one
+        rts
+.one:   ldz #6                  ; flags: & ($F000 + 96 + 256) = 0 (map 0)
+        lda [Q32],z
+        and #$60
+        bne .n
+        inz
+        lda [Q32],z
+        and #$f1
+        bne .n
+        ldz #10                 ; other $FFFD: a roof
+        lda [Q32],z
+        cmp #$fd
+        bne .vis
+        inz
+        lda [Q32],z
+        cmp #$ff
+        beq .n
+.vis:   ldz #0
+        lda [Q32],z
+        sta MX
+        ldz #1
+        lda [Q32],z
+        sta MX+1
+        ldz #2
+        lda [Q32],z
+        sta MY
+        ldz #3
+        lda [Q32],z
+        sta MY+1
+        jsr inview
+        bcc .n
+        ldz #4
+        lda [Q32],z
+        sta SPR
+        ldz #5
+        lda [Q32],z
+        sta SPR+1
+        jsr drawspr
+.n:     clc
+        lda Q32
+        adc #16
+        sta Q32
+        bcc .d
+        inc Q32+1
+        bne .d
+        inc Q32+2
+.d:     lda CNT
+        bne .d1
+        dec CNT+1
+.d1:    dec CNT
+        jmp .l
+
+; the characters of this map in view, alive: their first sprite + facing (main.s DrawCharacters)
+drawchars:
+        ldx #3
+.p:     lda CHRS,x
+        sta Q32,x
+        dex
+        bpl .p
+        lda CHRN
+        sta CNT
+        lda CHRN+1
+        sta CNT+1
+.l:     lda CNT
+        ora CNT+1
+        bne .one
+        rts
+.one:   ldz #6                  ; dead: not there
+        lda [Q32],z
+        and #4
+        bne .n
+        ldz #0
+        lda [Q32],z
+        sta MX
+        ldz #1
+        lda [Q32],z
+        sta MX+1
+        ldz #2
+        lda [Q32],z
+        sta MY
+        ldz #3
+        lda [Q32],z
+        sta MY+1
+        jsr inview
+        bcc .n
+        ldz #8                  ; its facing + its first sprite
+        lda [Q32],z
+        ldz #4
+        clc
+        adc [Q32],z
+        sta SPR
+        ldz #5
+        lda [Q32],z
+        adc #0
+        sta SPR+1
+        jsr drawspr
+.n:     clc
+        lda Q32
+        adc #64
+        sta Q32
+        bcc .d
+        inc Q32+1
+        bne .d
+        inc Q32+2
+.d:     lda CNT
+        bne .d1
+        dec CNT+1
+.d1:    dec CNT
+        jmp .l
+
+; (MX, MY) in the view? carry set: COL, ROW its cell
+inview: sec
+        lda MX
+        sbc CX0
+        sta COL
+        lda MX+1
+        sbc CX0+1
+        bne .no
+        lda COL
+        cmp VCL
+        bcs .no
+        sec
+        lda MY
+        sbc CY0
+        sta ROW
+        lda MY+1
+        sbc CY0+1
+        bne .no
+        lda ROW
+        cmp VRL
+        bcs .no
+        sec
+        rts
+.no:    clc
+        rts
+
+; ---- a sprite (SPR) standing on view cell (COL, ROW): its bottom middle on the cell's (main.s DrawSprite), clipped to the view,
+; colour 0 see-through ----
+drawspr:
+        lda SPR                 ; its record: SPRT + SPR x 8
+        sta T3
+        lda SPR+1
+        sta T4
+        ldx #3
+.s8:    asl T3
+        rol T4
+        dex
+        bne .s8
+        clc
+        lda #<SPRT
+        adc T3
+        sta S32
+        lda #>SPRT
+        adc T4
+        sta S32+1
+        lda #((SPRT >> 16) & 255)
+        adc #0
+        sta S32+2
+        lda #(SPRT >> 24)
+        sta S32+3
+        ldz #4
+        lda [S32],z
+        sta SW
+        ldz #6
+        lda [S32],z
+        sta SH
+        ldz #0                  ; its pixels: SPRD + offset
+        clc
+        lda [S32],z
+        adc #<SPRD
+        sta T3
+        inz
+        lda [S32],z
+        adc #>SPRD
+        sta T4
+        inz
+        lda [S32],z
+        adc #((SPRD >> 16) & 255)
+        sta T5
+        lda #(SPRD >> 24)
+        adc #0
+        sta S32+3
+        lda T3
+        sta S32
+        lda T4
+        sta S32+1
+        lda T5
+        sta S32+2
+        ; the corner on the screen: x = VX + COL x 16 + 8 - SW / 2, y = VY + ROW x 16 + 16 - SH (16-bit, signed)
+        lda COL
+        asl a
+        asl a
+        asl a
+        asl a
+        clc
+        adc VXL
+        sta X0
+        lda #0
+        adc #0
+        sta X0+1
+        clc
+        lda X0
+        adc #8
+        sta X0
+        bcc .a1
+        inc X0+1
+.a1:    lda SW
+        lsr a
+        sta T3
+        sec
+        lda X0
+        sbc T3
+        sta X0
+        lda X0+1
+        sbc #0
+        sta X0+1
+        lda ROW
+        asl a
+        asl a
+        asl a
+        asl a
+        clc
+        adc VYL
+        sta Y0
+        lda #0
+        adc #0
+        sta Y0+1
+        clc
+        lda Y0
+        adc #16
+        sta Y0
+        bcc .a2
+        inc Y0+1
+.a2:    sec
+        lda Y0
+        sbc SH
+        sta Y0
+        lda Y0+1
+        sbc #0
+        sta Y0+1
+        ; the view's edges: VX .. VX + VC x 16, VY .. VY + VR x 16
+        lda VCL
+        asl a
+        asl a
+        asl a
+        asl a
+        clc
+        adc VXL
+        sta XEND
+        lda #0
+        adc #0
+        sta XEND+1
+        lda VRL
+        asl a
+        asl a
+        asl a
+        asl a
+        clc
+        adc VYL
+        sta YEND
+        lda #0
+        sta JY
+.row:   lda JY
+        cmp SH
+        bne .rgo
+        rts
+.rgo:   clc                     ; y = Y0 + JY: inside the view's rows?
+        lda Y0
+        adc JY
+        sta YY
+        lda Y0+1
+        adc #0
+        bne .nrow
+        lda YY
+        cmp VYL
+        bcc .nrow
+        cmp YEND
+        bcs .nrow
+        lda #0
+        sta IX
+.px:    ldz #0                  ; the pixel (0: see-through)
+        lda [S32],z
+        beq .np
+        sta PIX
+        clc                     ; x = X0 + IX: inside the view's columns?
+        lda X0
+        adc IX
+        sta XX
+        lda X0+1
+        adc #0
+        sta XX+1
+        bne .np
+        lda XX
+        cmp VXL
+        bcc .np
+        cmp XEND
+        bcs .np
+        jsr plot
+.np:    inc S32
+        bne .p2
+        inc S32+1
+        bne .p2
+        inc S32+2
+.p2:    inc IX
+        lda IX
+        cmp SW
+        bne .px
+.nr:    inc JY
+        jmp .row
+.nrow:  clc                     ; (a row not drawn: its pixels skipped)
+        lda S32
+        adc SW
+        sta S32
+        bcc .nrw
+        inc S32+1
+        bne .nrw
+        inc S32+2
+.nrw:   inc JY
+        jmp .row
+
+; PIX at (XX, YY): FB + COLOFF[XX >> 3] + YY x 8 + (XX & 7)
+plot:   lda XX
+        lsr a
+        lsr a
+        lsr a
+        tax
+        lda YY
+        sta T3
+        lda #0
+        sta T4
+        asl T3
+        rol T4
+        asl T3
+        rol T4
+        asl T3
+        rol T4
+        lda XX
+        and #7
+        clc
+        adc T3
+        sta T3
+        bcc .a
+        inc T4
+.a:     clc
+        lda COLLO,x
+        adc T3
+        sta L32
+        lda COLHI,x
+        adc T4
+        sta L32+1
+        lda #(FB >> 16)
+        sta L32+2
+        lda #0
+        sta L32+3
+        ldz #0
+        lda PIX
+        sta [L32],z
+        rts
+
+; may the Avatar go onto (NX, NY)? inside the map, a tile one can walk on (its flags bit 0), no solid object or character there
+mayenter:
+        lda NX
+        sta MX
+        lda NY
+        sta MY
+        lda #1                  ; (WHY: why not - a test build's clue)
+        sta WHY
+        lda MAPW+1
+        bne .x1
+        lda MX
+        cmp MAPW
+        lbcs .no
+.x1:    lda #2
+        sta WHY
+        lda MAPH+1
+        bne .y1
+        lda MY
+        cmp MAPH
+        bcs .no
+.y1:    lda #3
+        sta WHY
+        lda PX                  ; (wrapped from 0 to 255: not next to the Avatar)
+        sec
+        sbc NX
+        cmp #2
+        bcc .k1
+        cmp #$ff
+        bne .no
+.k1:    lda #4
+        sta WHY
+        lda PY
+        sec
+        sbc NY
+        cmp #2
+        bcc .k2
+        cmp #$ff
+        bne .no
+.k2:    jsr cellat              ; the tile's flags: TFLAGS + tile
+        and #$1f
+        sta T4
+        stx T3
+        clc
+        lda TFLAGS
+        adc T3
+        sta P32
+        lda TFLAGS+1
+        adc T4
+        sta P32+1
+        lda TFLAGS+2
+        adc #0
+        sta P32+2
+        lda TFLAGS+3
+        sta P32+3
+        lda #5
+        sta WHY
+        ldz #0
+        lda [P32],z
+        sta WHY+1
+        and #1
+        beq .no
+        lda #6
+        sta WHY
+        jsr solidat
+        bcs .no
+        lda #0
+        sta WHY
+        sec
+        rts
+.no:    clc
+        rts
+; carry set: a solid object (flags bit 0) or a living character at (NX, NY) on this map
+solidat:
+        ldx #3
+.p:     lda OBJS,x
+        sta Q32,x
+        dex
+        bpl .p
+        lda OBJN
+        sta CNT
+        lda OBJN+1
+        sta CNT+1
+.l:     lda CNT
+        ora CNT+1
+        beq .chars
+        ldz #0
+        lda [Q32],z
+        cmp NX
+        bne .n
+        ldz #2
+        lda [Q32],z
+        cmp NY
+        bne .n
+        ldz #6
+        lda [Q32],z
+        and #$61                ; solid, and not carried / gone
+        cmp #1
+        bne .n
+        inz
+        lda [Q32],z
+        and #$f1                ; this map, not inside
+        bne .n
+        sec
+        rts
+.n:     clc
+        lda Q32
+        adc #16
+        sta Q32
+        bcc .d
+        inc Q32+1
+        bne .d
+        inc Q32+2
+.d:     lda CNT
+        bne .d1
+        dec CNT+1
+.d1:    dec CNT
+        jmp .l
+.chars: ldx #3
+.p2:    lda CHRS,x
+        sta Q32,x
+        dex
+        bpl .p2
+        lda CHRN
+        sta CNT
+        lda CHRN+1
+        sta CNT+1
+.l2:    lda CNT
+        ora CNT+1
+        beq .none
+        ldz #0
+        lda [Q32],z
+        cmp NX
+        bne .n2
+        ldz #2
+        lda [Q32],z
+        cmp NY
+        bne .n2
+        ldz #6
+        lda [Q32],z
+        and #4
+        bne .n2
+        sec
+        rts
+.n2:    clc
+        lda Q32
+        adc #64
+        sta Q32
+        bcc .d2
+        inc Q32+1
+        bne .d2
+        inc Q32+2
+.d2:    lda CNT
+        bne .d3
+        dec CNT+1
+.d3:    dec CNT
+        jmp .l2
+.none:  clc
+        rts
+
+        .include "m65disk.s"
+
+TKI:    .byte 0
+HAVE:   .byte 0
+GX:     .byte 0
+GY:     .byte 0
+BPOS:   .byte 0
+NSEC:   .byte 0
+LOADED: .byte 0
+PALN:   .byte 0
+T0:     .byte 0
+T1:     .byte 0
+T2:     .byte 0
+T3:     .byte 0
+T4:     .byte 0
+T5:     .byte 0
+T6:     .byte 0
+T7:     .byte 0
+MUL:    .fill 3
+CH:     .word 0
+CNT:    .word 0
+VXL:    .byte 0                 ; INFO + 1024 on (words): the view, the text area, the start, the Avatar's frames, the HUD
+VXH:    .byte 0
+VYL:    .byte 0
+VYH:    .byte 0
+VCL:    .byte 0
+VCH:    .byte 0
+VRL:    .byte 0
+VRH:    .byte 0
+TXL:    .word 0
+TYL:    .word 0
+TWL:    .word 0
+THL:    .word 0
+SXL:    .word 0
+SYL:    .word 0
+AVFIRST: .word 0
+AVN:    .word 0
+HASHUD: .word 0
+HALFC:  .byte 0
+HALFR:  .byte 0
+MAPW:   .word 0
+MAPH:   .word 0
+CELLS:  .fill 4
+TFLAGS: .fill 4
+OBJS:   .fill 4
+OBJN:   .word 0
+CHRS:   .fill 4
+CHRN:   .word 0
+PX:     .byte 0
+PY:     .byte 0
+NX:     .byte 0
+NY:     .byte 0
+MX:     .word 0
+MY:     .word 0
+CX0:    .word 0
+CY0:    .word 0
+COL:    .byte 0
+ROW:    .byte 0
+FACING: .byte 0
+SPR:    .word 0
+SW:     .byte 0
+SH:     .byte 0
+X0:     .word 0
+Y0:     .word 0
+XEND:   .word 0
+YEND:   .byte 0
+JY:     .byte 0
+IX:     .byte 0
+XX:     .word 0
+YY:     .byte 0
+PIX:    .byte 0
+WHY:    .byte 0, 0
+COLLO:  .fill 40
+COLHI:  .fill 40
+SECT:   .fill 128               ; 16 sections: address, length
+        .fill (256 - (* & 255)) & 255
+buf:    .fill 256

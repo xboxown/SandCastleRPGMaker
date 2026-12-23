@@ -882,8 +882,15 @@ public sealed class AppleIIgsGamePack
     public (int X, int Y, int Width, int Height) TextArea { get; set; } = (8, 182, 304, 18);
     public List<(int X, int Y, int Color, string Text)> Labels { get; } = new();
 
+    /// <summary>Where Write put each part of GAME.DAT (the MEGA65 player reads its parts by these - Player/mega65/PORT.md).</summary>
+    public Dictionary<string, int> Marks { get; } = new();
+    /// <summary>The tiles' and sprites' full-colour pictures, in GAME.DAT's numbering (the MEGA65 draws them in 256 colours).</summary>
+    public List<uint[]> ArgbTiles { get; } = new();
+    public List<(uint[] Px, int W, int H)> ArgbSprites { get; } = new();
+
     public byte[] Write()
     {
+        Marks.Clear();
         var ms = new MemoryStream();
         var w = new BinaryWriter(ms);
         w.Write(Encoding.ASCII.GetBytes("SCGS"));
@@ -892,14 +899,18 @@ public sealed class AppleIIgsGamePack
         foreach (ushort c in Palette) w.Write(c);
         var title = Encoding.ASCII.GetBytes(new string(Title.Select(ch => ch is >= ' ' and <= '~' ? ch : '?').Take(60).ToArray()));
         w.Write((byte)title.Length); w.Write(title);
+        Marks["tiles"] = (int)ms.Position;
         w.Write((ushort)Tiles.Count);
         foreach (var t in Tiles) w.Write(t);
         foreach (var f in TileFlags) w.Write(f);
         for (int i = 0; i < Tiles.Count; i++) w.Write((ushort)(i < TileNames.Count ? TileNames[i] : 0xFFFF));
+        Marks["map"] = (int)ms.Position;
         w.Write((ushort)MapWidth); w.Write((ushort)MapHeight); w.Write((ushort)StartX); w.Write((ushort)StartY);
         foreach (ushort t in Map) w.Write(t);
+        Marks["avatar"] = (int)ms.Position;
         w.Write((ushort)AvatarFrames.Count);
         foreach (var f in AvatarFrames) w.Write(f);
+        Marks["sprites"] = (int)ms.Position;
         w.Write((ushort)Sprites.Count);
         int offset = 0;
         var animOf = new Dictionary<int, int>();
@@ -914,9 +925,11 @@ public sealed class AppleIIgsGamePack
         w.Write((ushort)animOf.Count);
         foreach (var a in SpriteAnims.Where(a => animOf.ContainsKey(a.Sprite)).GroupBy(a => a.Sprite).Select(g => g.First()).Take(254))
         { w.Write((ushort)a.First); w.Write((ushort)((a.Frames & 0x7FFF) | (a.Once ? 0x8000 : 0))); w.Write((ushort)a.Ticks); w.Write((ushort)0); w.Write((ushort)0); }
+        Marks["font"] = (int)ms.Position;
         w.Write((ushort)Font.Length); w.Write(Font);
         if ((Font.Length & 1) != 0) w.Write((byte)0);
         w.Write((ushort)CaretSprite);
+        Marks["objects"] = (int)ms.Position;
         w.Write((ushort)Objects.Count);
         // On the map top to bottom (then carried, then inside things); In follows its container to its new place.
         var order = Enumerable.Range(0, Objects.Count).OrderBy(i => (Objects[i].Flags & (64 | 256)) != 0 ? 1 : 0).ThenBy(i => Objects[i].Y).ThenBy(i => Objects[i].X).ToList();
@@ -930,6 +943,7 @@ public sealed class AppleIIgsGamePack
             // In: a door's key, a carried thing's owner ($FFFF the Avatar, $8000 + map x 64 + place: a character), a thing inside: its container.
             w.Write((ushort)o.Icon); w.Write((ushort)((o.Flags & 4) != 0 || o.In >= 0x8000 ? o.In : o.In >= 0 && o.In < Objects.Count ? newPlace[o.In] : 0xFFFF));
         }
+        Marks["characters"] = (int)ms.Position;
         w.Write((ushort)Characters.Count);
         foreach (var c in Characters)
         {
@@ -937,6 +951,7 @@ public sealed class AppleIIgsGamePack
             w.Write((ushort)c.Talk); w.Write((ushort)c.Portrait); w.Write((ushort)c.Name);
             AppleIIgsGamePack.WriteStats(w, c.Stats);
         }
+        Marks["hud"] = (int)ms.Position;
         w.Write((ushort)(HudBackground is null ? 0 : 1));
         if (HudBackground is not null) w.Write(HudBackground);
         w.Write((ushort)(View.X & ~1)); w.Write((ushort)View.Y); w.Write((ushort)View.Columns); w.Write((ushort)View.Rows);
@@ -959,18 +974,23 @@ public sealed class AppleIIgsGamePack
             var t = Ascii(text, 40);
             w.Write((ushort)x); w.Write((ushort)y); w.Write((ushort)color); w.Write((byte)t.Length); w.Write(t); w.Write((byte)0);
         }
+        Marks["words"] = (int)ms.Position;
         w.Write((ushort)Words.Count);
         foreach (var word in Words) { var t = Ascii(word, 60); w.Write((byte)t.Length); w.Write(t); w.Write((byte)0); }
+        Marks["names"] = (int)ms.Position;
         w.Write((ushort)Names.Count);
         foreach (var name in Names) { var t = Ascii(name, 40); w.Write((byte)t.Length); w.Write(t); w.Write((byte)0); }
+        Marks["variables"] = (int)ms.Position;
         w.Write((ushort)Variables.Count);
         foreach (short v in Variables) w.Write(v);
+        Marks["talks"] = (int)ms.Position;
         w.Write((ushort)Talks.Count);
         var blobs = Talks.Select(t => { var n = Ascii(t.Name, 30); return new byte[] { (byte)n.Length }.Concat(n).Append((byte)0).Concat(t.Code).ToArray(); }).ToList();
         int at = 0;
         foreach (var b in blobs) { w.Write(at); at += b.Length; }
         w.Write(at);
         foreach (var b in blobs) w.Write(b);
+        Marks["sounds"] = (int)ms.Position;
         w.Write((ushort)Sounds.Count);
         foreach (var (name, rate, data) in Sounds)
         {
@@ -980,6 +1000,7 @@ public sealed class AppleIIgsGamePack
             int index = Sounds.FindIndex(x => ReferenceEquals(x.Data, data));
             w.Write((byte)(index >= 0 && index < SoundVolumes.Count ? SoundVolumes[index] : 255));
         }
+        Marks["swap"] = (int)ms.Position;
         w.Write((ushort)(SwapPicture is null ? 0 : 1));
         if (SwapPicture is not null) w.Write(SwapPicture);
         w.Write((ushort)SwapFrames.Count); w.Write((ushort)(SwapAnimation.X & ~1)); w.Write((ushort)SwapAnimation.Y);
@@ -991,11 +1012,14 @@ public sealed class AppleIIgsGamePack
         w.Write((byte)m.Length); w.Write(m); w.Write((byte)0);
         w.Write((ushort)SwapSound);
         w.Write((ushort)(1 + OtherMaps.Count));
+        Marks["events"] = (int)ms.Position;
         AppleIIgsMap.WriteEvents(w, Events, EventMasks);
+        Marks["avatarstats"] = (int)ms.Position;
         WriteStats(w, AvatarStats);
         w.Write((ushort)(U6Levels ? 1 : 0)); w.Write((ushort)HitsPerLevel); w.Write((ushort)MostHits);
         w.Write((ushort)Math.Min(LevelNeeds.Count, 16));
         foreach (int need in LevelNeeds.Take(16)) w.Write((ushort)Math.Clamp(need, 0, 65535));
+        Marks["schedules"] = (int)ms.Position;
         WriteSchedules(w, Schedules);
         w.Write((ushort)Math.Clamp(StartHour, 0, 23));
         w.Write((ushort)Math.Clamp(PartySize, 1, 9));

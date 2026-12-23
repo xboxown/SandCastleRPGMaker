@@ -1,0 +1,158 @@
+// The MEGA65 Ultima 6 player's data, version 2 (b913 - Player/mega65/PORT.md): the Apple IIgs's own game data (GAME.DAT and the
+// other maps - MakeAppleIIgsPack: one compiler for the events, talk and formulas, the same numbering everywhere) in the attic RAM,
+// beside it the same tiles and sprites in 256 colours (the builder's full-colour pictures, not the IIgs's 16), and a table of
+// facts the player reads first (INFO): where GAME.DAT's parts are, the palette, the view, the font.
+using System.IO;
+using SandcastleRpgMaker.Engine;
+
+namespace SandcastleRpgMaker.Editor;
+
+public partial class MainWindow
+{
+    // The attic RAM (8 MB, $8000000-$87FFFFF): nothing overlaps - each part's room checked (MakeMega65Data's problems).
+    public const uint M2Info = 0x8040000, M2Game = 0x8300000, M2Maps = 0x8480000, M2MapStride = 0x30000, M2Tiles = 0x8100000,
+        M2SpriteTable = 0x8180000, M2SpriteData = 0x8190000, M2Font = 0x8048000, M2Hud = 0x8140000;
+    /// <summary>GAME.DAT's parts, in this order, their offsets at INFO + 800 (4 bytes each; the IIgs writer's Marks).</summary>
+    public static readonly string[] M2MarkOrder = { "tiles", "map", "avatar", "sprites", "font", "objects", "characters", "hud", "words",
+        "names", "variables", "talks", "sounds", "swap", "events", "avatarstats", "schedules" };
+
+    internal List<(uint Address, byte[] Data)> MakeMega65Data(List<string> problems)
+    {
+        var pack = MakeAppleIIgsPack();
+        // The IIgs's own 16-colour copies of the pictures are of no use here: blanked (same places, packed to almost nothing).
+        for (int i = 0; i < pack.Tiles.Count; i++) pack.Tiles[i] = new byte[pack.Tiles[i].Length];
+        for (int i = 0; i < pack.Sprites.Count; i++) pack.Sprites[i] = (pack.Sprites[i].Width, pack.Sprites[i].Height, new byte[pack.Sprites[i].Data.Length]);
+        var files = pack.Files();
+        var game = files.First(f => f.Name == "GAME.DAT").Data;
+        var maps = files.Where(f => f.Name.StartsWith("MAP.")).OrderBy(f => int.Parse(f.Name[4..])).Select(f => f.Data).ToList();
+
+        // The palette: the game's colours brought to 252 by median cut (each box of colours its average), 0 black, 1-3 the text's.
+        var counts = new Dictionary<uint, int>();
+        var hud = pack.Preview?.Hud;
+        var avatar = pack.Preview?.Avatar ?? new List<uint[]>();
+        foreach (var c in pack.ArgbTiles.SelectMany(p => p).Concat(pack.ArgbSprites.SelectMany(sp => sp.Px)).Concat(avatar.SelectMany(a => a)).Concat(hud ?? Array.Empty<uint>()))
+            if ((c >> 24) >= 128) { uint k = c & 0xFFFFFF; counts[k] = counts.GetValueOrDefault(k) + 1; }
+        var palette = new List<uint> { 0x000000, 0xFFFFFF, 0xEEEE77, 0xBBBBBB };
+        palette.AddRange(MedianCut(counts, 252));
+        var index = new Dictionary<uint, byte>();
+        byte Near(uint c)
+        {
+            c &= 0xFFFFFF;
+            if (index.TryGetValue(c, out var b)) return b;
+            int best = 4, bd = int.MaxValue;
+            for (int i = 4; i < palette.Count; i++)
+            {
+                int dr = (int)((c >> 16) & 255) - (int)((palette[i] >> 16) & 255), dg = (int)((c >> 8) & 255) - (int)((palette[i] >> 8) & 255), db = (int)(c & 255) - (int)(palette[i] & 255);
+                int d = dr * dr * 3 + dg * dg * 4 + db * db * 2; if (d < bd) { bd = d; best = i; }
+            }
+            return index[c] = (byte)best;
+        }
+
+        // Tiles: 16 x 16, as two 8-pixel strips (left, right) of 16 rows - the framebuffer's columns (player: FB address).
+        var tiles = new byte[pack.ArgbTiles.Count * 256];
+        for (int t = 0; t < pack.ArgbTiles.Count; t++)
+            for (int strip = 0; strip < 2; strip++)
+                for (int y = 0; y < 16; y++)
+                    for (int x = 0; x < 8; x++)
+                    {
+                        uint c = pack.ArgbTiles[t][y * 16 + strip * 8 + x];
+                        tiles[t * 256 + strip * 128 + y * 8 + x] = (c >> 24) < 128 ? (byte)0 : Near(c);
+                    }
+        // Sprites: row by row (0 see-through); their table: offset from M2SpriteData (4), width, height (2 each). After GAME.DAT's
+        // sprites, the Avatar's frames (16 x 16 - INFO + 1044: the first one's number, + 1046: how many).
+        var sprites = pack.ArgbSprites.ToList();
+        int avatarFirst = sprites.Count;
+        sprites.AddRange(avatar.Select(a => (a, 16, 16)));
+        var spriteTable = new byte[sprites.Count * 8];
+        var spriteData = new MemoryStream();
+        for (int i = 0; i < sprites.Count; i++)
+        {
+            var (px, w, h) = sprites[i];
+            BitConverter.GetBytes((uint)spriteData.Position).CopyTo(spriteTable, i * 8);
+            BitConverter.GetBytes((ushort)w).CopyTo(spriteTable, i * 8 + 4);
+            BitConverter.GetBytes((ushort)h).CopyTo(spriteTable, i * 8 + 6);
+            foreach (var c in px.Take(w * h)) spriteData.WriteByte((c >> 24) < 128 ? (byte)0 : Near(c));
+        }
+
+        // INFO: what the player reads first.
+        var info = new byte[4096];
+        void W16(int at, int v) { info[at] = (byte)v; info[at + 1] = (byte)(v >> 8); }
+        void W32(int at, uint v) { BitConverter.GetBytes(v).CopyTo(info, at); }
+        System.Text.Encoding.ASCII.GetBytes("M65U").CopyTo(info, 0);
+        W32(4, (uint)game.Length);
+        W16(8, maps.Count); W16(10, pack.ArgbTiles.Count); W16(12, pack.ArgbSprites.Count); W16(14, palette.Count);
+        for (int i = 0; i < palette.Count; i++) { info[16 + i * 3] = (byte)(palette[i] >> 16); info[17 + i * 3] = (byte)(palette[i] >> 8); info[18 + i * 3] = (byte)palette[i]; }
+        for (int i = 0; i < M2MarkOrder.Length; i++) W32(800 + i * 4, pack.Marks.TryGetValue(M2MarkOrder[i], out int mk) ? (uint)mk : 0xFFFFFFFF);
+        // the view and the text area (the HUD's), the start
+        W16(1024, pack.View.X & ~7); W16(1026, pack.View.Y); W16(1028, pack.View.Columns); W16(1030, pack.View.Rows);
+        W16(1032, pack.TextArea.X & ~7); W16(1034, pack.TextArea.Y); W16(1036, pack.TextArea.Width); W16(1038, pack.TextArea.Height);
+        W16(1040, pack.StartX); W16(1042, pack.StartY);
+        W16(1044, avatarFirst); W16(1046, avatar.Count); W16(1048, hud is null ? 0 : 1);
+        // the font: the in-game font's glyphs, 8 x 8, each its width (1) and rows (8): characters 32-127
+        var f8 = Mega65Font();
+        for (int ch = 32; ch < 128; ch++)
+        {
+            int at = 2048 + (ch - 32) * 9;
+            int width = 0;
+            for (int y = 0; y < 8; y++) { byte row = f8[ch * 8 + y]; info[at + 1 + y] = row; for (int x = 0; x < 8; x++) if ((row & (0x80 >> x)) != 0) width = Math.Max(width, x + 1); }
+            info[at] = (byte)(ch == ' ' ? 4 : Math.Min(8, width + 1));
+        }
+        var sections = new List<(uint, byte[])> { (M2Info, info), (M2Game, game), (M2Tiles, tiles), (M2SpriteTable, spriteTable), (M2SpriteData, spriteData.ToArray()) };
+        // The HUD's background, 320 x 200, already in the framebuffer's order (column by column of 8 pixels: one DMA copy).
+        if (hud is { Length: >= 64000 })
+        {
+            var fb = new byte[64000];
+            for (int y = 0; y < 200; y++)
+                for (int x = 0; x < 320; x++)
+                {
+                    uint c = hud[y * 320 + x];
+                    fb[(x >> 3) * 1600 + y * 8 + (x & 7)] = (c >> 24) < 128 ? (byte)0 : Near(c);
+                }
+            sections.Add((M2Hud, fb));
+        }
+        for (int i = 0; i < maps.Count; i++) sections.Add((M2Maps + (uint)i * M2MapStride, maps[i]));
+        // Each part in its room: the tiles before the HUD, the sprites' pixels before GAME.DAT, GAME.DAT before the maps.
+        if (M2Tiles + tiles.Length > M2Hud) problems.Add($"The tiles take {tiles.Length / 1024} KB: the MEGA65 player has room for {(M2Hud - M2Tiles) / 1024} KB.");
+        if (M2SpriteData + spriteData.Length > M2Game) problems.Add($"The sprites take {spriteData.Length / 1024} KB: the MEGA65 player has room for {(M2Game - M2SpriteData) / 1024} KB.");
+        if (M2Game + game.Length > M2Maps) problems.Add($"GAME.DAT is {game.Length / 1024} KB: the MEGA65 player has room for {(M2Maps - M2Game) / 1024} KB.");
+        if (maps.Count > 16 || maps.Any(mp => mp.Length > M2MapStride)) problems.Add("More than 16 other maps, or one bigger than 192 KB: the MEGA65 player can't hold it.");
+        return sections;
+    }
+
+    /// <summary>At most n colours for the counted ones: the box of colours with the most pixels and widest spread cut in two at its
+    /// median, again and again; each box its pixels' average. Fewer colours than n: themselves.</summary>
+    internal static List<uint> MedianCut(Dictionary<uint, int> counts, int n)
+    {
+        if (counts.Count <= n) return counts.Keys.ToList();
+        var boxes = new List<List<(uint C, int N)>> { counts.Select(kv => (kv.Key, kv.Value)).ToList() };
+        static int Ch(uint c, int k) => (int)(c >> (16 - 8 * k)) & 255;
+        while (boxes.Count < n)
+        {
+            int pick = -1, axis = 0; long bestScore = -1;
+            for (int i = 0; i < boxes.Count; i++)
+            {
+                var bx = boxes[i];
+                if (bx.Count < 2) continue;
+                for (int k = 0; k < 3; k++)
+                {
+                    int lo = bx.Min(e => Ch(e.C, k)), hi = bx.Max(e => Ch(e.C, k));
+                    long score = (long)(hi - lo) * bx.Sum(e => (long)e.N);
+                    if (score > bestScore) { bestScore = score; pick = i; axis = k; }
+                }
+            }
+            if (pick < 0) break;
+            var box = boxes[pick].OrderBy(e => Ch(e.C, axis)).ToList();
+            long half = box.Sum(e => (long)e.N) / 2, run = 0;
+            int cut = 1;
+            for (int i = 0; i < box.Count - 1; i++) { run += box[i].N; if (run >= half) { cut = i + 1; break; } }
+            boxes[pick] = box.Take(cut).ToList();
+            boxes.Add(box.Skip(cut).ToList());
+        }
+        return boxes.Select(bx =>
+        {
+            long t = bx.Sum(e => (long)e.N), r = 0, g = 0, b = 0;
+            foreach (var (c, cnt) in bx) { r += Ch(c, 0) * (long)cnt; g += Ch(c, 1) * (long)cnt; b += Ch(c, 2) * (long)cnt; }
+            return (uint)((r / t) << 16 | (g / t) << 8 | (b / t));
+        }).ToList();
+    }
+}
