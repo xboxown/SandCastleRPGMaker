@@ -5,7 +5,7 @@ The detailed history of every build is in `Player/mega65/PORT.md` (one entry per
 
 ## Where I stopped
 
-- **Last build committed and pushed:** b1006, special things part 2 (overlay 37: powder kegs, windows, glass). See the bottom of `Player/mega65/PORT.md`.
+- **Last build committed and pushed:** b1007, levers, switches and buttons (overlay 38). See the bottom of `Player/mega65/PORT.md`.
 - **Running:** the user's /loop (2026-12-23): "finish the still-on-the-list details, complete M65 events C, complete M65 events B, and complete M65 events D; then stop and update me, and if there is any question at that point ask it there".
 - **Installed for the user:** b990, in `H:\Sand Castle RPG Maker`. Install a newer build only when the user says the editor is closed (keep the 9 files in its `Logos` folder).
 - **Running order (the user's /loop):** "keep going until you finish 1,2,3 and 4....and keep going until you finish the event engine 100% then you can stop and update me with changes and wait for my response and if you have questions you can ask it then."
@@ -13,14 +13,13 @@ The detailed history of every build is in `Player/mega65/PORT.md` (one entry per
 - **STATUS:** the user answered (2026-12-23): saves as built in b1001; then CARRY ON with the finer parts still marked "with their port" in the overlays (asking questions when needed). Not a /loop now: keep going and report.
 - **Next steps, in order:**
   1. The finer parts: (paths round things: done b1004 - a walked way still to be seen in a test), kegs/windows, stack counts (qty.s - food eaten from a stack loses the stack now),
-     special things part 2 (plants, tools, stations, instruments - crafting.s; liquids - liquid.s; riding - ride.s; levers working
-     windows and lighting kegs - lever.s), spells' square targets, weights, the open bag, combat music, music fades,
+     special things part 2 (plants, tools, stations, instruments - crafting.s; liquids - liquid.s; riding - ride.s), spells' square targets, weights, the open bag, combat music, music fades,
      the map's ambient sounds, weather extras, roofs / caves, walking up to a bed or thing, pets.
   2. Remaining systems: saving and loading (ASK THE USER first about the save design and size), the map's ambient sounds, combat music and fades, weather's lightning / clouds / overcast / rain sound, eggs, traps, kits, pets, Journey Onward (needs saves).
   3. Items 2-4 above, then report to the user and wait.
   4. Final step before the final build: random border colours while loading, error codes as border colours (Amiga Kickstart style).
 - **Queued after the MEGA65 work:** C64 Ultima 5 Summon; then Task E, the per-platform sound composer with AI (see `claude-memory/` or the memory note sound-composer-task-e).
-- **Overlay slots:** 0-37 used (36, 37 = special things). Room for 38-39 in the third block (OVLS3 $8050000); past 39 needs a fourth.
+- **Overlay slots:** 0-38 used (38 = levers). Room for 39 in the third block (OVLS3 $8050000); past 39 needs a fourth.
 - **Testing saves:** `xemurun.ps1 -Disk9 <a blank 819200-byte file>`; save and load in ONE run (each game disk build has a new key); a save takes ~8 minutes in xemu - run the emulator in the background and close it yourself after its time.
 
 ## How to build and test (MEGA65)

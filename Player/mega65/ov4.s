@@ -1388,9 +1388,24 @@ gckilled:
         lbne gctrue
 .f:     jmp gcfalse
 gclever:
-        jsr gcword
+        jsr gcword              ; a lever on this map (its name; $FFFF any) on / off (overlay 38)
+        lda EXA
+        sta GCNAME
+        lda EXA+1
+        sta GCNAME+1
         jsr exbyte
+        sta GCHOW
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #38
+        jsr ovcall
+        bcs .t
         jmp gcfalse
+.t:     jmp gctrue
 gcopen: jsr gcword
         jsr exbyte
         jsr exbyte

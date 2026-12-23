@@ -401,7 +401,17 @@ loop:   jsr getkey
         lda LIGHTLEFT           ; the Light spell burns down a turn
         beq .ll
         dec LIGHTLEFT
-.ll:    jsr fightturn
+.ll:    lda LVPRESS             ; pressed buttons spring back (overlay 38)
+        beq .lv
+        lda #<(OV+3)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #38
+        jsr ovcall
+.lv:    jsr fightturn
         jmp loop
 .stay:  jsr drawview
         jsr fightturn

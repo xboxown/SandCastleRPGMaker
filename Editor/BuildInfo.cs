@@ -12,5 +12,5 @@ namespace SandcastleRpgMaker.Editor;
 /// </summary>
 public static class BuildInfo
 {
-    public const string CurrentBuild = "DEBUG-BUILD-1006";
+    public const string CurrentBuild = "DEBUG-BUILD-1007";
 }

@@ -859,6 +859,15 @@ pickcell:
         sta OVA
         lda #37
         jsr ovcall
+        bcs .spd
+        lda #<(OV+0)
+        sta OVTGT
+        lda #>(OV+0)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #38
+        jsr ovcall
         bcc .nsp
 .spd:   rts
 .nsp:   jsr objflags            ; a special ($Dxxx): a bed? (overlay 23)

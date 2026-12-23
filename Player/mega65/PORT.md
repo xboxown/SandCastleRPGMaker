@@ -517,6 +517,13 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   forgets the fuses), windows (Use opens / shuts the shutters: looks, sounds; broken - overlay 14 asks overlay 37 +3 - it stays
   with its broken look) and breakable glass (its shards where it stood). TRIED: the torch as a keg - "You light the fuse of
   Torch!", then "Torch explodes!", Andrew beside it hurt (killed). Windows, glass: not tried.
+- b1007: LEVERS, SWITCHES, BUTTONS - overlay 38 (lever.s): GAME.DAT's levers copied into the overlay's own room the first
+  time (so they're saved with the game); Use (overlay 6, after overlays 36, 37) flips one - its looks, on / off, its sound -
+  and works its links: a door opens / shuts (unlocked), a light on / out, a linked lever flips (5 deep at most), a window's
+  shutters or a keg lit (overlay 37's new +12), anything else its By Use event. Buttons spring back after their turns (the
+  core's LVPRESS: each step runs overlay 38 +3). The "lever is on / off" condition (overlay 4's gclever, before always false)
+  asks overlay 38 +6. TRIED (a lever placed SE of the start, linked to a shut gate S): without pulling it Andrew is blocked at
+  row 26; after Use on the lever he walks through to row 27.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

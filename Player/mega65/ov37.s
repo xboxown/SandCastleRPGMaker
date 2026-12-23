@@ -8,6 +8,32 @@
         jmp broken              ; +3 DROPREC broke (overlay 14): carry set - it stays, changed (a window, glass's shards)
         jmp struck              ; +6 DROPREC struck (overlay 14): carry set - a keg that went off
         jmp kegrun              ; +9 the idle loop: fuses burnt down go off
+        jmp linked              ; +12 a lever's linked thing DROPREC (overlay 38): a window's shutters, a keg lit - carry set
+
+linked: jsr dropq
+        jsr specrec
+        bcc .no
+        cmp #SP_WINDOW
+        bne .kg
+        lda SPREC+1
+        and #1
+        beq .y
+        jsr winbroken
+        bcs .y
+        jsr wintoggle
+.y:     sec
+        rts
+.kg:    cmp #SP_KEG
+        bne .no
+        jsr kegfind
+        bcs .y
+        lda SPREC+1
+        ldx SPREC+2
+        jsr keglight
+        sec
+        rts
+.no:    clc
+        rts
 SP_KEG    = 13
 SP_WINDOW = 14
 SP_GLASS  = 15
@@ -622,6 +648,11 @@ winuse: jsr winbroken
         lda SPREC+1             ; shutters?
         and #1
         beq .o
+        jsr wintoggle
+.o:     jsr promptline
+        sec
+        rts
+wintoggle:
         ldz #6                  ; open <-> shut
         lda [SQ32],z
         eor #16
@@ -655,10 +686,7 @@ winuse: jsr winbroken
 .snd:   plx
         pla
         jsr sound
-        jsr drawview
-.o:     jsr promptline
-        sec
-        rts
+        jmp drawview
 ; carry set: the window SQ32 is broken (its look the broken one)
 winbroken:
         lda SPREC+7
