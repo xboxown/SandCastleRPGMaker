@@ -525,6 +525,7 @@ pickcell:
         ldx #0
         jsr format
         jsr drawview
+        jsr invagain
         jsr promptline
         jmp runqueue
 .np:    lda #9                  ; Not possible.
@@ -833,7 +834,18 @@ movedone:
         lda #0
         sta MOVEST
         jsr drawview
+        jsr invagain
         jmp promptline
+; the Carried Items grid drawn again (overlay 8)
+invagain:
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #8
+        jmp ovcall
 
 ; onto the Avatar: carried (not if it is already)
 topack: jsr moverec

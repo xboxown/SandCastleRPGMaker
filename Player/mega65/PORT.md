@@ -167,6 +167,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   locked, never into itself or what it holds), or onto walkable ground with nothing solid and no one ("{1} drops {0}." if it
   was carried or inside). Proven: the slime's body moved onto Andrew (carried); onto forest - "Not possible.". TODO: a
   member's (the party), By Pushed / Moved own events, the grid (Tab) for carried things.
+- b947: THE CARRIED ITEMS GRID. INFO+1050: the HUD's grid x, y, columns, rows, cell (the editor). Overlay 8 +6 invdraw
+  (inventory.s RefreshInventory): its cells back from the HUD picture (HUDFB, the framebuffer's order), then each thing the
+  Avatar carries - its icon centred in the next cell, across then down; drawn with the HUD (overlay 8 +0) and after Get and
+  Move. Proven: the slime's body carried - its icon in the first cell. TODO: fixed cells, worn slots, stack counts, an open
+  bag, the grid's cursor (Tab, Drop, Look / Use / Move on carried things).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

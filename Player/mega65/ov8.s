@@ -4,8 +4,9 @@
 ; EXT 46 4-6, their pictures - with their port.) The pieces' state: the core's (LVHIDE ...).
 LV_N   = 24
 LV_SIZE = 50                    ; kind, panel, x, y, w, h, sprite, key, colour (words), the words (32 bytes)
-        jmp liveall             ; +0 every piece on the HUD drawn
+        jmp hudlive             ; +0 every piece on the HUD drawn, then the Carried Items grid
         jmp xthud               ; +3 EXT 46
+        jmp invdraw             ; +6 the Carried Items grid drawn again
 
 ; LVE = piece A's record (GAME.DAT's "live": panels (count, 12 bytes each), pieces (count, 50 bytes each))
 lvload: sta LVI2
@@ -250,6 +251,9 @@ lvwords:
 .sd:    rts
 
 ; every live piece on the HUD itself drawn
+hudlive:
+        jsr liveall
+        jmp invdraw
 liveall:
         lda #0
         jsr lvload              ; (LVN: how many)
@@ -551,3 +555,309 @@ SVBOX:  .fill 8
 SVPX:   .word 0
 SVPY:   .byte 0
 SVCOL:  .byte 0
+
+; ---- the Carried Items grid (inventory.s RefreshInventory): its cells back to the HUD's picture, then each thing the Avatar
+; carries (carried, not gone, not inside, its owner the Avatar) - its icon centred in the next cell, across then down.
+; (Fixed cells, worn things' slots, stacks' counts, an open bag, the grid's cursor: with their ports.) b947.
+invdraw:
+        lda #<(INFO+1050)
+        sta P32
+        lda #>(INFO+1050)
+        sta P32+1
+        lda #((INFO >> 16) & 255)
+        sta P32+2
+        lda #(INFO >> 24)
+        sta P32+3
+        ldz #0
+        lda [P32],z
+        sta IGX
+        inz
+        lda [P32],z
+        sta IGX+1
+        ldz #2
+        lda [P32],z
+        sta IGY
+        ldz #4
+        lda [P32],z
+        sta IGC
+        ldz #6
+        lda [P32],z
+        sta IGR
+        ldz #8
+        lda [P32],z
+        sta IGCELL
+        lda IGC
+        bne .on
+        rts
+.on:    lda #0                  ; how many cells (64 at most)
+        ldx IGR
+.mx:    clc
+        adc IGC
+        dex
+        bne .mx
+        cmp #65
+        bcc .m2
+        lda #64
+.m2:    sta IGMAX
+        lda #0                  ; its size: columns x cell, rows x cell
+        sta IGW
+        sta IGW+1
+        ldx IGC
+.w:     clc
+        lda IGW
+        adc IGCELL
+        sta IGW
+        bcc .w1
+        inc IGW+1
+.w1:    dex
+        bne .w
+        lda #0
+        sta IGH
+        ldx IGR
+.h:     clc
+        lda IGH
+        adc IGCELL
+        sta IGH
+        dex
+        bne .h
+        lda HASHUD              ; its cells as the HUD has them
+        beq .things
+        lda #0
+        sta IY
+.ry:    lda #0
+        sta IX
+        sta IX+1
+.rx:    clc
+        lda IGX
+        adc IX
+        sta XX
+        lda IGX+1
+        adc IX+1
+        sta XX+1
+        clc
+        lda IGY
+        adc IY
+        sta YY
+        jsr hudpix
+        inc IX
+        bne .rx1
+        inc IX+1
+.rx1:   lda IX
+        cmp IGW
+        bne .rx
+        lda IX+1
+        cmp IGW+1
+        bne .rx
+        inc IY
+        lda IY
+        cmp IGH
+        bne .ry
+.things:
+        lda #0
+        sta ICOL
+        lda IGX
+        sta CX
+        lda IGX+1
+        sta CX+1
+        lda IGY
+        sta CY
+        lda #0
+        sta ICELLS
+        ldx #3
+.p:     lda OBJS,x
+        sta Q32,x
+        dex
+        bpl .p
+        lda OBJN
+        sta ICNT
+        lda OBJN+1
+        sta ICNT+1
+.l:     lda ICNT
+        ora ICNT+1
+        bne .one
+        rts
+.one:   ldz #6                  ; carried, not gone; not inside
+        lda [Q32],z
+        and #96
+        cmp #64
+        bne .n
+        inz
+        lda [Q32],z
+        and #1
+        bne .n
+        ldz #14                 ; the Avatar's
+        lda [Q32],z
+        inz
+        and [Q32],z
+        cmp #$ff
+        bne .n
+        jsr cellthing
+        inc ICELLS
+        lda ICELLS
+        cmp IGMAX
+        beq .x
+        inc ICOL                ; the next cell: across, then down
+        lda ICOL
+        cmp IGC
+        bne .ac
+        lda #0
+        sta ICOL
+        lda IGX
+        sta CX
+        lda IGX+1
+        sta CX+1
+        clc
+        lda CY
+        adc IGCELL
+        sta CY
+        bra .n
+.ac:    clc
+        lda CX
+        adc IGCELL
+        sta CX
+        bcc .n
+        inc CX+1
+.n:     clc
+        lda Q32
+        adc #16
+        sta Q32
+        bcc .c
+        inc Q32+1
+        bne .c
+        inc Q32+2
+.c:     lda ICNT
+        bne .d
+        dec ICNT+1
+.d:     dec ICNT
+        lbra .l
+.x:     rts
+
+; Q32's icon in the cell at CX, CY (centred, clipped to the grid)
+cellthing:
+        ldz #12
+        lda [Q32],z
+        sta SPR
+        inz
+        lda [Q32],z
+        sta SPR+1
+        and SPR
+        cmp #$ff
+        bne .go
+        rts
+.go:    ldx #3                  ; (Q32 kept: sprsetup's pointers are others)
+.k:     lda Q32,x
+        sta IQ,x
+        dex
+        bpl .k
+        jsr sprsetup
+        lda IGCELL              ; x = CX + (cell - SW) / 2
+        sec
+        sbc SW
+        bcs .xp
+        lda #0
+.xp:    lsr a
+        clc
+        adc CX
+        sta X0
+        lda CX+1
+        adc #0
+        sta X0+1
+        lda IGCELL
+        sec
+        sbc SH
+        bcs .yp
+        lda #0
+.yp:    lsr a
+        clc
+        adc CY
+        sta Y0
+        lda #0
+        adc #0
+        sta Y0+1
+        lda IGX
+        sta XBEG
+        lda IGX+1
+        sta XBEG+1
+        clc
+        lda IGX
+        adc IGW
+        sta XEND
+        lda IGX+1
+        adc IGW+1
+        sta XEND+1
+        lda IGY
+        sta YBEG
+        clc
+        adc IGH
+        sta YEND
+        jsr blit
+        ldx #3
+.r:     lda IQ,x
+        sta Q32,x
+        dex
+        bpl .r
+        rts
+
+; the HUD picture's pixel at XX, YY put back on the screen (the same place in HUDFB as in FB - plot's sums)
+hudpix: lda XX+1
+        lsr a
+        lda XX
+        ror a
+        lsr a
+        lsr a
+        tax
+        lda YY
+        sta T3
+        lda #0
+        sta T4
+        asl T3
+        rol T4
+        asl T3
+        rol T4
+        asl T3
+        rol T4
+        lda XX
+        and #7
+        clc
+        adc T3
+        sta T3
+        bcc .a
+        inc T4
+.a:     clc
+        lda COLLO,x
+        adc T3
+        sta L32
+        sta S32
+        lda COLHI,x
+        adc T4
+        sta L32+1
+        sta S32+1
+        lda #(FB >> 16)
+        sta L32+2
+        lda #0
+        sta L32+3
+        lda #((HUDFB >> 16) & 255)
+        sta S32+2
+        lda #(HUDFB >> 24)
+        sta S32+3
+        ldz #0
+        lda [S32],z
+        sta [L32],z
+        rts
+
+IGX:    .word 0
+IGY:    .byte 0
+IGC:    .byte 0
+IGR:    .byte 0
+IGCELL: .byte 0
+IGW:    .word 0
+IGH:    .byte 0
+IGMAX:  .byte 64
+IX:     .word 0
+IY:     .byte 0
+CX:     .word 0
+CY:     .byte 0
+ICOL:   .byte 0
+ICELLS: .byte 0
+ICNT:   .word 0
+IQ:     .fill 4
