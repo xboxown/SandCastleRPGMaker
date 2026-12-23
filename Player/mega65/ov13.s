@@ -1,0 +1,183 @@
+; Sandcastle RPG Maker - MEGA65 Ultima 6 player: overlay 13 - the world changed by events (the IIgs's ext.s): EXT 63 TILE
+; (Change Tile), 7 BEHAV (Change Behavior), 43 PORTRAIT (Change Portrait). b955.
+S_ACT  = 50
+S_TX   = 52
+S_TY   = 54
+S_KEY  = 56
+C_BEHAV = 44
+        jmp xttile              ; +0 EXT 63
+        jmp xtbehav             ; +3 EXT 7
+        jmp xtportrait          ; +6 EXT 43
+
+; EXT 63 TILE x y n (map tile)*n (7 + 4n bytes): Change Tile - the square's new picture (the editor made it: for each map that
+; has the square, its tile number); on the map the Avatar is on, the square takes it (its marks - the top 3 bits - kept)
+xttile: ldz #2
+        lda [TALKW],z
+        sta MX
+        inz
+        lda [TALKW],z
+        sta MX+1
+        inz
+        lda [TALKW],z
+        sta MY
+        inz
+        lda [TALKW],z
+        sta MY+1
+        inz
+        lda [TALKW],z
+        sta TLN
+        asl a
+        asl a
+        clc
+        adc #7
+        sta TLLEN
+        ldz #7
+.f:     lda TLN
+        beq .o
+        lda [TALKW],z
+        cmp CURMAP
+        bne .n
+        inz
+        lda [TALKW],z
+        dez
+        cmp #0
+        bne .n
+        inz
+        inz
+        lda [TALKW],z
+        sta TLT
+        inz
+        lda [TALKW],z
+        sta TLT+1
+        lda MX+1                ; on the map
+        bne .o
+        lda MY+1
+        bne .o
+        lda MAPW+1              ; (16-bit sizes: 256 wide has a 0 low byte)
+        bne .wok
+        lda MX
+        cmp MAPW
+        bcs .o
+.wok:   lda MAPH+1
+        bne .hok
+        lda MY
+        cmp MAPH
+        bcs .o
+.hok:
+        jsr cellat              ; (P32: the square's word)
+        and #$e0
+        ora TLT+1
+        ldz #1
+        sta [P32],z
+        dez
+        lda TLT
+        sta [P32],z
+        jsr drawview
+        bra .o
+.n:     inz
+        inz
+        inz
+        inz
+        dec TLN
+        bra .f
+.o:     lda TLLEN
+        jsr tpcadd
+        jmp runtalk
+TLN:    .byte 0
+TLLEN:  .byte 0
+TLT:    .word 0
+
+; EXT 7 BEHAV who activity (7 bytes): Change Behavior - a map's character (not the Avatar) now does that activity (0 stand,
+; 1 wander, 2 sleep, 3 / 4 pace, 5 loiter) where it stands, its schedule left off (flag $0800 - the schedules pass it by),
+; its own behaviour kept in its schedule key; $FF: back to its schedule now
+xtbehav:
+        jsr readwho2
+        ldz #6
+        lda [TALKW],z
+        sta BHACT
+        jsr whorec
+        lbcs .done
+        jsr wpisav
+        lbcs .done
+        lda BHACT
+        cmp #$ff
+        beq .resume
+        ldz #7
+        lda [WP],z
+        and #8
+        bne .held
+        ldz #C_BEHAV            ; its own behaviour kept
+        lda [WP],z
+        ldz #S_KEY
+        sta [WP],z
+        ldz #7
+        lda [WP],z
+        ora #8
+        sta [WP],z
+.held:  lda #2                  ; scheduled: this activity, here
+        ldz #C_BEHAV
+        sta [WP],z
+        lda BHACT
+        ldz #S_ACT
+        sta [WP],z
+        ldz #0
+        lda [WP],z
+        ldz #S_TX
+        sta [WP],z
+        ldz #2
+        lda [WP],z
+        ldz #S_TY
+        sta [WP],z
+        ldz #6                  ; awake
+        lda [WP],z
+        and #$ef
+        sta [WP],z
+        bra .done
+.resume:
+        ldz #7
+        lda [WP],z
+        and #8
+        beq .done
+        lda [WP],z
+        and #$f7
+        sta [WP],z
+        ldz #S_KEY
+        lda [WP],z
+        ldz #C_BEHAV
+        sta [WP],z
+        lda #$ff
+        ldz #S_KEY
+        sta [WP],z
+        lda #<OV                ; its schedule's activity for now (overlay 12)
+        sta OVTGT
+        lda #>OV
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #12
+        jsr ovcall
+.done:  jsr drawview
+        lda #7
+        jsr tpcadd
+        jmp runtalk
+BHACT:  .byte 0
+
+; EXT 43 PORTRAIT who pic (8 bytes): Change Portrait - their portrait (+12) is picture pic from now on (the Avatar's: 0 its
+; own, else the picture + 1)
+xtportrait:
+        jsr readwho2
+        jsr whorec
+        bcs .done
+        ldz #6
+        lda [TALKW],z
+        pha
+        inz
+        lda [TALKW],z
+        ldz #13
+        sta [WP],z
+        dez
+        pla
+        sta [WP],z
+.done:  lda #8
+        jsr tpcadd
+        jmp runtalk

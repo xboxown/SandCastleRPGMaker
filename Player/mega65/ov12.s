@@ -549,12 +549,17 @@ trystep:
         lda SNY
         cmp PY
         lbeq .no
-.nav:   lda SNX                 ; on the map, walkable (the tile's flag 1)
+.nav:   lda MAPW+1              ; on the map (16-bit sizes: 256 has a 0 low byte), walkable (the tile's flag 1)
+        bne .wok
+        lda SNX
         cmp MAPW
         lbcs .no
+.wok:   lda MAPH+1
+        bne .hok
         lda SNY
         cmp MAPH
         lbcs .no
+.hok:
         lda SNX
         sta MX
         lda #0

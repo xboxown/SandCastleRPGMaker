@@ -200,12 +200,17 @@ shotline:
         sta MY+1
         lda FZNY
         sta MY
+        lda MAPW+1              ; (16-bit sizes: 256 has a 0 low byte)
+        bne .wok
         lda MX
         cmp MAPW
         bcs .stop
+.wok:   lda MAPH+1
+        bne .hok
         lda MY
         cmp MAPH
         bcs .stop
+.hok:
         jsr cellat              ; X low, A high: the tile
         and #$1f
         sta T4

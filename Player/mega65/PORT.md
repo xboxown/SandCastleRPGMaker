@@ -208,6 +208,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   +15 EXT 13 CAMERA (a cell at a time to x, y - back: to the Avatar, then follows it - ticks / steps each; the event waits),
   +18 EXT 14 CAMFOLLOW. Proven: Move Camera to start + (4, 3) over a second - the view there (53, 29), Andrew drawn off
   centre, "Camera moved.". Camera Follows: not tried (the demo's people stay put).
+- b955: OVERLAY 13 - the world changed by events: EXT 63 TILE (Change Tile: this map's entry - the square's word, its marks
+  kept), 7 BEHAV (Change Behavior: the activity where it stands, flag $0800 - the schedules pass it by - its own behaviour
+  kept; $FF back to its schedule: overlay 12 applysch), 43 PORTRAIT (+12). Fixed: three map-size checks (overlays 7, 12, 13)
+  compared only the low byte - a 256-wide map has 0 there, so people never stepped and Fire stopped at once. Proven: Change
+  Tile east of Andrew (tile 60) - drawn, "Look-nothing". Change Behavior, Change Portrait: not tried.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
