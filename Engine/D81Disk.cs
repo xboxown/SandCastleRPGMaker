@@ -87,6 +87,37 @@ public sealed class D81Disk
         return (t, s, n);
     }
 
+    /// <summary>The MEGA65's hidden data (b907): whole 256-byte sectors one after another (no link bytes - nothing tells how they
+    /// go on), each encrypted with its own keystream (Encrypt). The directory doesn't list them; the BAM marks them used.
+    /// Returns the first sector and how many.</summary>
+    public (int Track, int Sector, int Count) AddEncrypted(byte[] data, uint key)
+    {
+        int count = Math.Max(1, (data.Length + 255) / 256);
+        var at = new List<(int T, int S)>();
+        for (int i = 0; i < count; i++) at.Add(Allocate());
+        for (int i = 0; i < count; i++)
+        {
+            var sector = new byte[256];
+            Array.Copy(data, i * 256, sector, 0, Math.Min(256, data.Length - i * 256));
+            Encrypt(sector, key, at[i].T, at[i].S);
+            Array.Copy(sector, 0, _image, Offset(at[i].T, at[i].S), 256);
+        }
+        return (at[0].T, at[0].S, count);
+    }
+
+    /// <summary>A sector's keystream: xorshift32 (13, 17, 5) seeded by the disk's key and the sector's place, each 4 bytes XOR the
+    /// next state (little-endian) - the same both ways. The MEGA65 loader does it with its 32-bit Q register.</summary>
+    public static void Encrypt(byte[] sector, uint key, int track, int sectorNo)
+    {
+        uint x = key ^ ((uint)(track * Sectors + sectorNo) * 0x9E3779B1u);
+        if (x == 0) x = 0x6D2B79F5;
+        for (int i = 0; i < sector.Length; i += 4)
+        {
+            x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+            for (int b = 0; b < 4 && i + b < sector.Length; b++) sector[i + b] ^= (byte)(x >> (8 * b));
+        }
+    }
+
     /// <summary>The disk's scrambling: each byte XOR the next byte of a 16-bit Galois LFSR (taps $B400) started at the key - the
     /// same both ways; the 1581's code undoes it with a few instructions a byte.</summary>
     public static byte[] Scramble(byte[] data, ushort key)
