@@ -49,6 +49,8 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   $8020000 (M2Ovl; room for 16), DMA-copied into $A000-$BFFF by ovload (m65ov.s) when a command needs it. An overlay starts
   with a jmp per entry (ov0.ent's order); the dispatcher does lda #n / jsr ovload / jmp OV+3k. RULE: variables that must
   outlive a swap live in the core (m65cmds2.s's list), never in an overlay; an overlay calls only the core and itself.
+  (b925: ovcall - an overlay may call another's entry through the core; the caller is copied in again afterwards, so ITS
+  OWN VARIABLES ARE RESET: keep what must survive the call on the stack or in the core.)
   Overlay 0 = TIME, DOOR, GIVE, TAKE, HP, STAT, KILL, PLACE, PIC, ERASE, GAME, PAY, SELL, PAYV, PURSE.
 - b921: GAME.DAT's sub-parts marked (Engine AppleIIgsGamePack.Marks: 39 more - levelling, start, slots, spells ... daynight;
   INFO + 800 now holds all 56, m65marks.s). Core: m65fmt.s (format / tell / decimal: {0} {1} {2}), the level rules (lvinit),
@@ -65,6 +67,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
 - b924: the game's state moved to chip RAM bank 5 (m65data.s): variables $50800 (1024 x 2), their kinds $51000, the history
   $51400, the text slots $52000 (next), the scenes' words $53200 - through 32-bit pointers (VP32 $fc, HISTW $cc, FP32).
   The formula stack carries kinds (PTAG / QTAG / ATAG / BTAG, as expr.s); CALC stores the kind. Core now $3000-$73FF.
+- b925: TEXTS. Overlay 4 (texts.s): slots in bank 5 (96 x 48: 0 "", 1-16 for the moment, 17-95 kept - FREEMAP / TEMPNEXT in
+  the core), copy / append, number <-> text, + joins (or adds texts that read as numbers), comparisons without case, truth,
+  formula op 29 (a text), storing into a variable (its own slot). Core: ovcall (m65ov.s) + txcall (m65expr.s); evalexpr
+  sends ops with a text to overlay 4; CALC / IFX / SAYF use it; the "textvars" start as "". Lists, grids, functions (30-35)
+  and INPUT / LIST / GRID next.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

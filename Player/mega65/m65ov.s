@@ -38,4 +38,35 @@ ovload: cmp CUROV
         jsr dmago
 .x:     rts
 
+; ovcall: overlay A's entry OVTGT, with OVA as its A - the caller's overlay brought back after (A and carry kept): the
+; core's formulas call the texts' overlay so, even when an overlay's command asked for the formula
+ovcall: sta OVN
+        lda CUROV
+        ldx OVSP
+        sta OVSTK,x
+        inc OVSP
+        lda OVN
+        jsr ovload
+        lda OVA
+        jsr .go
+        sta OVA
+        php
+        dec OVSP
+        ldx OVSP
+        lda OVSTK,x
+        cmp #$ff
+        beq .k
+        jsr ovload
+.k:     plp
+        lda OVA
+        rts
+.go:    jmp (OVTGT)
+
 CUROV:  .byte $ff
+OVN:    .byte 0
+OVA:    .byte 0
+OVTGT:  .word 0
+OVSP:   .byte 0
+OVSTK:  .fill 8
+FREEMAP: .fill 96               ; the text slots kept (overlay 4; saved with the game)
+TEMPNEXT: .byte 0

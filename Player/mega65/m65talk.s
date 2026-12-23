@@ -35,7 +35,34 @@ varsinit:
         dec T7
 .d:     dec T6
         jmp .l
-.x:     rts
+.x:     lda #M_TEXTVARS         ; the variables that start as texts: "" (slot 0, kind 1 - texts.s ParseScript)
+        jsr part
+        jsr countat
+        sta T6
+        stx T7
+        jsr skip2
+.tl:    lda T6
+        ora T7
+        beq .tx
+        ldz #0
+        lda [P32],z
+        sta T3
+        inz
+        lda [P32],z
+        sta T4
+        lda #0
+        sta EXA
+        sta EXA+1
+        lda #1
+        sta PTAG
+        jsr setvar
+        jsr skip2
+        lda T6
+        bne .td
+        dec T7
+.td:    dec T6
+        jmp .tl
+.tx:    rts
 
 ; TALKW = TALKP + TPC
 talkat: clc
@@ -498,7 +525,29 @@ t_calc: ldz #1
         sta EXA
         lda EXV+1
         sta EXA+1
-        jsr setvar              ; (its kind: the formula's, PTAG)
+        lda PTAG                ; a text now, or a text before: overlay 4 (its own slot)
+        sta NEWTAG
+        cmp #1
+        beq .tx
+        lda EXA
+        pha
+        lda EXA+1
+        pha
+        jsr getvar
+        pla
+        sta EXA+1
+        pla
+        sta EXA
+        lda PTAG
+        ldx NEWTAG
+        stx PTAG
+        cmp #1
+        beq .tx
+        jsr setvar
+        bra .stored
+.tx:    ldx #9
+        jsr txcall
+.stored:
         lda T0
         jsr tpcadd
         jmp runtalk
@@ -508,9 +557,27 @@ t_ifx:  ldz #1
         jsr evalexpr
         bcs .ok
         jmp endtalk
-.ok:    lda EXV
+.ok:    lda PTAG                ; a text: true if not empty (overlay 4)
+        cmp #1
+        bne .num
+        stz T0
+        lda EXV
+        sta EXA
+        lda EXV+1
+        sta EXA+1
+        ldx #1
+        stx PTAG
+        lda #0
+        ldx #12
+        jsr txcall
+        ldz T0
+        cmp #0
+        bne .t
+        beq .f
+.num:   lda EXV
         ora EXV+1
         bne .t
+.f:
         jsr tword
         sta TPC
         stx TPC+1
@@ -812,6 +879,7 @@ EVITEM: .word $ffff
 EVNAME: .word 0
 EVKIND: .byte 0
 CALCV:  .word 0
+NEWTAG: .byte 0
 SAYLEN: .word 0
 DBGOP:  .byte 0
 DBGPC:  .byte 0

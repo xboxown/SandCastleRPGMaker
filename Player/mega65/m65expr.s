@@ -74,10 +74,22 @@ evalexpr_op:
         beq .three
         jsr pop2                ; two: EXA (first), EXB
         pla
+        ldx ATAG                ; a text (or a list): overlay 4 (texts)
+        bne .tb
+        ldx BTAG
+        bne .tb
         jmp binop
+.tb:    ldx #0
+        jsr txcall
+        jmp evalexpr_op
 .one:   jsr pop
         pla
+        ldx QTAG
+        bne .tu
         jmp unop
+.tu:    ldx #3
+        jsr txcall
+        jmp evalexpr_op
 .three: jsr pop                 ; b
         lda EXA
         sta EXC
@@ -86,7 +98,12 @@ evalexpr_op:
         jsr pop2                ; x, a
         pla
         jmp clampop
-.gm:    cmp #24                 ; the Avatar's stat (u8 its word)
+.gm:    cmp #29                 ; a text (overlay 4)
+        bne .g24
+        ldx #6
+        jsr txcall
+        jmp evalexpr_op
+.g24:   cmp #24                 ; the Avatar's stat (u8 its word)
         bne .g25
         jsr exbyte
         asl a
@@ -130,6 +147,18 @@ evalexpr_op:
         jmp evalexpr_op
 .bad:   clc                     ; not ported yet
         rts
+
+; overlay 4's (texts') entry X with A: through ovcall (the caller's overlay back after)
+txcall: sta OVA
+        txa
+        clc
+        adc #<OV
+        sta OVTGT
+        lda #>OV
+        adc #0
+        sta OVTGT+1
+        lda #4
+        jmp ovcall
 
 ; the formula's next byte / word (EXA)
 exbyte: ldz #0

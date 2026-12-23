@@ -6,6 +6,7 @@ W_NOTREADY  = 80
 W_STRENGTH  = 81
 W_DEXTERITY = 82
 W_INTEL     = 83
+TA32 = $e4                      ; (overlay 4: a text slot's letters)
         jmp t_sayf
         jmp t_rise
 
@@ -20,7 +21,7 @@ t_sayf: lda #1
         cmp #2
         beq .num
         cmp #3
-        beq .name
+        lbeq .name
         lda #1                  ; the end
         jsr tpcadd
         jsr newline
@@ -55,7 +56,24 @@ t_sayf: lda #1
         bcs .nok
         jmp endtalk
 .nok:   stz SFZ
+        lda PTAG                ; a text: its letters (overlay 4's slot)
+        cmp #1
+        bne .nnum
+        lda SFZ                 ; (kept on the stack: overlay 1 is copied in again after overlay 4 - its own variables
+        pha                     ; as they were on the disk)
         lda EXV
+        ldx #18
+        jsr txcall
+        ldx #3
+.tc:    lda TA32,x
+        sta TP32,x
+        dex
+        bpl .tc
+        jsr saytext
+        pla
+        jsr tpcadd
+        jmp .l
+.nnum:  lda EXV
         sta EXA
         lda EXV+1
         sta EXA+1
@@ -65,7 +83,7 @@ t_sayf: lda #1
         jsr saybuf
         lda SFZ
         jsr tpcadd
-        bra .l
+        lbra .l
 .name:  ldz #1
         lda [TALKW],z
         ldx #0
