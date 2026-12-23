@@ -555,6 +555,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   the demo's own two stacks), the "5" drawn under it (Player/mega65/stacks.png). Not yet: a stack split when dropped or moved,
   stacks joined, the most a stack holds, the slot rules (two-handed things, ammo's slots) - and a shot taking one waits for
   ranged weapons (missile.s, not on the MEGA65 yet).
+- b1012: WEIGHTS - in overlay 8 (weights.s, moves.s): weights by name in tenths of a stone (GAME.DAT's after the wrapping maps;
+  a bag that weighs only itself); readying a weapon or armour checks the Avatar's worn weight against his Strength ("Too
+  heavy!" - wearuse); the HUD's Weights piece ("E:3/23s I:9/46s" - a new mark "weights", M_WEIGHTS 62) drawn under the grid
+  whenever it is (invdraw = the grid, then the piece). The MEGA65 shows only the Avatar's things, so only he is weighed. TRIED:
+  the demo (no Weights piece) starts and draws as before. Not seen: the piece drawn, "Too heavy!" (the demo has neither).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

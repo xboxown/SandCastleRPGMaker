@@ -585,10 +585,540 @@ SVPX:   .word 0
 SVPY:   .byte 0
 SVCOL:  .byte 0
 
+; ---- weights (the IIgs's weights.s, moves.s - U6GameWindow.Weight.cs): by name, in tenths of a stone (GAME.DAT's after the
+; wrapping maps: u16 count, each name, tenths, bag - a bag that weighs only itself); the Avatar's E (worn and held - at most his
+; Strength: more can't be readied, "Too heavy!") and I (everything he carries - at most 2 x Strength). b1012.
+invdraw:
+        jsr invgrid
+        jmp drawweights
+; A / X = the weight of the name A / X (tenths; 0 not known), WTBAG = 1 a bag that weighs only itself
+namewt: sta WTNM
+        stx WTNM+1
+        lda #0
+        sta WTBAG
+        lda #M_WRAPS
+        jsr part
+        ldz #0                  ; past the wraps (2 bytes each)
+        lda [P32],z
+        asl a
+        clc
+        adc #2
+        sta T3
+        lda #0
+        adc #0
+        sta T4
+        clc
+        lda P32
+        adc T3
+        sta P32
+        lda P32+1
+        adc T4
+        sta P32+1
+        bcc .c
+        inc P32+2
+.c:     ldz #0
+        lda [P32],z
+        sta WTN
+        inz
+        lda [P32],z
+        sta WTN+1
+        lda #2
+        jsr wtadv
+.l:     lda WTN
+        ora WTN+1
+        beq .none
+        ldz #0
+        lda [P32],z
+        cmp WTNM
+        bne .n
+        inz
+        lda [P32],z
+        cmp WTNM+1
+        bne .n
+        ldz #4
+        lda [P32],z
+        sta WTBAG
+        ldz #3
+        lda [P32],z
+        tax
+        dez
+        lda [P32],z
+        rts
+.n:     lda #6
+        jsr wtadv
+        lda WTN
+        bne .d
+        dec WTN+1
+.d:     dec WTN
+        bra .l
+.none:  lda #0
+        tax
+        rts
+wtadv:  clc
+        adc P32
+        sta P32
+        bcc .o
+        inc P32+1
+        bne .o
+        inc P32+2
+.o:     rts
+; WTE = what the Avatar wears and holds (carried, not in a bag, a slot in the flags' top bits, his), WTSKIP not counted
+worntenths:
+        lda #0
+        sta WTE
+        sta WTE+1
+        jsr wobjs0
+.l:     lda CNT
+        ora CNT+1
+        beq .d
+        ldz #6
+        lda [Q32],z
+        and #96
+        cmp #64
+        bne .n
+        inz
+        lda [Q32],z
+        and #1
+        bne .n
+        lda [Q32],z
+        and #$f0
+        beq .n
+        ldz #14
+        lda [Q32],z
+        inz
+        and [Q32],z
+        cmp #$ff
+        bne .n
+        ldx #3                  ; (not the one being readied)
+.s:     lda Q32,x
+        cmp WTSKIP,x
+        bne .add
+        dex
+        bpl .s
+        bra .n
+.add:   jsr wtq
+        clc
+        adc WTE
+        sta WTE
+        txa
+        adc WTE+1
+        sta WTE+1
+.n:     jsr wobjnext
+        bra .l
+.d:     rts
+; A / X = Q32's weight (its name's x its count), Q32 / CNT kept
+wtq:    lda Q32
+        pha
+        lda Q32+1
+        pha
+        lda Q32+2
+        pha
+        lda Q32+3
+        pha
+        lda CNT
+        pha
+        lda CNT+1
+        pha
+        ldz #8
+        lda [Q32],z
+        pha
+        inz
+        lda [Q32],z
+        tax
+        pla
+        jsr namewt
+        sta WTW
+        stx WTW+1
+        pla
+        sta CNT+1
+        pla
+        sta CNT
+        pla
+        sta Q32+3
+        pla
+        sta Q32+2
+        pla
+        sta Q32+1
+        pla
+        sta Q32
+        lda WTW
+        ldx WTW+1
+        rts
+; WTI = everything the Avatar carries (at any depth, not inside a bag that weighs only itself)
+carriedtenths:
+        lda #0
+        sta WTI
+        sta WTI+1
+        jsr wobjs0
+.l:     lda CNT
+        ora CNT+1
+        bne .one
+        rts
+.one:   ldz #6
+        lda [Q32],z
+        and #32
+        bne .n
+        ldx #3
+.k:     lda Q32,x
+        sta WTUP,x
+        sta WTME,x
+        dex
+        bpl .k
+        lda #12
+        sta WTDEP
+.up:    ldz #7                  ; inside: up to its container
+        lda [WTUP],z
+        and #1
+        beq .top
+        ldz #14
+        lda [WTUP],z
+        sta T5
+        inz
+        lda [WTUP],z
+        sta T6
+        jsr wobjat              ; WTUP = it
+        ldz #8                  ; a bag that weighs only itself: not counted
+        lda [WTUP],z
+        pha
+        inz
+        lda [WTUP],z
+        tax
+        pla
+        jsr namewt
+        lda WTBAG
+        bne .n
+        dec WTDEP
+        bne .up
+        bra .n
+.top:   ldz #6
+        lda [WTUP],z
+        and #64
+        beq .n
+        ldz #14
+        lda [WTUP],z
+        inz
+        and [WTUP],z
+        cmp #$ff
+        bne .n
+        jsr wtq
+        clc
+        adc WTI
+        sta WTI
+        txa
+        adc WTI+1
+        sta WTI+1
+.n:     jsr wobjnext
+        lbra .l
+; WTUP = object T5 / T6
+wobjat: lda T5
+        sta T3
+        lda T6
+        sta T4
+        ldx #4
+.m:     asl T3
+        rol T4
+        dex
+        bne .m
+        clc
+        lda OBJS
+        adc T3
+        sta WTUP
+        lda OBJS+1
+        adc T4
+        sta WTUP+1
+        lda OBJS+2
+        adc #0
+        sta WTUP+2
+        lda OBJS+3
+        sta WTUP+3
+        rts
+wobjs0: ldx #3
+.p:     lda OBJS,x
+        sta Q32,x
+        dex
+        bpl .p
+        lda OBJN
+        sta CNT
+        lda OBJN+1
+        sta CNT+1
+        rts
+wobjnext:
+        clc
+        lda Q32
+        adc #16
+        sta Q32
+        bcc .c
+        inc Q32+1
+        bne .c
+        inc Q32+2
+.c:     lda CNT
+        bne .d
+        dec CNT+1
+.d:     dec CNT
+        rts
+; carry set: readying DROPREC keeps the Avatar's worn weight within his Strength; else "Too heavy!" told, carry clear
+wearok: ldx #3
+.c:     lda DROPREC,x
+        sta WTSKIP,x
+        sta Q32,x
+        dex
+        bpl .c
+        jsr worntenths
+        jsr wtq
+        clc
+        adc WTE
+        sta WTE
+        txa
+        adc WTE+1
+        sta WTE+1
+        lda AVREC+C_STR         ; his most: Strength x 10
+        jsr tenths
+        lda #$ff
+        sta WTSKIP
+        sta WTSKIP+1
+        sta WTSKIP+2
+        sta WTSKIP+3
+        lda WTE+1
+        cmp T4
+        bcc .ok
+        bne .heavy
+        lda T3
+        cmp WTE
+        bcs .ok
+.heavy: lda #84                 ; Too heavy!
+        ldx #0
+        jsr format
+        clc
+        rts
+.ok:    sec
+        rts
+; T3 / T4 = A x 10
+tenths: sta T3
+        lda #0
+        sta T4
+        asl T3
+        rol T4
+        lda T3
+        sta T5
+        lda T4
+        sta T6
+        asl T3
+        rol T4
+        asl T3
+        rol T4
+        clc
+        lda T3
+        adc T5
+        sta T3
+        lda T4
+        adc T6
+        sta T4
+        rts
+; the Weights piece (GAME.DAT's: x - $FFFF none -, y, w, h, colour, its words: \1 E, \2 E's most, \3 I, \4 I's most)
+drawweights:
+        lda PANELVIEW
+        beq .iv
+        rts
+.iv:    lda #M_WEIGHTS
+        jsr part
+        ldz #1
+        lda [P32],z
+        cmp #$ff
+        bne .some
+        rts
+.some:  ldz #0                  ; its rectangle (as a live piece's: LVCX, LVCY, LVE+8 w, +10 h)
+        lda [P32],z
+        sta LVCX
+        sta WTX
+        inz
+        lda [P32],z
+        sta LVCX+1
+        sta WTX+1
+        inz
+        lda [P32],z
+        sta LVCY
+        ldz #4
+        lda [P32],z
+        sta LVE+8
+        inz
+        lda [P32],z
+        sta LVE+9
+        inz
+        lda [P32],z
+        sta LVE+10
+        ldz #8
+        lda [P32],z
+        sta WTCOL
+        inz
+        lda [P32],z
+        sta WTCOL+1
+        ldz #11                 ; its words (a length byte at 10)
+        ldx #0
+.cp:    lda [P32],z
+        sta WTPAT,x
+        beq .cd
+        inz
+        inx
+        cpx #41
+        bcc .cp
+        lda #0
+        sta WTPAT,x
+.cd:    jsr restore
+        jsr worntenths          ; E, I
+        jsr carriedtenths
+        ldx #0                  ; the words into LVBUF
+        ldy #0
+.c:     lda WTPAT,y
+        beq .end
+        iny
+        cmp #5
+        bcs .lit
+        phy
+        cmp #1
+        bne .c2
+        lda WTE
+        ldy WTE+1
+        bra .num
+.c2:    cmp #2
+        bne .c3
+        lda AVREC+C_STR
+        stx WTXX
+        jsr tenths
+        ldx WTXX
+        lda T3
+        ldy T4
+        bra .num
+.c3:    cmp #3
+        bne .c4
+        lda WTI
+        ldy WTI+1
+        bra .num
+.c4:    lda AVREC+C_STR         ; 2 x Strength
+        asl a
+        stx WTXX
+        jsr tenths
+        ldx WTXX
+        lda T3
+        ldy T4
+.num:   jsr wtnum
+        ply
+        bra .c
+.lit:   sta LVBUF,x
+        inx
+        cpx #60
+        bcc .c
+.end:   lda #0
+        sta LVBUF,x
+        lda TXTCOL              ; drawn in its colour
+        sta WTSV
+        lda WTCOL+1
+        cmp #$ff
+        beq .tc
+        lda WTCOL
+        and #15
+        sta TXTCOL
+.tc:    lda TXTCOL
+        jsr setcolor
+        lda PENX
+        pha
+        lda PENX+1
+        pha
+        lda PENY
+        pha
+        lda WTX
+        sta PENX
+        lda WTX+1
+        sta PENX+1
+        lda LVCY
+        clc
+        adc #8
+        sta PENY
+        ldx #0
+.dr:    lda LVBUF,x
+        beq .dd
+        phx
+        jsr drawch
+        plx
+        inx
+        bra .dr
+.dd:    pla
+        sta PENY
+        pla
+        sta PENX+1
+        pla
+        sta PENX
+        lda WTSV
+        sta TXTCOL
+        jmp setcolor
+; A (low) Y (high) tenths of a stone, X LVBUF's place: as stones - "12", or "0.5"; X past it
+wtnum:  sta WTQ
+        sty WTQ+1
+        lda #0
+        sta WTS
+        sta WTS+1
+.d:     lda WTQ+1
+        bne .sub
+        lda WTQ
+        cmp #10
+        bcc .r
+.sub:   sec
+        lda WTQ
+        sbc #10
+        sta WTQ
+        lda WTQ+1
+        sbc #0
+        sta WTQ+1
+        inc WTS
+        bne .d
+        inc WTS+1
+        bra .d
+.r:     stx WTXX
+        lda WTS
+        sta EXA
+        lda WTS+1
+        sta EXA+1
+        ldx #0
+        jsr decimal             ; NUMBUF
+        ldx WTXX
+        ldy #0
+.cn:    lda NUMBUF,y
+        beq .cd
+        sta LVBUF,x
+        inx
+        iny
+        bra .cn
+.cd:    lda WTQ
+        beq .o
+        lda #'.'
+        sta LVBUF,x
+        inx
+        lda WTQ
+        ora #'0'
+        sta LVBUF,x
+        inx
+.o:     rts
+WTUP   = $b0                    ; (a thing's container, up the chain)
+WTNM:   .word 0
+WTN:    .word 0
+WTBAG:  .byte 0
+WTW:    .word 0
+WTE:    .word 0
+WTI:    .word 0
+WTQ:    .word 0
+WTS:    .word 0
+WTX:    .word 0
+WTXX:   .byte 0
+WTCOL:  .word 0
+WTSV:   .byte 0
+WTDEP:  .byte 0
+WTSKIP: .byte $ff, $ff, $ff, $ff
+WTME:   .fill 4
+WTPAT:  .fill 42
+
 ; ---- the Carried Items grid (inventory.s RefreshInventory): its cells back to the HUD's picture, then each thing the Avatar
 ; carries (carried, not gone, not inside, its owner the Avatar) - its icon centred in the next cell, across then down.
 ; (Fixed cells, worn things' slots, stacks' counts, an open bag, the grid's cursor: with their ports.) b947.
-invdraw:
+invgrid:
         lda PANELVIEW           ; the portrait view: not drawn (inventory.s)
         beq .iv
         rts
@@ -1892,7 +2422,15 @@ wearuse:
         sta ETRIG
         lda #W_UNREADIES
         jmp .said
-.ready: ldz #11                 ; its slot: Other bits 10-13
+.ready: jsr wearok              ; too heavy to ready? (weights.s WearWeightOk)
+        bcs .rk
+        jmp promptline
+.rk:    ldx #3
+.rc:    lda DROPREC,x
+        sta FP32,x
+        dex
+        bpl .rc
+        ldz #11                 ; its slot: Other bits 10-13
         lda [FP32],z
         lsr a
         lsr a

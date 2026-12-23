@@ -1308,6 +1308,7 @@ public sealed class AppleIIgsGamePack
         foreach (var fp in Footprints.Take(64)) for (int i = 0; i < 5; i++) w.Write((ushort)(short)(i < fp.Length ? fp[i] : 0));
         w.Write((ushort)Math.Min(TrapIcons.Count, 32)); // version 80: traps' icons (bed.s BoxLook)
         foreach (var (tn, ti) in TrapIcons.Take(32)) { w.Write((ushort)tn); w.Write((ushort)ti); }
+        Marks["weights"] = (int)ms.Position; // (the MEGA65 finds the Weights piece by it - b1012)
         if (WeightsPiece is { } wp) // version 80: the Weights piece (weights.s)
         {
             w.Write((ushort)wp.X); w.Write((ushort)wp.Y); w.Write((ushort)wp.W); w.Write((ushort)wp.H); w.Write((ushort)wp.Color);
