@@ -52,6 +52,7 @@ main:   lda #0
         jsr lvinit              ; the leveling rules
         jsr varsinit            ; the variables, the map's events; its Always events (m65talk.s, m65events.s)
         jsr eventsinit
+        jsr mapsinit            ; the maps' table (m65maps.s)
         jsr drawview
         jsr arriveevents
 loop:   jsr getkey
@@ -1035,6 +1036,7 @@ drawobjects:
         inz
         lda [Q32],z
         and #$f1
+        cmp CURBITS             ; (this map: its bits - m65maps.s)
         bne .n
         ldz #10                 ; other $FFFD: a roof
         lda [Q32],z
@@ -1520,6 +1522,7 @@ solidat:
         inz
         lda [Q32],z
         and #$f1                ; this map, not inside
+        cmp CURBITS             ; (this map: its bits - m65maps.s)
         bne .n
         sec
         rts
@@ -1592,6 +1595,7 @@ solidat:
         .include "m65marks.s"
         .include "m65data.s"
         .include "m65own.s"
+        .include "m65maps.s"
 
 TKI:    .byte 0
 KQ:     .byte 0

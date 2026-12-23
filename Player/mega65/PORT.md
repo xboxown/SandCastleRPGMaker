@@ -100,6 +100,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
 - b932: SAFETY NET - an op or EXT command not ported yet is STEPPED OVER by its length (m65talk.s opskip / OPLEN, m65ext.s
   extskip / EXTLEN / HUDLEN, skipexpr: a formula's length), so a game's events go on instead of stopping. (When one is
   ported its dispatcher entry takes over.) Lengths from Engine/AppleIIgsTalk.cs's layouts and the IIgs's ext.s.
+- b933: MAPS (core m65maps.s; maps.s): MAPTAB (24 bytes a map: size, start, cells, characters, events), map 0 from GAME.DAT,
+  map n worked out from MAP.n in the attic (MAPS32 + (n - 1) x $30000 - the editor now places each MAP.n by its number) and
+  kept as left. MAP op: changemap (cells, people, events, CURBITS) + newmapevents; whorec finds characters on any map; the
+  objects' checks compare CURBITS. Proven: Change Map to the demo's map 1 (32 x 32, start 16,16). TODO: floors / stairs,
+  schedules per map, the disk-swap split screen (all on one disk so far).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

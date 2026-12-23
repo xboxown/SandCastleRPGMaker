@@ -649,33 +649,33 @@ t_more: jsr waitkey
         jmp runtalk
 
 ; MAP u16 map ($FFFF this one), u16 x, u16 y ($FFFF the map's start): Change Map - this map now (the others: the maps' port)
-t_map:  ldz #1
+t_map:  ldz #1                  ; MAP u16 map, u16 x, u16 y (talk.s TalkMap; m65maps.s)
         jsr tword
-        cmp #$ff
-        bne .other
-        cpx #$ff
-        beq .here
-.other: cmp #0                  ; map 0 is this one too (the first map)
-        bne .later
-        cpx #0
-        bne .later
-.here:  ldz #3
+        sta GOMAP
+        stx GOMAP+1
+        ldz #3
         jsr tword
-        cpx #$ff                ; $FFFF: the start
-        bne .x
-        lda SXL
-.x:     sta PX
+        sta GOX
+        stx GOX+1
         ldz #5
         jsr tword
-        cpx #$ff
-        bne .y
-        lda SYL
-.y:     sta PY
-        jsr drawview
+        sta GOY
+        stx GOY+1
         lda #7
         jsr tpcadd
+        lda GOMAP+1
+        cmp #$ff
+        beq .same
+        lda GOMAP
+        cmp CURMAP
+        beq .same
+        jsr changemap           ; another map: what comes after doesn't run (as Windows)
+        jsr drawview
+        jsr newmapevents
+        jmp endtalk
+.same:  jsr changemap
+        jsr drawview
         jmp runtalk
-.later: jmp endtalk
 
 ; PICK u16 variable, u8 n, n letters: the prompt; the player presses 1-n or an answer's first letter (MODE 16, levels.s
 ; OpPick / PickKey) - the variable = its number

@@ -53,17 +53,35 @@ whorec: lda JMAP
         sta AVREC+2
         clc
         rts
-.c:     lda JMAP                ; a map's character: map 0 for now (the maps' port: the others)
-        ora JMAP+1
+.c:     lda JMAP+1              ; a map's character: its map's list (MAPTAB - m65maps.s)
         bne .no
+        lda JMAP
+        jsr maptable
+        bcs .no
+        lda JMAP
+        jsr mtp
+        ldy #MT_CC
+        lda (STRT),y
+        sta WCN
+        iny
+        lda (STRT),y
+        sta WCN+1
+        ldx #0
+        ldy #MT_CP
+.cp:    lda (STRT),y
+        sta WCP,x
+        iny
+        inx
+        cpx #4
+        bne .cp
         lda JIDX+1
-        cmp CHRN+1
+        cmp WCN+1
         bcc .in
         bne .no
         lda JIDX
-        cmp CHRN
+        cmp WCN
         bcs .no
-.in:    lda JIDX                ; CHRS + JIDX x 64
+.in:    lda JIDX                ; its list + JIDX x 64
         sta T3
         lda JIDX+1
         sta T4
@@ -73,16 +91,16 @@ whorec: lda JMAP
         dex
         bne .s
         clc
-        lda CHRS
+        lda WCP
         adc T3
         sta WP
-        lda CHRS+1
+        lda WCP+1
         adc T4
         sta WP+1
-        lda CHRS+2
+        lda WCP+2
         adc #0
         sta WP+2
-        lda CHRS+3
+        lda WCP+3
         sta WP+3
         clc
         rts
@@ -190,6 +208,8 @@ wpname: jsr wpisav
         sta WHONAME+3
         rts
 
+WCN:    .word 0
+WCP:    .fill 4
 LVLON:  .word 0
 LVLHITS: .word 0
 LVLMOST: .word 0

@@ -25,7 +25,10 @@ public partial class MainWindow
         for (int i = 0; i < pack.Sprites.Count; i++) pack.Sprites[i] = (pack.Sprites[i].Width, pack.Sprites[i].Height, new byte[pack.Sprites[i].Data.Length]);
         var files = pack.Files();
         var game = files.First(f => f.Name == "GAME.DAT").Data;
-        var maps = files.Where(f => f.Name.StartsWith("MAP.")).OrderBy(f => int.Parse(f.Name[4..])).Select(f => f.Data).ToList();
+        // MAP.n at its number's place (n - 1): the player finds map n at M2Maps + (n - 1) x M2MapStride (Player/mega65/m65maps.s).
+        var mapFiles = files.Where(f => f.Name.StartsWith("MAP.")).Select(f => (N: int.Parse(f.Name[4..]), f.Data)).OrderBy(m => m.N).ToList();
+        var maps = new List<byte[]>();
+        foreach (var (n, data) in mapFiles) { while (maps.Count < n - 1) maps.Add(Array.Empty<byte>()); if (n >= 1) maps.Add(data); }
 
         // The palette: the game's colours brought to 252 by median cut (each box of colours its average), 0 black, 1-3 the text's.
         var counts = new Dictionary<uint, int>();
@@ -128,7 +131,7 @@ public partial class MainWindow
                 }
             sections.Add((M2Hud, fb));
         }
-        for (int i = 0; i < maps.Count; i++) sections.Add((M2Maps + (uint)i * M2MapStride, maps[i]));
+        for (int i = 0; i < maps.Count; i++) if (maps[i].Length > 0) sections.Add((M2Maps + (uint)i * M2MapStride, maps[i]));
         // The player's overlays (Player/mega65/mkov.py: 8 KB each - the commands, DMA-copied to $A000 when needed).
         string ovFile = Path.Combine(Mega65RuntimeFolder, "overlays.bin");
         if (File.Exists(ovFile)) sections.Add((M2Ovl, File.ReadAllBytes(ovFile)));

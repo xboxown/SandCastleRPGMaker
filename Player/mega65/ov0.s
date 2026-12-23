@@ -90,6 +90,7 @@ t_door: ldz #1
         inz
         lda [Q32],z
         and #$f1
+        cmp CURBITS             ; (this map: its bits - m65maps.s)
         bne .n
         ldz #0
         lda [Q32],z

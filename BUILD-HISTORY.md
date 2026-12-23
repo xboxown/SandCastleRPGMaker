@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b933** (2026-12-21) - MEGA65 Ultima 6: other maps - Change Map takes the Avatar to any of the game's maps (to a spot or the map's start): its ground, people and events come with it, things show on their own map, and a map left is kept as it was. Proven in xemu: Change Map to the demo's second map.
 - **b932** (2026-12-21) - MEGA65 Ultima 6 event engine: a command the MEGA65 can't do yet is stepped over (by its exact length - the variable ones worked out) instead of ending the event, so games' events carry on through to the commands that are ported.
 - **b931** (2026-12-21) - MEGA65 Ultima 6: things' and characters' own events - Use on a thing (or a character) runs its own Use event, Get runs its Pick Up event, and Delete Object Self knows which thing it is. Proven in xemu with the demo's cannon: Use-cannon / The cannon is empty...
 - **b930** (2026-12-21) - MEGA65 Ultima 6: the verbs - L Look, G Get, U Use, T Talk with a cursor (the cursor keys move it within the view, Return picks, RUN/STOP gives up). Look names the Avatar, a character, a thing or the ground's own tile name; Get takes a thing beside the Avatar (its Pick Up and Have events run); Use runs an event there with a Use page, or opens / shuts a door ('Locked.'); Talk starts a character's conversation. Proven in xemu: Look-forest / You see forest; Get-plate / Andrew gets plate.
