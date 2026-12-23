@@ -133,6 +133,9 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
 - b939: overlay 10 + EXT 27 SETBOX (empty, fill with spare slots), 28 AREAFIND / 29 AREADEL (arcentre: who / a spot / this
   object; lit lights only), 31 FINDTHING (nearest to someone / a spot, on top at a spot; a body: with the bodies' port),
   32 THINGINFO (x, y, floor, its name as a text - overlay 4's +45 fartotemp). Proven: "plate at 51,27" / "1 near".
+- b940: overlay 11 = the screen's effects: EXT 9 SHAKE (the whole picture moved each way: VIC-IV TEXTXPOS $D04C; the sound
+  with the sounds' port), 10 FADE (16 dithered steps; out: DSHOLD - the core's drawview covers the view again), 11 FLASH
+  (covered, then back - before the event goes on, unlike the IIgs). Core: tick (a frame: $D011 bit 7), viewfill (DMA).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

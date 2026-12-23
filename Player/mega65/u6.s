@@ -934,7 +934,75 @@ drawview:
         sta COL
         lda HALFR
         sta ROW
-        jmp drawspr
+        jsr drawspr
+        lda DSHOLD              ; a faded-out view stays covered (Fade Screen - overlay 11)
+        beq .x
+        lda DSCOL
+        jmp viewfill
+.x:     rts
+
+; the Game View filled with colour A: its 8-pixel columns, one DMA fill each (VX is a multiple of 8)
+viewfill:
+        sta VFC
+        lda VXL
+        lsr a
+        lsr a
+        lsr a
+        sta VFX
+        lda VCL                 ; 2 columns a cell
+        asl a
+        sta VFN
+.c:     ldx VFX
+        lda VYL                 ; + VY x 8
+        sta T3
+        lda #0
+        sta T4
+        asl T3
+        rol T4
+        asl T3
+        rol T4
+        asl T3
+        rol T4
+        clc
+        lda COLLO,x
+        adc T3
+        sta DDST
+        lda COLHI,x
+        adc T4
+        sta DDST+1
+        lda #(FB >> 16)
+        sta DDST+2
+        lda #0
+        sta DMBD
+        sta DMBS
+        sta DSRC+1
+        sta DSRC+2
+        lda VFC
+        sta DSRC
+        lda VRL                 ; VR x 16 rows x 8 bytes
+        sta DCNT
+        lda #0
+        sta DCNT+1
+        ldy #7
+.m:     asl DCNT
+        rol DCNT+1
+        dey
+        bne .m
+        lda #3
+        sta DCMD
+        lda #6
+        sta DTRANS
+        jsr dmago
+        inc VFX
+        dec VFN
+        bne .c
+        rts
+; a tick (a frame: the raster at the screen's bottom once more - the VIC's own register, $D012 / $D011 bit 7)
+tick:   lda $d011
+        bpl tick
+.w:     lda $d011
+        bmi .w
+        rts
 
 ; the map cell (MX, MY): X = its low byte, A = its high byte (bits 13-15 marks)
 cellat: lda MY                  ; CELLS + (MY x width + MX) x 2
@@ -1657,6 +1725,11 @@ SCPIC:  .fill SC_N*2
 SELFREC: .byte 0, 0, 0, 0        ; the object whose own event runs (ownev.s SelfRec; 0 none)
 CURBITS: .byte 0                ; this map's bits in an object's flags' high byte (map n: n << 4)
 OLTAB:  .fill 64                ; objects' looks changed: their number + 1 (0 free), their own sprite (EXT 22)
+DSHOLD: .byte 0                 ; the view covered (faded out - overlay 11)
+DSCOL:  .byte 0                 ; its colour (the MEGA65's)
+VFC:    .byte 0
+VFX:    .byte 0
+VFN:    .byte 0
 T0:     .byte 0
 T1:     .byte 0
 T2:     .byte 0

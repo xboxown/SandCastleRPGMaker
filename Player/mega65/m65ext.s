@@ -85,7 +85,21 @@ t_ext:  ldz #1
         lda #10
         jsr ovload
 .j10:   jmp OV
-.x51f:  cmp #51
+.x51f:  cmp #9                  ; SHAKE, FADE, FLASH (overlay 11)
+        bcc .x51g
+        cmp #12
+        bcs .x51g
+        sec
+        sbc #9
+        sta T3
+        asl a
+        clc
+        adc T3
+        sta .j11+1
+        lda #11
+        jsr ovload
+.j11:   jmp OV
+.x51g:  cmp #51
         bne .xs
         lda #0
         jsr ovload
