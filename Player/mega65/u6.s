@@ -67,7 +67,15 @@ loop:   jsr getkey
         bne .in
         jsr pickkey
         jmp loop
-.in:    cpx #17                 ; typing into a variable (overlay 5: INPUT)
+.in:    cpx #4                  ; the verbs' cursor (overlay 6)
+        bne .in17
+        pha
+        lda #6
+        jsr ovload
+        pla
+        jsr OV+3
+        jmp loop
+.in17:  cpx #17                 ; typing into a variable (overlay 5: INPUT)
         bne .walk
         pha
         lda #5
@@ -77,6 +85,33 @@ loop:   jsr getkey
         jmp loop
 .walk:  ldx SCENEON             ; a scene up: the world waits (scene.s)
         bne loop
+        ldx MODE                ; (anything else waiting: nothing)
+        bne loop
+        pha                     ; the verbs' letters, either case: L G U T (overlay 6)
+        and #$7f
+        ora #$20
+        ldx #1
+        cmp #'l'
+        beq .verb
+        ldx #2
+        cmp #'g'
+        beq .verb
+        ldx #3
+        cmp #'u'
+        beq .verb
+        ldx #4
+        cmp #'t'
+        beq .verb
+        pla
+        jmp .walk2
+.verb:  pla
+        phx
+        lda #6
+        jsr ovload
+        pla
+        jsr OV+0
+        jmp loop
+.walk2:
         ldx #1                  ; facing 1 north
         ldy #$ff
         cmp #145
@@ -556,9 +591,11 @@ facts:  jsr infop
         ldz #0
         lda [P32],z
         sta T3
+        sta TILEN
         ldz #1
         lda [P32],z
         sta T4
+        sta TILEN+1
         lda #0                  ; count x 128 = count << 7
         sta T5
         ldx #7
@@ -1619,6 +1656,7 @@ MAPW:   .word 0
 MAPH:   .word 0
 CELLS:  .fill 4
 TFLAGS: .fill 4
+TILEN:  .word 0                 ; how many tiles (their names: TFLAGS + TILEN + tile x 2)
 OBJS:   .fill 4
 OBJN:   .word 0
 CHRS:   .fill 4

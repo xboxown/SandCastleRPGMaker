@@ -1,0 +1,799 @@
+; Sandcastle RPG Maker - MEGA65 Ultima 6 player: overlay 6 - the verbs (the IIgs's verbs.s, talk.s TalkAt): L Look, G Get,
+; U Use, T Talk - "Look-" and a cursor on the Avatar; the cursor keys move it (as far as the view), Return or Space picks the
+; cell, Escape (RUN/STOP) gives up. b930: Look ("You see {0}."), Get (a thing beside the Avatar that can be taken: carried;
+; its Pick Up / Have events), Use (an event there with a Use page runs; a door beside opens / shuts, "Locked."), Talk (the
+; one there talks). Their other cases (containers, books, lights, levers, vehicles, kits, own events) with their systems.
+VERB_LOOK = 1
+VERB_GET  = 2
+VERB_USE  = 3
+VERB_TALK = 4
+        jmp startverb           ; +0 A = the verb
+        jmp cursorkey           ; +3 a key while the cursor is up (MODE 4)
+
+; A = the verb: its word and "-", the cursor on the Avatar
+startverb:
+        sta VERB
+        ldx #11
+        cmp #VERB_LOOK
+        beq .say
+        ldx #12
+        cmp #VERB_GET
+        beq .say
+        ldx #13
+        cmp #VERB_USE
+        beq .say
+        ldx #4
+.say:   txa
+        ldx #0
+        jsr printsaid
+        lda #'-'
+        jsr drawch
+        lda PX
+        sta CURX
+        lda PY
+        sta CURY
+        lda #4
+        sta MODE
+        jsr drawview
+        jmp drawcursor
+
+; a frame round the cursor's cell in the keyword colour (the crosshairs sprite with the mouse pointers' port)
+drawcursor:
+        lda CURX
+        sta MX
+        lda #0
+        sta MX+1
+        lda CURY
+        sta MY
+        lda #0
+        sta MY+1
+        jsr inview
+        bcs .in
+        rts
+.in:    lda KWCOL
+        jsr colmap16
+        sta PIX
+        lda COL                 ; its corner: VX + COL x 16, VY + ROW x 16
+        asl a
+        asl a
+        asl a
+        asl a
+        clc
+        adc VXL
+        sta FX0
+        lda #0
+        adc #0
+        sta FX0+1
+        lda ROW
+        asl a
+        asl a
+        asl a
+        asl a
+        clc
+        adc VYL
+        sta FY0
+        ldx #0                  ; the top and bottom rows
+.h:     txa
+        clc
+        adc FX0
+        sta XX
+        lda FX0+1
+        adc #0
+        sta XX+1
+        lda FY0
+        sta YY
+        phx
+        jsr plot
+        plx
+        lda FY0
+        clc
+        adc #15
+        sta YY
+        phx
+        jsr plot
+        plx
+        inx
+        cpx #16
+        bne .h
+        ldx #0                  ; the left and right columns
+.v:     txa
+        clc
+        adc FY0
+        sta YY
+        lda FX0
+        sta XX
+        lda FX0+1
+        sta XX+1
+        phx
+        jsr plot
+        plx
+        clc
+        lda FX0
+        adc #15
+        sta XX
+        lda FX0+1
+        adc #0
+        sta XX+1
+        phx
+        jsr plot
+        plx
+        inx
+        cpx #16
+        bne .v
+        rts
+; the MEGA65 colour of IIgs colour A ($FF: the brightest)
+colmap16:
+        cmp #16
+        bcc .m
+        lda #1
+        rts
+.m:     tax
+        lda COLMAP,x
+        rts
+
+; a key while the cursor is up
+cursorkey:
+        cmp #27                 ; Escape / RUN-STOP: given up
+        beq .esc
+        cmp #3
+        bne .k1
+.esc:   lda #0
+        sta MODE
+        jsr drawview
+        jmp promptline
+.k1:    cmp #13
+        beq .pick
+        cmp #' '
+        beq .pick
+        ldx #0                  ; the cursor keys: dx, dy
+        ldy #$ff
+        cmp #145
+        beq .mv
+        ldy #1
+        cmp #17
+        beq .mv
+        ldy #0
+        ldx #1
+        cmp #29
+        beq .mv
+        ldx #$ff
+        cmp #157
+        beq .mv
+        rts
+.mv:    stx T3
+        sty T4
+        clc                     ; as far as the view
+        lda CURX
+        adc T3
+        sta T5
+        sec
+        sbc PX
+        jsr absa
+        cmp HALFC
+        beq .x
+        bcs .y
+.x:     lda T5
+        sta CURX
+.y:     clc
+        lda CURY
+        adc T4
+        sta T5
+        sec
+        sbc PY
+        jsr absa
+        cmp HALFR
+        beq .yy
+        bcs .draw
+.yy:    lda T5
+        sta CURY
+.draw:  jsr drawview
+        jmp drawcursor
+.pick:  lda #0
+        sta MODE
+        jsr drawview            ; the cursor gone
+        jmp pickcell
+absa:   bpl .p
+        eor #$ff
+        clc
+        adc #1
+.p:     rts
+
+; what is on the cursor's cell: KIND (0 the ground, 1 the Avatar, 2 a character - CHRREC, 3 an object - OBJREC), FMTNAME
+whatisthere:
+        lda CURX
+        cmp PX
+        bne .chars
+        lda CURY
+        cmp PY
+        bne .chars
+        lda #1
+        sta KIND
+        jsr avname
+        jmp fmtfp
+.chars: jsr chrat               ; a character there (not dead)
+        bcc .objs
+        lda #2
+        sta KIND
+        ldx #3
+.cr:    lda FP32,x
+        sta CHRREC,x
+        dex
+        bpl .cr
+        ldz #14
+        lda [FP32],z
+        pha
+        inz
+        lda [FP32],z
+        tax
+        pla
+        jmp namenumber
+.objs:  lda #0                  ; the topmost thing: the last one there
+        sta KIND
+        ldx #3
+.p:     lda OBJS,x
+        sta FP32,x
+        dex
+        bpl .p
+        lda OBJN
+        sta CNT2
+        lda OBJN+1
+        sta CNT2+1
+.o:     lda CNT2
+        ora CNT2+1
+        beq .found
+        ldz #6                  ; not carried, gone, inside, on another map
+        lda [FP32],z
+        and #96
+        bne .on
+        inz
+        lda [FP32],z
+        and #$f1
+        cmp CURBITS
+        bne .on
+        ldz #0
+        lda [FP32],z
+        cmp CURX
+        bne .on
+        inz
+        lda [FP32],z
+        bne .on
+        inz
+        lda [FP32],z
+        cmp CURY
+        bne .on
+        inz
+        lda [FP32],z
+        bne .on
+        lda #3
+        sta KIND
+        ldx #3
+.ok:    lda FP32,x
+        sta OBJREC,x
+        dex
+        bpl .ok
+.on:    clc
+        lda FP32
+        adc #16
+        sta FP32
+        bcc .oc
+        inc FP32+1
+        bne .oc
+        inc FP32+2
+.oc:    lda CNT2
+        bne .od
+        dec CNT2+1
+.od:    dec CNT2
+        bra .o
+.found: lda KIND
+        beq .ground
+        ldx #3
+.f:     lda OBJREC,x
+        sta FP32,x
+        dex
+        bpl .f
+        ldz #8                  ; the thing's name
+        lda [FP32],z
+        pha
+        inz
+        lda [FP32],z
+        tax
+        pla
+        jmp namenumber
+.ground:
+        lda CURX                ; the tile's own name, or "nothing"
+        sta MX
+        lda #0
+        sta MX+1
+        lda CURY
+        sta MY
+        lda #0
+        sta MY+1
+        jsr cellat              ; X low, A high: the tile = A & $1F, X
+        and #$1f
+        sta T4
+        txa
+        asl a
+        sta T3
+        rol T4
+        clc                     ; TFLAGS + TILEN + tile x 2
+        lda TFLAGS
+        adc TILEN
+        sta FP32
+        lda TFLAGS+1
+        adc TILEN+1
+        sta FP32+1
+        lda TFLAGS+2
+        adc #0
+        sta FP32+2
+        lda TFLAGS+3
+        adc #0
+        sta FP32+3
+        clc
+        lda FP32
+        adc T3
+        sta FP32
+        lda FP32+1
+        adc T4
+        sta FP32+1
+        bcc .tn
+        inc FP32+2
+.tn:    ldz #0
+        lda [FP32],z
+        pha
+        inz
+        lda [FP32],z
+        tax
+        pla
+; A (low), X (high) = a name's number ($FFFF: "nothing") -> FMTNAME
+namenumber:
+        cmp #$ff
+        bne .n
+        cpx #$ff
+        bne .n
+        lda #5                  ; (word 5: nothing)
+        ldx #0
+        ldy #0
+        jsr strof
+        bra .t
+.n:     ldy #1
+        jsr strof
+.t:     ldx #3
+.c:     lda TP32,x
+        sta FMTNAME,x
+        dex
+        bpl .c
+        rts
+fmtfp:  ldx #3
+.c:     lda FP32,x
+        sta FMTNAME,x
+        dex
+        bpl .c
+        rts
+
+; carry set: a character (not dead) at CURX, CURY - FP32 its record
+chrat:  ldx #3
+.p:     lda CHRS,x
+        sta FP32,x
+        dex
+        bpl .p
+        lda CHRN
+        sta CNT2
+        lda CHRN+1
+        sta CNT2+1
+.l:     lda CNT2
+        ora CNT2+1
+        beq .no
+        ldz #6
+        lda [FP32],z
+        and #4
+        bne .n
+        ldz #0
+        lda [FP32],z
+        cmp CURX
+        bne .n
+        inz
+        lda [FP32],z
+        bne .n
+        inz
+        lda [FP32],z
+        cmp CURY
+        bne .n
+        inz
+        lda [FP32],z
+        bne .n
+        sec
+        rts
+.n:     clc
+        lda FP32
+        adc #64
+        sta FP32
+        bcc .c
+        inc FP32+1
+        bne .c
+        inc FP32+2
+.c:     lda CNT2
+        bne .d
+        dec CNT2+1
+.d:     dec CNT2
+        bra .l
+.no:    clc
+        rts
+
+; carry set: the cursor is beside the Avatar (or on it)
+nextto: lda CURX
+        sec
+        sbc PX
+        jsr absa
+        cmp #2
+        bcs .no
+        lda CURY
+        sec
+        sbc PY
+        jsr absa
+        cmp #2
+        bcs .no
+        sec
+        rts
+.no:    clc
+        rts
+
+; the cursor's cell picked: the verb on what is there
+pickcell:
+        jsr whatisthere
+        lda VERB
+        cmp #VERB_TALK
+        bne .named
+        lda KIND
+        cmp #2
+        bne .named
+        jmp talkat
+.named: ldx #3                  ; "Look-" and the name
+.c:     lda FMTNAME,x
+        sta TP32,x
+        dex
+        bpl .c
+        lda TXTCOL
+        jsr setcolor
+        jsr printword
+        jsr newline
+        lda VERB
+        cmp #VERB_LOOK
+        bne .get
+        lda #7                  ; You see {0}.
+        ldx #0
+        jsr format
+        jmp promptline
+.get:   cmp #VERB_GET
+        bne .use
+        lda KIND
+        cmp #3
+        bne .np
+        jsr objflags
+        and #2                  ; can be taken
+        beq .np
+        jsr nextto
+        bcc .rg
+        jsr objflags            ; carried now (the Avatar's): off the map
+        ora #64
+        sta [FP32],z
+        ldz #14
+        lda #$ff
+        sta [FP32],z
+        inz
+        sta [FP32],z
+        ldz #8                  ; its Pick Up and Have events (events.s PickedEvents)
+        lda [FP32],z
+        sta EVITEM
+        inz
+        lda [FP32],z
+        sta EVITEM+1
+        lda CURX
+        sta QEX
+        lda CURY
+        sta QEY
+        lda #T_PICK
+        jsr queueevent
+        lda #1
+        sta QEALL
+        lda #T_HAVE
+        jsr queueevent
+        lda #8                  ; {1} gets {0}.
+        ldx #0
+        jsr format
+        jsr drawview
+        jsr promptline
+        jmp runqueue
+.np:    lda #9                  ; Not possible.
+        bra .say
+.rg:    lda #10                 ; Out of range.
+.say:   ldx #0
+        jsr format
+        jmp promptline
+.use:   cmp #VERB_USE
+        bne .talk
+        jsr useevent            ; an event there with a Use page: it, not the thing
+        bcc .nuse
+        rts
+.nuse:  lda KIND
+        cmp #3
+        bne .np
+        jsr nextto
+        bcc .rg
+        jsr objflags            ; a door
+        and #4
+        beq .np
+        jsr objflags
+        and #8
+        beq .open
+        lda #14                 ; Locked.
+        bra .say
+.open:  jsr objflags            ; open <-> shut: its looks swap, it stops walkers only shut
+        eor #16+1
+        sta [FP32],z
+        ldz #4
+        lda [FP32],z
+        sta T3
+        inz
+        lda [FP32],z
+        sta T4
+        ldz #10
+        lda [FP32],z
+        ldz #4
+        sta [FP32],z
+        ldz #11
+        lda [FP32],z
+        ldz #5
+        sta [FP32],z
+        ldz #10
+        lda T3
+        sta [FP32],z
+        inz
+        lda T4
+        sta [FP32],z
+        jsr drawview
+        jmp promptline
+.talk:  lda KIND                ; Talk at no one
+        cmp #1
+        bne .np
+        lda #6                  ; talking to yourself?
+        bra .say
+
+; FP32 = the picked thing (OBJREC), A = its flags' low byte, Z = 6
+objflags:
+        ldx #3
+.c:     lda OBJREC,x
+        sta FP32,x
+        dex
+        bpl .c
+        ldz #6
+        lda [FP32],z
+        rts
+
+; carry set if an event at the cursor's cell has a Use page (it runs, not the thing)
+useevent:
+        ldx #3
+.p:     lda EVPTR,x
+        sta FP32,x
+        dex
+        bpl .p
+        lda EVCOUNT
+        sta CNT2
+        lda EVCOUNT+1
+        sta CNT2+1
+.l:     lda CNT2
+        ora CNT2+1
+        beq .no
+        ldz #0
+        lda [FP32],z
+        cmp CURX
+        bne .n
+        ldz #2
+        lda [FP32],z
+        cmp CURY
+        bne .n
+        ldz #4
+        lda [FP32],z
+        and #1<<T_USE
+        beq .n
+        lda CURX
+        sta QEX
+        lda CURY
+        sta QEY
+        lda #T_USE
+        jsr queueevent
+        jsr runqueue
+        sec
+        rts
+.n:     ldz #6                  ; on: 8 + its code
+        clc
+        lda [FP32],z
+        adc #8
+        sta T3
+        inz
+        lda [FP32],z
+        adc #0
+        sta T4
+        clc
+        lda FP32
+        adc T3
+        sta FP32
+        lda FP32+1
+        adc T4
+        sta FP32+1
+        bcc .c
+        inc FP32+2
+.c:     lda CNT2
+        bne .d
+        dec CNT2+1
+.d:     dec CNT2
+        bra .l
+.no:    clc
+        rts
+
+; Talk at the cursor: the character there (CHRREC) talks (talk.s TalkAt)
+talkat: ldx #3
+.c:     lda CHRREC,x
+        sta FP32,x
+        dex
+        bpl .c
+        ldz #6                  ; asleep or hostile: no response
+        lda [FP32],z
+        and #16+2
+        beq .awake
+        jsr chrname
+        lda #39                 ; No response.
+        ldx #0
+        jsr printsaid
+        jsr newline
+        jmp promptline
+.awake: ldz #10                 ; its talk ($FFFF: none - "funny, no response")
+        lda [FP32],z
+        sta T3
+        inz
+        lda [FP32],z
+        sta T4
+        and T3
+        cmp #$ff
+        bne .talks
+        jsr chrname
+        lda #3
+        ldx #0
+        jsr printsaid
+        jsr newline
+        jmp promptline
+.talks: lda #M_TALKS            ; TALKP = the talks' base + its offset: count, (count + 1) offsets (4 bytes), then the talks
+        jsr part
+        jsr countat
+        sta T5
+        stx T6
+        inc T5                  ; (count + 1) x 4 + 2
+        bne .i
+        inc T6
+.i:     asl T5
+        rol T6
+        asl T5
+        rol T6
+        clc
+        lda T5
+        adc #2
+        sta T5
+        bcc .i2
+        inc T6
+.i2:    asl T3                  ; the offset: P32 + 2 + talk x 4
+        rol T4
+        asl T3
+        rol T4
+        clc
+        lda P32
+        adc #2
+        sta Q32
+        lda P32+1
+        adc #0
+        sta Q32+1
+        lda P32+2
+        adc #0
+        sta Q32+2
+        lda P32+3
+        sta Q32+3
+        clc
+        lda Q32
+        adc T3
+        sta Q32
+        lda Q32+1
+        adc T4
+        sta Q32+1
+        bcc .i3
+        inc Q32+2
+.i3:    clc                     ; TALKP = P32 + base + offset
+        lda P32
+        adc T5
+        sta TALKP
+        lda P32+1
+        adc T6
+        sta TALKP+1
+        lda P32+2
+        adc #0
+        sta TALKP+2
+        lda P32+3
+        sta TALKP+3
+        ldz #0
+        clc
+        lda TALKP
+        adc [Q32],z
+        sta TALKP
+        inz
+        lda TALKP+1
+        adc [Q32],z
+        sta TALKP+1
+        inz
+        lda TALKP+2
+        adc [Q32],z
+        sta TALKP+2
+        clc                     ; their name: a C string after its length
+        lda TALKP
+        adc #1
+        sta TP32
+        lda TALKP+1
+        adc #0
+        sta TP32+1
+        lda TALKP+2
+        adc #0
+        sta TP32+2
+        lda TALKP+3
+        sta TP32+3
+        lda TXTCOL
+        jsr setcolor
+        jsr printword           ; Talk-Name
+        jsr newline
+        ldx #3                  ; (TALKP: P32's bank)
+.tp:    lda TALKP,x
+        sta Q32,x
+        dex
+        bpl .tp
+        ldz #0                  ; the code after the name: + length + 2
+        lda [Q32],z
+        clc
+        adc #2
+        clc
+        adc TALKP
+        sta TALKP
+        bcc .tc
+        inc TALKP+1
+        bne .tc
+        inc TALKP+2
+.tc:    lda #0
+        sta TPC
+        sta TPC+1
+        sta EVRUN
+        lda #3
+        sta MODE
+        jmp runtalk
+; the character's (FP32) name, as a line
+chrname:
+        ldz #14
+        lda [FP32],z
+        pha
+        inz
+        lda [FP32],z
+        tax
+        pla
+        jsr namenumber
+        ldx #3
+.c:     lda FMTNAME,x
+        sta TP32,x
+        dex
+        bpl .c
+        lda TXTCOL
+        jsr setcolor
+        jsr printword
+        jmp newline
+
+VERB:   .byte 0
+CURX:   .byte 0
+CURY:   .byte 0
+KIND:   .byte 0
+OBJREC: .fill 4
+CHRREC: .fill 4
+CNT2:   .word 0
+FX0:    .word 0
+FY0:    .byte 0

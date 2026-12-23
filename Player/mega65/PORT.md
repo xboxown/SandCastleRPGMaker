@@ -86,6 +86,13 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   items floorof combat mapname self x / y), op 36 (game conditions: "happened" through the history with its minutes; worn,
   sees, killed (but the Avatar's), levers, open doors, last ok: bytes read, false - with their systems; gender: their own),
   op 28 (vehicles: false till their port). Core: gamenow (the history records the minute), the start hour and party size.
+- b930: THE VERBS (overlay 6; verbs.s / talk.s TalkAt). L G U T keys (either case) -> "Look-" etc. and a frame cursor in the
+  keyword colour (MODE 4; cursor keys within the view, Return / Space pick, Escape / RUN-STOP give up). Look: the Avatar /
+  a character / the topmost thing / the tile's own name (TFLAGS + TILEN + tile x 2), "You see {0}.". Get: portable, beside
+  -> carried, Pick Up + Have events queued and run, "{1} gets {0}.". Use: an event there with a Use page runs; a door beside
+  opens / shuts ("Locked."). Talk: the character's talk (talks part: count, offsets, name, code) runs; asleep / hostile: "No
+  response."; none: word 3. TODO with their systems: containers, books, lights, levers, vehicles, kits, own events, money,
+  weight, stacks, Move, Attack, Drop, Cast, the grid (Tab).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
