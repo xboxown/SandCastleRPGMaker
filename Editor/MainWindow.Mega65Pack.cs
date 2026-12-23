@@ -1,7 +1,7 @@
 // The MEGA65 Ultima 6 player's game data (b910 - the first stage: the starting map, its objects, the Avatar). Sections the
-// player loads where they belong (Player/mega65/player.s): the game's facts in bank 1, the pictures as full-colour (FCM)
-// characters in banks 4-5, the map in the attic RAM. Colours: up to 240 of the game's own, from palette entry 16 (0-15 stay the
-// system's for text; pixel 0: see-through).
+// player loads where they belong (Player/mega65/player.s): the game's facts in the attic RAM, the pictures as full-colour (FCM)
+// characters copied by the DMA, the map in the attic RAM. Colours: 252 of the game's own (the user: 256 colours, not the IIgs's 16) -
+// palette entry 0 black (the background; pixel 0 is see-through), 1-3 the text's white, yellow and grey, 4-255 the game's.
 using System.IO;
 using SandcastleRpgMaker.Engine;
 
@@ -9,8 +9,10 @@ namespace SandcastleRpgMaker.Editor;
 
 public partial class MainWindow
 {
-    public const uint M65Info = 0x18000, M65Gfx = 0x40000, M65Map = 0x8000000;
-    public const int M65InfoFlags = 1024, M65InfoObjects = 6144, M65MaxObjects = 4000, M65MaxPictures = 512;
+    public const uint M65Info = 0x8040000, M65Gfx = 0x8100000, M65Map = 0x8000000, M65Font = 0x40800;
+    /// <summary>The texts in the facts: the Avatar's name, the map's name (32 bytes each, 0-ended, ASCII = the font's characters).</summary>
+    public const int M65InfoAvatarName = 800, M65InfoMapName = 840;
+    public const int M65InfoFlags = 1024, M65InfoObjects = 6144, M65MaxObjects = 4000, M65MaxPictures = 4096;
 
     /// <summary>The game's data as sections (where, bytes); problems: what was left out.</summary>
     internal List<(uint Address, byte[] Data)> MakeMega65Pack(List<string> problems)
@@ -76,7 +78,7 @@ public partial class MainWindow
         }
         if (pictures.Count > M65MaxPictures) problems.Add($"{pictures.Count} different pictures: the MEGA65 player holds {M65MaxPictures} for now - the rest left out.");
 
-        // The palette: the colours used (more than 240: fewer bits until they fit), entries 16 on; pixel 0 is see-through.
+        // The palette: the colours used (more than 252: fewer bits until they fit), entries 4 on; pixel 0 is see-through.
         var palette = new List<uint> { 0 };
         int shift = 0;
         Dictionary<uint, byte> index;
@@ -84,18 +86,18 @@ public partial class MainWindow
         {
             uint mask = (uint)((0xFF << shift) & 0xFF) * 0x010101u;
             var colours = pictures.SelectMany(p => p).Where(c => (c >> 24) >= 128).Select(c => c & 0xFFFFFF & mask).Distinct().ToList();
-            if (colours.Count <= 240 || shift >= 7)
+            if (colours.Count <= 252 || shift >= 7)
             {
-                palette = Enumerable.Repeat(0u, 16).ToList(); // (0-15: the system's - not written)
-                palette.AddRange(colours.Take(240));
+                palette = new List<uint> { 0x000000, 0xFFFFFF, 0xEEEE77, 0xBBBBBB }; // black, the text's white, yellow, grey
+                palette.AddRange(colours.Take(252));
                 index = new Dictionary<uint, byte>();
-                for (int i = 16; i < palette.Count; i++) index[palette[i]] = (byte)i;
+                for (int i = 4; i < palette.Count; i++) index[palette[i]] = (byte)i;
                 byte Near(uint c)
                 {
                     c &= mask;
                     if (index.TryGetValue(c, out var b)) return b;
-                    int best = 16, bd = int.MaxValue;
-                    for (int i = 16; i < palette.Count; i++)
+                    int best = 4, bd = int.MaxValue;
+                    for (int i = 4; i < palette.Count; i++)
                     {
                         int dr = (int)((c >> 16) & 255) - (int)((palette[i] >> 16) & 255), dg = (int)((c >> 8) & 255) - (int)((palette[i] >> 8) & 255), db = (int)(c & 255) - (int)(palette[i] & 255);
                         int d = dr * dr + dg * dg + db * db; if (d < bd) { bd = d; best = i; }
@@ -112,7 +114,7 @@ public partial class MainWindow
                                 uint px = pictures[p][((ch >> 1) * 8 + r) * 16 + (ch & 1) * 8 + c];
                                 gfx[p * 256 + ch * 64 + r * 8 + c] = (px >> 24) < 128 ? (byte)0 : Near(px);
                             }
-                if (shift > 0) problems.Add($"More than 240 colours: they were brought down to {8 - shift} bits a colour.");
+                if (shift > 0) problems.Add($"More than 252 colours: they were brought down to {8 - shift} bits a colour.");
                 var info = new byte[M65InfoObjects + objects.Count * 6];
                 void W16(int at, int v) { info[at] = (byte)v; info[at + 1] = (byte)(v >> 8); }
                 W16(0, w); W16(2, h); W16(4, Math.Clamp(world.StartX, 0, w - 1)); W16(6, Math.Clamp(world.StartY, 0, h - 1));
@@ -122,12 +124,45 @@ public partial class MainWindow
                 for (int i = 0; i < palette.Count; i++) { info[24 + i * 3] = (byte)(palette[i] >> 16); info[25 + i * 3] = (byte)(palette[i] >> 8); info[26 + i * 3] = (byte)palette[i]; }
                 for (int i = 0; i < Math.Min(tileCount, M65InfoObjects - M65InfoFlags); i++) info[M65InfoFlags + i] = flags[i];
                 for (int i = 0; i < objects.Count; i++) { var o = objects[i]; W16(M65InfoObjects + i * 6, o.X); W16(M65InfoObjects + i * 6 + 2, o.Y); W16(M65InfoObjects + i * 6 + 4, o.Picture | (o.Flags << 15)); }
+                void Text(int at, string text) { var b = System.Text.Encoding.ASCII.GetBytes(new string(text.Select(c => c is >= ' ' and <= '~' ? c : ' ').Take(31).ToArray())); Array.Copy(b, 0, info, at, b.Length); }
+                Text(M65InfoAvatarName, PlayerCharacter()?.Name ?? "Avatar");
+                Text(M65InfoMapName, world.MapName);
                 var map = new byte[w * h * 2];
                 for (int i = 0; i < grid.Length; i++) { map[i * 2] = (byte)grid[i]; map[i * 2 + 1] = (byte)(grid[i] >> 8); }
-                return new List<(uint, byte[])> { (M65Info, info), (M65Gfx, gfx), (M65Map, map) };
+                return new List<(uint, byte[])> { (M65Info, info), (M65Gfx, gfx), (M65Map, map), (M65Font, Mega65Font()) };
             }
             shift++;
         }
+    }
+
+    /// <summary>The game's own in-game font (Fonts > InGameFont: frame N is character 32 + N - Ultima 6's) as the VIC-IV's 1-bit
+    /// characters: 256 x 8 bytes, a character's number its ASCII code; taller than 8: squeezed. None: a plain built-in look.</summary>
+    private byte[] Mega65Font()
+    {
+        var font = new byte[2048];
+        if (_spriteDatabase.FindFont(SpriteDatabase.InGameFontName) is not { Frames.Count: > 0 } entry) return font;
+        for (int i = 0; i < entry.Frames.Count; i++)
+        {
+            if (SpriteDatabase.FontCharForFrame(i) is not char ch || ch > '~') break;
+            var file = entry.Frames[i].FilePath;
+            if (string.IsNullOrEmpty(file) || !File.Exists(file)) continue;
+            var img = new System.Windows.Media.Imaging.BitmapImage();
+            img.BeginInit(); img.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad; img.UriSource = new Uri(Path.GetFullPath(file)); img.EndInit();
+            var px = Pixels(img, out int fw, out int fh);
+            for (int y = 0; y < 8; y++)
+            {
+                int sy = fh <= 8 ? y : y * fh / 8;
+                if (sy >= fh) continue;
+                byte row = 0;
+                for (int x = 0; x < 8; x++)
+                {
+                    int sx = fw <= 8 ? x : x * fw / 8;
+                    if (sx < fw && (px[sy * fw + sx] >> 24) >= 128) row |= (byte)(0x80 >> x);
+                }
+                font[ch * 8 + y] = row;
+            }
+        }
+        return font;
     }
 
     /// <summary>The sections as one stream: how many, then each one's address (4 bytes) and length (4), then their bytes.</summary>

@@ -4,15 +4,24 @@
 ; Avatar over it - the DMA's see-through byte 0), the cursor keys walk (KERNAL GETIN). Loaded at $3000 by loader.s.
 P32    = $e0                    ; a 32-bit flat address ([P32],z)
 L32    = $e4                    ; a count
-INFO   = $18000                 ; the game's facts (bank 1): see MainWindow.Mega65Pack.cs
+INFO   = $8040000               ; the game's facts (the attic RAM - bank 1 holds the screen, the view's squares, the font): MainWindow.Mega65Pack.cs
 I_FLAGS = 1024
 I_OBJS  = 6144
-SCREEN = $10000                 ; 40 x 25, 2 bytes a character
-CELLS  = $10800                 ; the 121 view squares' characters (4 each, 64 bytes a character)
+SCREEN = $40000                 ; 40 x 25, 2 bytes a character (bank 4 - banks 0 and 1 are the system's, 2-3 its ROM)
+CELLS  = $41000                 ; the 121 view squares' characters (4 each, 64 bytes a character)
 CELLCH = CELLS / 64             ; the first one's number
-GFX    = $40000                 ; the pictures (banks 4-5)
+GFXMB  = $81                    ; the pictures: $8100000 on (the attic RAM - the DMA copies them into the view's squares)
 MAPMB  = $80                    ; the map: $8000000 (the attic RAM)
 VIEW   = 11
+FONT   = $40800                 ; the game's own in-game font (Ultima 6's), 1-bit characters 0-255 = ASCII
+I_AVNAME = 800
+I_MAPNAME = 840
+Q32    = $e8                    ; the colour RAM's flat address (with P32's screen one)
+STRP   = $ec                    ; a text in bank 0
+PANELC = 24                     ; the panel: columns 24-39
+MSGROW = 14                     ; the message scroll: rows 14-22, 16 columns
+MSGW   = 16
+MSGH   = 9
 
 * = $3000
 start:  jmp main
@@ -30,6 +39,10 @@ main:   lda #0
         jsr palette
         jsr screen
         jsr facts
+        jsr panel
+        lda #<welcome
+        ldx #>welcome
+        jsr msg
         jsr drawview
 loop:   jsr getkey
         beq loop
@@ -66,8 +79,12 @@ loop:   jsr getkey
         lda PY
         sta NY
 .try:   jsr mayenter
-        bcc .stay
-        lda NX
+        bcs .go
+        lda #<blocked
+        ldx #>blocked
+        jsr msg
+        jmp .stay
+.go:    lda NX
         sta PX
         lda NY
         sta PY
@@ -223,6 +240,9 @@ video:  lda #$47                ; the VIC-IV's registers
         lda #0
         sta $d020
         sta $d021
+        lda $d05d               ; the "hot registers" off: nothing writing $d011 / $d016 / $d018 / $d031 undoes this
+        and #$7f
+        sta $d05d
         lda $d054               ; CHR16 + FCLRHI
         ora #%00000101
         sta $d054
@@ -244,9 +264,15 @@ video:  lda #$47                ; the VIC-IV's registers
         lda #0
         sta $d064
         sta $d065
+        lda #<FONT              ; the text characters: the game's font
+        sta $d068
+        lda #>FONT
+        sta $d069
+        lda #(FONT >> 16)
+        sta $d06a
         rts
 
-; the game's colours into palette entries 16 on (0-15: the system's)
+; the game's palette (all of it: 0 black, 1 white, 2 yellow, 3 grey - the text's - and its own colours from 4)
 palette:
         lda $d070               ; the CPU and the screen both on palette bank 0
         and #%00001111
@@ -256,14 +282,11 @@ palette:
         ldz #0
         lda [P32],z
         sta PALN
-        lda #16
+        lda #0                  ; every entry the game gives: 0 black, 1-3 the text's, 4 on its own colours
         sta T0
-        lda #<(INFO+24+48)      ; (entry 16: 24 + 16 x 3)
+        lda #<(INFO+24)
         jsr infoat
-.p:     lda T0
-        cmp PALN
-        beq .x
-        ldz #0
+.p:     ldz #0                  ; (PALN 0: all 256 - the loop ends when T0 wraps)
         lda [P32],z
         jsr swapn
         ldx T0
@@ -285,6 +308,9 @@ palette:
         bcc .n
         inc P32+1
 .n:     inc T0
+        beq .x
+        lda T0
+        cmp PALN
         bne .p
 .x:     rts
 swapn:  sta T1                  ; a colour value as the palette wants it: its nybbles swapped
@@ -304,9 +330,9 @@ swapn:  sta T1                  ; a colour value as the palette wants it: its ny
 infoat: sta P32
         lda #>INFO
         sta P32+1
-        lda #(INFO >> 16)
+        lda #((INFO >> 16) & 255)
         sta P32+2
-        lda #0
+        lda #(INFO >> 24)
         sta P32+3
         rts
 
@@ -442,6 +468,255 @@ p32add2:
         inc P32+2
 .x:     rts
 
+
+; ---- text: the game's font on the screen (characters below 256 are text; their colour from the colour RAM) ----
+; P32 / Q32 on row TROW, column TCOL
+textat: lda TROW                ; (row x 40 + column) x 2
+        sta T3
+        lda #0
+        sta T4
+        ldx #5                  ; row x 32 + row x 8
+.m1:    asl T3
+        rol T4
+        dex
+        bne .m1
+        lda TROW
+        sta T1
+        lda #0
+        sta T2
+        ldx #3
+.m2:    asl T1
+        rol T2
+        dex
+        bne .m2
+        clc
+        lda T3
+        adc T1
+        sta T3
+        lda T4
+        adc T2
+        sta T4
+        clc
+        lda T3
+        adc TCOL
+        sta T3
+        bcc .m3
+        inc T4
+.m3:    asl T3
+        rol T4
+        clc
+        lda T3
+        adc #<SCREEN
+        sta P32
+        lda T4
+        adc #>SCREEN
+        sta P32+1
+        lda #(SCREEN >> 16)
+        sta P32+2
+        lda #0
+        sta P32+3
+        lda T3
+        sta Q32
+        lda T4
+        sta Q32+1
+        lda #$f8
+        sta Q32+2
+        lda #$0f
+        sta Q32+3
+        rts
+; character A at P32 / Q32 in colour TCOLR, both moved on
+putch:  ldz #0
+        sta [P32],z
+        lda #0
+        sta [Q32],z             ; (byte 0: the attributes - plain text; byte 1: the colour)
+        ldz #1
+        lda #0
+        sta [P32],z
+        lda TCOLR
+        sta [Q32],z
+        clc
+        lda P32
+        adc #2
+        sta P32
+        bcc .a
+        inc P32+1
+.a:     clc
+        lda Q32
+        adc #2
+        sta Q32
+        bcc .b
+        inc Q32+1
+.b:     rts
+; the text at STRP (0-ended), from TROW / TCOL; at most TMAX characters, the rest of them spaces
+puts:   jsr textat
+        ldy #0
+.p:     lda (STRP),y
+        beq .sp
+        sty T6
+        jsr putch
+        ldy T6
+        iny
+        cpy TMAX
+        bne .p
+        rts
+.sp:    cpy TMAX
+        beq .x
+        sty T6
+        lda #32
+        jsr putch
+        ldy T6
+        iny
+        jmp .sp
+.x:     rts
+
+; the panel: the Avatar's name; under the view, the map's name
+panel:  lda #1
+        sta TROW
+        lda #PANELC
+        sta TCOL
+        lda #16
+        sta TMAX
+        lda #2                  ; yellow
+        sta TCOLR
+        lda #<AVNAME
+        sta STRP
+        lda #>AVNAME
+        sta STRP+1
+        jsr puts
+        lda #23
+        sta TROW
+        lda #1
+        sta TCOL
+        lda #22
+        sta TMAX
+        lda #3                  ; grey
+        sta TCOLR
+        lda #<MAPNAME
+        sta STRP
+        lda #>MAPNAME
+        sta STRP+1
+        jmp puts
+
+; ---- the message scroll: a message (A low, X high: 0-ended) on a new line, words kept whole ----
+msg:    sta STRP
+        stx STRP+1
+        lda MCOL
+        beq .w
+        jsr mnewline
+.w:     ldy #0
+.word:  lda (STRP),y            ; the word's length
+        beq .show
+        cmp #32
+        bne .len
+        iny                     ; a space: one between words (none at a line's start)
+        lda MCOL
+        beq .word
+        cmp #MSGW
+        beq .word
+        lda #32
+        jsr mput
+        jmp .word
+.len:   sty T5
+        ldx #0
+.l:     lda (STRP),y
+        beq .ld
+        cmp #32
+        beq .ld
+        inx
+        iny
+        bne .l
+.ld:    ldy T5
+        txa                     ; it doesn't fit what is left of the line: the next line
+        clc
+        adc MCOL
+        cmp #MSGW+1
+        bcc .c
+        lda MCOL
+        beq .c
+        jsr mnewline
+.c:     lda (STRP),y
+        beq .show
+        cmp #32
+        beq .word
+        jsr mput
+        iny
+        jmp .c
+.show:  jmp mshow
+; a character into the scroll (a full line: the next one first)
+mput:   pha
+        lda MCOL
+        cmp #MSGW
+        bcc .in
+        sty T6
+        jsr mnewline
+        ldy T6
+.in:    lda #MSGH-1             ; the last line
+        asl a
+        asl a
+        asl a
+        asl a
+        clc
+        adc MCOL
+        tax
+        pla
+        sta MSGBUF,x
+        inc MCOL
+        rts
+; the lines up one, the last one empty
+mnewline:
+        ldx #0
+.u:     lda MSGBUF+MSGW,x
+        sta MSGBUF,x
+        inx
+        cpx #MSGW*(MSGH-1)
+        bne .u
+        lda #32
+.e:     sta MSGBUF,x
+        inx
+        cpx #MSGW*MSGH
+        bne .e
+        lda #0
+        sta MCOL
+        rts
+; the scroll on the screen
+mshow:  lda #0
+        sta T5
+.r:     clc
+        lda T5
+        adc #MSGROW
+        sta TROW
+        lda #PANELC
+        sta TCOL
+        jsr textat
+        lda #1                  ; white
+        sta TCOLR
+        lda T5
+        asl a
+        asl a
+        asl a
+        asl a
+        tax
+        ldy #MSGW
+.c:     lda MSGBUF,x
+        stx T6
+        sty T4
+        jsr putch
+        ldx T6
+        ldy T4
+        inx
+        dey
+        bne .c
+        inc T5
+        lda T5
+        cmp #MSGH
+        bne .r
+        rts
+
+welcome: .text "Welcome to Britannia."
+        .byte 0
+blocked: .text "Blocked!"
+        .byte 0
+
 ; ---- the game's facts: the map's size, the start, the Avatar's pictures; the map's row offsets ----
 facts:  lda #<INFO
         jsr infoat
@@ -512,6 +787,28 @@ facts:  lda #<INFO
         bne .w
         lda #0
         sta FACING
+        lda #<(INFO+I_AVNAME)   ; the Avatar's and the map's names into bank 0
+        sta P32
+        lda #>(INFO+I_AVNAME)
+        sta P32+1
+        ldz #0
+.n:     lda [P32],z
+        pha
+        tza
+        tax
+        pla
+        sta AVNAME,x
+        inz
+        cpz #80
+        bne .n
+        ldx #0                  ; the scroll empty
+        lda #32
+.e:     sta MSGBUF,x
+        inx
+        cpx #MSGW*MSGH
+        bne .e
+        lda #0
+        sta MCOL
         rts
 
 ; the map's square at (MX, MY) (both in it): A = its picture's low byte, X = high
@@ -588,11 +885,8 @@ drawview:
         cmp MAPH
         bcs .out
 .yin:   jsr tileat
-        sta DSRC+1              ; GFX + picture x 256
-        txa
-        clc
-        adc #(GFX >> 16)
-        sta DSRC+2
+        sta DSRC+1              ; $8100000 + picture x 256
+        stx DSRC+2
         lda #0
         sta DSRC
         sta DCMD                ; copy
@@ -631,9 +925,9 @@ drawobjects:
         sta P32
         lda #>(INFO+I_OBJS)
         sta P32+1
-        lda #(INFO >> 16)
+        lda #((INFO >> 16) & 255)
         sta P32+2
-        lda #0
+        lda #(INFO >> 24)
         sta P32+3
         lda OBJN
         sta T5
@@ -703,10 +997,7 @@ drawobjects:
 ; picture A (low), Y (high) laid over square K - its byte 0 see-through
 overlay:
         sta DSRC+1
-        tya
-        clc
-        adc #(GFX >> 16)
-        sta DSRC+2
+        sty DSRC+2
         lda #0
         sta DSRC
         sta DCMD
@@ -733,8 +1024,8 @@ dmacell:
 
 dmalist:
         .byte $0b               ; F018B lists
-        .byte $80, 0            ; source MB
-        .byte $81, 0            ; destination MB
+        .byte $80, GFXMB        ; source MB (the pictures; a fill ignores it)
+        .byte $81, 0            ; destination MB (chip RAM)
         .byte $86, 0            ; the see-through byte
 DTRANS: .byte $06               ; $06 / $07: see-through off / on
         .byte 0
@@ -783,9 +1074,9 @@ mayenter:
         lda T4
         adc #>(INFO+I_FLAGS)
         sta P32+1
-        lda #(INFO >> 16)
+        lda #((INFO >> 16) & 255)
         sta P32+2
-        lda #0
+        lda #(INFO >> 24)
         sta P32+3
         ldz #0
         lda [P32],z
@@ -803,9 +1094,9 @@ solidat:
         sta P32
         lda #>(INFO+I_OBJS)
         sta P32+1
-        lda #(INFO >> 16)
+        lda #((INFO >> 16) & 255)
         sta P32+2
-        lda #0
+        lda #(INFO >> 24)
         sta P32+3
         lda OBJN
         sta T5
@@ -846,6 +1137,14 @@ solidat:
         .include "m65disk.s"
 
 TKI:    .byte 0
+TROW:   .byte 0
+TCOL:   .byte 0
+TMAX:   .byte 0
+TCOLR:  .byte 1
+MCOL:   .byte 0
+MSGBUF: .fill 16*9
+AVNAME: .fill 40                ; (the names: INFO + 800 on, copied whole - the map's at +40)
+MAPNAME: .fill 40
 HAVE:   .byte 0
 GX:     .byte 0
 GY:     .byte 0
