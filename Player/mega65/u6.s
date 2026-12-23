@@ -1496,6 +1496,7 @@ solidat:
         .include "m65events.s"
         .include "m65talk.s"
         .include "m65ext.s"
+        .include "m65expr.s"
 
 TKI:    .byte 0
 KQ:     .byte 0

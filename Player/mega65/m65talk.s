@@ -112,7 +112,27 @@ runtalk:
 .o10:   cmp #10
         bne .o11
         jmp t_item
-.o11:   cmp #48
+.o11:   cmp #29
+        bne .o30
+        jmp t_calc
+.o30:   cmp #30
+        bne .o16
+        jmp t_ifx
+.o16:   cmp #16
+        bne .o27
+        jmp t_wait
+.o27:   cmp #27
+        bne .o6
+        jmp t_more
+.o6:    cmp #6
+        bne .o7
+        lda #4                  ; PLAY u16 sound, u8 volume - the sounds come later: on
+        jsr tpcadd
+        jmp runtalk
+.o7:    cmp #7
+        bne .o48
+        jmp t_map
+.o48:   cmp #48
         bne .o11b
         jmp t_ext               ; EXT (m65ext.s)
 .o11b:  cmp #11
@@ -388,6 +408,120 @@ hasitem:
 .no:    clc
         rts
 
+; CALC u16 variable, a formula: the variable = its value
+t_calc: ldz #1
+        jsr tword
+        sta CALCV
+        stx CALCV+1
+        ldz #3
+        jsr evalexpr
+        bcs .ok
+        jmp endtalk
+.ok:    stz T0
+        lda CALCV
+        sta T3
+        lda CALCV+1
+        sta T4
+        asl T3
+        rol T4
+        clc
+        lda #<VARS
+        adc T3
+        sta STRT
+        lda #>VARS
+        adc T4
+        sta STRT+1
+        ldy #0
+        lda EXV
+        sta (STRT),y
+        iny
+        lda EXV+1
+        sta (STRT),y
+        lda T0
+        jsr tpcadd
+        jmp runtalk
+
+; IFX a formula, u16 the place if it is 0 (false): on if true
+t_ifx:  ldz #1
+        jsr evalexpr
+        bcs .ok
+        jmp endtalk
+.ok:    lda EXV
+        ora EXV+1
+        bne .t
+        jsr tword
+        sta TPC
+        stx TPC+1
+        jmp runtalk
+.t:     inz
+        inz
+        stz T0
+        lda T0
+        jsr tpcadd
+        jmp runtalk
+
+; WAIT u16 ticks (60 a second)
+t_wait: ldz #1
+        jsr tword
+        sta T5
+        stx T6
+.l:     lda T5
+        ora T6
+        beq .x
+        ldx #0                  ; ~1/60 s
+        ldy #0
+.w:     dex
+        bne .w
+        dey
+        cpy #180
+        bne .w
+        lda T5
+        bne .d
+        dec T6
+.d:     dec T5
+        jmp .l
+.x:     lda #3
+        jsr tpcadd
+        jmp runtalk
+
+; MORE: a key goes on, Escape ends (a book's next page)
+t_more: jsr waitkey
+        cmp #27
+        bne .on
+        jmp endtalk
+.on:    lda #1
+        jsr tpcadd
+        jmp runtalk
+
+; MAP u16 map ($FFFF this one), u16 x, u16 y ($FFFF the map's start): Change Map - this map now (the others: the maps' port)
+t_map:  ldz #1
+        jsr tword
+        cmp #$ff
+        bne .other
+        cpx #$ff
+        beq .here
+.other: cmp #0                  ; map 0 is this one too (the first map)
+        bne .later
+        cpx #0
+        bne .later
+.here:  ldz #3
+        jsr tword
+        cpx #$ff                ; $FFFF: the start
+        bne .x
+        lda SXL
+.x:     sta PX
+        ldz #5
+        jsr tword
+        cpx #$ff
+        bne .y
+        lda SYL
+.y:     sta PY
+        jsr drawview
+        lda #7
+        jsr tpcadd
+        jmp runtalk
+.later: jmp endtalk
+
 ; ---- the player's typed reply (MODE 2, talk.s TalkKey / Submit) ----
 talkkey:
         cmp #27                 ; Escape: the talk over
@@ -525,4 +659,5 @@ SAYPG:  .byte 0
 EVITEM: .word $ffff
 EVNAME: .word 0
 EVKIND: .byte 0
+CALCV:  .word 0
 VARS:   .fill 2*1024
