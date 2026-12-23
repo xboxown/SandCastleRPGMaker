@@ -201,7 +201,13 @@ keyquiet:
 .x:     rts
 
 ; a key: the next test key (after a pause), else the KERNAL's GETIN (0: none)
-getkey: ldx TKI
+getkey: lda PENDKEY             ; Do Verb's key (overlay 13), once the event is over
+        beq .t
+        ldx #0
+        stx PENDKEY
+        cmp #0
+        rts
+.t:     ldx TKI
         lda tkeys,x
         beq .k
         inc TKI
@@ -1008,6 +1014,7 @@ viewctr:
         sta CVY
         rts
 CAMON:  .byte 0
+PENDKEY: .byte 0
 CAMX:   .byte 0
 CAMY:   .byte 0
 CAMREC: .fill 4

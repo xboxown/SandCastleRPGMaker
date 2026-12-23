@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b956** (2026-12-21) - MEGA65 Ultima 6: Run Event Here and Do Verb event commands. Proven in xemu: Do Verb started Look once the event was over.
 - **b955** (2026-12-21) - MEGA65 Ultima 6: Change Tile, Change Behavior and Change Portrait event commands; fixed people never stepping (and Fire stopping at once) on maps 256 squares wide. Proven in xemu: Change Tile changed the square beside Andrew.
 - **b954** (2026-12-21) - MEGA65 Ultima 6: the camera - Move Camera glides the view to a place (or back to the Avatar) over its time, and Camera Follows keeps the view on a character. Proven in xemu: the view glided four squares away from Andrew and the event went on.
 - **b953** (2026-12-21) - MEGA65 Ultima 6: the Get Equipped Item event command - what someone wears in a slot, its id and its name into variables. Proven in xemu: 'Held: magic sword id 13'.

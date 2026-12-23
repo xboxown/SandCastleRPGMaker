@@ -8,6 +8,61 @@ C_BEHAV = 44
         jmp xttile              ; +0 EXT 63
         jmp xtbehav             ; +3 EXT 7
         jmp xtportrait          ; +6 EXT 43
+        jmp xtrunhere           ; +9 EXT 61
+        jmp xtverb              ; +12 EXT 58
+
+; EXT 61 RUNHERE xvar yvar (6 bytes): Run Event Here - the map event on that square (the variables' values; $FFFF: the
+; party's square) runs its By Run Event Here pages (trigger 9), after this event
+xtrunhere:
+        ldz #2
+        lda [TALKW],z
+        sta T3
+        inz
+        lda [TALKW],z
+        sta T4
+        and T3
+        cmp #$ff
+        bne .v
+        lda PX
+        sta RHX
+        lda PY
+        sta RHY
+        bra .q
+.v:     jsr getvar
+        lda EXA
+        sta RHX
+        ldz #4
+        lda [TALKW],z
+        sta T3
+        inz
+        lda [TALKW],z
+        sta T4
+        jsr getvar
+        lda EXA
+        sta RHY
+.q:     lda #0
+        sta QEALL
+        lda RHX
+        sta QEX
+        lda RHY
+        sta QEY
+        lda #9
+        ldx RHX
+        ldy RHY
+        jsr queueevent
+        lda #6
+        jsr tpcadd
+        jmp runtalk
+RHX:    .byte 0
+RHY:    .byte 0
+
+; EXT 58 VERB key (3 bytes): Do Verb - the verb starts as its key would, once the event is over
+xtverb: ldz #2
+        lda [TALKW],z
+        sta PENDKEY
+        lda #3
+        jsr tpcadd
+        jmp runtalk
 
 ; EXT 63 TILE x y n (map tile)*n (7 + 4n bytes): Change Tile - the square's new picture (the editor made it: for each map that
 ; has the square, its tile number); on the map the Avatar is on, the square takes it (its marks - the top 3 bits - kept)

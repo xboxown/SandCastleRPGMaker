@@ -213,6 +213,9 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   kept; $FF back to its schedule: overlay 12 applysch), 43 PORTRAIT (+12). Fixed: three map-size checks (overlays 7, 12, 13)
   compared only the low byte - a 256-wide map has 0 there, so people never stepped and Fire stopped at once. Proven: Change
   Tile east of Andrew (tile 60) - drawn, "Look-nothing". Change Behavior, Change Portrait: not tried.
+- b956: Overlay 13 +9 EXT 61 RUNHERE (Run Event Here: the map event on the variables' square - $FFFF the party's - its
+  trigger 9 pages queued, after this event), +12 EXT 58 VERB (Do Verb: PENDKEY - the core's getkey gives it first, once the
+  event is over). Proven: Do Verb Look - "Look-Andrew / You see Andrew." after the event. Run Event Here: not tried.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
