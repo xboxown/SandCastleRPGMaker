@@ -20,6 +20,72 @@ P_IDX = 60
         jmp startrest           ; +0 R
         jmp restkey             ; +3 the hours (MODE 8)
         jmp guardkey            ; +6 who guards (MODE 15)
+        jmp eatuse              ; +9 Use on the food DROPREC (ailments.s EatIt): "{1} eats {0}.", its effects
+
+W_EATS = 70
+eatuse: ldx #3
+.c:     lda DROPREC,x
+        sta Q32,x
+        dex
+        bpl .c
+        jsr newline
+        lda #0
+        jsr slotwp
+        jsr wpname
+        ldz #8                  ; {0} the food
+        lda [Q32],z
+        pha
+        inz
+        lda [Q32],z
+        tax
+        pla
+        ldy #1
+        jsr strof
+        ldx #3
+.f:     lda TP32,x
+        sta FMTNAME,x
+        dex
+        bpl .f
+        lda #W_EATS
+        ldx #0
+        jsr tell
+        ldz #10                 ; its effects' spell + 1 (0 none)
+        lda [Q32],z
+        sta FOODSP
+        inz
+        lda [Q32],z
+        and #3
+        sta FOODSP+1
+        ldz #6                  ; eaten
+        lda [Q32],z
+        ora #32
+        sta [Q32],z
+        lda FOODSP
+        ora FOODSP+1
+        beq .g
+        lda FOODSP
+        bne .d
+        dec FOODSP+1
+.d:     dec FOODSP
+        lda #0
+        jsr slotwp
+        lda #<(OV+15)
+        sta OVTGT
+        lda #>(OV+15)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #17
+        jsr ovcall
+.g:     lda #<(OV+6)            ; the grid again (overlay 8)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #8
+        jsr ovcall
+        jmp promptline
 
 startrest:
         lda #W_REST

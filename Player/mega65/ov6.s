@@ -127,7 +127,20 @@ gridpicked:
         bcc .ntx2
         jsr newline
         jmp readit
-.ntx2:  ldz #11                 ; a weapon or armour (Other: kind bits 14-15, not a special $Dxxx): worn / put away
+.ntx2:  ldz #11                 ; food (Other $C4xx): eaten (overlay 23)
+        lda [FP32],z
+        and #$fc
+        cmp #$c4
+        bne .nfd
+        lda #<(OV+9)
+        sta OVTGT
+        lda #>(OV+9)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #23
+        jmp ovcall
+.nfd:  ldz #11                 ; a weapon or armour (Other: kind bits 14-15, not a special $Dxxx): worn / put away
         lda [FP32],z
         cmp #$ff
         beq .own

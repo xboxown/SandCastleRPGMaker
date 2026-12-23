@@ -339,6 +339,10 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   (DAY on, the schedules), the fed (not the guard) heal once every 12 hours. Proven: "Rest / How many hours? 3 / Mealtime! /
   Andrew has no food." - 6:00 to 9:00, no healing unfed. TODO: food's effects, the levelling's rest events, beds (EXT 8 Sleep
   On Bed, Use on a bed), solo mode.
+- b979: FOOD (ailments.s EatIt / EatTake): Use on food (Other $C4xx) in the grid - overlay 23 +9 eatuse: "You eat the food.",
+  eaten, its effects' spell (Other's low bits - 1; FOODSP in the core is overlay 17's SPNUM) through overlay 17 +15 spellon.
+  The grid's Use checks food before weapons (its bits 10-13 would read as a slot). Proven: Stale Bread given - "Use-Stale
+  Bread / You eat the food.". TODO: stacks (one off the count).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

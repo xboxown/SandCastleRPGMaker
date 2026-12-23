@@ -31,6 +31,19 @@ VERB_CAST = 9
         jmp castat              ; +6 the target picked (overlay 6: KIND in A, CHRREC / the cursor's cell)
         jmp xtlearn             ; +9 EXT 34 LEARN
         jmp xtcast              ; +12 EXT 35 CAST
+        jmp spellon             ; +15 spell SPNUM's effects on WP (food's - overlay 23)
+
+spellon:
+        jsr spellat
+        ldz #0
+        ldx #0
+.cp:    lda [SP],z
+        sta SPBUF,x
+        inz
+        inx
+        cpx #64
+        bne .cp
+        jmp applyspell
 
 ; C: "Cast-", the readied spellbook, the syllables asked for
 startcast:
@@ -912,7 +925,7 @@ BKN:    .word 0
 BKFLAG: .byte 0
 BKP:    .fill 4
 BKZ:    .byte 0
-SPNUM:  .word 0
+SPNUM   = FOODSP                ; (the core's: food hands its spell over)
 SPBUF:  .fill 64
 RGNAME: .word 0
 RGLEFT: .byte 0

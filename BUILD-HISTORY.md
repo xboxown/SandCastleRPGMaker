@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b979** (2026-12-21) - MEGA65 Ultima 6: eating - Use on food eats it ('You eat the food.') with its effects, as on the IIgs. Proven in xemu: Andrew ate the Stale Bread.
 - **b978** (2026-12-21) - MEGA65 Ultima 6: Rest (R) - refused with foes or others near; the hours asked, who guards with a party; mealtime, the hours passing, and the fed healing. Proven in xemu: Andrew rested three hours (no food: no healing).
 - **b977** (2026-12-21) - MEGA65 Ultima 6: the party in fights - members strike foes within reach after each turn, and foes go for the nearest of the party. Not tried yet: the demo can't put a hostile one beside a member.
 - **b976** (2026-12-21) - MEGA65 Ultima 6: the party - Join / Leave Party (the one talked to, or anyone), members walking in a line behind the Avatar and coming along to other maps. Proven in xemu: a slime joined and followed Andrew as he walked.
