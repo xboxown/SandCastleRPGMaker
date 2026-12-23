@@ -153,6 +153,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   (someone hostile within 8: the world waits for the Avatar's turns - the core's fightturn after each step and attack).
   The A key: Attack (overlay 6 attackpicked: someone within reach). Proven: Andrew vs the Green Slime - "critically wounded!",
   "Green Slime attacks Andrew. Missed!". TODO: missiles / ammo, the party's blows, Dexterity turn points, blood, bodies, exp.
+- b944: EXPERIENCE. Overlay 7 strike: a kill - the victim's experience to the killer (Exult); the Avatar: overlay 1 +6 expgained
+  (levels.s ExpGained: Rise by themselves - each level earned taken and told; else noticed once a level) and queuelevel (the
+  levels part's "When someone earns a level" events - trigger 21 - queued as own events, their variables set: who's id (the
+  Avatar's, or by name in the ids table), level now, earned, rose; {name}). Proven: the slime (1 HP, 500 exp) killed - Andrew's
+  experience 500. TODO: bodies (bodies.s MakeBody), blood.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

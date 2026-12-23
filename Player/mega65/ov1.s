@@ -9,6 +9,8 @@ W_INTEL     = 83
 TA32 = $e4                      ; (overlay 4: a text slot's letters)
         jmp t_sayf
         jmp t_rise
+        jmp expgained           ; +6 WP gained experience: a level taken at once (Rise by themselves), or only noticed -
+                                ;    either way the "When someone earns a level" events (levels.s ExpGained)
 
 ; SAYF parts: 1 a text (C string), 2 a formula (its value), 3 u8 a name (1 the leveling event's who, 2 a rest's / gain's), 0 the end
 t_sayf: lda #1
@@ -520,6 +522,245 @@ appendtp:
         sta GAINBUF,x
         stx GLEN
         rts
+
+; ---- experience gained (levels.s ExpGained, QueueLevel, LevelVarsNow) ----
+expgained:
+        lda LVLON
+        bne .on
+        rts
+.on:    lda RISEBY
+        beq .earned
+.rise:  jsr hasearned
+        bcc .done
+        lda #0
+        sta RSTR
+        sta RSTR+1
+        sta RDEX
+        sta RDEX+1
+        sta RINT
+        sta RINT+1
+        lda LVLHITS
+        sta RHITS
+        lda LVLHITS+1
+        sta RHITS+1
+        lda #1
+        sta RTELL
+        jsr riseone
+        ldz #C_LEVEL
+        lda [WP],z
+        sta LEARN
+        lda #1
+        sta LROSE
+        jsr queuelevel
+        bra .rise
+.earned: jsr hasearned
+        bcc .done
+        jsr getnoticed
+        sta T5
+        ldz #C_LEVEL
+        lda [WP],z
+        clc
+        adc #1
+        cmp T5
+        beq .done
+        bcc .done
+        sta LEARN
+        jsr setnoticedmax
+        lda #0
+        sta LROSE
+        jsr queuelevel
+.done:  rts
+
+; A = the level noticed for WP (0: none)
+getnoticed:
+        ldx #0
+        ldy #0
+.l:     cpx NOTN
+        bcs .no
+        lda NOTP,y
+        cmp WP
+        bne .n
+        lda NOTP+1,y
+        cmp WP+1
+        bne .n
+        lda NOTP+2,y
+        cmp WP+2
+        bne .n
+        lda NOTLV,x
+        rts
+.n:     inx
+        iny
+        iny
+        iny
+        bra .l
+.no:    lda #0
+        rts
+
+; the "When someone earns a level" events (the levels part: rise-by, cap, 5 variables, the Avatar's id, then the events -
+; trigger, code - then the characters' ids by name): each queued, its variables set now (who's id, level now, earned, rose)
+; and its {name}
+queuelevel:
+        lda #M_LEVELS
+        jsr part
+        ldz #16
+        lda [P32],z
+        sta LQN
+        lbeq .o
+        jsr wpname              ; {SAYF name 1}
+        ldx #3
+.nm:    lda WHONAME,x
+        sta LVNAME,x
+        dex
+        bpl .nm
+        jsr whoid
+        sta T5
+        stx T6
+        ldx #0                  ; LevelWhoId
+        jsr setlv
+        ldz #C_LEVEL            ; LevelNow
+        lda [WP],z
+        sta T5
+        lda #0
+        sta T6
+        ldx #2
+        jsr setlv
+        lda LEARN               ; LevelEarned
+        sta T5
+        lda #0
+        sta T6
+        ldx #4
+        jsr setlv
+        lda LROSE               ; LevelRose
+        sta T5
+        lda #0
+        sta T6
+        ldx #6
+        jsr setlv
+        lda #M_LEVELS
+        jsr part
+        ldz #18
+.e:     lda LQN
+        beq .o
+        lda [P32],z
+        cmp #21
+        bne .n
+        inz
+        inz
+        lda [P32],z
+        tax
+        inz
+        lda [P32],z
+        tay
+        dez
+        dez
+        dez
+        phz
+        lda #21
+        jsr queueown
+        lda #M_LEVELS
+        jsr part
+        plz
+.n:     inz
+        inz
+        inz
+        inz
+        dec LQN
+        bra .e
+.o:     rts
+; the levels part's variable X/2 (offset 4 + X) = T5 T6, if the game has it ($FFFF: none)
+setlv:  lda T5
+        sta EXA
+        lda T6
+        sta EXA+1
+        txa
+        clc
+        adc #4
+        taz
+        lda [P32],z
+        sta T3
+        inz
+        lda [P32],z
+        sta T4
+        and T3
+        cmp #$ff
+        beq .no
+        jsr setvarnum
+        lda #M_LEVELS
+        jmp part
+.no:    rts
+; A (low) X (high) = WP's character id: the Avatar's (levels part +14), or by its name in the ids table after the events
+whoid:  lda #M_LEVELS
+        jsr part
+        jsr wpisav
+        bcc .c
+        ldz #14
+        lda [P32],z
+        pha
+        inz
+        lda [P32],z
+        tax
+        pla
+        rts
+.c:     ldz #16                 ; past the events: 18 + 4 x count
+        lda [P32],z
+        asl a
+        asl a
+        clc
+        adc #18
+        sta T3
+        lda #0
+        adc #0
+        sta T4
+        clc
+        lda P32
+        adc T3
+        sta P32
+        lda P32+1
+        adc T4
+        sta P32+1
+        bcc .c2
+        inc P32+2
+.c2:    ldz #C_NAME
+        lda [WP],z
+        sta T3
+        inz
+        lda [WP],z
+        sta T4
+        ldz #0
+        lda [P32],z
+        sta LQN
+        ldz #2
+.l:     lda LQN
+        beq .none
+        lda [P32],z
+        cmp T3
+        bne .n
+        inz
+        lda [P32],z
+        dez
+        cmp T4
+        bne .n
+        inz
+        inz
+        lda [P32],z
+        pha
+        inz
+        lda [P32],z
+        tax
+        pla
+        rts
+.n:     inz
+        inz
+        inz
+        inz
+        dec LQN
+        bra .l
+.none:  lda #0
+        tax
+        rts
+LEARN:  .byte 0
+LROSE:  .byte 0
+LQN:    .byte 0
 
 ; the level noticed for WP = the larger of it and A
 setnoticedmax:

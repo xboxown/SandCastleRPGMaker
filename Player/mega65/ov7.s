@@ -566,6 +566,7 @@ dies:   jsr wpisav
 
 ; ---- a blow (combat.s Strike) ----
 C_COMBAT = 26
+C_EXP = 36
 C_WEAPON = 40
 C_ARMOUR = 38
 W_ATTACKS = 26
@@ -695,7 +696,46 @@ strike: ldx #3                  ; {1} the one who strikes, {0} the one struck
         inz
         ora [WP],z
         bne .alive
-        jmp dies
+        jsr dies
+        jsr wpisav              ; the Avatar killed: nothing more
+        bcs .alive
+        ldz #C_EXP              ; Exult: the killer gets the victim's experience
+        lda [WP],z
+        sta T3
+        inz
+        lda [WP],z
+        sta T4
+        ldx #3
+.k:     lda ATKP,x
+        sta WP,x
+        dex
+        bpl .k
+        ldz #C_EXP
+        clc
+        lda [WP],z
+        adc T3
+        sta T5
+        inz
+        lda [WP],z
+        adc T4
+        bcc .e
+        lda #$ff
+        sta T5
+.e:     sta [WP],z
+        dez
+        lda T5
+        sta [WP],z
+        jsr wpisav              ; the Avatar (the party: with its port): a level earned? (overlay 1)
+        bcc .alive
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #1
+        jsr ovcall
+        jsr drawview
 .alive: rts
 ; its own event (a map's character only)
 charevq:
