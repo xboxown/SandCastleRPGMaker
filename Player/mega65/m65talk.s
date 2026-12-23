@@ -76,6 +76,11 @@ runtalk:
         jsr talkat
         ldz #0
         lda [TALKW],z
+        sta DBGOP               ; (test: the last op and place)
+        pha
+        lda TPC
+        sta DBGPC
+        pla
         cmp #1
         bne .o2
         jmp t_say
@@ -132,7 +137,19 @@ runtalk:
 .o7:    cmp #7
         bne .o48
         jmp t_map
-.o48:   cmp #48
+.o48:   cmp #20
+        bne .o21
+        jmp t_time
+.o21:   cmp #21
+        bne .o12
+        jmp t_door
+.o12:   cmp #12
+        bne .o13
+        jmp t_give
+.o13:   cmp #13
+        bne .o48b
+        jmp t_take
+.o48b:  cmp #48
         bne .o11b
         jmp t_ext               ; EXT (m65ext.s)
 .o11b:  cmp #11
@@ -157,8 +174,8 @@ endtalk:
 ; SAY u16 len, text, 0: the words in the text area
 t_say:  ldz #1
         jsr tword
-        sta T6
-        stx T7
+        sta SAYLEN              ; (its own: the drawing uses the T's)
+        stx SAYLEN+1
         clc                     ; the text: + 3
         lda TALKW
         adc #3
@@ -178,19 +195,16 @@ t_say:  ldz #1
         jsr saytext
         lda #0
         sta SAYON
+        jsr newline             ; (talk.s SayFinish: each Show Text ends with a new line)
         clc                     ; on: 1 + 2 + len + 1
-        lda T6
-        adc #4
-        sta T6
-        bcc .a
-        inc T7
-.a:     clc
         lda TPC
-        adc T6
+        adc SAYLEN
         sta TPC
         lda TPC+1
-        adc T7
+        adc SAYLEN+1
         sta TPC+1
+        lda #4
+        jsr tpcadd
         jmp runtalk
 
 ; ASK u8 n, n x (u8 len, keyword, u16 place): "you say:" and the player types (MODE 2)
@@ -660,4 +674,7 @@ EVITEM: .word $ffff
 EVNAME: .word 0
 EVKIND: .byte 0
 CALCV:  .word 0
+SAYLEN: .word 0
+DBGOP:  .byte 0
+DBGPC:  .byte 0
 VARS:   .fill 2*1024
