@@ -165,14 +165,75 @@ public partial class MainWindow
         return font;
     }
 
-    /// <summary>The sections as one stream: how many, then each one's address (4 bytes) and length (4), then their bytes.</summary>
+    /// <summary>The sections as one stream: how many, then each one's address (4 bytes) and length (4, unpacked), then each one packed
+    /// (Mega65Pack - b912: the loading 4-5 times shorter).</summary>
     internal static byte[] Mega65Stream(List<(uint Address, byte[] Data)> sections)
     {
         using var ms = new MemoryStream();
         using var bw = new BinaryWriter(ms);
         bw.Write((ushort)sections.Count);
         foreach (var (a, d) in sections) { bw.Write(a); bw.Write((uint)d.Length); }
-        foreach (var (_, d) in sections) bw.Write(d);
+        foreach (var (_, d) in sections) bw.Write(Mega65Pack(d));
         return ms.ToArray();
+    }
+
+    /// <summary>
+    /// The player's packing (player.s unpacks it into the section's own memory, so a copy reaches back into what is already
+    /// there): a byte below $80 - that many + 1 bytes as they are follow; $80 and up - (it - $80) + 3 bytes (3-130) copied from
+    /// the 2-byte distance back that follows (1-65535). Greedy, the longest of a few earlier places with the same 3 bytes.
+    /// </summary>
+    internal static byte[] Mega65Pack(byte[] d)
+    {
+        var o = new List<byte>(d.Length / 3);
+        var heads = new Dictionary<int, List<int>>();
+        int lit = -1, litCount = 0;
+        void Flush() { if (litCount > 0) { o[lit] = (byte)(litCount - 1); litCount = 0; lit = -1; } }
+        void Remember(int at) { if (at + 2 >= d.Length) return; int k = d[at] | d[at + 1] << 8 | d[at + 2] << 16; if (!heads.TryGetValue(k, out var l)) heads[k] = l = new List<int>(); l.Add(at); }
+        int i = 0;
+        while (i < d.Length)
+        {
+            int best = 0, bestAt = 0;
+            if (i + 2 < d.Length && heads.TryGetValue(d[i] | d[i + 1] << 8 | d[i + 2] << 16, out var cands))
+                for (int c = cands.Count - 1, tries = 0; c >= 0 && tries < 48; c--, tries++)
+                {
+                    int j = cands[c];
+                    if (i - j > 65535) break;
+                    int n = 0;
+                    while (i + n < d.Length && n < 130 && d[j + n] == d[i + n]) n++;
+                    if (n > best) { best = n; bestAt = j; if (n == 130) break; }
+                }
+            if (best >= 3)
+            {
+                Flush();
+                int dist = i - bestAt;
+                o.Add((byte)(0x80 + best - 3)); o.Add((byte)dist); o.Add((byte)(dist >> 8));
+                for (int k = 0; k < best; k++) Remember(i + k);
+                i += best;
+            }
+            else
+            {
+                if (litCount == 0) { lit = o.Count; o.Add(0); }
+                o.Add(d[i]); litCount++;
+                Remember(i);
+                i++;
+                if (litCount == 128) Flush();
+            }
+        }
+        Flush();
+        return o.ToArray();
+    }
+
+    /// <summary>Mega65Pack undone (the tests: what the player gets back).</summary>
+    internal static byte[] Mega65Unpack(byte[] p, int length)
+    {
+        var o = new byte[length];
+        int at = 0, i = 0;
+        while (at < length)
+        {
+            int t = p[i++];
+            if (t < 0x80) { for (int k = 0; k <= t; k++) o[at++] = p[i++]; }
+            else { int n = t - 0x80 + 3, dist = p[i] | p[i + 1] << 8; i += 2; for (int k = 0; k < n; k++, at++) o[at] = o[at - dist]; }
+        }
+        return o;
     }
 }

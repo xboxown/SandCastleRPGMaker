@@ -147,7 +147,7 @@ loaddata:
         sta T0
 .s:     lda T0
         cmp NSEC
-        beq .done
+        lbeq .done
         asl a
         asl a
         asl a
@@ -168,22 +168,82 @@ loaddata:
         sta L32+2
         lda SECT+7,x
         sta L32+3
-.b:     lda L32
+.b:     lda L32                 ; the section unpacked into its own memory (MainWindow.Mega65Pack.cs Mega65Pack)
         ora L32+1
         ora L32+2
         ora L32+3
-        beq .nexts
-        jsr getb
+        bne .tok
+        jmp .nexts
+.tok:   inc LOADED              ; (the border flickers while loading)
+        lda LOADED
+        and #$0f
+        bne .t
+        inc $d020
+.t:     jsr getb
+        bmi .match
+        tax                     ; $00-$7F: that many + 1 bytes as they are
+        inx
+.lit:   jsr getb
         ldz #0
         sta [P32],z
-        inc P32
-        bne .i
+        jsr p32inc
+        jsr ldec
+        dex
+        bne .lit
+        jmp .b
+.match: and #$7f                ; $80 on: (it - $80) + 3 bytes from the distance back that follows
+        clc
+        adc #3
+        tax
+        jsr getb
+        sta T1
+        jsr getb
+        sta T2
+        sec
+        lda P32
+        sbc T1
+        sta Q32
+        lda P32+1
+        sbc T2
+        sta Q32+1
+        lda P32+2
+        sbc #0
+        sta Q32+2
+        lda P32+3
+        sbc #0
+        sta Q32+3
+.cp:    ldz #0
+        lda [Q32],z
+        sta [P32],z
+        jsr p32inc
+        inc Q32
+        bne .q
+        inc Q32+1
+        bne .q
+        inc Q32+2
+        bne .q
+        inc Q32+3
+.q:     jsr ldec
+        dex
+        bne .cp
+        jmp .b
+.nexts: inc T0
+        jmp .s
+.done:  jsr dclose
+        lda #0
+        sta $d020
+        rts
+
+p32inc: inc P32
+        bne .x
         inc P32+1
-        bne .i
+        bne .x
         inc P32+2
-        bne .i
+        bne .x
         inc P32+3
-.i:     lda L32
+.x:     rts
+; L32 one fewer
+ldec:   lda L32
         bne .d0
         lda L32+1
         bne .d1
@@ -193,17 +253,6 @@ loaddata:
 .d2:    dec L32+2
 .d1:    dec L32+1
 .d0:    dec L32
-        inc LOADED              ; (the border flickers while loading)
-        lda LOADED
-        and #$f0
-        bne .b
-        inc $d020
-        jmp .b
-.nexts: inc T0
-        jmp .s
-.done:  jsr dclose
-        lda #0
-        sta $d020
         rts
 
 ; the data's next byte (the sectors read and decrypted as they are needed)
@@ -225,8 +274,10 @@ getb:   stx GX                  ; (X and Y kept: the reading and decrypting use 
         bne .r
         ldx #0
         stx HAVE
-.r:     ldx GX
+.r:     pha                     ; (the flags: the byte's own, after X and Y are back)
+        ldx GX
         ldy GY
+        pla
         rts
 
 ; ---- the VIC-IV: 320 x 200, 40 columns, 16-bit character numbers, full colour above 255 ----
