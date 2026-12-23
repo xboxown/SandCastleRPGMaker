@@ -155,25 +155,7 @@ evalexpr_op:
         sta EXA+1
         jsr push
         jmp evalexpr_op
-.g28:   cmp #28                 ; a vehicle (template u16) travelling by itself (vehicles.s ExVBusy)
-        bne .g2x
-        jsr exword
-        lda #0
-        ldx VAUTO
-        cpx #$ff
-        beq .vb
-        ldx VAUTOT
-        cpx EXA
-        bne .vb
-        ldx VAUTOT+1
-        cpx EXA+1
-        bne .vb
-        lda #1
-.vb:    sta EXA
-        lda #0
-        sta EXA+1
-        jsr push
-        jmp evalexpr_op
+.g28:
 .g2x:   cmp #26                 ; has a thing named
         bne .bad
         jsr exword

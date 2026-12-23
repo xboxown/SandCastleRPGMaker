@@ -144,6 +144,77 @@ DBGL:   .fill 32
 OVN:    .byte 0
 OVA:    .byte 0
 OVTGT:  .word 0
+; ---- Ultima 6's keys, every one changeable (actkeys.s - b990): a key pressed while walking is first turned into the fixed key
+; of the action it is now (mapkey); a fixed key whose action moved to another key does nothing. The maker's (INFO + 1064, the
+; editor's MEGA65 codes) under what the player changed in play (EXT 41 - kept till the game ends: saving them with the saves)
+ACTN = 29
+ACTCANON: .byte 145,17,157,29,'a','c','t','l','g','d','m','u','r','b','*'
+        .byte '1','2','3','4','5','6','7','8','9','0',19,18,0,27
+ACTMAKER: .fill ACTN
+ACTKEY: .fill ACTN
+ACTOVER: .fill ACTN
+; at the start: the maker's keys (0: Ultima 6's)
+keysinit:
+        lda #<(INFO+1064)
+        sta Q32
+        lda #>(INFO+1064)
+        sta Q32+1
+        lda #((INFO >> 16) & 255)
+        sta Q32+2
+        lda #(INFO >> 24)
+        sta Q32+3
+        ldz #0
+        ldx #0
+.l:     lda [Q32],z
+        bne .k
+        lda ACTCANON,x
+.k:     sta ACTMAKER,x
+        lda #0
+        sta ACTOVER,x
+        inz
+        inx
+        cpx #ACTN
+        bne .l
+; each action's key now: the player's, else the maker's
+keyseff:
+        ldx #0
+.l:     lda ACTOVER,x
+        bne .o
+        lda ACTMAKER,x
+.o:     sta ACTKEY,x
+        inx
+        cpx #ACTN
+        bne .l
+        rts
+; A = a key pressed while walking: the fixed key for its action (0: a fixed key whose action has moved away)
+mapkey: cmp #'A'
+        bcc .k
+        cmp #'Z'+1
+        bcs .k
+        ora #$20                ; letters either case
+.k:     sta MKK
+        ldx #0
+.l:     lda ACTKEY,x
+        cmp MKK
+        beq .hit
+        inx
+        cpx #ACTN
+        bne .l
+        ldx #0
+.m:     lda ACTCANON,x
+        cmp MKK
+        beq .zero
+        inx
+        cpx #ACTN
+        bne .m
+        lda MKK                 ; no action's: as it is
+        rts
+.zero:  lda #0
+        rts
+.hit:   lda ACTCANON,x
+        rts
+MKK:    .byte 0
+
 FT_N = 8
 FIGHTTAB: .fill FT_N*4          ; fights: pairs of owner codes (who, whom) - overlay 12 (Fight), 21 (factions at war)
 DRVV:   .byte $ff               ; the vehicle being driven (overlay 26; $FF none)

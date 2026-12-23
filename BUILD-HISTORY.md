@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b990** (2026-12-21) - MEGA65 Ultima 6: changeable keys - the maker's keys from System Settings, and Set Key, Ask For Key, Get Key Name and Reset Keys in events.
 - **b989** (2026-12-21) - MEGA65 Ultima 6: Change HUD Frame - the HUD's other frames made by the editor, in 256 colours.
 - **b988** (2026-12-21) - MEGA65 Ultima 6: factions at war - Change Faction Relationship between two factions, and characters near the Avatar attacking someone of a faction theirs thinks badly of.
 - **b987** (2026-12-21) - MEGA65 Ultima 6: vehicles - take the controls with Use (deeds checked), drive with the arrows (turning, everything aboard moving along, land / sea / air), wheels and sounds, and the Drive / Stop / Speed / Travel Vehicle commands.

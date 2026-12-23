@@ -63,6 +63,7 @@ main:   lda #0
         sta DKCHK
         lda #0                  ; everyone to the period's activity (overlay 12)
         jsr people
+        jsr keysinit            ; the maker's keys (actkeys.s)
         jsr drawview
         jsr arriveevents
 loop:   jsr getkey
@@ -153,6 +154,9 @@ loop:   jsr getkey
         lbne loop
         ldx CTLOFF
         lbne loop
+        jsr mapkey              ; (the keys changed in play - actkeys.s)
+        cmp #0
+        lbeq loop
         ldx KYOFF               ; keys forbidden: only the arrows walk
         lbne .walk2
         pha                     ; the verbs' letters, either case: L G U T (overlay 6)

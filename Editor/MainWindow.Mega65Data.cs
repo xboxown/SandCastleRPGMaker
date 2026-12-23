@@ -17,6 +17,16 @@ public partial class MainWindow
         "names", "variables", "talks", "sounds", "swap", "events", "avatarstats", "schedules",
         "levelling", "start", "slots", "spells", "books", "items", "summons", "codes", "charevents", "objevents", "ambient", "music", "weather", "vehicles", "levels", "charids", "textvars", "dials", "specials", "eggs", "bodies", "wraps", "traps", "lights", "levers", "modes", "tempzones", "doors", "joiners", "wornmagic", "responses", "hands", "factions", "money", "liquids", "breakables", "spellsys", "texts", "daynight", "colours", "live", "facwar" };
 
+    /// <summary>An Apple IIgs key code (AppleIIgsTalk.IIgsKeyCode) as the MEGA65's ($D610): the arrows, Escape, Delete its own;
+    /// letters in lower case; 0 none (the player's own key for that action).</summary>
+    internal static byte Mega65Key(int k) => k switch
+    {
+        0x0B => 145, 0x0A => 17, 0x08 => 157, 0x15 => 29, 0x7F => 20,
+        >= 'A' and <= 'Z' => (byte)(k | 0x20),
+        > 0 and < 256 => (byte)k,
+        _ => 0,
+    };
+
     internal List<(uint Address, byte[] Data)> MakeMega65Data(List<string> problems)
     {
         var pack = MakeAppleIIgsPack();
@@ -153,6 +163,8 @@ public partial class MainWindow
             }
             info[1060] = (byte)alts;
         }
+        // The maker's keys (System Settings > Ultima 6 - actkeys.s), as the MEGA65's key codes, 29 at INFO + 1064 (0: Ultima 6's).
+        for (int ak = 0; ak < Math.Min(pack.ActKeys.Length, 29); ak++) info[1064 + ak] = Mega65Key(pack.ActKeys[ak]);
         // The Disk Swap screen's picture, as the HUD's (b934).
         if (pack.ArgbSwap is { Length: >= 64000 } sw)
         {

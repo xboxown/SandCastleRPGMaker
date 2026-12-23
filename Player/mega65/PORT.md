@@ -393,6 +393,14 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   their colours in the 256) packed at $8780000, 64 KB apart (4 at most; their count at INFO + 1060); the core's hudback copies
   HUDNOW's; the HUD and view drawn again. The sounds moved to $87C0000 (256 KB room now). TRIED: Change HUD Frame 1 - the
   HUD redrawn in the other frame, the event on; a test sound still lands exactly.
+- b990: CHANGEABLE KEYS (actkeys.s) - the editor writes the maker's keys (System Settings > Ultima 6) as MEGA65 key codes at
+  INFO + 1064 (29: 0 Ultima 6's); the core's keysinit / keyseff / mapkey (m65ov.s) turn a key pressed while walking into the
+  fixed key of its action (a fixed key whose action moved: nothing). Overlay 13 +42 EXT 41 KEYS: Set Key (the IIgs's
+  compiled code converted), Ask For Key (the next key from the MEGA65's queue; Cancel's key: no change), Get Key Name (as
+  Windows' - "X", "Up Arrow" - into a text variable through the core's FMTBUF), Reset Keys. Kept till the game ends (with the
+  saves' port: kept for good). Also: the formulas' op 28 was overlay 4's (always false) - now the vehicles' real answer; the
+  core's copy from b987 removed (it never ran). TRIED: Set Key Look = X - X looks ("Look-Andrew"), L does nothing; Get Key
+  Name - "Look is X".
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

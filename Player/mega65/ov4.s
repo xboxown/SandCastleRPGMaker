@@ -1534,10 +1534,22 @@ histask:
         rts
 
 ; op 28: a vehicle (template u16) travelling by itself - with the vehicles' port: no
-exvbusy:
+exvbusy:                        ; (b989: the vehicles' own - overlay 26 keeps VAUTO / VAUTOT in the core)
         jsr exbyte
+        sta T3
         jsr exbyte
-        jmp gcfalse
+        sta T4
+        lda VAUTO
+        cmp #$ff
+        beq .f
+        lda VAUTOT
+        cmp T3
+        bne .f
+        lda VAUTOT+1
+        cmp T4
+        bne .f
+        jmp gctrue
+.f:     jmp gcfalse
 
         .include "txhelp.s"
 GEXTRA: .word 0

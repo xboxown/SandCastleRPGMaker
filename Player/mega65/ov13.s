@@ -19,6 +19,235 @@ C_BEHAV = 44
         jmp t_sched             ; +33 op 19 SCHED
         jmp xtcave              ; +36 EXT 53 CAVE
         jmp xtwind              ; +39 EXT 59 WIND
+        jmp xtkeys              ; +42 EXT 41 KEYS
+
+; EXT 41 KEYS mode action arg swap (7 bytes; actkeys.s XtKeysCmd): mode 0 Set Key (arg: the key), 1 Ask For Key (the next key
+; pressed; the Cancel key: no change), 2 Get Key Name (arg: the variable), 3 Reset Keys (action 255: every key)
+xtkeys: ldz #2
+        lda [TALKW],z
+        sta AKMODE
+        inz
+        lda [TALKW],z
+        sta AKACT
+        inz
+        jsr tword
+        sta AKARG
+        stx AKARG+1
+        ldz #6
+        lda [TALKW],z
+        sta AKSWAP
+        lda AKMODE
+        bne .nset
+        lda AKARG               ; Set Key: the IIgs's key code (as compiled) as the MEGA65's
+        ldx #0
+.cv:    cmp KCIIGS,x
+        beq .cvh
+        inx
+        cpx #5
+        bne .cv
+        cmp #'A'
+        bcc .set
+        cmp #'Z'+1
+        bcs .set
+        ora #$20
+        sta AKARG
+        bra .set
+.cvh:   lda KCM65,x
+        sta AKARG
+        bra .set
+.nset:  cmp #1
+        beq .ask
+        cmp #2
+        bne .rst
+        jmp .name
+.rst:   lda AKACT               ; Reset Keys
+        cmp #255
+        bne .one
+        ldx #0
+        lda #0
+.z:     sta ACTOVER,x
+        inx
+        cpx #ACTN
+        bne .z
+        jsr keyseff
+        jmp .done
+.one:   tax
+        lda ACTMAKER,x
+        sta AKARG
+        lda #1
+        sta AKSWAP
+.set:   jsr setact
+        jmp .done
+.ask:   jsr newline
+        lda #W_PRESSKEY
+        ldx #0
+        jsr printsaid
+.w:     lda $d610               ; the next key pressed (the MEGA65's key queue)
+        beq .w
+        sta T5
+        sta $d610
+        jsr newline
+        lda T5
+        cmp #'A'
+        bcc .k
+        cmp #'Z'+1
+        bcs .k
+        ora #$20
+.k:     sta AKARG
+        lda AKACT
+        cmp #ACTN-1             ; (Cancel's own key: set as it is)
+        beq .set
+        lda AKARG
+        cmp ACTKEY+ACTN-1
+        beq .done               ; Cancel: no change
+        bra .set
+.name:  ldx AKACT               ; its name into the variable (a text)
+        lda ACTKEY,x
+        jsr keyname
+        ldx #0                  ; (into the core's FMTBUF: overlay 4 takes this window)
+.cp:    lda AKNAME,x
+        sta FMTBUF,x
+        beq .cpd
+        inx
+        bra .cp
+.cpd:   lda #<FMTBUF
+        sta FP32
+        lda #>FMTBUF
+        sta FP32+1
+        lda #0
+        sta FP32+2
+        sta FP32+3
+        ldx #45                 ; overlay 4: a text for the moment (EXA, PTAG 1)
+        jsr txcall
+        lda AKARG
+        sta T3
+        lda AKARG+1
+        sta T4
+        ldx #9                  ; stored in the variable
+        jsr txcall
+.done:  lda #7
+        jsr tpcadd
+        jmp runtalk
+
+; action AKACT gets key AKARG: another action holding it takes the old key (AKSWAP 1) or nothing changes (0)
+setact: ldx AKACT
+        cpx #ACTN
+        bcs .o
+        lda ACTKEY,x
+        sta AKOLD
+        cmp AKARG
+        beq .o
+        ldx #0
+.l:     cpx AKACT
+        beq .n
+        lda ACTKEY,x
+        cmp AKARG
+        bne .n
+        lda AKSWAP
+        beq .o
+        lda AKOLD
+        sta ACTOVER,x
+.n:     inx
+        cpx #ACTN
+        bne .l
+        ldx AKACT
+        lda AKARG
+        sta ACTOVER,x
+        jsr keyseff
+.o:     rts
+
+; A = a key: its name in AKNAME, as Windows' ("T", "Up Arrow", "Escape" ...)
+keyname:
+        sta T5
+        ldx #0
+.l:     lda KNTAB,x
+        beq .plain
+        cmp T5
+        beq .f
+        inx
+        inx
+        inx
+        bra .l
+.f:     lda KNTAB+1,x
+        sta TP32
+        lda KNTAB+2,x
+        sta TP32+1
+        ldy #0
+.c:     lda (TP32),y
+        sta AKNAME,y
+        beq .cd
+        iny
+        bra .c
+.cd:    rts
+.plain: ldy #0
+        lda T5
+        cmp #' '
+        bcs .p
+        ldx #0                  ; a Ctrl key
+.cl:    lda KNCTRL,x
+        beq .cl2
+        sta AKNAME,y
+        iny
+        inx
+        bra .cl
+.cl2:   lda T5
+        ora #$40
+.p:     cmp #'a'
+        bcc .u
+        cmp #'z'+1
+        bcs .u
+        and #$df
+.u:     sta AKNAME,y
+        lda #0
+        sta AKNAME+1,y
+        rts
+KCIIGS: .byte $0b,$0a,$08,$15,$7f   ; (up, down, left, right, delete)
+KCM65:  .byte 145,17,157,29,20
+AKMODE: .byte 0
+AKACT:  .byte 0
+AKARG:  .word 0
+AKSWAP: .byte 0
+AKOLD:  .byte 0
+AKNAME: .fill 24
+KNCTRL: .text "Ctrl+"
+        .byte 0
+KNTAB:  .byte 145
+        .word KNUP
+        .byte 17
+        .word KNDOWN
+        .byte 157
+        .word KNLEFT
+        .byte 29
+        .word KNRIGHT
+        .byte 27
+        .word KNESC
+        .byte 13
+        .word KNENTER
+        .byte 32
+        .word KNSPACE
+        .byte 9
+        .word KNTAB2
+        .byte 20
+        .word KNBACK
+        .byte 0
+KNUP:   .text "Up Arrow"
+        .byte 0
+KNDOWN: .text "Down Arrow"
+        .byte 0
+KNLEFT: .text "Left Arrow"
+        .byte 0
+KNRIGHT: .text "Right Arrow"
+        .byte 0
+KNESC:  .text "Escape"
+        .byte 0
+KNENTER: .text "Enter"
+        .byte 0
+KNSPACE: .text "Space"
+        .byte 0
+KNTAB2: .text "Tab"
+        .byte 0
+KNBACK: .text "Backspace"
+        .byte 0
 
 ; EXT 53 CAVE who skip (8 bytes; ext.s XtCave): Enter Cave - the SAY after it (skip: its length) left out when who (not the
 ; Avatar) isn't in the party or is dead, then the MAP after that. (Solo mode, riding: with their ports.)
