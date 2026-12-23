@@ -13,6 +13,7 @@ LV_SIZE = 50                    ; kind, panel, x, y, w, h, sprite, key, colour (
         jmp wearuse             ; +18 Use on a weapon or armour (DROPREC): readied in its slot / put away
         jmp xtequip             ; +21 EXT 0 EQUIP
         jmp xtequipped          ; +24 EXT 26 EQUIPPED
+        jmp xtselect            ; +27 EXT 62 SELECT
 
 ; LVE = piece A's record (GAME.DAT's "live": panels (count, 12 bytes each), pieces (count, 50 bytes each))
 lvload: sta LVI2
@@ -882,7 +883,11 @@ invkey: cmp #27
         beq .esc
         cmp #3
         bne .k1
-.esc:   lda #0
+.esc:   lda GVERB               ; Select Item: "" and -1
+        cmp #VERB_SELECT
+        bne .esc2
+        jmp selectnone
+.esc2:  lda #0
         sta MODE
         jsr invdraw
         jmp promptline
@@ -947,7 +952,10 @@ invkey: cmp #27
         bcc .has
 .empty:
         lda GVERB
-        cmp #VERB_DROP
+        cmp #VERB_SELECT
+        bne .em2
+        jmp selectnone
+.em2:   cmp #VERB_DROP
         beq .o
         lda #0                  ; Look / Use / Move on an empty cell: nothing
         sta MODE
@@ -962,6 +970,10 @@ invkey: cmp #27
         jmp promptline
 .has:   jsr nthcarried
 .has2:  lda GVERB
+        cmp #VERB_SELECT
+        bne .hs
+        jmp selectpicked
+.hs:    lda GVERB
         cmp #VERB_DROP
         beq .drop
         ldx #3                  ; Look / Use / Move: overlay 6's
@@ -1156,6 +1168,166 @@ invcursor:
         bne .v
         rts
 INVSEL: .byte 0
+
+; ---- EXT 62 SELECT textvar idvar n (name id)*n (7 + 4n bytes; cmds2.s XtSelect): the grid's cursor; the thing picked - its
+; name into textvar, its Object Editor id into idvar (by its name among the n pairs; not among them: -1); Escape or an empty
+; cell: "" and -1. Then the event goes on.
+VERB_SELECT = 13
+xtselect:
+        ldz #2
+        jsr tword
+        sta SLTV
+        stx SLTV+1
+        ldz #4
+        jsr tword
+        sta SLIV
+        stx SLIV+1
+        ldz #6
+        lda [TALKW],z
+        sta SLN
+        clc                     ; the pairs: TALKW + 7
+        lda TALKW
+        adc #7
+        sta SLTAB
+        lda TALKW+1
+        adc #0
+        sta SLTAB+1
+        lda TALKW+2
+        adc #0
+        sta SLTAB+2
+        lda TALKW+3
+        sta SLTAB+3
+        lda SLN                 ; where the event goes on: TPC + 7 + 4n
+        asl a
+        asl a
+        clc
+        adc #7
+        clc
+        adc TPC
+        sta SLPC
+        lda TPC+1
+        adc #0
+        sta SLPC+1
+        lda #VERB_SELECT
+        sta GVERB
+        jmp gridcursor
+; the thing Q32 picked: its name and id into the variables
+selectpicked:
+        ldz #8
+        lda [Q32],z
+        sta SLNAME
+        inz
+        lda [Q32],z
+        sta SLNAME+1
+        lda #$ff                ; its id: by its name
+        sta EXA
+        sta EXA+1
+        ldx #3
+.t:     lda SLTAB,x
+        sta FP32,x
+        dex
+        bpl .t
+        ldx SLN
+        ldz #0
+.f:     cpx #0
+        beq .id
+        lda [FP32],z
+        cmp SLNAME
+        bne .n
+        inz
+        lda [FP32],z
+        dez
+        cmp SLNAME+1
+        bne .n
+        inz
+        inz
+        lda [FP32],z
+        sta EXA
+        inz
+        lda [FP32],z
+        sta EXA+1
+        bra .id
+.n:     inz
+        inz
+        inz
+        inz
+        dex
+        bra .f
+.id:    jsr slid
+        lda SLNAME              ; its name: a text (through FMTBUF - the core's)
+        ldx SLNAME+1
+        ldy #1
+        jsr strof
+        ldz #0
+        ldx #0
+.c:     lda [TP32],z
+        sta FMTBUF,x
+        beq .cd
+        inz
+        inx
+        cpx #120
+        bne .c
+        lda #0
+        sta FMTBUF,x
+.cd:    lda #<FMTBUF
+        sta FP32
+        lda #>FMTBUF
+        sta FP32+1
+        lda #0
+        sta FP32+2
+        sta FP32+3
+        lda #0
+        ldx #45
+        jsr txcall
+        bra slback
+selectnone:
+        lda #$ff
+        sta EXA
+        sta EXA+1
+        jsr slid
+        lda #0                  ; "" (the empty text)
+        sta EXA
+        sta EXA+1
+        lda #1
+        sta PTAG
+slback: lda SLTV                ; the text into textvar
+        and SLTV+1
+        cmp #$ff
+        beq .nt
+        lda SLTV
+        sta T3
+        lda SLTV+1
+        sta T4
+        lda #9
+        ldx #9
+        jsr txcall
+.nt:    lda #0
+        sta MODE
+        jsr invdraw
+        lda #3                  ; the event goes on
+        sta MODE
+        lda SLPC
+        sta TPC
+        lda SLPC+1
+        sta TPC+1
+        jmp runtalk
+; idvar = EXA
+slid:   lda SLIV
+        and SLIV+1
+        cmp #$ff
+        beq .o
+        lda SLIV
+        sta T3
+        lda SLIV+1
+        sta T4
+        jmp setvarnum
+.o:     rts
+SLTV:   .word 0
+SLIV:   .word 0
+SLN:    .byte 0
+SLTAB:  .fill 4
+SLPC:   .word 0
+SLNAME: .word 0
 
 ; ---- worn things (wear.s): a weapon's or armour's slot in its flags' top 4 bits (+7), drawn in that slot's piece of the
 ; HUD (the slots part: count, then slot code, x, y each); Use readies it (what was there back to the pack) / puts it away;

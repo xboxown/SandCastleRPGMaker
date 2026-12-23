@@ -278,6 +278,10 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   ("North" ...) shown and into dirvar - a text through FMTBUF (the core's: overlay 4 reads it), the topmost thing there's
   number (-1 none) into thingvar; then the event goes on from its place. Proven: "Which way? / South / South at 49,27".
   TODO: "last command succeeded" (need / Escape).
+- b967: EXT 62 SELECT (overlay 8 +27; cmds2.s XtSelect / SelectPicked / SelectNone): the grid's cursor (GVERB 13); the thing
+  picked - its name into textvar (through FMTBUF), its Object Editor id by name among the event's pairs (else -1) into idvar;
+  Escape or an empty cell: "" and -1; then the event goes on from TPC + 7 + 4n. Proven: two plates, the first picked -
+  "Picked plate id 44" (the editor's id 44).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
