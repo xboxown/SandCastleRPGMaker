@@ -127,6 +127,9 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
 - b937: overlay 9 = people: EXT 15 LOOK (LKTAB in the core; the Avatar drawn from AVREC + 4 while LKAV), 16 NAME (the
   Avatar's: AVNAMEN - avname uses it), 17 RES (heal fully; resurrect where it fell or at the spot - bodies with their port).
   Core readwho2 / readwhoz: an EXT command's who is at TALKW + 2. Proven: Change Name -> "I am Rowena." / Look-Rowena.
+- b938: overlay 10 = things carried and inside: objat, ctholder (an object's owner through the bags holding it), tcbox (a
+  container at a square), EXT 23 COUNT (the one / the party - the Avatar till the party / a container), 24 INSIDE (in a bag
+  of that name; remove). Proven: two plates given, "Plates: 2". 25 CHARGES / 26 EQUIPPED / 27 SETBOX next.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

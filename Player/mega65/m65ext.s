@@ -56,7 +56,17 @@ t_ext:  ldz #1
         lda #9
         jsr ovload
 .j9:    jmp OV
-.x51e:  cmp #51
+.x51e:  cmp #23                 ; COUNT, INSIDE (overlay 10)
+        bne .x24
+        lda #10
+        jsr ovload
+        jmp OV+0
+.x24:   cmp #24
+        bne .x51f
+        lda #10
+        jsr ovload
+        jmp OV+3
+.x51f:  cmp #51
         bne .xs
         lda #0
         jsr ovload

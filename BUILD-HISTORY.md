@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b938** (2026-12-21) - MEGA65 Ultima 6 event engine: Count Items (what someone carries, bags too; the party's; a container on the map) and Items Inside (in a bag of that name, and taking them away). Proven in xemu: two plates given, 'Plates: 2'.
 - **b937** (2026-12-21) - MEGA65 Ultima 6 event engine: Change Look (a character - or the Avatar - looks like another, and back), Change Name (the Avatar's name changes everywhere it is said), Resurrect / Heal Fully. Proven in xemu: Change Name, then 'I am Rowena.' and Look-Rowena.
 - **b936** (2026-12-21) - MEGA65 Ultima 6: the HUD's live pieces - its labels and buttons drawn over the HUD as the game's HUD commands leave them (Show / Hide / Toggle, Set HUD Piece Picture, Set HUD Piece Text, Move). Fixed: the player's ninth overlay and on were loaded from the first's place.
 - **b935** (2026-12-21) - MEGA65 Ultima 6 event engine: Fire Missile - the missile flies square by square from the one who fires (or from this object, a cannon) toward its target; the first one in its path is hurt and told how badly, or killed (off the map, in the game's history, its own By Death event); solid things and tiles that block missiles stop it. Proven in xemu: a cannonball kills the demo's Green Slime.
