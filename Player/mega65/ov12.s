@@ -238,7 +238,10 @@ worldturn:
         inc MOVED
 .n:     jsr chrnext
         bra .c
-.x:     lda MOVED
+.x:     lda AVDEAD              ; the members strike foes within reach
+        bne .x2
+        jsr partyturn
+.x2:    lda MOVED
         cmp #1
         rts                     ; (carry set: someone moved)
 
@@ -763,44 +766,19 @@ fighton:
 ; toward it (seeing and smelling, paths round things: with their ports). Carry set if it moved.
 C_REACH = 42
 hostile:
-        ldz #0
-        lda [Q32],z
-        sec
-        sbc PX
-        jsr absa
-        sta T5
-        ldz #2
-        lda [Q32],z
-        sec
-        sbc PY
-        jsr absa
-        cmp T5
-        bcs .m
-        lda T5
-.m:     sta T5
+        jsr nearestfoe          ; the Avatar or the nearest member: DEFP, HTX / HTY, T5 how far
         ldz #C_REACH
         lda [Q32],z
         bne .r
         lda #1
 .r:     cmp T5
         bcc .far
-        ldx #3                  ; it strikes the Avatar (overlay 7)
+        ldx #3                  ; it strikes (overlay 7)
 .c:     lda Q32,x
         sta ATKP,x
         sta SVQ,x
         dex
         bpl .c
-        lda #<AVREC
-        sta DEFP
-        lda #>AVREC
-        sta DEFP+1
-        lda #0
-        sta DEFP+2
-        sta DEFP+3
-        lda PX
-        sta AVREC
-        lda PY
-        sta AVREC+2
         lda CNT4                ; (kept: overlay 7 may use the counters' places)
         pha
         lda CNT4+1
@@ -820,13 +798,174 @@ hostile:
 .far:   lda T5
         cmp #9
         bcs .no
-        lda PX
+        lda HTX
         sta GX
-        lda PY
+        lda HTY
         sta GY
         jmp steptogoal
 .no:    clc
         rts
+; DEFP = whom Q32 goes for - the Avatar, or a member nearer (party.s NearestFoe); HTX, HTY where; T5 how far
+nearestfoe:
+        lda PX
+        sta AVREC
+        sta HTX
+        lda PY
+        sta AVREC+2
+        sta HTY
+        lda #<AVREC
+        sta DEFP
+        lda #>AVREC
+        sta DEFP+1
+        lda #0
+        sta DEFP+2
+        sta DEFP+3
+        lda PX
+        ldx PY
+        jsr distq
+        sta T5
+        lda PARTYN
+        beq .o
+        ldx #3
+.p:     lda PARTYP,x
+        sta MP,x
+        dex
+        bpl .p
+        lda PARTYN
+        sta NFK
+.l:     ldz #6                  ; dead or knocked out: not gone for
+        lda [MP],z
+        and #4+32
+        bne .n
+        ldz #0
+        lda [MP],z
+        sta HTX2
+        ldz #2
+        lda [MP],z
+        sta HTY2
+        lda HTX2
+        ldx HTY2
+        jsr distq
+        cmp T5
+        bcs .n
+        sta T5
+        lda HTX2
+        sta HTX
+        lda HTY2
+        sta HTY
+        ldx #3
+.k:     lda MP,x
+        sta DEFP,x
+        dex
+        bpl .k
+.n:     clc
+        lda MP
+        adc #64
+        sta MP
+        bcc .c
+        inc MP+1
+.c:     dec NFK
+        bne .l
+.o:     rts
+; A = the distance (the larger way) from Q32 to A, X
+distq:  sta HTX3
+        stx HTY3
+        ldz #0
+        lda [Q32],z
+        sec
+        sbc HTX3
+        jsr absa
+        sta T6
+        ldz #2
+        lda [Q32],z
+        sec
+        sbc HTY3
+        jsr absa
+        cmp T6
+        bcs .m
+        lda T6
+.m:     rts
+
+; the members strike foes within their reach (party.s PartyTurn) - once each, after everyone's turn
+partyturn:
+        lda PARTYN
+        bne .go
+        rts
+.go:    ldx #3
+.p:     lda PARTYP,x
+        sta MP,x
+        dex
+        bpl .p
+        lda PARTYN
+        sta NFK
+.l:     ldz #6                  ; dead or knocked out: no blow
+        lda [MP],z
+        and #4+32
+        bne .n
+        jsr chrfirst
+.c:     lda CNT4
+        ora CNT4+1
+        beq .n
+        ldz #6                  ; hostile, alive, awake
+        lda [Q32],z
+        and #2+4+32
+        cmp #2
+        bne .cn
+        ldz #0
+        lda [MP],z
+        sta HTX3
+        ldz #2
+        lda [MP],z
+        tax
+        lda HTX3
+        jsr distq
+        sta T5
+        ldz #C_REACH
+        lda [MP],z
+        bne .r
+        lda #1
+.r:     cmp T5
+        bcc .cn
+        ldx #3                  ; it strikes
+.k:     lda MP,x
+        sta ATKP,x
+        lda Q32,x
+        sta DEFP,x
+        dex
+        bpl .k
+        lda NFK
+        pha
+        lda MP
+        pha
+        lda MP+1
+        pha
+        jsr strikec
+        pla
+        sta MP+1
+        pla
+        sta MP
+        pla
+        sta NFK
+        bra .n
+.cn:    jsr chrnext
+        bra .c
+.n:     clc
+        lda MP
+        adc #64
+        sta MP
+        bcc .nc
+        inc MP+1
+.nc:    dec NFK
+        lbne .l
+        rts
+MP      = $b8
+HTX:    .byte 0
+HTY:    .byte 0
+HTX2:   .byte 0
+HTY2:   .byte 0
+HTX3:   .byte 0
+HTY3:   .byte 0
+NFK:    .byte 0
 
 ; Q32's turn by its schedule: to its spot, then its activity there. Carry set if it moved.
 schstep:

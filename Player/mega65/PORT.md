@@ -329,6 +329,10 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   characters. Proven: a (friendly) slime joined - PARTYN 1; Andrew walked 3 south, the slime behind him (49,28 / 49,29).
   TODO: the members' blows in fights, foes going for the nearest of the party, a member's cell blocking others, 0-9 views,
   solo mode, the party in the saves.
+- b977: THE PARTY IN FIGHTS (party.s NearestFoe / PartyTurn) - overlay 12: a hostile one goes for the nearest of the Avatar
+  and the living members (nearestfoe: DEFP, where, how far); after everyone's turn each member (alive, awake) strikes a
+  hostile one within its reach (partyturn - overlay 7's strike). NOT TRIED: the demo's living characters are one kind (the
+  Green Slime) and its faction flips them all at once, so no hostile one beside a member could be set up.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
