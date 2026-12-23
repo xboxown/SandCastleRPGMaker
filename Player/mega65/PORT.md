@@ -200,6 +200,9 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   not worn yet readied in its own slot (what is there back to the pack); Unequip Item - the worn one back; anyone's (wornin
   looks at WOWN's things). Proven: a magic sword given then Equip Item - in the right hand, weapon 20; Count Items still
   "Plates: 2" through the table.
+- b953: EXT 26 EQUIPPED (overlay 8 +24 xtequipped; ext.s XtEquipped): Get Equipped Item - what the one wears in that slot:
+  its Object Editor id (by name in the list after; -1 nothing) into var, its name into namevar (a text - overlay 4 +45 / +9;
+  kept apart from T3 / T4, which strof uses). Proven: "Held: magic sword id 13".
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

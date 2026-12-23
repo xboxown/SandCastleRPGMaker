@@ -12,6 +12,7 @@ LV_SIZE = 50                    ; kind, panel, x, y, w, h, sprite, key, colour (
         jmp gridcursor          ; +15 Tab from the map's cursor: the grid's for GVERB
         jmp wearuse             ; +18 Use on a weapon or armour (DROPREC): readied in its slot / put away
         jmp xtequip             ; +21 EXT 0 EQUIP
+        jmp xtequipped          ; +24 EXT 26 EQUIPPED
 
 ; LVE = piece A's record (GAME.DAT's "live": panels (count, 12 bytes each), pieces (count, 50 bytes each))
 lvload: sta LVI2
@@ -1419,6 +1420,142 @@ xtequip:
         lda #9
         jsr tpcadd
         jmp runtalk
+; EXT 26 EQUIPPED who slot var namevar n (name, id) x n (12 + 4n bytes; ext.s XtEquipped): Get Equipped Item - what the one
+; wears in that slot: its Object Editor id (by its name in the list after; -1 nothing) into var, its name into namevar
+; ($FFFF: none - "" if nothing)
+xtequipped:
+        jsr readwho2
+        jsr eqowner
+        ldz #6
+        lda [TALKW],z
+        sta SCODE
+        ldz #11
+        lda [TALKW],z
+        sta EQN
+        asl a
+        asl a
+        clc
+        adc #12
+        sta EQLEN
+        jsr wornin
+        lda #$ff
+        sta WOWN
+        sta WOWN+1
+        lda #0
+        sta EQGOT
+        lda #$ff                ; the id: -1 unless found
+        sta EXA
+        sta EXA+1
+        bcc .put
+        inc EQGOT
+        ldz #8
+        lda [Q32],z
+        sta EQNAME
+        inz
+        lda [Q32],z
+        sta EQNAME+1
+        ldz #12                 ; its id by name
+.f:     lda EQN
+        beq .put
+        lda [TALKW],z
+        cmp EQNAME
+        bne .fn
+        inz
+        lda [TALKW],z
+        dez
+        cmp EQNAME+1
+        bne .fn
+        inz
+        inz
+        lda [TALKW],z
+        sta EXA
+        inz
+        lda [TALKW],z
+        sta EXA+1
+        bra .put
+.fn:    inz
+        inz
+        inz
+        inz
+        dec EQN
+        bra .f
+.put:   ldz #7                  ; var
+        lda [TALKW],z
+        sta T3
+        inz
+        lda [TALKW],z
+        sta T4
+        and T3
+        cmp #$ff
+        beq .nv
+        jsr setvarnum
+.nv:    ldz #9                  ; namevar (kept: strof uses T3, T4)
+        lda [TALKW],z
+        sta NVAR
+        inz
+        lda [TALKW],z
+        sta NVAR+1
+        and NVAR
+        cmp #$ff
+        beq .done
+        lda EQGOT
+        beq .empty
+        lda EQNAME
+        ldx EQNAME+1
+        ldy #1
+        jsr strof
+        ldx #3
+.fp:    lda TP32,x
+        sta FP32,x
+        dex
+        bpl .fp
+        lda #0
+        ldx #45
+        jsr txcall              ; (overlay 4: the text into a slot - EXA, PTAG 1)
+        bra .sv
+.empty: lda #0
+        sta EXA
+        sta EXA+1
+        lda #1
+        sta PTAG
+.sv:    lda NVAR
+        sta T3
+        lda NVAR+1
+        sta T4
+        lda #9                  ; (a text: its own slot - overlay 4)
+        ldx #9
+        jsr txcall
+.done:  lda EQLEN
+        jsr tpcadd
+        jmp runtalk
+; WOWN = the owner code of JMAP, JIDX
+eqowner:
+        lda JMAP
+        and JMAP+1
+        cmp #$ff
+        bne .ch
+        lda #$ff
+        sta WOWN
+        sta WOWN+1
+        rts
+.ch:    lda JMAP
+        lsr a
+        lsr a
+        ora #$80
+        sta WOWN+1
+        lda JMAP
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        ora JIDX
+        sta WOWN
+        rts
+EQN:    .byte 0
+NVAR:   .word 0
+EQLEN:  .byte 0
 EQNAME: .word 0
 EQON:   .byte 0
 EQGOT:  .byte 0
