@@ -406,6 +406,14 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   listreplies at ASK), its keys (listkey before talkkey: 1-9 pick - Both: only with nothing typed; list only: Enter the first,
   other keys nothing). TRIED: style list + keyword colour - "1. name / 2. job", 2 picked "job" ("Job picked."), keywords in
   the style's colour. Part 2 (next): the words' own box over the screen, the portrait inside it or none.
+- b992: CONVERSATION STYLE, part 2 + THE TALKER'S PORTRAIT - overlay 27: +0 a talk begins (talk.s ShowTalker: the portrait in
+  the HUD's Portrait - INFO + 1120, the editor's PortraitRect - unless the style puts it in the box or nowhere), +3 the box
+  (talkstyle.s OpenBox: its colour, picture, the portrait inside on the left, the words' colour; the text area its inside -
+  boxcheck from SAY / ASK in a talk), +6 the talk's end (CloseBox: the text area back, the box's and portrait's places the HUD's
+  picture again - HUDNOW's - then the view). The text area's scroll fills its last line with the box's colour in a box, and
+  takes HUDNOW's picture (b989's slip: always the HUD's own). FIXED: Talk with a character's own conversation never found it
+  - the talk's number was kept in T3 / T4, which part overwrites (overlay 6 TKNO now). TRIED: a slime with a talk - "Talk-Green
+  Slime", the box with the words and "1. name / 2. job"; 1 picked - the box gone, the HUD, view and text area back.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

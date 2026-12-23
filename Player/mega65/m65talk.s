@@ -351,7 +351,19 @@ endtalk:
         jmp endevent
 .talk:  lda #0
         sta MODE
-        jmp promptline
+        lda TSTALK              ; a talk's end: its box, its portrait gone (overlay 27)
+        ora BOXON
+        ora PORTDRAWN
+        beq .tp
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #27
+        jsr ovcall
+.tp:    jmp promptline
 
 ; CTL n (2 bytes; cmds.s OpCtl): 1 Cinema Mode, 0 End Cinema Mode (no controls till then - or till the event's code ends),
 ; 2 Forbid Controls, 3 Allow Controls, 4 / 5 combat mode forbidden / allowed, 6 / 7 keys forbidden (only the arrows walk) /
@@ -384,7 +396,9 @@ CBOFF:  .byte 0
 KYOFF:  .byte 0
 
 ; SAY u16 len, text, 0: the words in the text area
-t_say:  ldz #1
+t_say:  jsr boxcheck            ; (Conversation Style's box)
+        jsr talkat
+        ldz #1
         jsr tword
         sta SAYLEN              ; (its own: the drawing uses the T's)
         stx SAYLEN+1
@@ -420,7 +434,9 @@ t_say:  ldz #1
         jmp runtalk
 
 ; ASK u8 n, n x (u8 len, keyword, u16 place): "you say:" and the player types (MODE 2)
-t_ask:  lda TPC
+t_ask:  jsr boxcheck
+        jsr talkat
+        lda TPC
         sta ASKPC
         lda TPC+1
         sta ASKPC+1

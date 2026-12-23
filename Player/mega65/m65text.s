@@ -494,15 +494,34 @@ scrolltext:
         adc DCNT+1
         sta DDST+1
         sta DSRC+1
+        lda HUDNOW              ; (the HUD's frame now - Change HUD Frame)
+        bne .alt
         lda #((HUDFB >> 16) & 15)
         sta DSRC+2
         lda #(HUDFB >> 20)
         sta DMBS
-        lda #<(LINE_H*8)
+        bra .hs
+.alt:   clc
+        adc #7
+        sta DSRC+2
+        lda #$87
+        sta DMBS
+.hs:    lda #<(LINE_H*8)
         sta DCNT
         lda #0
         sta DCNT+1
-        lda HASHUD
+        lda BOXON               ; Conversation Style's box: its colour
+        beq .nbx
+        lda #3
+        sta DCMD
+        lda #0
+        sta DMBS
+        sta DSRC+1
+        sta DSRC+2
+        lda BOXCOLM
+        sta DSRC
+        bra .h
+.nbx:   lda HASHUD
         bne .h
         lda #3                  ; (no HUD: black)
         sta DCMD
@@ -658,6 +677,30 @@ TSBH:   .word 0
 TSBCOL: .word 0                 ; its colour, picture, the words' colour
 TSBPIC: .word $ffff
 TSTCOL: .word $ffff
+TSTALK: .byte 0                 ; a talk with someone on (its box opens at its first words)
+BOXON:  .byte 0                 ; the words' box up
+BOXCOLM: .byte 0                ; (its colour, the MEGA65's)
+PORTDRAWN: .byte 0              ; the talker's portrait drawn (the HUD again when the talk ends)
+TALKPORT: .word $ffff           ; the talker's portrait (a picture)
+; words to say in a talk (SAY, ASK): the style's box opened first, if it has one (overlay 27)
+boxcheck:
+        lda TSTALK
+        beq .o
+        lda TSON
+        beq .o
+        lda TSWORDS
+        beq .o
+        lda BOXON
+        bne .o
+        lda #<(OV+3)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #27
+        jmp ovcall
+.o:     rts
 ; A = a keyword's colour now
 kwcolnow:
         lda TSON

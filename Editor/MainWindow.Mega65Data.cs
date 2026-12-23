@@ -104,6 +104,7 @@ public partial class MainWindow
         W16(1040, pack.StartX); W16(1042, pack.StartY);
         W16(1044, avatarFirst); W16(1046, avatar.Count); W16(1048, hud is null ? 0 : 1);
         // the HUD's Carried Items grid: x, y, columns, rows, cell (columns 0: none) - Player/mega65/ov8.s invdraw (b947)
+        W16(1120, pack.PortraitRect.X); W16(1122, pack.PortraitRect.Y); W16(1124, pack.PortraitRect.Width); W16(1126, pack.PortraitRect.Height); // the talker's portrait (b992)
         W16(1050, pack.CarriedGrid.X); W16(1052, pack.CarriedGrid.Y); W16(1054, pack.CarriedGrid.Columns); W16(1056, pack.CarriedGrid.Rows); W16(1058, pack.CarriedGrid.Cell);
         // The IIgs's 16 colours (its SetColor's numbers: 0x0RGB) as this palette's nearest entries (INFO + 1100, 16 bytes);
         // the text's and keywords' colours (+ 1116, + 1117: IIgs numbers, $FF the brightest).

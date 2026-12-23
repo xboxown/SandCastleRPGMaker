@@ -1738,6 +1738,7 @@ useevent:
 .no:    clc
         rts
 
+TKNO:   .word 0
 ; Talk at the cursor: the character there (CHRREC) talks (talk.s TalkAt)
 talkat: ldx #3
 .c:     lda CHRREC,x
@@ -1769,7 +1770,11 @@ talkat: ldx #3
         jsr printsaid
         jsr newline
         jmp promptline
-.talks: ldx #3                  ; (the one talked to: op 8's $FFFF - overlay 22)
+.talks: lda T3                  ; (its talk: kept apart - part takes T3-T5)
+        sta TKNO
+        lda T4
+        sta TKNO+1
+        ldx #3                  ; (the one talked to: op 8's $FFFF - overlay 22)
 .tk:    lda CHRREC,x
         sta TALKER,x
         dex
@@ -1792,7 +1797,11 @@ talkat: ldx #3
         sta T5
         bcc .i2
         inc T6
-.i2:    asl T3                  ; the offset: P32 + 2 + talk x 4
+.i2:    lda TKNO
+        sta T3
+        lda TKNO+1
+        sta T4
+        asl T3                  ; the offset: P32 + 2 + talk x 4
         rol T4
         asl T3
         rol T4
@@ -1874,7 +1883,26 @@ talkat: ldx #3
         inc TALKP+1
         bne .tc
         inc TALKP+2
-.tc:    lda #0
+.tc:    ldx #3                  ; the talker's portrait (Ultima 6: the HUD's; Conversation Style: the box or none - overlay 27)
+.tq:    lda CHRREC,x
+        sta FP32,x
+        dex
+        bpl .tq
+        ldz #12
+        lda [FP32],z
+        sta TALKPORT
+        inz
+        lda [FP32],z
+        sta TALKPORT+1
+        lda #<OV
+        sta OVTGT
+        lda #>OV
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #27
+        jsr ovcall
+        lda #0
         sta TPC
         sta TPC+1
         sta EVRUN
