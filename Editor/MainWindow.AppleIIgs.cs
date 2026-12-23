@@ -2234,6 +2234,7 @@ public partial class MainWindow
         foreach (var pp in panelPics) pack.PanelPictures.Add(SuperHiRes.Pack(pp.Px, pp.W, pp.H, pack.Palette, spriteZeroIsClear: false)); // HUDP.n
         foreach (var pp in panelPics) pack.ArgbPanelPictures.Add((pp.Px, pp.W, pp.H));
         if (portraitPanel is not null) pack.PortraitPanel = SuperHiRes.Pack(portraitPanel, pack.PanelRect.Width, pack.PanelRect.Height, pack.Palette, spriteZeroIsClear: false);
+        pack.ArgbPortraitPanel = portraitPanel;
         for (int i = 0; i < pack.PortraitLabels.Count; i++)
             if (pack.PortraitLabels[i].Color < 0) pack.PortraitLabels[i] = pack.PortraitLabels[i] with { Color = SuperHiRes.Nearest(pack.Palette, (uint)(-pack.PortraitLabels[i].Color - 1) | 0xFF000000u, false) };
         if (pack.WeightsPiece is { } wpc && wpc.Color < 0) pack.WeightsPiece = wpc with { Color = SuperHiRes.Nearest(pack.Palette, (uint)(-wpc.Color - 1) | 0xFF000000u, false) };

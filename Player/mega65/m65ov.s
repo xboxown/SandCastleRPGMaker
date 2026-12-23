@@ -235,6 +235,9 @@ GBASE:  .fill 16
 GTOP:   .word 1024              ; the grids' next free cell
 ; the custom panels (overlay 28 - hudlive.s): how many, each its place (x word, y, w word, h), key (the MEGA65's), open at
 ; the start; Show / Hide HUD Panel's (0 as at the start, 1 open, 2 closed), its key switched off
+PANELVIEW: .byte 0              ; the HUD's panel: 0 the inventory, 1 the portrait and the stats (overlay 29)
+VIEWIDX: .byte 0                ; whose: 0 the Avatar, n member n
+PVSUM:  .word 0                 ; (the numbers shown: drawn again when they change)
 PNN:    .byte 0
 PNX:    .fill 16
 PNY:    .fill 8

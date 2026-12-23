@@ -299,6 +299,13 @@ xthud:  lda #0
         cmp #4
         bcc .pc
         cmp #6                  ; 4 PANEL, 5 KEY: overlay 28
+        bcc .m45
+        bne .m6x
+        lda #29                 ; 6 HUD Panel: overlay 29
+        jsr ovload
+        jmp OV+9
+.m6x:   lbra .skip
+.m45:   cmp #6
         bcs .m6
         lda #28
         jsr ovload
@@ -582,7 +589,10 @@ SVCOL:  .byte 0
 ; carries (carried, not gone, not inside, its owner the Avatar) - its icon centred in the next cell, across then down.
 ; (Fixed cells, worn things' slots, stacks' counts, an open bag, the grid's cursor: with their ports.) b947.
 invdraw:
-        lda #<(INFO+1050)
+        lda PANELVIEW           ; the portrait view: not drawn (inventory.s)
+        beq .iv
+        rts
+.iv:    lda #<(INFO+1050)
         sta P32
         lda #>(INFO+1050)
         sta P32+1

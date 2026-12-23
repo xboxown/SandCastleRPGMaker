@@ -479,6 +479,8 @@ public sealed class AppleIIgsGamePack
     /// <summary>The HUD's panel (Width 0: none) and its portrait view: the pixels there (width/2 x height bytes) and its words (the stats).</summary>
     public (int X, int Y, int Width, int Height) PanelRect { get; set; }
     public byte[]? PortraitPanel { get; set; }
+    /// <summary>The same portrait view's picture in 24-bit colour (the MEGA65's 256 colours are made from it - b994).</summary>
+    public uint[]? ArgbPortraitPanel { get; set; }
     public List<(int X, int Y, int Color, string Text)> PortraitLabels { get; } = new();
     public List<int> TileNames { get; } = new();
     public List<string> Names { get; } = new();
@@ -974,6 +976,7 @@ public sealed class AppleIIgsGamePack
         bool panel = PortraitPanel is not null && PanelRect.Width > 0;
         w.Write((ushort)(panel ? PanelRect.X & ~1 : 0)); w.Write((ushort)PanelRect.Y); w.Write((ushort)(panel ? PanelRect.Width & ~1 : 0)); w.Write((ushort)PanelRect.Height);
         if (panel) w.Write(PortraitPanel!);
+        Marks["panelwords"] = (int)ms.Position; // (the MEGA65 finds the portrait view's words by it - b994)
         w.Write((ushort)PortraitLabels.Count);
         foreach (var (x, y, color, text) in PortraitLabels)
         {

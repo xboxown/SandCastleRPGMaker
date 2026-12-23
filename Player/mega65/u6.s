@@ -183,6 +183,31 @@ loop:   jsr getkey
 .npk:   jsr mapkey              ; (the keys changed in play - actkeys.s)
         cmp #0
         lbeq loop
+        cmp #'*'                ; the panel's other view (overlay 29)
+        bne .nst
+        lda #<(OV+3)
+        bra .p29
+.nst:   cmp #'0'                ; 0-9: the portrait view shows the Avatar or member n (Solo mode: with its port)
+        bcc .ndg
+        cmp #'9'+1
+        bcs .ndg
+        sta OVA
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>OV
+        sta OVTGT+1
+        lda #29
+        jsr ovcall
+        jmp loop
+.p29:   sta OVTGT
+        lda #>OV
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #29
+        jsr ovcall
+        jmp loop
+.ndg:
         ldx KYOFF               ; keys forbidden: only the arrows walk
         lbne .walk2
         pha                     ; the verbs' letters, either case: L G U T (overlay 6)
@@ -1414,7 +1439,17 @@ idle:   lda $d011               ; a frame: the raster's top bit falling
         sta OVA
         lda #21
         jsr ovcall
-        lda #6
+        lda PANELVIEW           ; the portrait view's numbers changed: drawn again (overlay 29 +12)
+        beq .npv2
+        lda #<(OV+12)
+        sta OVTGT
+        lda #>(OV+12)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #29
+        jsr ovcall
+.npv2:  lda #6
         jsr people
         bcs .o
         lda #3

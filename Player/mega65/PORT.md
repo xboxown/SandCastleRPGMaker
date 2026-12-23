@@ -421,6 +421,13 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   controls are off), +6 EXT 46 4 PANEL / 5 KEY (overlay 8 hands them on), +9 the panels read at the start. Overlay 8's pieces in
   a panel drawn while it is open. NOT TRIED: no custom panel in the demo. Checked: keys and walking unchanged (X looks, down
   walks). EXT 46 6 (HUD Panel: the portrait-and-stats view): with that view's port, next.
+- b994: THE PORTRAIT VIEW (inventory.s ToggleView / DrawPanel, party.s ViewMember / MemberOver, stats.s DrawLiveStats) - the
+  editor writes the panel's place (INFO + 1128), the name's (+ 1136), the view's picture (rows, $8000000 - pack.ArgbPortraitPanel)
+  and marks its words ("panelwords", 59). Overlay 29: +0 the panel as its view is (the inventory: the HUD's picture there - HUDNOW's
+  - the pieces, the grid; the portrait view: its picture, the Avatar's or a member's portrait and a member's name, its words with
+  their live values "~A".."~Z"), +3 '*', +6 0-9 (whose), +9 EXT 46 6 HUD Panel, +12 the idle loop's check (the numbers shown
+  changed: drawn again). Overlay 8's grid not drawn in the portrait view. TRIED: '*' - the portrait view with "STR 12 / DEX 8 /
+  INT 15 / COM 9 / MAG 6 / Hits 12 / Mana 6 / Level 1". (Solo mode's 1-9: with its port.)
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
