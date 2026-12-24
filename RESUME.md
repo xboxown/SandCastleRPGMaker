@@ -5,7 +5,7 @@ The detailed history of every build is in `Player/mega65/PORT.md` (one entry per
 
 ## Where I stopped
 
-- **Last build committed and pushed:** b1013, pets (overlays 12, 19). See the bottom of `Player/mega65/PORT.md`.
+- **Last build committed and pushed:** b1014, roofs; idle-loop fix. See the bottom of `Player/mega65/PORT.md`.
 - **Test harness note:** copy Editor/bin/Debug/net8.0-windows/SandcastleRpgMaker.*.dll into iigsreal/run/ after editor changes (else the disk silently isn't made).
 - **User rule (2026-12-23):** the editor is closed while this loop runs: install every build into H:\Sand Castle RPG Maker right after committing it.
 - **Running:** the user's /loop (2026-12-23): "finish the still-on-the-list details, complete M65 events C, complete M65 events B, and complete M65 events D; then stop and update me, and if there is any question at that point ask it there".
@@ -13,7 +13,7 @@ The detailed history of every build is in `Player/mega65/PORT.md` (one entry per
 - **Next steps, in order:**
   1. The finer parts still to do: stacks part 2 (split on drop / move, join, most a stack holds, slot rules - qty.s),
      pets part 2 (Sniff And Lead's leading with the Sniffing look), spells' square targets, the open bag, combat music / music fades / the map's ambient sounds, weather's lightning /
-     clouds / overcast / rain sound, roofs / caves (overlay 36 has underroof), walking up to a bed or thing.
+     clouds / overcast / rain sound, walking up to a bed or thing.
      Found missing on the way: RANGED WEAPONS (missile.s - shots, ammo) are not on the MEGA65 at all - tell the user.
   2. Then check M65 events B (map events, triggers, queue), C (ops 6-48 + formulas), D (EXT sub-commands) for anything still
      stubbed ("with their port" / always false), finish them, stop the loop and report to the user with any questions.

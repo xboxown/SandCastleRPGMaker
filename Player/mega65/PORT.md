@@ -567,6 +567,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   to), 11 / 12 Sniff And Lead (here: it walks to the character's place / the nearest thing of that name - the IIgs's leading
   the Avatar with its Sniffing look waits for pets part 2). TRIED: Call Character on the demo's Green Slime - it came round
   the hedge and stood beside Andrew (it is hostile in the demo, so it then attacks, as on the IIgs). Order, Sniff: not tried.
+- b1014: ROOFS (look.s DrawRoofs): before, roofs (other $FFFD) were never drawn; now drawobjects notes this map's roofs and the
+  view draws them last, over everything, unless the Avatar is under one (overlay 36 +12). FIX: the riding / plants / crafting /
+  kegs checks of b1006-b1010 sat at the end of drawview (run only when the view was drawn, the riding one calling drawview
+  from inside it) - moved into the idle loop. TRIED: the keg test again - the fuse burns down from the idle loop, "Torch
+  explodes!". Roofs: not seen (the demo has none - new projects make roofs from solid tiles).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

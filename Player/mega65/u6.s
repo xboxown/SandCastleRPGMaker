@@ -1225,7 +1225,19 @@ drawview:
         jsr inview
         bcc .noav
         jsr drawspr
-.noav:  lda DKCHK               ; night and light (overlay 15)
+.noav:  lda ROOFSEEN            ; roofs over everything, unless the Avatar is under one (look.s DrawRoofs - overlay 36 +12)
+        beq .nrf
+        lda #<(OV+12)
+        sta OVTGT
+        lda #>(OV+12)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #36
+        jsr ovcall
+        bcs .nrf
+        jsr drawroofs
+.nrf:   lda DKCHK               ; night and light (overlay 15)
         beq .nd
         lda #<OV
         sta OVTGT
@@ -1245,50 +1257,7 @@ drawview:
         sta OVA
         lda #25
         jsr ovcall
-.nw:    lda RIDEMV              ; riding: the moving look back to the boarded one a moment after a step
-        beq .nrm
-        sec
-        lda FRAMES
-        sbc RIDET
-        cmp #24
-        bcc .nrm
-        lda #0
-        sta RIDEMV
-        jsr ridelook0
-        jsr drawview
-.nrm:   lda PLANTHR             ; a game hour on: the plants grow (overlay 41)
-        beq .npl
-        lda #0
-        sta PLANTHR
-        lda #<(OV+9)
-        sta OVTGT
-        lda #>(OV+9)
-        sta OVTGT+1
-        lda #0
-        sta OVA
-        lda #41
-        jsr ovcall
-.npl:   lda JOBN                ; crafting stations at work (overlay 41)
-        beq .njb
-        lda #<(OV+12)
-        sta OVTGT
-        lda #>(OV+12)
-        sta OVTGT+1
-        lda #0
-        sta OVA
-        lda #41
-        jsr ovcall
-.njb:   lda KGN                 ; powder kegs' fuses (overlay 37)
-        beq .nkg
-        lda #<(OV+9)
-        sta OVTGT
-        lda #>(OV+9)
-        sta OVTGT+1
-        lda #0
-        sta OVA
-        lda #37
-        jsr ovcall
-.nkg:   jsr pnany               ; an open panel: drawn again over the view (hudlive.s LiveOverView)
+.nw:    jsr pnany               ; an open panel: drawn again over the view (hudlive.s LiveOverView)
         bcc .npv
         lda #<OV
         sta OVTGT
@@ -1516,6 +1485,50 @@ idle:   lda $d011               ; a frame: the raster's top bit falling
         ora SCENEON
         ora EVRUN
         lbne .o
+        lda RIDEMV              ; riding: the moving look back to the boarded one a moment after a step
+        beq .irm
+        sec
+        lda FRAMES
+        sbc RIDET
+        cmp #24
+        bcc .irm
+        lda #0
+        sta RIDEMV
+        jsr ridelook0
+        jsr drawview
+.irm:   lda PLANTHR             ; a game hour on: the plants grow (overlay 41)
+        beq .ipl
+        lda #0
+        sta PLANTHR
+        lda #<(OV+9)
+        sta OVTGT
+        lda #>(OV+9)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #41
+        jsr ovcall
+.ipl:   lda JOBN                ; crafting stations at work (overlay 41)
+        beq .ijb
+        lda #<(OV+12)
+        sta OVTGT
+        lda #>(OV+12)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #41
+        jsr ovcall
+.ijb:   lda KGN                 ; powder kegs' fuses (overlay 37)
+        beq .ikg
+        lda #<(OV+9)
+        sta OVTGT
+        lda #>(OV+9)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #37
+        jsr ovcall
+.ikg:
         inc FR30
         inc FR7                 ; 7 frames: the weather (overlay 25 +3)
         lda FR7
@@ -1776,6 +1789,8 @@ cellfb: lda VXL
 
 ; the objects on this map in view (main.s DrawObjects: not carried, gone, inside or on another map; roofs not drawn here)
 drawobjects:
+        lda #0                  ; (roofs: seen in this pass)
+        sta ROOFSEEN
         ldx #3
 .p:     lda OBJS,x
         sta Q32,x
@@ -1792,20 +1807,23 @@ drawobjects:
 .one:   ldz #6                  ; flags: & ($F000 + 96 + 256) = 0 (map 0)
         lda [Q32],z
         and #$60
-        bne .n
+        lbne .n
         inz
         lda [Q32],z
         and #$f1
         cmp CURBITS             ; (this map: its bits - m65maps.s)
         bne .n
-        ldz #10                 ; other $FFFD: a roof
+        ldz #10                 ; other $FFFD: a roof (drawn last, over everything - drawroofs)
         lda [Q32],z
         cmp #$fd
         bne .vis
         inz
         lda [Q32],z
         cmp #$ff
-        beq .n
+        bne .vis
+        lda #1
+        sta ROOFSEEN
+        jmp .n
 .vis:   ldz #0
         lda [Q32],z
         sta MX
@@ -2631,6 +2649,74 @@ QDY:    .byte 0
 QDC:    .byte 0
 QDN:    .byte 0
 QDS:    .fill 4
+
+; this map's roofs (other $FFFD) in view, drawn
+drawroofs:
+        ldx #3
+.p:     lda OBJS,x
+        sta Q32,x
+        dex
+        bpl .p
+        lda OBJN
+        sta CNT
+        lda OBJN+1
+        sta CNT+1
+.l:     lda CNT
+        ora CNT+1
+        bne .one
+        rts
+.one:   ldz #10
+        lda [Q32],z
+        cmp #$fd
+        bne .n
+        inz
+        lda [Q32],z
+        cmp #$ff
+        bne .n
+        ldz #6
+        lda [Q32],z
+        and #$60
+        bne .n
+        inz
+        lda [Q32],z
+        and #$f1
+        cmp CURBITS
+        bne .n
+        ldz #0
+        lda [Q32],z
+        sta MX
+        inz
+        lda [Q32],z
+        sta MX+1
+        inz
+        lda [Q32],z
+        sta MY
+        inz
+        lda [Q32],z
+        sta MY+1
+        jsr inview
+        bcc .n
+        ldz #4
+        lda [Q32],z
+        sta SPR
+        inz
+        lda [Q32],z
+        sta SPR+1
+        jsr drawspr
+.n:     clc
+        lda Q32
+        adc #16
+        sta Q32
+        bcc .d
+        inc Q32+1
+        bne .d
+        inc Q32+2
+.d:     lda CNT
+        bne .d1
+        dec CNT+1
+.d1:    dec CNT
+        bra .l
+ROOFSEEN: .byte 0
 
 ; carry set: a solid object (flags bit 0) or a living character at (NX, NY) on this map
 solidat:

@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1014** (2026-12-21) - MEGA65 Ultima 6: roofs drawn over the map unless the Avatar is under one; timed things (fuses, plants, crafting, riding) run from the idle loop.
 - **b1013** (2026-12-21) - MEGA65 Ultima 6: pets - following the Avatar, Call Character, Order On A Target, Sniff And Lead.
 - **b1012** (2026-12-21) - MEGA65 Ultima 6: weights - too heavy to ready, and the HUD's Weights piece.
 - **b1011** (2026-12-21) - MEGA65 Ultima 6: stacks - how many under a thing on the map and in the grid; eating takes one from a stack.
