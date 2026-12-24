@@ -8,8 +8,8 @@ The detailed history of every build is in `Player/mega65/PORT.md` (one entry per
 - **Last build committed and pushed:** b1037, stacks join / split, Drop's and Move's "How many?" (overlay 54); b1038 pets' Sniff And Lead (overlay 19); b1039 the open bag (overlay 8); b1040 walking up first; b1041 the music (overlay 55); b1042 the weather's extras (overlay 25); b1043 a sixth overlay room (56-63, OVLS6 $82D0000) + work schedules (overlay 41);
   b1044 the mouse (overlay 56). STEP 4 DONE. b1045: saves keep the whole core + a 768 KB image; line of sight without flicker;
   the mouse ignores floating lines. b1046 first EXT fixes (23 party count, 31 bodies, 9 sound, 53 riding, carry limit).
-  NOW still in the EXT check: EXT 2 kegs / windows / kits / destroyed sound (overlay 14), EXT 46 4-6 panels (overlay 8 is
-  FULL - put them elsewhere), EXT 17 bodies / ailments / knocked out (overlay 9), EXT 35 after Cast, EXT 7 activities 6/7. Overlays 57-63 free; the core is full to $9FFF again (buf $9F00). RULES: never [ATKP],z / [DEFP],z; cellat changes T7; part changes T3-T6.
+  b1047 THE EXT CHECK DONE (17 heal / resurrect, 2 sound, 35 After Cast, RISE every member, conditions combat / map name).
+  ALL STEPS OF THIS LOOP DONE - waiting for the user. Overlay 8 FULL; overlays 57-63 free; the core full to $9FFF. Overlays 57-63 free; the core is full to $9FFF again (buf $9F00). RULES: never [ATKP],z / [DEFP],z; cellat changes T7; part changes T3-T6.
 - **AFTER the whole list below (the user, 2026-12-23):** check EVERY EXT sub-command in the IIgs's ext.s against the MEGA65 player and
   make them match the Apple IIgs / Windows 100%.
 - **THE USER'S ORDER (issues.odt page 3, 2026-12-23: "add it" to every item, "The order is fine"):**

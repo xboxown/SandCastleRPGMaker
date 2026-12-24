@@ -1,6 +1,6 @@
 ; Sandcastle RPG Maker - MEGA65 Ultima 6 player: overlay 9 - people (the IIgs's ext.s): EXT 15 LOOK (Change Look), 16 NAME
-; (Change Name), 17 RES (Resurrect / Heal Fully). b937. (Bodies, ailments, knocked out: with their ports - a resurrected one
-; rises where it fell or at the spot.)
+; (Change Name), 17 RES (Resurrect / Heal Fully). b937. b1046: heal fully - no ailments, up again if knocked out; resurrect - its
+; body gone, what it held its own again.
         jmp xtlook
         jmp xtname
         jmp xtres
@@ -188,14 +188,32 @@ xtres:  jsr readwho2
         dez
         txa
         sta [WP],z
+        lda #<(OV+15)
+        sta OVTGT
+        lda #>(OV+15)
+        sta OVTGT+1
+        lda #20
+        jsr ovcall          ; no ailments (overlay 20 - b1046)
+        lda #<(OV+15)
+        sta OVTGT
+        lda #>(OV+15)
+        sta OVTGT+1
+        lda #7
+        jsr ovcall          ; up again if knocked out (overlay 7)
         lbra .done
 .res:   jsr wpisav              ; (not the Avatar: its death ends the game)
         lbcs .done
         ldz #C_FLAGS
         lda [WP],z
         and #4
-        beq .done
-        ldz #7                  ; where: the spot, or where it fell (its own place)
+        lbeq .done
+        ldz #0                  ; where it fell: its body there (found before it moves)
+        lda [WP],z
+        sta RX
+        ldz #2
+        lda [WP],z
+        sta RY
+        ldz #7                  ; where: the spot, or where its body lies (where it fell)
         lda [TALKW],z
         beq .hp
         ldz #8
@@ -212,7 +230,8 @@ xtres:  jsr readwho2
         inz
         txa
         sta [WP],z
-.hp:    ldz #C_FLAGS            ; alive, awake
+.hp:    jsr bodyback            ; its body gone, what it held its own again (b1046 - bodies.s)
+        ldz #C_FLAGS            ; alive, awake
         lda [WP],z
         and #$ff-4-32-16
         sta [WP],z
@@ -250,6 +269,135 @@ xtres:  jsr readwho2
         jsr tpcadd
         jmp runtalk
 
+; the body (the bodies part's body name) at RX, RY on this map: gone (a spare again), what it held carried by WP (its owner code)
+bodyback:
+        lda #M_BODIES
+        jsr part
+        ldz #2
+        lda [P32],z
+        sta BNM
+        inz
+        lda [P32],z
+        sta BNM+1
+        jsr jowner              ; its owner code (OWN - JMAP, JIDX from readwho2)
+        ldx #3
+.p:     lda OBJS,x
+        sta Q32,x
+        dex
+        bpl .p
+        lda #0
+        sta BI
+        sta BI+1
+.l:     lda BI+1
+        cmp OBJN+1
+        bne .c
+        lda BI
+        cmp OBJN
+.c:     bcc .one
+        rts
+.one:   ldz #8
+        lda [Q32],z
+        cmp BNM
+        bne .n
+        inz
+        lda [Q32],z
+        cmp BNM+1
+        bne .n
+        ldz #6
+        lda [Q32],z
+        and #96
+        bne .n
+        inz
+        lda [Q32],z
+        and #$f1
+        cmp CURBITS
+        bne .n
+        ldz #0
+        lda [Q32],z
+        cmp RX
+        bne .n
+        ldz #2
+        lda [Q32],z
+        cmp RY
+        beq .got
+.n:     jsr bnext
+        bra .l
+.got:   ldz #6                  ; the body gone
+        lda [Q32],z
+        ora #32
+        sta [Q32],z
+        ldz #8
+        lda #$ff
+        sta [Q32],z
+        inz
+        sta [Q32],z
+        lda BI                  ; what was in it: carried by WP
+        sta BX
+        lda BI+1
+        sta BX+1
+        ldx #3
+.p2:    lda OBJS,x
+        sta Q32,x
+        dex
+        bpl .p2
+        lda #0
+        sta BI
+        sta BI+1
+.l2:    lda BI+1
+        cmp OBJN+1
+        bne .c2
+        lda BI
+        cmp OBJN
+.c2:    bcs .o
+        ldz #6
+        lda [Q32],z
+        and #32
+        bne .n2
+        inz
+        lda [Q32],z
+        and #1
+        beq .n2
+        ldz #14
+        lda [Q32],z
+        cmp BX
+        bne .n2
+        inz
+        lda [Q32],z
+        cmp BX+1
+        bne .n2
+        ldz #6
+        lda [Q32],z
+        ora #64
+        sta [Q32],z
+        inz
+        lda #0
+        sta [Q32],z
+        ldz #14
+        lda OWN
+        sta [Q32],z
+        inz
+        lda OWN+1
+        sta [Q32],z
+.n2:    jsr bnext
+        bra .l2
+.o:     rts
+bnext:  clc
+        lda Q32
+        adc #16
+        sta Q32
+        bcc .c
+        inc Q32+1
+        bne .c
+        inc Q32+2
+.c:     inc BI
+        bne .d
+        inc BI+1
+.d:     rts
+BNM:    .word 0
+BI:     .word 0
+BX:     .word 0
+RX:     .byte 0
+RY:     .byte 0
 OWN:    .word 0
 LKOWN:  .byte 0
 LKSPR:  .word 0

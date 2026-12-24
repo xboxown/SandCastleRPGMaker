@@ -778,6 +778,13 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   balloon no further, on a horse off it first; the carry limit (moves.s WeightCheck - overlay 8 +36 liftok: what the Avatar
   carries with the thing and what is in it, at most 2 x Strength, "Too heavy!") for Get and EXT 5 TAKEC (a thing too heavy
   stays inside). Overlay 8 is now full (8184 bytes). TRIED: Get-Stale Bread as before.
+- b1047: THE EXT CHECK DONE. EXT 17 RES: heal fully - no ailments (overlay 20 +15 ailclear) and up again if knocked out (overlay 7
+  +15 upcheck); resurrect - its body (where it fell) gone, what it held carried by it again. EXT 2 ATKOBJ: the destroyed sound
+  (kegs, windows, kits were already there). EXT 35 CAST and the Cast verb: the spell system's After Cast event (M_SPELLSYS word
+  2, the spell's name into word 6's text variable first; the queue run when the cast is over). RISE "every member": each living
+  member too. The game conditions In Combat (COMBATON) and Map Name (GAME.DAT's map names after the text variables). Found
+  already there (old notes): EXT 46 4 / 5 panels (overlay 28), EXT 57's Escape, EXT 7's work activities (the schedule step),
+  $FFFC kit pieces. TRIED: the fight test as before (the slime killed).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

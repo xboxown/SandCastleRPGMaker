@@ -3,7 +3,8 @@
 ; sound, flags 1 container - 10 bytes each) takes blows: the striker's Strength / 3 - 1 + a roll of it, + 1; its defense
 ; takes 1 + a roll of it off ("No damage."); not breakable: "No effect.". At 0 hit points: gone (a container's things fall
 ; out where it stood), its By Destroy Item event, "{0} breaks apart.". The blows so far: BRHP - 16 things (number + 1,
-; hit points left). b960. (Kegs, windows, Object Kits' bodies, the destroyed sound: with their ports.)
+; hit points left). b960. Kegs (overlay 37), windows and glass (overlay 37), Object Kits' bodies (overlay 46), the destroyed
+; sound (b1046).
 W_NOEFFECT = 113
 W_NODAMAGE = 114
 W_BREAKS   = 115
@@ -258,7 +259,7 @@ lkhist: sta HSK
 
 ; EXT 4 PICK who x y (10 bytes; ext.s XtPick): Picklock Door - the door at x, y, then the one's lockpicks one after another
 ; (a try every 1.5 seconds; each that fails breaks) till it is unlocked; none left, or magically locked: given up.
-; (Walking up to it first: with its port.)
+; (Walking up to it first - overlay 19, b1040.)
 ; EXT 65 PICKV who thingvar (8 bytes): the same, the door being the thing whose number the variable holds
 xtpickv:
         lda #8
@@ -505,7 +506,7 @@ attackthing:
         jmp promptline
 
 ; EXT 2 ATKOBJ who x y name (11 bytes): Attack Object - blows (half a second apart) on the thing of that name at x, y till
-; it breaks; two minutes of blows and it still stands: given up. (Walking up to it first: with its port.)
+; it breaks; two minutes of blows and it still stands: given up. Walked up to it first (overlay 19, b1040).
 xtatkobj:
         jsr readwho2
         jsr whorec
@@ -760,6 +761,26 @@ breakhit1:
 .broke: lda #0                  ; its place free again
         sta BRHP,x
         sta BRHP+1,x
+        jsr brrec               ; its destroyed sound (b1046: overlay 24)
+        jsr brkind
+        ldz #6
+        lda [P32],z
+        sta SREQ
+        inz
+        lda [P32],z
+        sta SREQ+1
+        and SREQ
+        cmp #$ff
+        beq .nsd
+        lda #0
+        sta SREQL
+        lda #<(OV+18)
+        sta OVTGT
+        lda #>(OV+18)
+        sta OVTGT+1
+        lda #24
+        jsr ovcall
+.nsd:
         jsr brrec               ; Destroyed object (hist.s)
         ldz #8
         lda [FP32],z

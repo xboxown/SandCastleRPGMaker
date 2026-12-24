@@ -311,7 +311,7 @@ indexof:
 
 ; x y name at TALKW + 2 (AOX, AOY, AONAME): Q32 = that thing on this map (not gone, carried or inside) - carry set.
 ; Name $FFFD: this object (SELFREC); $FFFE a thing from a variable (Find Thing's - x the variable: its value the object's number;
-; its own spot and name - ext.s ThingOfVar, b1017). ($FFFC a kit's piece: with the Object Kits' port.)
+; its own spot and name - ext.s ThingOfVar, b1017). $FFFC a kit's piece: overlay 46 +15.
 xtthing:
         ldz #2
         jsr tword

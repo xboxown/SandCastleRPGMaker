@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1047** (2026-12-21) - MEGA65 Ultima 6: EXT check done - Heal Fully clears ailments and knocked out, Resurrect takes back the body, the destroyed sound, After Cast events, Rise Level for every member, In Combat and Map Name conditions.
 - **b1046** (2026-12-21) - MEGA65 Ultima 6: EXT check - Count Items counts the party, Find Thing finds bodies, Shake plays its sound, Enter Cave and riding, the carry limit for Get and Take From Container.
 - **b1045** (2026-12-21) - MEGA65 Ultima 6: saves restore the position and map again; line of sight without flicker; the mouse ignores a port with nothing in it.
 - **b1044** (2026-12-21) - MEGA65 Ultima 6: the mouse - a 1351 mouse with a pointer; click to look, double click to talk or use, click HUD buttons and pick squares.

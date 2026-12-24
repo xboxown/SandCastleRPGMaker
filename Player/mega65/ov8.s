@@ -289,7 +289,7 @@ liveall:
 .d:     rts
 
 ; EXT 46 HUD mode index ...: 0 SHOW i v (5 bytes; v 0 shown, 1 hidden, 2 toggled), 1 PICTURE i sprite (6; $FFFF its own),
-; 2 TEXT i (4; LOGBUF's words), 3 MOVE i back x-formula y-formula, 4-6 panels (with their port: stepped over)
+; 2 TEXT i (4; LOGBUF's words), 3 MOVE i back x-formula y-formula, 4 PANEL, 5 KEY (overlay 28 +6)
 xthud:  lda #0
         sta LOGON
         ldz #2

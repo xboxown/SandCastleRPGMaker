@@ -1221,10 +1221,55 @@ gitems: lda GEXTRA              ; how many the Avatar carries
 gfloor: lda #1
         jmp setnum
 gcombat:
-        lda #0                  ; (combat: with its port)
+        lda COMBATON            ; combat mode on (b1046)
         jmp setnum
-gmapname:
-        lda #0                  ; (map names: with the maps' port - "")
+gmapname:                       ; this map's name (GAME.DAT: after the text variables, 16 at most - b1046)
+        lda #M_TEXTVARS
+        jsr part
+        ldz #0                  ; past the text variables (u16 count, a word each)
+        lda [P32],z
+        asl a
+        clc
+        adc #2
+        sta T3
+        lda #0
+        rol a
+        sta T4
+        clc
+        lda P32
+        adc T3
+        sta P32
+        lda P32+1
+        adc T4
+        sta P32+1
+        bcc .a
+        inc P32+2
+.a:     ldz #0                  ; the names: count, then one each
+        lda [P32],z
+        beq .z
+        cmp CURMAP
+        beq .z
+        bcc .z
+        lda CURMAP
+        asl a
+        clc
+        adc #2
+        taz
+        lda [P32],z
+        pha
+        inz
+        lda [P32],z
+        tax
+        pla
+        ldy #1
+        jsr strof               ; its letters (TP32): a text for the moment
+        ldx #3
+.c:     lda TP32,x
+        sta FP32,x
+        dex
+        bpl .c
+        jmp fartotemp
+.z:     lda #0                  ; none: ""
         jmp settext
 gselfx: lda #0
         bra gself

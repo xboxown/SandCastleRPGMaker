@@ -11,6 +11,7 @@ H_KILLED = 11
         jmp strike              ; +6 ATKP strikes DEFP (the core's pointers): told, the die, the damage, the wound, death
         jmp mendrun             ; +9 every half minute: the knocked out may mend a point (bodies.s MendRun)
         jmp shootfrom           ; +12 a shot from SHX, SHY a step SHDX, SHDY at a time, SHK steps (SHSPR flies; SHMIN..SHMAX)
+        jmp upcheck             ; +15 WP back on its feet (Heal Fully - b1046)
 
 shootfrom:
         lda SHSPR

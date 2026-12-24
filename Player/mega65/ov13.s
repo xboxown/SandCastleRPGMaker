@@ -1713,7 +1713,7 @@ TLLEN:  .byte 0
 TLT:    .word 0
 
 ; EXT 7 BEHAV who activity (7 bytes): Change Behavior - a map's character (not the Avatar) now does that activity (0 stand,
-; 1 wander, 2 sleep, 3 / 4 pace, 5 loiter) where it stands, its schedule left off (flag $0800 - the schedules pass it by),
+; 1 wander, 2 sleep, 3 / 4 pace, 5 loiter, 6 / 7 work - overlay 41) where it stands, its schedule left off (flag $0800),
 ; its own behaviour kept in its schedule key; $FF: back to its schedule now
 xtbehav:
         jsr readwho2

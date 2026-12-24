@@ -363,6 +363,7 @@ castit: jsr newline
         jsr setcolor
         jsr printword
         jsr newline
+        jsr aftercast           ; the system's After Cast event (spellsys.s SsAfterCast - b1046)
         lda SPBUF+16            ; a target: "On whom?"
         beq .self
         lda #W_ONWHOM
@@ -381,17 +382,66 @@ castit: jsr newline
 .self:  jsr hasdamage           ; no target: damage hits the hostile ones round the Avatar, anything else the caster
         bcc .me
         jsr areadamage
-        jmp promptline
+        jsr promptline
+        jmp runqueue            ; (the After Cast event, if queued)
 .me:    jsr avwp
         jsr applyspell
-        jmp promptline
+        jsr promptline
+        jmp runqueue            ; (the After Cast event, if queued)
+; a spell was cast (SPBUF): the spell system's After Cast event (M_SPELLSYS word 2 - a common event, run after this), its
+; name first into the system's text variable (word 6; $FFFF none)
+aftercast:
+        lda #M_SPELLSYS
+        jsr part
+        ldz #4
+        lda [P32],z
+        sta ACCODE
+        inz
+        lda [P32],z
+        sta ACCODE+1
+        and ACCODE
+        cmp #$ff
+        beq .o
+        ldz #12
+        lda [P32],z
+        sta ACVAR
+        inz
+        lda [P32],z
+        sta ACVAR+1
+        and ACVAR
+        cmp #$ff
+        beq .q
+        lda SPBUF               ; its name: a text for the moment (overlay 4), into the variable
+        ldx SPBUF+1
+        ldy #1
+        jsr strof
+        ldx #3
+.c:     lda TP32,x
+        sta FP32,x
+        dex
+        bpl .c
+        ldx #45
+        jsr txcall
+        lda ACVAR
+        sta T3
+        lda ACVAR+1
+        sta T4
+        ldx #9
+        jsr txcall
+.q:     ldx ACCODE
+        ldy ACCODE+1
+        lda #18
+        jsr queueown
+.o:     rts
+ACCODE: .word 0
+ACVAR:  .word 0
 refuse: ldx #0
         jsr printsaid
         jmp promptline
 
 ; EXT 35 CAST spell who (8 bytes; spellsys.s XtCastCmd): Cast Spell by the Avatar - the spellbook system's checks and costs
 ; (level, magic points, reagents - refused quietly), or another system's own (its magic points if it asks); its words said;
-; on who ($FFFF: on itself, or the hostile ones round it for damage). (After Cast: with the spell systems' port.)
+; on who ($FFFF: on itself, or the hostile ones round it for damage); then the system's After Cast event (b1046).
 xtcast: ldz #2
         jsr tword
         sta SPNUM
@@ -460,6 +510,7 @@ xtcast: ldz #2
         jsr setcolor
         jsr printword
         jsr newline
+        jsr aftercast
         lda JMAP                ; on whom
         and JMAP+1
         cmp #$ff
@@ -622,7 +673,8 @@ castat: cmp #1
         lda #9                  ; Not possible. (a spell on a square: with its port)
         ldx #0
         jsr format
-        jmp promptline
+        jsr promptline
+        jmp runqueue            ; (the After Cast event, if queued)
 .chr:   ldx #3                  ; (overlay 6's CHRREC, handed over in DEFP)
 .c:     lda DEFP,x
         sta WP,x
@@ -644,7 +696,8 @@ castat: cmp #1
         sta OVA
         lda #36
         jsr ovcall
-.p:     jmp promptline
+.p:     jsr promptline
+        jmp runqueue            ; (the After Cast event, if queued)
 
 ; carry set: the spell (SPBUF) does damage
 hasdamage:

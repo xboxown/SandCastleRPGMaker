@@ -23,6 +23,7 @@ AIL_N = 10                      ; (10 x 24 = 240: an 8-bit index)
         jmp ailspell            ; +6 a spell's effect EFK (kind) on WP: carry set if it was an ailment's
         jmp ailon               ; +9 WP gets ailment A (a trap's)
         jmp reveal              ; +12 no one invisible any more (Reveal - spells2.s EReveal)
+        jmp ailclear            ; +15 WP's ailments all gone (Heal Fully - b1046)
 
 reveal: ldy #0
 .l:     cpy #AIL_N*24
@@ -192,6 +193,23 @@ ailon:  sta ABIT
 .ok:    sec
         rts
 
+; every ailment of WP's gone (each as its own ending)
+ailclear:
+        lda #1
+        sta ACB
+.l:     jsr ailfind
+        bcc .o
+        lda AILTAB+4,y
+        and ACB
+        beq .n
+        lda ACB
+        jsr ailoff
+.n:     asl ACB
+        lda ACB
+        cmp #A_WASFOE
+        bcc .l
+.o:     rts
+ACB:    .byte 0
 ; WP loses ailment A
 ailoff: sta ABIT
         jsr ailfind

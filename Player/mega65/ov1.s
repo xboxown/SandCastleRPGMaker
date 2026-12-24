@@ -163,16 +163,53 @@ t_rise: jsr readwho
         sta RTELL
         lda #0
         sta RANY
-        jsr whorec              ; (every member: the Avatar - the party comes with its port)
+        jsr whorec              ; (every member: the Avatar, then each living member - b1046)
         bcs .after
+        lda #0
+        sta RALL
         lda RFLAGS
         and #1
         beq .one
         jsr wpisav
         bcc .one
+        inc RALL
         lda AVDEAD
-        bne .after
+        bne .mem
 .one:   jsr tryrise
+.mem:   lda RALL
+        beq .after
+        lda #0
+        sta RK
+.ml:    lda RK
+        cmp PARTYN
+        bcs .after
+        sta T3                  ; WP = PARTYT + k x 64
+        lda #0
+        sta T4
+        ldx #6
+.mx:    asl T3
+        rol T4
+        dex
+        bne .mx
+        clc
+        lda PARTYP
+        adc T3
+        sta WP
+        lda PARTYP+1
+        adc T4
+        sta WP+1
+        lda PARTYP+2
+        adc #0
+        sta WP+2
+        lda PARTYP+3
+        sta WP+3
+        ldz #6                  ; living
+        lda [WP],z
+        and #4
+        bne .mn
+        jsr tryrise
+.mn:    inc RK
+        bra .ml
 .after: lda RANY
         bne .done
         lda RFLAGS              ; no one ready
@@ -213,6 +250,8 @@ t_rise: jsr readwho
         bne .sk
         jmp runtalk
 
+RALL:   .byte 0
+RK:     .byte 0
 ; WP = the Avatar's record
 avrecwp:
         lda #<AVREC
