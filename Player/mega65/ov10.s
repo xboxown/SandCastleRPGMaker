@@ -310,7 +310,7 @@ tcbox:  lda #0
         rts
 
 ; EXT 23 COUNT var name mode who x y (15 bytes): how many things of that name the one carries (mode 0, bags too), the party
-; (1 - the Avatar till the party's port) or a container on the map at x, y (2): into the variable
+; (1 - the Avatar and the members) or a container on the map at x, y (2): into the variable
 xtcount:
         ldz #2
         jsr tword
@@ -391,10 +391,12 @@ xtcount:
         cmp CTCODE+1
         bne .n
         bra .yes
-.party: lda CTOWN               ; the party's: the Avatar's (the members' with the party's port)
+.party: lda CTOWN               ; the party's: the Avatar's or a member's (b1045)
         and CTOWN+1
         cmp #$ff
-        bne .n
+        beq .yes
+        jsr ismember
+        bcc .n
 .yes:   inc CTN
         bne .n
         inc CTN+1
@@ -982,8 +984,128 @@ xtareadel:
         jsr tpcadd
         jmp runtalk
 
+; carry set: the owner code CTOWN is a party member's ($8000 + map x 64 + place: their P_MAP 58, P_IDX 60)
+ismember:
+        ldx PARTYN
+        beq .no
+        ldx #3
+.p:     lda PARTYP,x
+        sta MB32,x
+        dex
+        bpl .p
+        lda PARTYN
+        sta MBN
+.l:     ldz #58
+        lda [MB32],z
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        ldz #60
+        ora [MB32],z
+        cmp CTOWN
+        bne .n
+        ldz #58
+        lda [MB32],z
+        lsr a
+        lsr a
+        ora #$80
+        cmp CTOWN+1
+        bne .n
+        sec
+        rts
+.n:     clc
+        lda MB32
+        adc #64
+        sta MB32
+        bcc .c
+        inc MB32+1
+.c:     dec MBN
+        bne .l
+.no:    clc
+        rts
+; FTFOUND = the body (a thing named the bodies part's body name) at AOX, AOY on this map, not gone
+findbody:
+        lda #M_BODIES
+        jsr part
+        ldz #2
+        lda [P32],z
+        sta BDNM
+        inz
+        lda [P32],z
+        sta BDNM+1
+        lda #0
+        sta CTI
+        sta CTI+1
+.l:     lda CTI+1
+        cmp OBJN+1
+        bne .c
+        lda CTI
+        cmp OBJN
+.c:     bcs .o
+        lda CTI                 ; its record: OBJS + i x 16
+        sta T3
+        lda CTI+1
+        sta T4
+        ldx #4
+.m:     asl T3
+        rol T4
+        dex
+        bne .m
+        clc
+        lda OBJS
+        adc T3
+        sta MB32
+        lda OBJS+1
+        adc T4
+        sta MB32+1
+        lda OBJS+2
+        adc #0
+        sta MB32+2
+        lda OBJS+3
+        sta MB32+3
+        ldz #8
+        lda [MB32],z
+        cmp BDNM
+        bne .n
+        inz
+        lda [MB32],z
+        cmp BDNM+1
+        bne .n
+        ldz #6                  ; on this map, not gone, not carried / inside
+        lda [MB32],z
+        and #96
+        bne .n
+        inz
+        lda [MB32],z
+        and #$f1
+        cmp CURBITS
+        bne .n
+        ldz #0
+        lda [MB32],z
+        cmp AOX
+        bne .n
+        ldz #2
+        lda [MB32],z
+        cmp AOY
+        bne .n
+        lda CTI
+        sta FTFOUND
+        lda CTI+1
+        sta FTFOUND+1
+.o:     rts
+.n:     inc CTI
+        lbne .l
+        inc CTI+1
+        lbra .l
+MB32 = $bc
+MBN:    .byte 0
+BDNM:   .word 0
+
 ; EXT 31 FINDTHING mode who x y name var (15 bytes): its handle (the object's number; -1 none) into the variable. Mode 0: the
-; body of a dead character (with the bodies' port: none); 1: the nearest of the thing to someone; 2: the nearest to the
+; body of a dead character (the bodies part's body name where it fell); 1: the nearest of the thing to someone; 2: the nearest to the
 ; spot; 3: the thing at the spot (the one on top: the last there)
 xtfindthing:
         ldz #2
@@ -1028,7 +1150,12 @@ xtfindthing:
         sta AOY
 .wd:    lda FTMODE
         bne .near
-        lbra .put                ; (the body: with the bodies' port)
+        ldz #6                  ; the body: only of the dead (b1045 - bodies.s BodyNm where it fell)
+        lda [WP],z
+        and #4
+        lbeq .put
+        jsr findbody
+        lbra .put
 .spot:  cmp #3
         lbeq .top
 .near:  lda #$ff                ; the nearest of that name on this map

@@ -16,6 +16,7 @@ LV_SIZE = 50                    ; kind, panel, x, y, w, h, sprite, key, colour (
         jmp xtselect            ; +27 EXT 62 SELECT
         jmp hudclock            ; +30 each game minute: the HUD's dials (compass, sun and moons) and date words (hud.s)
         jmp bagtoggle           ; +33 Use on a carried bag (DROPREC): open in the grid, or shut (verbs.s); carry set - done
+        jmp liftok              ; +36 carry set: DROPREC can be carried by owner ACTGX / ACTGY (moves.s WeightCheck - b1045)
 
 ; LVE = piece A's record (GAME.DAT's "live": panels (count, 12 bytes each), pieces (count, 50 bytes each))
 lvload: sta LVI2
@@ -1423,6 +1424,104 @@ carriedtenths:
         sta WTI+1
 .n:     jsr wobjnext
         lbra .l
+; carry set: everything the owner (ACTGX / ACTGY: $FFFF the Avatar - only he is weighed here) would carry with DROPREC (and
+; what is in it) no more than 2 x his Strength (tenths: x 20); too much: "Too heavy!" told, carry clear
+liftok: lda ACTGX
+        and ACTGY
+        cmp #$ff
+        beq .av
+        sec
+        rts
+.av:    lda CUROWNER
+        pha
+        lda CUROWNER+1
+        pha
+        lda #$ff
+        sta CUROWNER
+        sta CUROWNER+1
+        jsr carriedtenths
+        pla
+        sta CUROWNER+1
+        pla
+        sta CUROWNER
+        ldx #3                  ; + the thing
+.c:     lda DROPREC,x
+        sta Q32,x
+        dex
+        bpl .c
+        jsr lfadd
+        jsr qtyidx              ; + what is in it (its number: X low, A high)
+        stx LFN
+        sta LFN+1
+        jsr wobjs0
+.l:     lda CNT
+        ora CNT+1
+        beq .cmp
+        ldz #6
+        lda [Q32],z
+        and #32
+        bne .n
+        inz
+        lda [Q32],z
+        and #1
+        beq .n
+        ldz #14
+        lda [Q32],z
+        cmp LFN
+        bne .n
+        inz
+        lda [Q32],z
+        cmp LFN+1
+        bne .n
+        jsr lfadd
+.n:     jsr wobjnext
+        bra .l
+.cmp:   lda AVREC+20            ; his Strength x 20
+        sta T3
+        lda #0
+        sta T4
+        asl T3                  ; x 4
+        rol T4
+        asl T3
+        rol T4
+        lda T3
+        sta T5
+        lda T4
+        sta T6
+        asl T3                  ; x 16
+        rol T4
+        asl T3
+        rol T4
+        clc
+        lda T3
+        adc T5
+        sta T3
+        lda T4
+        adc T6
+        sta T4
+        lda WTI+1
+        cmp T4
+        bcc .ok
+        bne .heavy
+        lda T3
+        cmp WTI
+        bcs .ok
+.heavy: lda #84                 ; Too heavy!
+        ldx #0
+        jsr format
+        clc
+        rts
+.ok:    sec
+        rts
+lfadd:  jsr wtq
+        clc
+        adc WTI
+        sta WTI
+        txa
+        adc WTI+1
+        sta WTI+1
+        rts
+LFN:    .word 0
 ; WTUP = object T5 / T6
 wobjat: lda T5
         sta T3

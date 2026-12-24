@@ -287,7 +287,8 @@ KNBACK: .text "Backspace"
         .byte 0
 
 ; EXT 53 CAVE who skip (8 bytes; ext.s XtCave): Enter Cave - the SAY after it (skip: its length) left out when who (not the
-; Avatar) isn't in the party or is dead, then the MAP after that. (Solo mode, riding: with their ports.)
+; Avatar) isn't in the party or is dead, then the MAP after that. Solo mode: "Not in solo mode."; aboard a ship or a balloon:
+; no further; on a horse: off it first (b1045).
 xtcave: lda SOLOCTL             ; "Not in solo mode." and no further (overlay 30)
         beq .cv
         lda #<(OV+3)
@@ -299,7 +300,22 @@ xtcave: lda SOLOCTL             ; "Not in solo mode." and no further (overlay 30
         lda #30
         jsr ovcall
         jmp endtalk
-.cv:    jsr readwho2
+.cv:    lda RIDEON              ; riding (b1045 - ride.s): a ship or a balloon - no further; a horse - off it first (it stays
+        beq .cw                 ; outside)
+        lda RIDEKIND
+        bne .no
+        lda #<(OV+3)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #39
+        jsr ovcall
+        lda RIDEON
+        beq .cw
+.no:    jmp endtalk
+.cw:    jsr readwho2
         ldz #6
         jsr tword
         sta CVSKIP
@@ -777,6 +793,8 @@ namedq: ldz #6
         rts
 .no:    clc
         rts
+TKQ:    .fill 4
+TKC:    .word 0
 THX:    .byte 0
 THY:    .byte 0
 THN:    .word 0
@@ -1430,23 +1448,23 @@ xttakec:
         lbeq .done
         lda TCLEFT
         ora TCLEFT+1
-        beq .done
+        lbeq .done
         ldz #6                  ; inside (not gone), in it
         lda [Q32],z
         and #32
-        bne .n
+        lbne .n
         inz
         lda [Q32],z
         and #1
-        beq .n
+        lbeq .n
         ldz #14
         lda [Q32],z
         cmp TCBOX
-        bne .n
+        lbne .n
         inz
         lda [Q32],z
         cmp TCBOX+1
-        bne .n
+        lbne .n
         lda TCNAME
         and TCNAME+1
         cmp #$ff
@@ -1454,12 +1472,46 @@ xttakec:
         ldz #8
         lda [Q32],z
         cmp TCNAME
-        bne .n
+        lbne .n
         inz
         lda [Q32],z
         cmp TCNAME+1
-        bne .n
-.take:  ldz #6                  ; carried (not worn, not in a bag), theirs
+        lbne .n
+.take:  ldx #3                  ; too heavy for them: it stays inside (overlay 8 - moves.s WeightCheck, b1045)
+.tk:    lda Q32,x
+        sta DROPREC,x
+        sta TKQ,x
+        dex
+        bpl .tk
+        lda CNT
+        sta TKC
+        lda CNT+1
+        sta TKC+1
+        lda TCOWN
+        sta ACTGX
+        lda TCOWN+1
+        sta ACTGY
+        lda #<(OV+36)
+        sta OVTGT
+        lda #>(OV+36)
+        sta OVTGT+1
+        lda #8
+        jsr ovcall
+        php
+        ldx #3
+.tr:    lda TKQ,x
+        sta Q32,x
+        dex
+        bpl .tr
+        lda TKC
+        sta CNT
+        lda TKC+1
+        sta CNT+1
+        plp
+        bcs .tok
+        jsr newline
+        jmp .n
+.tok:   ldz #6                  ; carried (not worn, not in a bag), theirs
         lda [Q32],z
         ora #64
         sta [Q32],z

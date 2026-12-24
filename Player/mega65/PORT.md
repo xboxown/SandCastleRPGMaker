@@ -772,6 +772,12 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   port's lines floated ($00) - taken for moves and a held button (Andrew wandered, readied things): POT readings of $00 / $FF are
   no moves, port B an input while the button is read. TRIED: save to a blank disk (formatted), two steps south, load - "Thy
   journey continues." at 49,26 where he was saved; no phantom moves.
+- b1046: THE EXT CHECK (every one of the 66 has its handler; each read against the IIgs's) - first fixes: EXT 23 COUNT mode 1
+  counts the members' things too (overlay 10 ismember: their owner codes); EXT 31 FINDTHING mode 0 finds a dead one's body
+  (the bodies part's body name where it lies); EXT 9 SHAKE plays its sound as it starts; EXT 53 CAVE - aboard a ship or a
+  balloon no further, on a horse off it first; the carry limit (moves.s WeightCheck - overlay 8 +36 liftok: what the Avatar
+  carries with the thing and what is in it, at most 2 x Strength, "Too heavy!") for Get and EXT 5 TAKEC (a thing too heavy
+  stays inside). Overlay 8 is now full (8184 bytes). TRIED: Get-Stale Bread as before.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

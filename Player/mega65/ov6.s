@@ -930,10 +930,27 @@ pickcell:
 .nkit:
         jsr objflags
         and #2                  ; can be taken
-        beq .np
+        lbeq .np
         jsr nextto
-        bcc .rg
-        jsr objflags            ; carried now (the Avatar's): off the map (no map bits, no slot)
+        lbcc .rg
+        ldx #3                  ; too heavy for him? (overlay 8 - moves.s WeightCheck, b1045)
+.lq:    lda OBJREC,x
+        sta DROPREC,x
+        dex
+        bpl .lq
+        lda #$ff
+        sta ACTGX
+        sta ACTGY
+        lda #<(OV+36)
+        sta OVTGT
+        lda #>(OV+36)
+        sta OVTGT+1
+        lda #8
+        jsr ovcall
+        bcs .light
+        jsr newline
+        jmp promptline
+.light: jsr objflags            ; carried now (the Avatar's): off the map (no map bits, no slot)
         ora #64
         sta [FP32],z
         inz

@@ -190,7 +190,7 @@ colof:  and #15
         lda COLMAP,x
         rts
 
-; EXT 9 SHAKE pixels ticks wait sound (8 bytes): so many pixels each way for so many ticks (the sound with the sounds' port)
+; EXT 9 SHAKE pixels ticks wait sound (8 bytes): so many pixels each way for so many ticks, its sound once as it starts
 xtshake:
         ldz #2
         lda [TALKW],z
@@ -199,7 +199,22 @@ xtshake:
         jsr tword
         sta SHLEFT
         stx SHLEFT+1
-        lda $d04c
+        ldz #6                  ; its sound once as it starts (overlay 24 - b1045)
+        jsr tword
+        sta SREQ
+        stx SREQ+1
+        and SREQ+1
+        cmp #$ff
+        beq .ns
+        lda #0
+        sta SREQL
+        lda #<(OV+18)
+        sta OVTGT
+        lda #>(OV+18)
+        sta OVTGT+1
+        lda #24
+        jsr ovcall
+.ns:    lda $d04c
         sta SHX0
 .l:     lda SHLEFT
         ora SHLEFT+1
