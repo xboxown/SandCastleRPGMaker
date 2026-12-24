@@ -357,8 +357,6 @@ xtwind: ldz #2
         lda #5
         jsr tpcadd
         jmp runtalk
-WINDDIR: .byte $ff
-WINDHRS: .word 0
 
 ; SCHED who activity (6 bytes; cmds.s OpSched): a map's character (not the Avatar) now does that activity where it stands
 ; (its schedule's key 0: kept till the next period); $FF: its schedule's activity for now (overlay 12)

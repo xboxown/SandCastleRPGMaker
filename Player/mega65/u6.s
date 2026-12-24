@@ -1662,7 +1662,19 @@ idle:   lda $d011               ; a frame: the raster's top bit falling
         lda #0
         sta AVWALK
         jsr drawview
-.iaw:   lda ANIMON              ; animated tiles and sprites: their frames (overlay 48)
+.iaw:   lda HUDMIN              ; a game minute on: the HUD's date, compass, sun and moons (overlay 8 +30)
+        beq .ihm
+        lda #0
+        sta HUDMIN
+        lda #<(OV+30)
+        sta OVTGT
+        lda #>(OV+30)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #8
+        jsr ovcall
+.ihm:   lda ANIMON              ; animated tiles and sprites: their frames (overlay 48)
         beq .ian
         lda #<(OV+0)
         sta OVTGT

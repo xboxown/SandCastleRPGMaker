@@ -681,6 +681,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   read through ATKP / DEFP as if they were zero-page pointers (they are the core's bytes) - the shot's distance (b1018) and
   the damage types / rising (b1020) used the wrong memory, the spark crashed xemu; now each copies them to its own zero page
   (blowptrs). TRIED: the attack test runs through three blows (all missed this run - the spark not seen).
+- b1032: THE LIVE CLOCK (hud.s) - overlay 8's new +30, each game minute (the core's HUDMIN from addminute, the idle loop): the
+  HUD's dials (M_DIALS: the compass's frame by the wind, the sun-and-moons' by the time of day - drawn when they change, the
+  HUD's picture under them first) and the date words ("M-D-YYYY Wind:X": 12 months of 28 days from 161; the wind turning every
+  3 hours - Windows' HudWind hash - or Set Wind's while it blows, C when calm). Set Wind's WINDDIR / WINDHRS moved into the core
+  (counting down each game hour). TRIED: the demo (no dials or date) starts and walks as before. STEP 3 DONE.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

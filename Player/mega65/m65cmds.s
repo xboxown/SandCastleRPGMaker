@@ -9,14 +9,27 @@ decgval:
 ; a game minute on (cmds.s AddMinute): the hour, the day
 addminute:
         inc MINUTE
-        inc EGMIN               ; (weather eggs' minutes - overlay 45)
+        inc EGMIN
+        inc HUDMIN              ; (the HUD's date, compass, sun and moons - overlay 8)               ; (weather eggs' minutes - overlay 45)
         lda MINUTE
         cmp #60
         bcc .x
         lda #0
         sta MINUTE
         inc PLANTHR             ; (the plants grow - overlay 41)
-        inc HOUR
+        lda WINDHRS             ; Set Wind's hours run down
+        ora WINDHRS+1
+        beq .wh
+        lda WINDHRS
+        bne .wd
+        dec WINDHRS+1
+.wd:    dec WINDHRS
+        lda WINDHRS
+        ora WINDHRS+1
+        bne .wh
+        lda #$ff
+        sta WINDDIR
+.wh:    inc HOUR
         lda HOUR
         cmp #24
         bcc .x

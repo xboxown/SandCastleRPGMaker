@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1032** (2026-12-21) - MEGA65 Ultima 6: the HUD's live clock - date and wind words, compass, sun and moons.
 - **b1031** (2026-12-21) - MEGA65 Ultima 6: weapons drawn in the hand, the hit's spark; a fix for shooting and damage types reading the wrong memory.
 - **b1030** (2026-12-21) - MEGA65 Ultima 6: door animations and sounds, double doors, doors that open by themselves, doors not opened by hand.
 - **b1029** (2026-12-21) - MEGA65 Ultima 6: walking looks for the Avatar and characters; sitting on chairs.
