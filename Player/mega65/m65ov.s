@@ -7,6 +7,7 @@ OVLS2  = $8060000               ; (the editor's M2Ovl2) - overlays 16-31
 OVLS3  = $8050000               ; (the editor's M2Ovl3) - overlays 32-39
 OVLS4  = $82F0000               ; (the editor's M2Ovl4) - overlays 40-47: another megabyte, before GAME.DAT (b1008)
 OVLS5  = $82E0000               ; (the editor's M2Ovl5) - overlays 48-55 (b1028)
+OVLS6  = $82D0000               ; (the editor's M2Ovl6) - overlays 56-63 (b1043)
 
 ; overlay A in the window (if it isn't already)
 ovload: cmp CUROV
@@ -70,7 +71,21 @@ ovsave: jsr ovaddr
 ; OVAL, OVAH = overlay A's place in the attic: bits 8-15 and 16-19 of OVLS + A x $2000
 ovaddr: ldx #(OVLS >> 20)
         stx OVAM
-        cmp #48                 ; overlays 48-55: a fifth room (OVLS5 - b1028)
+        cmp #56                 ; overlays 56-63: a sixth room (OVLS6 - b1043)
+        bcc .lo5
+        sec
+        sbc #56
+        sta OVAL
+        lsr a
+        lsr a
+        lsr a
+        clc
+        adc #((OVLS6 >> 16) & $0f)
+        sta OVAH
+        lda #(OVLS6 >> 20)
+        sta OVAM
+        bra .lo
+.lo5:   cmp #48                 ; overlays 48-55: a fifth room (OVLS5 - b1028)
         bcc .lo4
         sec
         sbc #48

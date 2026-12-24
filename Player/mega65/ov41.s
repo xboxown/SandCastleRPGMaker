@@ -11,6 +11,7 @@
         jmp useoncell           ; +6 the cursor's pick (VERB 10): A = KIND, DROPREC the one there (2 a character, 3 a thing)
         jmp growplants          ; +9 a game hour on: every plant
         jmp craftrun            ; +12 the idle loop while JOBN: a job's time up
+        jmp workturn            ; +15 a worker's turn (activity 6 / 7 - work.s, b1043)
 SP_PLANT   = 1
 SP_TOOL    = 2
 SP_STATION = 3
@@ -110,6 +111,16 @@ specrec:
         inc SR32+2
 .c:     ldz #0
         ldx #0
+        lda HONLY               ; (the head only: SPHEAD - SPREC kept)
+        beq .cp
+        lda [SR32],z
+        sta SPHEAD
+        inz
+        lda [SR32],z
+        sta SPHEAD+1
+        lda SPHEAD
+        sec
+        rts
 .cp:    lda [SR32],z
         sta SPREC,x
         inz
@@ -1176,6 +1187,1003 @@ UKN:    .byte 0
 UHIT:   .byte 0
 UOBJ:   .word 0
 CROBJ:  .fill 4
+; ---- the work schedules (the IIgs's work.s - U6GameWindow.Work.cs, Exult's schedule.cc): nothing faked - a worker (activity 6:
+; Bake, Sew, Blacksmith, Lab; 7: Farm, Miner) does what the player would, within 8 squares of its schedule's spot. 6: a free
+; crafting station there and a recipe whose ingredients (and tool) it carries or the chests there hold - it walks to the
+; station, takes them, works (the station's working look, its time), and what it made goes into a chest there or onto the
+; station (By Made Something). 7: a ripe plant there - walked to, harvested (its tool if it needs one), the produce into a chest
+; there or where the plant was; soil with a seed at hand is sown. A worker's job (16 at once): what it does (0 looking, 1 walking
+; to it, 2 working), its target, the recipe, the time, the station's look. b1043.
+; +15: A = the activity, DROPREC the worker, ACTGX / ACTGY its spot - A back 0 (its turn taken; carry set: it moved) or 1 (not
+; at work: the schedule's own walk)
+WK32 = $bc
+WSLOTS = 16
+workturn:
+        sta WACT
+        ldx #3
+.c:     lda DROPREC,x
+        sta WK32,x
+        dex
+        bpl .c
+        lda ACTGX
+        sta WSX
+        lda ACTGY
+        sta WSY
+        jsr wslot
+        stx WS
+        lda WPHASE,x
+        bne .busy
+        jsr wdist               ; not at work yet: at its spot?
+        beq .busy
+        lda #1                  ; (the schedule walks it there)
+        clc
+        rts
+.busy:  ldx WS
+        lda WPHASE,x
+        cmp #1
+        beq .walk
+        cmp #2
+        lbeq .work
+        jsr rnd16               ; looking: now and then (1 in 4) something to do?
+        lda RND
+        and #3
+        beq .find
+.no0:   lda #0
+        clc
+        rts
+.find:  lda WACT
+        cmp #7
+        beq .field
+        jsr findstation
+        bcc .no0
+        bra .got
+.field: jsr findplant
+        bcc .no0
+.got:   ldx WS
+        lda WFOUND
+        sta WTGTL,x
+        lda WFOUND+1
+        sta WTGTH,x
+        lda WRECIPE
+        sta WREC,x
+        lda #1
+        sta WPHASE,x
+        bra .no0
+.walk:  jsr wtarget             ; next to it: the work; else a step there
+        ldz #6
+        lda [SQ32],z
+        and #32
+        beq .there
+        ldx WS                  ; (gone: something else)
+        lda #0
+        sta WPHASE,x
+        bra .no0
+.there: ldz #0
+        lda [SQ32],z
+        sta ACTGX
+        ldz #2
+        lda [SQ32],z
+        sta ACTGY
+        jsr wdistgoal
+        cmp #2
+        bcc .arrive
+        ldx #3                  ; a step there (overlay 12 +15)
+.d:     lda WK32,x
+        sta DROPREC,x
+        dex
+        bpl .d
+        lda #<(OV+15)
+        sta OVTGT
+        lda #>(OV+15)
+        sta OVTGT+1
+        lda #12
+        jsr ovcall
+        lda #0
+        rts                     ; (carry: moved)
+.arrive: lda WACT
+        cmp #7
+        bne .station
+        ldx WS
+        lda #0
+        sta WPHASE,x
+        jsr fieldwork
+        jmp .no0
+.station:
+        jsr startwork
+        jmp .no0
+.work:  dec WTIMER,x            ; working: done when its time is up
+        lbne .no0
+        lda #0
+        sta WPHASE,x
+        jsr finishwork
+        jmp .no0
+
+; X = the worker's slot (a free one taken - the record's address)
+wslot:  ldx #0
+.l:     cpx #WSLOTS
+        bcs .new
+        lda WLO,x
+        cmp WK32
+        bne .n
+        lda WMI,x
+        cmp WK32+1
+        bne .n
+        lda WHI,x
+        cmp WK32+2
+        beq .o
+.n:     inx
+        bra .l
+.new:   ldx #0
+.f:     cpx #WSLOTS
+        bcs .full
+        lda WHI,x
+        beq .take
+        inx
+        bra .f
+.full:  ldx #0
+.take:  lda WK32
+        sta WLO,x
+        lda WK32+1
+        sta WMI,x
+        lda WK32+2
+        sta WHI,x
+        lda #0
+        sta WPHASE,x
+.o:     rts
+; Z set: the worker is at its spot
+wdist:  ldz #0
+        lda [WK32],z
+        cmp WSX
+        bne .o
+        ldz #2
+        lda [WK32],z
+        cmp WSY
+.o:     rts
+; A = how far the worker is from ACTGX, ACTGY (the larger of across and down)
+wdistgoal:
+        ldz #0
+        lda [WK32],z
+        sec
+        sbc ACTGX
+        jsr wabs
+        sta T5
+        ldz #2
+        lda [WK32],z
+        sec
+        sbc ACTGY
+        jsr wabs
+        cmp T5
+        bcs .o
+        lda T5
+.o:     rts
+wabs:   bpl .o
+        eor #$ff
+        clc
+        adc #1
+.o:     rts
+; SQ32 = the slot's target
+wtarget:
+        ldx WS
+        lda WTGTL,x
+        sta T5
+        lda WTGTH,x
+        sta T6
+        jmp objat
+; carry set: SQ32 on this map (not carried, gone or inside) within 8 of the spot
+inarea: ldz #6
+        lda [SQ32],z
+        and #96
+        bne .no
+        inz
+        lda [SQ32],z
+        and #$f1
+        cmp CURBITS
+        bne .no
+        ldz #0
+        lda [SQ32],z
+        sec
+        sbc WSX
+        jsr wabs
+        cmp #9
+        bcs .no
+        ldz #2
+        lda [SQ32],z
+        sec
+        sbc WSY
+        jsr wabs
+        cmp #9
+        bcs .no
+        sec
+        rts
+.no:    clc
+        rts
+; carry set: object WJ is some worker's target already
+claimed:
+        ldx #0
+.l:     cpx #WSLOTS
+        bcs .no
+        lda WHI,x
+        beq .n
+        lda WPHASE,x
+        beq .n
+        lda WTGTL,x
+        cmp WJ
+        bne .n
+        lda WTGTH,x
+        cmp WJ+1
+        beq .y
+.n:     inx
+        bra .l
+.no:    clc
+        rts
+.y:     sec
+        rts
+; WCODE = the worker's owner code ($8000 | map x 64 | its place)
+workercode:
+        sec
+        lda WK32
+        sbc CHRS
+        sta T3
+        lda WK32+1
+        sbc CHRS+1
+        sta T4
+        ldx #6
+.d:     lsr T4
+        ror T3
+        dex
+        bne .d
+        lda CURMAP
+        lsr a
+        lsr a
+        ora #$80
+        sta WCODE+1
+        lda CURMAP
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        ora T3
+        sta WCODE
+        rts
+; carry set: Q32 is a thing named WNAME the worker can use - carried by it, or in a chest in its area
+usable: ldz #8
+        lda [Q32],z
+        cmp WNAME
+        bne .no
+        inz
+        lda [Q32],z
+        cmp WNAME+1
+        bne .no
+        ldz #6
+        lda [Q32],z
+        and #32
+        bne .no
+        inz
+        lda [Q32],z
+        and #1
+        bne .in
+        dez
+        lda [Q32],z
+        and #64
+        beq .no
+        ldz #14                 ; carried: by it
+        lda [Q32],z
+        cmp WCODE
+        bne .no
+        inz
+        lda [Q32],z
+        cmp WCODE+1
+        bne .no
+        sec
+        rts
+.in:    ldz #14                 ; in something: a chest in its area
+        lda [Q32],z
+        sta T5
+        inz
+        lda [Q32],z
+        sta T6
+        ldx #3
+.k:     lda SQ32,x
+        sta WKEEP,x
+        dex
+        bpl .k
+        jsr objat
+        jsr inarea
+        php
+        ldx #3
+.r:     lda WKEEP,x
+        sta SQ32,x
+        dex
+        bpl .r
+        plp
+        rts
+.no:    clc
+        rts
+; A = how many things named WNAME the worker can have (255 at most)
+avail:  jsr workercode
+        lda #0
+        sta WCOUNT
+        jsr objs0
+.l:     lda CNT
+        ora CNT+1
+        beq .o
+        jsr usable
+        bcc .n
+        inc WCOUNT
+        bne .n
+        dec WCOUNT
+.n:     jsr objnext
+        bra .l
+.o:     lda WCOUNT
+        rts
+; WCOUNT things named WNAME the worker can use: gone (spares again)
+takeavail:
+        jsr workercode
+        jsr objs0
+.l:     lda WCOUNT
+        beq .o
+        lda CNT
+        ora CNT+1
+        beq .o
+        jsr usable
+        bcc .n
+        ldz #6
+        lda [Q32],z
+        ora #32
+        sta [Q32],z
+        ldz #8
+        lda #$ff
+        sta [Q32],z
+        inz
+        sta [Q32],z
+        dec WCOUNT
+.n:     jsr objnext
+        bra .l
+.o:     rts
+; carry set: the worker can use a tool of kind A (0: none needed)
+hastool:
+        cmp #0
+        bne .k
+        sec
+        rts
+.k:     sta WKIND
+        jsr workercode
+        ldx #3
+.s:     lda SQ32,x
+        sta WKEEP2,x
+        dex
+        bpl .s
+        jsr objs0
+.l:     lda CNT
+        ora CNT+1
+        beq .no
+        ldz #11                 ; a special?
+        lda [Q32],z
+        and #$f0
+        cmp #$d0
+        bne .n
+        ldz #8
+        lda [Q32],z
+        sta WNAME
+        inz
+        lda [Q32],z
+        sta WNAME+1
+        jsr usable
+        bcc .n
+        ldx #3                  ; a tool of that kind? (its record's head: SPREC untouched)
+.q:     lda Q32,x
+        sta SQ32,x
+        dex
+        bpl .q
+        lda #1
+        sta HONLY
+        jsr specrec
+        lda #0
+        sta HONLY
+        bcc .n
+        lda SPHEAD
+        cmp #SP_TOOL
+        bne .n
+        lda SPHEAD+1
+        cmp WKIND
+        beq .yes
+.n:     jsr objnext
+        bra .l
+.no:    clc
+        bra .x
+.yes:   sec
+.x:     php
+        ldx #3
+.r:     lda WKEEP2,x
+        sta SQ32,x
+        dex
+        bpl .r
+        plp
+        rts
+
+; ---- stations ----
+; carry set: WFOUND a free station in the area, WRECIPE (its place in the record) one the worker can make
+findstation:
+        lda #0
+        sta WJ
+        sta WJ+1
+.l:     lda WJ+1
+        cmp OBJN+1
+        bne .c
+        lda WJ
+        cmp OBJN
+.c:     bcc .one
+        clc
+        rts
+.one:   lda WJ
+        sta T5
+        lda WJ+1
+        sta T6
+        jsr objat
+        jsr inarea
+        bcc .n
+        jsr specrec
+        bcc .n
+        cmp #SP_STATION
+        bne .n
+        jsr claimed
+        bcs .n
+        jsr playerjob
+        bcs .n
+        jsr pickrecipe
+        bcc .n
+        lda WJ
+        sta WFOUND
+        lda WJ+1
+        sta WFOUND+1
+        sec
+        rts
+.n:     inc WJ
+        bne .l
+        inc WJ+1
+        bra .l
+; carry set: the player has a job on station WJ
+playerjob:
+        ldx #0
+.l:     cpx JOBN
+        bcs .no
+        txa
+        asl a
+        tay
+        lda JOBOBJ,y
+        cmp WJ
+        bne .n
+        lda JOBOBJ+1,y
+        cmp WJ+1
+        beq .y
+.n:     inx
+        bra .l
+.no:    clc
+        rts
+.y:     sec
+        rts
+; carry set: WRECIPE = the first recipe in SPREC the worker has the tool and the ingredients for
+pickrecipe:
+        lda SPREC+5
+        sta WN
+        ldx #6
+.r:     lda WN
+        bne .try
+        clc
+        rts
+.try:   stx WRECIPE
+        lda SPREC,x
+        jsr hastool
+        bcc .skip
+        ldx WRECIPE
+        lda SPREC+1,x
+        sta WIN
+        inx
+        inx
+.in:    lda WIN
+        beq .ok
+        lda SPREC,x
+        sta WNAME
+        lda SPREC+1,x
+        sta WNAME+1
+        lda SPREC+2,x
+        sta WNEED
+        stx WX
+        jsr avail
+        ldx WX
+        cmp WNEED
+        bcc .skip
+        inx
+        inx
+        inx
+        dec WIN
+        bra .in
+.ok:    sec
+        rts
+.skip:  ldx WRECIPE
+        jsr recipesize
+        dec WN
+        bra .r
+; at the station: the ingredients taken, its working look, the time it takes
+startwork:
+        jsr wtarget
+        jsr specrec
+        lbcc .no
+        ldx WS
+        lda WREC,x
+        sta WRECIPE
+        tax                     ; still there?
+        lda SPREC+1,x
+        sta WIN
+        inx
+        inx
+.chk:   lda WIN
+        beq .take
+        lda SPREC,x
+        sta WNAME
+        lda SPREC+1,x
+        sta WNAME+1
+        lda SPREC+2,x
+        sta WNEED
+        stx WX
+        jsr avail
+        ldx WX
+        cmp WNEED
+        lbcc .no
+        inx
+        inx
+        inx
+        dec WIN
+        bra .chk
+.take:  ldx WRECIPE
+        lda SPREC+1,x
+        sta WIN
+        inx
+        inx
+.t:     lda WIN
+        beq .go
+        lda SPREC,x
+        sta WNAME
+        lda SPREC+1,x
+        sta WNAME+1
+        lda SPREC+2,x
+        sta WCOUNT
+        stx WX
+        jsr takeavail
+        ldx WX
+        inx
+        inx
+        inx
+        dec WIN
+        bra .t
+.go:    stx WOUT                ; (its output)
+        jsr wtarget
+        ldx WS
+        ldz #4                  ; its look kept
+        lda [SQ32],z
+        sta WSPRL,x
+        inz
+        lda [SQ32],z
+        sta WSPRH,x
+        lda SPREC+2             ; the working look
+        cmp #$ff
+        beq .s
+        ldz #5
+        sta [SQ32],z
+        dez
+        lda SPREC+1
+        sta [SQ32],z
+.s:     ldx WOUT                ; its sound
+        lda SPREC+13,x
+        pha
+        lda SPREC+14,x
+        tax
+        pla
+        jsr sound
+        ldx WOUT                ; its time: a turn each half second (ticks / 32)
+        lda SPREC+11,x
+        sta T3
+        lda SPREC+12,x
+        ldy #5
+.tm:    lsr a
+        ror T3
+        dey
+        bne .tm
+        lda T3
+        bne .t1
+        lda #1
+.t1:    ldx WS
+        sta WTIMER,x
+        lda #2
+        sta WPHASE,x
+        jmp drawview
+.no:    ldx WS
+        lda #0
+        sta WPHASE,x
+        rts
+; done: its look again; what it made into a chest in the area, else on it; By Made Something
+finishwork:
+        jsr wtarget
+        ldx WS
+        ldz #4
+        lda WSPRL,x
+        sta [SQ32],z
+        inz
+        lda WSPRH,x
+        sta [SQ32],z
+        jsr specrec
+        bcc .o
+        ldz #0
+        lda [SQ32],z
+        sta CRX
+        ldz #2
+        lda [SQ32],z
+        sta CRY
+        ldz #7
+        lda [SQ32],z
+        and #$f0
+        sta SPBITS
+        ldx WS                  ; past its ingredients: the output
+        lda WREC,x
+        tax
+        lda SPREC+1,x
+        sta T3
+        asl a
+        clc
+        adc T3
+        stx T3
+        clc
+        adc T3
+        clc
+        adc #2
+        sta WOUT
+        tax
+        lda SPREC+10,x
+        sta WN
+        jsr areachest
+.mk:    lda WN
+        beq .made
+        ldx WOUT
+        jsr spawnrec
+        jsr intochest
+        dec WN
+        bra .mk
+.made:  jsr wtarget             ; By Made Something
+        ldz #8
+        lda [SQ32],z
+        sta EVITEM
+        inz
+        lda [SQ32],z
+        sta EVITEM+1
+        lda #T_MADE
+        jsr queueevent
+        jsr drawview
+.o:     rts
+; WCHEST = a chest in the worker's area (not locked), or $FFFF
+areachest:
+        lda #$ff
+        sta WCHEST
+        sta WCHEST+1
+        lda #0
+        sta WJ
+        sta WJ+1
+.l:     lda WJ+1
+        cmp OBJN+1
+        bne .c
+        lda WJ
+        cmp OBJN
+.c:     bcs .o
+        lda WJ
+        sta T5
+        lda WJ+1
+        sta T6
+        jsr objat
+        ldz #6
+        lda [SQ32],z
+        and #128+8
+        cmp #128
+        bne .n
+        jsr inarea
+        bcc .n
+        lda WJ
+        sta WCHEST
+        lda WJ+1
+        sta WCHEST+1
+.o:     rts
+.n:     inc WJ
+        bne .l
+        inc WJ+1
+        bra .l
+; the thing spawnrec just made (Q32) into WCHEST, if there is one
+intochest:
+        lda CNT                 ; (spawnrec found no spare: nothing made)
+        ora CNT+1
+        beq .o
+        lda WCHEST
+        and WCHEST+1
+        cmp #$ff
+        beq .o
+        ldz #7
+        lda [Q32],z
+        ora #1
+        sta [Q32],z
+        ldz #14
+        lda WCHEST
+        sta [Q32],z
+        inz
+        lda WCHEST+1
+        sta [Q32],z
+.o:     rts
+
+; ---- the fields ----
+; carry set: WFOUND a ripe plant in the area (WRECIPE 0) - or soil to sow with a seed at hand (WRECIPE its plant + 1)
+findplant:
+        lda #0
+        sta WJ
+        sta WJ+1
+.l:     lda WJ+1
+        cmp OBJN+1
+        bne .c
+        lda WJ
+        cmp OBJN
+.c:     bcc .one
+        clc
+        rts
+.one:   lda WJ
+        sta T5
+        lda WJ+1
+        sta T6
+        jsr objat
+        jsr inarea
+        bcc .n
+        jsr claimed
+        bcs .n
+        jsr specrec
+        bcc .soil
+        cmp #SP_PLANT
+        bne .n
+        ldz #12                 ; ripe?
+        lda [SQ32],z
+        clc
+        adc #1
+        cmp SPREC+1
+        bne .n
+        lda SPREC+24            ; its tool
+        jsr hastool
+        bcc .n
+        lda #0
+        sta WRECIPE
+        bra .yes
+.soil:  jsr soilplant           ; soil a plant grows from, its seed at hand
+        bcc .n
+        clc
+        adc #1
+        sta WRECIPE
+.yes:   lda WJ
+        sta WFOUND
+        lda WJ+1
+        sta WFOUND+1
+        sec
+        rts
+.n:     inc WJ
+        bne .l
+        inc WJ+1
+        bra .l
+; SQ32 is soil: carry set, A = the plant (special) sown in it, if a seed for it is at hand
+soilplant:
+        ldz #8
+        lda [SQ32],z
+        sta WSOIL
+        inz
+        lda [SQ32],z
+        sta WSOIL+1
+        ldx #3
+.k:     lda SQ32,x
+        sta WKEEP2,x
+        dex
+        bpl .k
+        lda #0
+        sta WK
+.l:     jsr specn               ; the WK-th special's record
+        bcc .no
+        lda SPREC
+        cmp #SP_PLANT
+        bne .n
+        lda SPREC+30            ; its soil's name
+        cmp WSOIL
+        bne .n
+        lda SPREC+31
+        cmp WSOIL+1
+        bne .n
+        lda SPREC+41            ; its seed: at hand?
+        cmp #$ff
+        beq .n
+        sta WNAME+1
+        lda SPREC+40
+        sta WNAME
+        jsr avail
+        beq .n
+        jsr .back
+        lda WK
+        sec
+        rts
+.n:     inc WK
+        bne .l
+.no:    jsr .back
+        clc
+        rts
+.back:  ldx #3
+.r:     lda WKEEP2,x
+        sta SQ32,x
+        dex
+        bpl .r
+        rts
+; SPREC = special WK's record (through a borrowed object's Other $Dxxx); carry clear: past them
+specn:  ldx #3
+.s:     lda SQ32,x
+        sta WKEEP,x
+        dex
+        bpl .s
+        lda #<SPFAKE
+        sta SQ32
+        lda #>SPFAKE
+        sta SQ32+1
+        lda #0
+        sta SQ32+2
+        sta SQ32+3
+        lda WK
+        sta SPFAKE+10
+        lda #$d0
+        sta SPFAKE+11
+        jsr specrec
+        php
+        ldx #3
+.r:     lda WKEEP,x
+        sta SQ32,x
+        dex
+        bpl .r
+        plp
+        rts
+; next to the plant (or soil): harvest it, or sow it
+fieldwork:
+        jsr wtarget
+        ldx WS
+        lda WREC,x
+        beq .harvest
+        sec                     ; sow: a seed used, the soil becomes the plant (its first stage)
+        sbc #1
+        sta WK
+        jsr specn
+        lda SPREC+40
+        sta WNAME
+        lda SPREC+41
+        sta WNAME+1
+        lda #1
+        sta WCOUNT
+        jsr takeavail
+        jsr wtarget
+        ldz #8
+        lda SPREC+42
+        sta [SQ32],z
+        inz
+        lda SPREC+43
+        sta [SQ32],z
+        inz
+        lda WK
+        sta [SQ32],z
+        inz
+        lda #$d0
+        sta [SQ32],z
+        inz
+        lda #0
+        sta [SQ32],z
+        inz
+        sta [SQ32],z
+        ldz #4
+        lda SPREC+2
+        sta [SQ32],z
+        inz
+        lda SPREC+3
+        sta [SQ32],z
+        jmp drawview
+.harvest:
+        jsr specrec
+        lbcc .o
+        lda SPREC+13
+        cmp #$ff
+        lbeq .o
+        lda SPREC+28
+        ldx SPREC+29
+        jsr sound
+        ldz #0
+        lda [SQ32],z
+        sta CRX
+        ldz #2
+        lda [SQ32],z
+        sta CRY
+        ldz #7
+        lda [SQ32],z
+        and #$f0
+        sta SPBITS
+        ldx #3
+.k:     lda SQ32,x
+        sta CROBJ,x
+        dex
+        bpl .k
+        jsr areachest           ; the produce: into a chest there, else where it grew
+        lda SPREC+22
+        sta WN
+.mk:    lda WN
+        beq .made
+        ldx #12
+        jsr spawnrec
+        jsr intochest
+        dec WN
+        bra .mk
+.made:  ldx #3
+.r:     lda CROBJ,x
+        sta SQ32,x
+        dex
+        bpl .r
+        lda SPREC+27            ; taken whole: its soil left
+        beq .back
+        ldz #6
+        lda [SQ32],z
+        ora #32
+        sta [SQ32],z
+        lda SPREC+31
+        cmp #$ff
+        beq .d
+        ldx #30
+        jsr spawnrec
+        bra .d
+.back:  ldz #12
+        lda SPREC+26
+        sta [SQ32],z
+        inz
+        lda #0
+        sta [SQ32],z
+        jsr plantlook
+.d:     jmp drawview
+.o:     rts
+
+WACT:   .byte 0
+WSX:    .byte 0
+WSY:    .byte 0
+WS:     .byte 0
+WJ:     .word 0
+WFOUND: .word 0
+WRECIPE: .byte 0
+WNAME:  .word 0
+WCODE:  .word 0
+WCOUNT: .byte 0
+WNEED:  .byte 0
+WIN:    .byte 0
+WN:     .byte 0
+WX:     .byte 0
+WK:     .byte 0
+WKIND:  .byte 0
+WOUT:   .byte 0
+WSOIL:  .word 0
+WCHEST: .word $ffff
+WKEEP:  .fill 4
+WKEEP2: .fill 4
+HONLY:  .byte 0
+SPHEAD: .word 0
+SPFAKE: .fill 16
+WLO:    .fill WSLOTS
+WMI:    .fill WSLOTS
+WHI:    .fill WSLOTS
+WPHASE: .fill WSLOTS
+WTGTL:  .fill WSLOTS
+WTGTH:  .fill WSLOTS
+WREC:   .fill WSLOTS
+WTIMER: .fill WSLOTS
+WSPRL:  .fill WSLOTS
+WSPRH:  .fill WSLOTS
+
 CRX:    .byte 0
 CRY:    .byte 0
 SPBITS: .byte 0

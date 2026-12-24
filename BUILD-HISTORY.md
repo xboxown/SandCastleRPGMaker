@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1043** (2026-12-21) - MEGA65 Ultima 6: work schedules - bakers, smiths and farmers really work stations and fields; room for 8 more overlays.
 - **b1042** (2026-12-21) - MEGA65 Ultima 6: the weather - cloud shadows, the overcast, lightning and thunder, the rain sound, none in caves.
 - **b1041** (2026-12-21) - MEGA65 Ultima 6: the music - the map's ambient sound by the time of day and zones, combat music cues, conversation music, and music fades.
 - **b1040** (2026-12-21) - MEGA65 Ultima 6: walking up first - Sleep On Bed, Attack Object, Picklock and Take From Container walk up to their target.

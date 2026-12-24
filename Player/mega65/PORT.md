@@ -744,6 +744,17 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   (overlay 36 +12) - and thunder 0.3 to 1.8 s after (overlay 24 +18); the rain sound looping on the sound channels (again when
   another sound has ended); in a Cave zone none of it. Found: part changes T3-T6 (the overcast's strength kept apart). TRIED:
   Change Weather to a storm - slanting rain and the colours greyed.
+- b1043: A SIXTH OVERLAY ROOM - overlays 56-63 at OVLS6 $82D0000 (m65ov.s ovaddr; the editor's M2Ovl6 - the sprites' room now ends
+  there; the save keeps $82D0000-$82FFFFF). WORK SCHEDULES (work.s) - in overlay 41 (+15 workturn, beside the crafting it uses):
+  overlay 12's schedule step hands a character at activity 6 / 7 to it (DROPREC the worker, ACTGX / ACTGY its spot; A back 1:
+  not at work yet, the schedule walks it). 6 Bake / Sew / Blacksmith / Lab: a free station within 8 of the spot (not someone
+  else's target, not the player's job) and the first recipe the worker has the tool and ingredients for (carried by it - owner
+  code $8000 | map x 64 | place - or in a chest in its area): walked to (overlay 12 +15), ingredients taken, the working look and
+  sound, half-second turns for its time; then its look back, the output into an unlocked chest in the area (else on the station)
+  and By Made Something. 7 Farm / Miner: a ripe plant (its tool at hand) - harvested, the produce into a chest or where it grew,
+  back a stage or taken whole (soil left); soil a plant grows from with its seed at hand - sown (the plant's first stage).
+  specrec's head-only mode (SPHEAD) for tools. TRIED: the fight test (overlay 12's turns) runs as before; the demo has no
+  stations, plants or work schedules - the work itself not seen.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

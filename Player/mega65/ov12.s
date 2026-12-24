@@ -1265,7 +1265,37 @@ schstep:
         lda [Q32],z
         and #$7f
         sta ACT
-        lda #0                  ; how near is there: 0 (wander, loiter: 3)
+        cmp #6                  ; at work (6 / 7): its work (overlay 41 - work.s), unless not at it yet
+        bcc .nw
+        ldx #3
+.wq:    lda Q32,x
+        sta DROPREC,x
+        sta WKQ,x
+        dex
+        bpl .wq
+        lda GX
+        sta ACTGX
+        lda GY
+        sta ACTGY
+        lda #<(OV+15)
+        sta OVTGT
+        lda #>(OV+15)
+        sta OVTGT+1
+        lda ACT
+        sta OVA
+        lda #41
+        jsr ovcall
+        php
+        ldx #3
+.wr:    lda WKQ,x
+        sta Q32,x
+        dex
+        bpl .wr
+        plp
+        cmp #0
+        bne .nw
+        rts                     ; (its turn taken; carry: it moved)
+.nw:    lda #0                  ; how near is there: 0 (wander, loiter: 3)
         sta RADIUS
         lda ACT
         cmp #1
@@ -1678,6 +1708,7 @@ MOVED:  .byte 0
 GX:     .byte 0
 GY:     .byte 0
 ACT:    .byte 0
+WKQ:    .fill 4
 RADIUS: .byte 0
 SDX:    .byte 0
 SDY:    .byte 0

@@ -5,9 +5,8 @@ The detailed history of every build is in `Player/mega65/PORT.md` (one entry per
 
 ## Where I stopped
 
-- **Last build committed and pushed:** b1037, stacks join / split, Drop's and Move's "How many?" (overlay 54); b1038 pets' Sniff And Lead (overlay 19); b1039 the open bag (overlay 8); b1040 walking up first; b1041 the music (overlay 55); b1042 the weather's extras (overlay 25). Step 4 continues:
-  work schedules, the mouse. The core ends $9EFF (qtyinit moved out); ALL 56 OVERLAYS USED - the next needs a
-  sixth room (OVLS6 + ovaddr + the editor's M2Ovl6). RULES: never [ATKP],z / [DEFP],z; cellat changes T7; part changes T3-T6.
+- **Last build committed and pushed:** b1037, stacks join / split, Drop's and Move's "How many?" (overlay 54); b1038 pets' Sniff And Lead (overlay 19); b1039 the open bag (overlay 8); b1040 walking up first; b1041 the music (overlay 55); b1042 the weather's extras (overlay 25); b1043 a sixth overlay room (56-63, OVLS6 $82D0000) + work schedules (overlay 41).
+  Step 4 continues: the mouse (overlay 56 next). The core ends $9EFF. RULES: never [ATKP],z / [DEFP],z; cellat changes T7; part changes T3-T6.
 - **AFTER the whole list below (the user, 2026-12-23):** check EVERY EXT sub-command in the IIgs's ext.s against the MEGA65 player and
   make them match the Apple IIgs / Windows 100%.
 - **THE USER'S ORDER (issues.odt page 3, 2026-12-23: "add it" to every item, "The order is fine"):**

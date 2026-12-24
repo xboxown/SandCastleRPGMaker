@@ -218,12 +218,12 @@ buildregions:
         lda #<256
         ldx #>256
         jsr regadd
-        lda #$00                ; and $82E0000 - $82FFFFF (16 - overlays 40-55, b1008 / b1028)
+        lda #$00                ; and $82D0000 - $82FFFFF (16 - overlays 40-63, b1008 / b1028 / b1043)
         ldx #$00
-        ldy #$2e
+        ldy #$2d
         jsr regat
-        lda #<512
-        ldx #>512
+        lda #<768
+        ldx #>768
         jsr regadd
         ldx #3                  ; the objects: OBJN x 16
 .o:     lda OBJS,x
