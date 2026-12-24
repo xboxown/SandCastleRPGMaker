@@ -21,6 +21,7 @@ AIL_N = 10                      ; (10 x 24 = 240: an 8-bit index)
         jmp ailrun              ; +0 every half second: the times, poison's hurts
         jmp t_ail               ; +3 op 28 AIL
         jmp ailspell            ; +6 a spell's effect EFK (kind) on WP: carry set if it was an ailment's
+        jmp ailon               ; +9 WP gets ailment A (a trap's)
 
 ; Y = WP's place in AILTAB (carry set), else carry clear
 ailfind:

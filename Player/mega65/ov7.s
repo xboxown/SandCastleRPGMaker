@@ -10,6 +10,41 @@ H_KILLED = 11
         jmp hurt                ; +3 WP takes A hit points (told; it can kill)
         jmp strike              ; +6 ATKP strikes DEFP (the core's pointers): told, the die, the damage, the wound, death
         jmp mendrun             ; +9 every half minute: the knocked out may mend a point (bodies.s MendRun)
+        jmp shootfrom           ; +12 a shot from SHX, SHY a step SHDX, SHDY at a time, SHK steps (SHSPR flies; SHMIN..SHMAX)
+
+shootfrom:
+        lda SHSPR
+        sta MSPR
+        lda SHSPR+1
+        sta MSPR+1
+        lda SHMIN
+        sta FZMIN
+        lda SHMAX
+        sta FZMAX
+        lda SHX
+        sta FX0
+        sta FZEX
+        lda SHY
+        sta FY0
+        sta FZEY
+        lda SHDX
+        sta FZDX
+        lda SHDY
+        sta FZDY
+        lda SHK
+        sta FZK
+        jsr shotline
+        lda #0
+        rol a
+        sta FMHIT
+        lda MSPR+1
+        cmp #$ff
+        beq .nf
+        jsr fly
+.nf:    lda FMHIT
+        beq .o
+        jsr harmwho
+.o:     jmp drawview
 
 ; EXT 60 FIRE sprite min max xvar yvar who range from aim (20 bytes)
 xtfire: ldz #2

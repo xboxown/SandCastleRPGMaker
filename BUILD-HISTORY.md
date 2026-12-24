@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1024** (2026-12-21) - MEGA65 Ultima 6: ground, explosive and shooting traps; floor tiles with Step On, Stand On and Step Off events; fires that burn.
 - **b1023** (2026-12-21) - MEGA65 Ultima 6: each party member carries and wears their own things; Move onto a member gives it to them.
 - **b1022** (2026-12-21) - MEGA65 Ultima 6: fight turns by Dexterity, as Ultima 6.
 - **b1021** (2026-12-21) - MEGA65 Ultima 6: magic worn or held - defense, reach, light and stat bonuses.

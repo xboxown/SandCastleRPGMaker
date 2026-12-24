@@ -58,7 +58,17 @@ queueevent:
 
 ; the Avatar stepped from (OLDX, OLDY) onto (PX, PY): stepped off there, onto here (events.s SteppedEvents)
 steppedevents:
-        lda OLDX
+        lda FLOORON             ; tiles, traps, fires (overlay 44 - floor.s FloorAvatarStep)
+        beq .nf
+        lda #<(OV+0)
+        sta OVTGT
+        lda #>(OV+0)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #44
+        jsr ovcall
+.nf:    lda OLDX
         sta QEX
         lda OLDY
         sta QEY

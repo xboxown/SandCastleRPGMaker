@@ -622,6 +622,14 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   (ownerrec; readied things become theirs), recalcgear works on their record (weapon, reach, armour, worn magic - each one's
   bonuses kept apart, MGDONE 3 x 9); digits switch the shown member in the inventory view too (overlay 29); Move onto a member
   gives it ("{1} gets {0}." - overlay 6's givetochr). TRIED: the start screen draws as before. Members' things: not tried.
+- b1024: THE FLOOR - overlay 44 (floor.s): tiles with events (the Avatar's Step Off / Step On - steppedevents - and Stand On
+  each turn he stays), traps (stepping on one - the Avatar, or a character's step: overlay 12's trystep - sets it off: its
+  sound, "{0} goes off!", its own By Step On, damage, its ailment - overlay 20's new +9; hidden ones not drawn till sprung -
+  the core's HIDTAB, filled at the start by overlay 44 +9; one-shot spent, others re-arm after their turns; explosive ones
+  blast everyone in their radius and go if set so; shooting ones fire their way over their range - overlay 7's new +12, the
+  shot line and flight Fire Missile uses - and the ones that shoot by themselves at the Avatar in their line each turn),
+  fires (a lit light with fire damage burns whoever stands in it each turn). TRIED: a spike trap south of the start - Andrew
+  stepped on it: "Spike Trap goes off!", "Andrew heavily wounded.".
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

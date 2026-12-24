@@ -279,6 +279,17 @@ LASTOK: .byte 1
 ITEMCAST: .word 0               ; a wand's / scroll's / potion's number + 1 waiting for its target (overlay 36 - 17)
 ITEMKIND: .byte 0
 KGN:    .byte 0
+SHX:    .byte 0                 ; a shot (overlay 44 - 7): from, its step, its range, what flies, its harm
+SHY:    .byte 0
+SHDX:   .byte 0
+SHDY:   .byte 0
+SHK:    .byte 0
+SHSPR:  .word 0
+SHMIN:  .byte 0
+SHMAX:  .byte 0
+HIDN:   .byte 0                 ; hidden traps not sprung (overlay 44): their objects' numbers - not drawn
+HIDTAB: .fill 64
+FLOORON: .byte 0                ; this game has traps, fires or tiles with events (overlay 44 at each step / turn)
 MGLIGHT: .byte 0                ; the Avatar's worn magic: its light, the stat bonuses added (overlay 8 - worn.s MagicApply)
 MGDONE: .fill 27                ; (3 each: the Avatar, members 1-8)
 CUROWNER: .word $ffff           ; the shown member's owner code (overlay 8 - owner.s; VIEWIDX 0: the Avatar)

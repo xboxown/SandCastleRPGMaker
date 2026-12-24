@@ -1568,7 +1568,7 @@ trystep:
         ldz #0
         lda [FP32],z
         and #1
-        beq .no
+        lbeq .no
         lda SNX                 ; nothing solid, no one there
         sta NX
         lda SNY
@@ -1607,7 +1607,41 @@ trystep:
 .nth:   lda #1
 .f:     ldz #8
         sta [Q32],z
-        sec
+        lda FLOORON             ; traps and fires where it stepped (overlay 44 - floor.s CharFloorStep)
+        beq .fl
+        lda Q32
+        pha
+        lda Q32+1
+        pha
+        lda Q32+2
+        pha
+        lda Q32+3
+        pha
+        lda CNT4
+        pha
+        lda CNT4+1
+        pha
+        lda #<(OV+3)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #44
+        jsr ovcall
+        pla
+        sta CNT4+1
+        pla
+        sta CNT4
+        pla
+        sta Q32+3
+        pla
+        sta Q32+2
+        pla
+        sta Q32+1
+        pla
+        sta Q32
+.fl:    sec
         rts
 .no:    clc
         rts

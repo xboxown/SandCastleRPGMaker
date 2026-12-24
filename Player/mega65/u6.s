@@ -391,7 +391,7 @@ loop:   jsr getkey
         jsr ovcall
         jmp loop
 .try2:  jsr mayenter
-        bcc .stay
+        lbcc .stay
         lda PX
         sta OLDX
         lda PY
@@ -410,7 +410,17 @@ loop:   jsr getkey
         lda LIGHTLEFT           ; the Light spell burns down a turn
         beq .ll
         dec LIGHTLEFT
-.ll:    lda RSN                 ; those whose time is up get back up (overlay 43 - tough.s RiseTurn)
+.ll:    lda FLOORON             ; the floor's turn: traps re-arm, shooting traps, fires (overlay 44 - floor.s FloorTurn)
+        beq .lf
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #1
+        sta OVA
+        lda #44
+        jsr ovcall
+.lf:    lda RSN                 ; those whose time is up get back up (overlay 43 - tough.s RiseTurn)
         beq .lr
         lda #<(OV+12)
         sta OVTGT
@@ -433,7 +443,17 @@ loop:   jsr getkey
 .lv:    jsr fightturn
         jmp loop
 .stay:  jsr drawview
-        jsr fightturn
+        lda FLOORON             ; standing: Stand On, the fire under him (overlay 44)
+        beq .sf
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #44
+        jsr ovcall
+.sf:    jsr fightturn
         jmp loop
 
 ; the keys pressed while the game loaded: dropped (the MEGA65's key queue emptied)
@@ -937,6 +957,14 @@ facts:  jsr infop
         dex
         bpl .o
         jsr qtyinit             ; the stacks' counts (qty.s)
+        lda #<(OV+9)
+        sta OVTGT
+        lda #>(OV+9)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #44
+        jsr ovcall          ; the floor: hidden traps, FLOORON (overlay 44)
         lda #M_CHRS             ; the characters: how many, then 64 bytes each
         jsr part
         jsr countat
@@ -1857,7 +1885,7 @@ drawobjects:
         lda [Q32],z
         and #$f1
         cmp CURBITS             ; (this map: its bits - m65maps.s)
-        bne .n
+        lbne .n
         ldz #10                 ; other $FFFD: a roof (drawn last, over everything - drawroofs)
         lda [Q32],z
         cmp #$fd
@@ -1869,7 +1897,12 @@ drawobjects:
         lda #1
         sta ROOFSEEN
         jmp .n
-.vis:   ldz #0
+.vis:   lda HIDN                ; a hidden trap not sprung: not drawn (floor.s HiddenTrap)
+        beq .vs
+        jsr ishidden
+        bcc .vs
+        jmp .n
+.vs:    ldz #0
         lda [Q32],z
         sta MX
         ldz #1
@@ -2695,6 +2728,29 @@ QDC:    .byte 0
 QDN:    .byte 0
 QDS:    .fill 4
 
+; carry set: Q32 is in HIDTAB (a hidden trap not sprung)
+ishidden:
+        jsr qtyidx              ; X low, A high: its number
+        sta T4
+        stx T3
+        ldx #0
+.l:     txa
+        lsr a
+        cmp HIDN
+        bcs .no
+        lda HIDTAB,x
+        cmp T3
+        bne .n
+        lda HIDTAB+1,x
+        cmp T4
+        beq .y
+.n:     inx
+        inx
+        bra .l
+.y:     sec
+        rts
+.no:    clc
+        rts
 ; this map's roofs (other $FFFD) in view, drawn
 drawroofs:
         ldx #3

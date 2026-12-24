@@ -5,8 +5,8 @@ The detailed history of every build is in `Player/mega65/PORT.md` (one entry per
 
 ## Where I stopped
 
-- **Last build committed and pushed:** b1023, party members' own belongings (overlays 6, 8, 29). Step 1 (combat) done except the
-  knocked out's Body pose. NEXT: step 2 (traps, floor tiles, fires, spawn points, Object Kits, the rest of the spells).
+- **Last build committed and pushed:** b1024, the floor (overlay 44: traps, tiles with events, fires). Step 2 next: spawn points
+  (eggs.s), OBJECT KITS (kit.s), the rest of the spells (spells2.s).
 - **AFTER the whole list below (the user, 2026-12-23):** check EVERY EXT sub-command in the IIgs's ext.s against the MEGA65 player and
   make them match the Apple IIgs / Windows 100%.
 - **THE USER'S ORDER (issues.odt page 3, 2026-12-23: "add it" to every item, "The order is fine"):**
