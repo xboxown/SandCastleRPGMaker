@@ -356,6 +356,24 @@ loop:   jsr getkey
         jsr OV+0
         jmp loop
 .walk2:
+        sta WKKEY               ; an arrow held (the IIgs's StepPace - b1049): its piled-up repeats dropped, then the world's
+.wd:    lda $d610               ; time goes on (the idle loop: the clock, the looks' frames, the people) till 10 frames since
+        cmp WKKEY               ; the last step
+        bne .wp
+        sta $d610
+        bra .wd
+.wp:    sec
+        lda FRAMES
+        sbc LSTEP
+        cmp #10
+        bcs .wg
+        jsr idle
+        lda MODE                ; (something began meanwhile: the step not taken)
+        lbne loop
+        bra .wp
+.wg:    lda FRAMES
+        sta LSTEP
+        lda WKKEY
         ldx #1                  ; facing 1 north
         ldy #$ff
         cmp #145
@@ -527,11 +545,6 @@ getkey: lda PENDKEY             ; Do Verb's key (overlay 13), once the event is 
 .k:     lda $d610               ; the MEGA65's own key queue (the keys pressed - the KERNAL's buffer also holds the boot's own
         beq .kn                 ; typing, HELP and RUN "*"): 0 none; the key taken by writing to it
         sta $d610
-        ldx KLOGN               ; (test: the keys got)
-        cpx #16
-        bcs .kn
-        sta KLOG,x
-        inc KLOGN
         cmp #0
 .kn:    rts
 
@@ -3255,6 +3268,8 @@ WKAV:   .word $ffff
 STAV:   .word $ffff
 AVWT:   .word 0
 AVWALK: .byte 0
+WKKEY:  .byte 0
+LSTEP:  .byte 0
 WMNEXT: .byte 0
 CHN:    .byte 0
 CHTAB:  .fill 48

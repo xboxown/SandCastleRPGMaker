@@ -736,7 +736,7 @@ WTSV: .byte 0
 WTXX: .byte 0
 
 ; ---- the text area's cursor sprite (HUD Editor > Text Area - GAME.DAT's word before the objects; $FFFF none): while a
-; key is waited for (the text area's bottom right - sprite.s CaretCorner), shown and hidden every half second (what was under it kept and given back); A = the key ----
+; key is waited for (the text area's bottom right - sprite.s CaretCorner), shown steadily (what was under it kept and given back); A = the key ----
 CP32 = $b0
 caretwait:
         lda CRFIRST             ; its number, once
@@ -814,25 +814,12 @@ caretwait:
         sbc #1
         sta CRY
         jsr crsave
-        lda #0
+        jsr crshow              ; shown, not blinking (as the Sprite Editor shows it - the user, 2026-12-24)
+        lda #1
         sta CRON
-        sta CRT
 .l:     jsr getkey
         bne .key
-        jsr tick                ; (a frame: FRAMES only counts in the idle loop)
-        inc CRT
-        lda CRT
-        cmp #25
-        bcc .l
-        lda #0
-        sta CRT
-        lda CRON
-        eor #1
-        sta CRON
-        beq .off
-        jsr crshow
-        bra .l
-.off:   jsr crrest
+        jsr tick
         bra .l
 .key:   pha
         lda CRON

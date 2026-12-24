@@ -2752,7 +2752,7 @@ public partial class MainWindow
         foreach (var name in variableIndex.OrderBy(kv => kv.Value).Select(kv => kv.Key))
         {
             var v = _variableDatabase.Variables.FirstOrDefault(x => string.Equals(x.Name, name, StringComparison.OrdinalIgnoreCase));
-            pack.Variables.Add(0);
+            pack.Variables.Add((short)ScenarioStartValue(name)); // 0, or a scenario's starting value (the Scenario Developer - MainWindow.Scenarios.cs)
         }
         // Kept for the Colour Preview and the check (the 24-bit pictures; GAME.DAT gets only the 16-colour ones).
         pack.Preview = new AppleIIgsPreviewData { Hud = hud, Title = titlePicture };
@@ -3214,7 +3214,9 @@ public partial class MainWindow
         try
         {
             Mouse.OverrideCursor = Cursors.Wait;
-            File.WriteAllBytes(disk, MakeAppleIIgsDisk(twoMg: true, out volumeName));
+            string vol = "";
+            File.WriteAllBytes(disk, WithDiskScenario(() => MakeAppleIIgsDisk(twoMg: true, out vol))); // (a scenario's copy, if F5 starts one)
+            volumeName = vol;
         }
         catch (Exception ex) { MessageBox.Show(this, $"The test disk could not be made: {ex.Message}", "Test the Engine", MessageBoxButton.OK, MessageBoxImage.Error); return; }
         finally { Mouse.OverrideCursor = null; }

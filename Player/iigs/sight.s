@@ -263,7 +263,9 @@ DrawSight:
         adc #SG_W
         jsr SgVisit
 .qq:    brl .q
-.corners:                       ; walls at the corners of what is seen show too: an unseen square that stops sight, next to
+.corners:
+        jsr RayFilter           ; reached, but not on a straight line from the eye: not seen (b1050)
+                                ; walls at the corners of what is seen show too: an unseen square that stops sight, next to
         stz GQY                 ; (8 ways) a seen one that doesn't
         stz GI
 .cy:    stz GQX
@@ -413,6 +415,166 @@ DrawSight:
         cmp VRows
         bcc .row
         rts
+
+; True line of sight (U6GameWindow.U6Sight.cs SightRayReaches - b1050): a square the fill reached is seen only if the straight
+; line (Bresenham's) from the eye gets there - nothing stopping sight on the squares between, no slipping between two that meet at
+; a corner. Else a gap anywhere in the view (a row of trees' end, a house's far door) showed everything behind it.
+RayFilter:
+        stz RfY
+.y:     lda RfY
+        cmp SGH
+        bcs .o
+        stz RfX
+.x:     lda RfX
+        cmp SGW
+        bcs .ny
+        jsr RfIdx
+        tax
+        lda Seen,x
+        and #$00FF
+        beq .n
+        lda RfX                 ; (the eye's own square: seen)
+        cmp SgEX
+        bne .t
+        lda RfY
+        cmp SgEY
+        beq .n
+.t:     jsr RayOk
+        bcs .n
+        jsr RfIdx
+        tax
+        sep #$20
+        .a8
+        lda #0
+        sta Seen,x
+        rep #$20
+        .a16
+.n:     inc RfX
+        bra .x
+.ny:    inc RfY
+        bra .y
+.o:     rts
+; A = the index of RfX, RfY
+RfIdx:  lda RfX
+        sta T4
+        lda RfY
+        jmp SgIdxOf
+; A = the index of RaX, RaY
+RaIdx:  sta T4
+        txa
+        jmp SgIdxOf
+; carry set: the line from the eye (SgEX, SgEY) to RfX, RfY clear
+RayOk:  lda SgEX
+        sta RaX
+        lda SgEY
+        sta RaY
+        lda #1
+        sta RaSX
+        sta RaSY
+        lda RfX
+        sec
+        sbc SgEX
+        bpl .xp
+        eor #$FFFF
+        inc a
+        ldx #$FFFF
+        stx RaSX
+.xp:    sta RaDX
+        lda RfY
+        sec
+        sbc SgEY
+        bpl .yp
+        eor #$FFFF
+        inc a
+        ldx #$FFFF
+        stx RaSY
+.yp:    sta RaDY
+        lda RaDX
+        sec
+        sbc RaDY
+        sta RaErr
+.l:     lda RaX
+        sta RaPX
+        lda RaY
+        sta RaPY
+        lda RaErr               ; e2 = 2 err
+        asl a
+        sta RaE2
+        clc                     ; e2 >= -dy: a step across
+        adc RaDY
+        bmi .nxs
+        lda RaErr
+        sec
+        sbc RaDY
+        sta RaErr
+        lda RaX
+        clc
+        adc RaSX
+        sta RaX
+.nxs:   lda RaDX                ; e2 <= dx: a step up / down
+        sec
+        sbc RaE2
+        bmi .nys
+        lda RaErr
+        clc
+        adc RaDX
+        sta RaErr
+        lda RaY
+        clc
+        adc RaSY
+        sta RaY
+.nys:   lda RaX                 ; a diagonal step between two that stop sight: blocked
+        cmp RaPX
+        beq .nd
+        lda RaY
+        cmp RaPY
+        beq .nd
+        lda RaX
+        ldx RaPY
+        jsr RaIdx
+        tax
+        lda StopG,x
+        lsr a
+        bcc .nd
+        lda RaPX
+        ldx RaY
+        jsr RaIdx
+        tax
+        lda StopG,x
+        lsr a
+        bcc .nd
+        clc
+        rts
+.nd:    lda RaX                 ; there: clear
+        cmp RfX
+        bne .mid
+        lda RaY
+        cmp RfY
+        bne .mid
+        sec
+        rts
+.mid:   lda RaX                 ; a square between that stops sight: blocked
+        ldx RaY
+        jsr RaIdx
+        tax
+        lda StopG,x
+        lsr a
+        bcs .bl
+        brl .l
+.bl:    clc
+        rts
+RfX:      .dw 0
+RfY:      .dw 0
+RaX:      .dw 0
+RaY:      .dw 0
+RaPX:     .dw 0
+RaPY:     .dw 0
+RaDX:     .dw 0
+RaDY:     .dw 0
+RaSX:     .dw 0
+RaSY:     .dw 0
+RaErr:    .dw 0
+RaE2:     .dw 0
 
 ; The fill's square A (index; GNX, GNY its place): not seen yet - seen, on the queue. X kept.
 SgVisit:

@@ -184,7 +184,7 @@ public partial class MainWindow
         if (!ShowCommodore64Check(onlyIfProblems: true)) return;
         if (PickViceEmulator() is not { } vice) return;
         string path = Path.Combine(Path.GetTempPath(), "SandcastleRpgMaker", "c64test.d81");
-        try { if (!WriteCommodore64Disk(path)) return; }
+        try { if (!WithDiskScenario(() => WriteCommodore64Disk(path))) return; } // (a scenario's copy, if F5 starts one - MainWindow.Scenarios.cs)
         catch (Exception ex) { MessageBox.Show(this, "The D81 couldn't be made: " + ex.Message, "Test the Engine", MessageBoxButton.OK, MessageBoxImage.Warning); return; }
         try
         {

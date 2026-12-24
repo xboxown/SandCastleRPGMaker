@@ -366,7 +366,8 @@ public static class Commodore64Pack
         List<(string Name, int Kind, int Power, bool Ready)>? startItems = null, byte[]? extra = null, List<(string Name, int Kind, int Power)>? itemNames = null,
         int startHour = 6, List<(int Minute, int Level)>? lightSteps = null, byte[]? extra2 = null,
         Func<int, D81Disk>? anotherDisk = null, Func<int, string>? swapWords = null, bool everyMapOnItsOwnDisk = false,
-        List<byte[]>? bankSongs = null, byte[]? extra3 = null, List<(byte Key, string Name, byte[] Code)>? commandKeys = null, byte[]? extra4 = null, bool movesThings = false, List<Change>? changes = null, ulong knownSpells = 0, (int PerHour, int HungryAt, int Chance, int Damage) hunger = default, (List<int> Needs, int Hits, int Most, int Cap)? levels = null, int poisonMost = 2, List<byte[]>? pictures = null, List<string>? windWords = null, List<(string Key, uint[] Picture, string Name, bool Blocked)>? fields = null, List<uint[]>? summonLooks = null)
+        List<byte[]>? bankSongs = null, byte[]? extra3 = null, List<(byte Key, string Name, byte[] Code)>? commandKeys = null, byte[]? extra4 = null, bool movesThings = false, List<Change>? changes = null, ulong knownSpells = 0, (int PerHour, int HungryAt, int Chance, int Damage) hunger = default, (List<int> Needs, int Hits, int Most, int Cap)? levels = null, int poisonMost = 2, List<byte[]>? pictures = null, List<string>? windWords = null, List<(string Key, uint[] Picture, string Name, bool Blocked)>? fields = null, List<uint[]>? summonLooks = null,
+        List<(int Variable, int Value)>? startVars = null)
     {
         var names = new List<string>();
         var kindOf = new Dictionary<int, (int Kind, int Power)>();
@@ -393,6 +394,11 @@ public static class Commodore64Pack
         // The Avatar's starting things (MAXCARRY 32 on the C64).
         var start = new List<byte>();
         foreach (var it in (startItems ?? new()).Take(32)) { start.Add((byte)NameIndex(it.Name, it.Kind, it.Power)); start.Add((byte)(it.Ready && it.Kind != 0 ? 1 : 0)); }
+        int startCount = start.Count / 2;
+        // Then the variables' starting values (a scenario's - the Scenario Developer): how many, then the variable, its low and high byte each.
+        var startVarList = (startVars ?? new()).Where(v => v.Variable is >= 0 and < 117).Take(117).ToList();
+        start.Add((byte)startVarList.Count);
+        foreach (var (v, value) in startVarList) { start.Add((byte)v); start.Add((byte)(value & 0xFF)); start.Add((byte)((value >> 8) & 0xFF)); }
         if (maps.Count == 0) throw new InvalidOperationException("There is no map.");
         // Save Game: chains made now, empty - the 1581 writes into their sectors in play (Player/c64/cop.s SAVE).
         // Then the Command Keys' events: on every disk of the game, at the same place (whichever is in the drive has them).
@@ -758,7 +764,7 @@ public static class Commodore64Pack
         for (int i = 0; i < 16; i++) head[18 + i] = i < avatarName.Length ? Commodore64Build.ScreenCode(avatarName[i]) : (byte)32;
         Word(37, looksAt); head[39] = (byte)looks.Count; Word(40, coloursAt);
         Word(42, namesAt); head[44] = (byte)names.Count; Word(45, statsAt);
-        Word(47, kindsAt); head[49] = (byte)(start.Count / 2); Word(50, startAt);
+        Word(47, kindsAt); head[49] = (byte)startCount; Word(50, startAt);
         head[56] = (byte)Math.Clamp(startHour, 0, 23);
         for (int i = 0; i < 12; i++) head[146 + i] = savesAt[i];
         if (disks.Count > 1) // each map's disk (111 on: 1 - 9) and the words asked for each (143), how many disks (145)

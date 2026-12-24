@@ -15,6 +15,8 @@ The detailed history of every build is in `Player/mega65/PORT.md` (one entry per
   spell page's end, 246-253 - pages are 254 bytes, one sector; magic1 keeps MR across the page load) joins the party beside the
   Avatar, fights with it (partyfight), and leaves with the fight (main.s backout: nparty back to sumbase - kept after the party
   block). The builder puts summonable creatures' looks first. Proven in VICE. NEXT in the queue: Task E (the sound composer).
+- **b1050:** true line of sight on all platforms, red squares fixed, held arrows paced, steady text cursor, Scenario Developer
+  disks (IIgs/C64/MEGA65). STILL: the user to try held arrows (lock not reproduced after the fix); the cannon freeze.
 - **b1049 issues.odt 2026-12-24 (MEGA65):** no flicker (hidden view + present), crosshairs cursors, the text's blinking cursor
   (bottom right), F5 = MEGA65 emulator. STILL: the Scenario Developer for the IIgs / C64 / MEGA65 (a hidden copy of the disk built
   with the scenario's settings, named as the original; the original untouched); the cannon freeze (not reproduced - user's steps). Overlays 57-63 free; the core is full to $9FFF again (buf $9F00). RULES: never [ATKP],z / [DEFP],z; cellat changes T7; part changes T3-T6.

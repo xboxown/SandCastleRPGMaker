@@ -2883,7 +2883,26 @@ startgear:
         iny
         inx
         bne .c
-.d:     rts
+.d:     lda DATA+49             ; then the variables' starting values (a scenario's): how many, then the variable, low, high each
+        asl a
+        tay
+        lda (src),y
+        beq .x
+        sta tmp
+        iny
+.v:     lda (src),y
+        asl a
+        tax
+        iny
+        lda (src),y
+        sta vars,x
+        iny
+        lda (src),y
+        sta vars+1,x
+        iny
+        dec tmp
+        bne .v
+.x:     rts
 
 ; what the name A is (DATA+47, 2 bytes a name): ikind (0 a thing, 1 a weapon, 2 armour), ipow (its damage or points)
 iteminfo:

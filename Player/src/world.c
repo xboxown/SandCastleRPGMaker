@@ -2971,6 +2971,22 @@ static int blocks_sight(int x, int y)
     return rules >= 0 && !walkable[i] && !water[i];
 }
 
+/* Bresenham's line from the eye: nothing that stops sight on the squares between (the ends not counted), no slipping between two
+   blockers that meet at a corner (U6GameWindow.U6Sight.cs SightRayReaches) */
+static int sight_ray_reaches(int x0, int y0, int x1, int y1)
+{
+    int dx = abs(x1 - x0), dy = -abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, err = dx + dy, x = x0, y = y0;
+    for (;;)
+    {
+        int e2 = 2 * err, qx = x, qy = y;
+        if (e2 >= dy) { err += dy; x += sx; }
+        if (e2 <= dx) { err += dx; y += sy; }
+        if (x != qx && y != qy && blocks_sight(x, qy) && blocks_sight(qx, y)) return 0;
+        if (x == x1 && y == y1) return 1;
+        if (blocks_sight(x, y)) return 0;
+    }
+}
+
 /* Whether a thing on the way stops it: its squares as sight_update's blockers (what Windows' SightBlockers has). */
 static int thing_on_cell_stops(const Thing *const *list, int n, int x, int y)
 {
@@ -3090,6 +3106,11 @@ static void sight_update(uint32_t ms)
             queue[tail][0] = (short)nx; queue[tail][1] = (short)ny; tail++;
         }
     }
+    /* true line of sight (U6GameWindow.U6Sight.cs SightRayReaches - b1050): reached is not enough, a straight line from the eye
+       must get there too - else a gap anywhere in the view showed everything behind it */
+    for (int y = t; y <= b; y++)
+        for (int x = l; x <= r; x++)
+            if (sightSeen[y - t][x - l] && (x != px || y != py) && !sight_ray_reaches(px, py, x, y)) sightSeen[y - t][x - l] = 0;
     /* walls at a corner of what is seen show too (a room's corners) */
     static const int DD[4][2] = { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } };
     for (int y = t; y <= b; y++)

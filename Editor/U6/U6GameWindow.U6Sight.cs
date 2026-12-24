@@ -102,6 +102,9 @@ public partial class U6GameWindow
                 queue.Enqueue((nx, ny));
             }
         }
+        // True line of sight (issues 2026-12-24): reached is not enough - a straight line from the eye must get there too, else a gap
+        // anywhere in the view (the end of a row of trees, a house's far door) showed everything behind it.
+        seen.RemoveWhere(c => c != (eyeX, eyeY) && !SightRayReaches(eyeX, eyeY, c.Item1, c.Item2, blockers));
         // Walls at a corner of what is seen show too (a room's corners).
         foreach (var (x, y) in seen.ToList())
         {
@@ -180,6 +183,24 @@ public partial class U6GameWindow
             if (e2 <= dx) { err += dx; y += sy; }
             if (x == x1 && y == y1) return true;
             if (sound && !blockers.Contains((x, y)) && InsideMap(x, y) && _map.RulesTile(x, y) is int st and >= 0 && TilePropertiesOf(st).SoundPasses) continue;
+            if (BlocksSight(x, y, blockers)) return false;
+        }
+    }
+
+    /// <summary>A straight line (Bresenham's) from the eye to a square: nothing that stops sight on the squares between (the ends not
+    /// counted), and no slipping between two blockers that meet at a corner (a diagonal step with both squares beside it blocked).
+    /// The IIgs (sight.s) and the MEGA65 (overlay 53) do the same.</summary>
+    private bool SightRayReaches(int x0, int y0, int x1, int y1, HashSet<(int, int)> blockers)
+    {
+        int dx = Math.Abs(x1 - x0), dy = -Math.Abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, err = dx + dy;
+        int x = x0, y = y0;
+        while (true)
+        {
+            int e2 = 2 * err, px = x, py = y;
+            if (e2 >= dy) { err += dy; x += sx; }
+            if (e2 <= dx) { err += dx; y += sy; }
+            if (x != px && y != py && BlocksSight(x, py, blockers) && BlocksSight(px, y, blockers)) return false;
+            if (x == x1 && y == y1) return true;
             if (BlocksSight(x, y, blockers)) return false;
         }
     }

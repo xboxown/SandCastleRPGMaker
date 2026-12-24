@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1050** (2026-12-21) - True line of sight on every platform (no seeing behind trees or into houses through far gaps); MEGA65: no red squares, held arrows walk at a steady pace with the walking frames, a steady text cursor; the Scenario Developer's scenario on the Apple IIgs, C64 and MEGA65 test disks.
 - **b1049** (2026-12-21) - MEGA65 Ultima 6: no flicker (the view drawn hidden, then shown at once); the crosshairs cursors on the map and grid; the blinking text cursor at pauses; F5 tests in the MEGA65 emulator.
 - **b1048** (2026-12-21) - Ultima 5 Summon (Kal Xen Corp): only in combat; the summoned creature fights with the party and leaves when the fight is over - Windows and the Commodore 64.
 - **b1047** (2026-12-21) - MEGA65 Ultima 6: EXT check done - Heal Fully clears ailments and knocked out, Resurrect takes back the body, the destroyed sound, After Cast events, Rise Level for every member, In Combat and Map Name conditions.

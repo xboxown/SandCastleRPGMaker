@@ -99,7 +99,7 @@ public partial class MainWindow
         // the old ones not in use are cleared away.
         foreach (var old in Directory.GetFiles(Path.GetTempPath(), "SandcastleMega65Test*.d81")) { try { File.Delete(old); } catch { } }
         string disk = Path.Combine(Path.GetTempPath(), $"SandcastleMega65Test_{DateTime.Now:HHmmss}.d81");
-        if (BuildMega65Disk(disk) is null) return;
+        if (WithDiskScenario(() => BuildMega65Disk(disk)) is null) return; // (a scenario's copy, if F5 starts one - MainWindow.Scenarios.cs)
         try { Process.Start(new ProcessStartInfo(settings.EmulatorPath) { ArgumentList = { "-8", disk, "-fastboot" }, UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(settings.EmulatorPath)! }); }
         catch (Exception ex) { MessageBox.Show(this, $"The emulator could not be started: {ex.Message}", "Test on the MEGA65 Emulator", MessageBoxButton.OK, MessageBoxImage.Error); }
     }

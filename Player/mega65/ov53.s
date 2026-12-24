@@ -139,7 +139,8 @@ drawsight:
         lda CXX
         jsr visit
         bra .q
-.paint: lda #0                  ; every view square not seen (nor a wall beside what is seen): black
+.paint: jsr rayfilter            ; reached, but not on a straight line from the Avatar: not seen (b1050)
+        lda #0                  ; every view square not seen (nor a wall beside what is seen): black
         sta PR
 .pr:    lda PR
         cmp VRL
@@ -219,6 +220,146 @@ fillvis:
         inc VT32+1
         bne .l
         rts
+; ---- true line of sight (U6GameWindow.U6Sight.cs SightRayReaches - b1050): every square the fill reached is seen only if the
+; straight line (Bresenham's) from the Avatar gets there - nothing stopping sight on the squares between, and no slipping between
+; two that meet at a corner. ----
+rayfilter:
+        lda #0
+        sta RTY
+.y:     lda RTY
+        cmp GH
+        bcs .o
+        lda #0
+        sta RTX
+.x:     lda RTX
+        cmp GW
+        bcs .ny
+        ldx RTY
+        jsr gidx
+        lda (SNZ),y
+        beq .n
+        lda RTX                 ; (the Avatar's own square: seen)
+        cmp EX
+        bne .t
+        lda RTY
+        cmp EY
+        beq .n
+.t:     jsr rayok
+        bcs .n
+        lda RTX
+        ldx RTY
+        jsr gidx
+        lda #0
+        sta (SNZ),y
+.n:     inc RTX
+        bra .x
+.ny:    inc RTY
+        bra .y
+.o:     rts
+; carry set: the line from EX, EY to RTX, RTY clear
+rayok:  lda EX
+        sta RX
+        lda EY
+        sta RY
+        sec
+        lda RTX
+        sbc EX
+        ldx #1
+        bcs .xp
+        eor #$ff
+        adc #1
+        ldx #$ff
+.xp:    sta RDX
+        stx RSX
+        sec
+        lda RTY
+        sbc EY
+        ldx #1
+        bcs .yp
+        eor #$ff
+        adc #1
+        ldx #$ff
+.yp:    sta RDY
+        stx RSY
+        sec
+        lda RDX
+        sbc RDY
+        sta RERR
+.l:     lda RX
+        sta RPX
+        lda RY
+        sta RPY
+        lda RERR                ; e2 = 2 err
+        asl a
+        sta RE2
+        clc                     ; e2 >= -dy: a step across
+        adc RDY
+        bmi .nxs
+        sec
+        lda RERR
+        sbc RDY
+        sta RERR
+        clc
+        lda RX
+        adc RSX
+        sta RX
+.nxs:   sec                     ; e2 <= dx: a step down / up
+        lda RDX
+        sbc RE2
+        bmi .nys
+        clc
+        lda RERR
+        adc RDX
+        sta RERR
+        clc
+        lda RY
+        adc RSY
+        sta RY
+.nys:   lda RX                  ; a diagonal step between two that stop sight: blocked
+        cmp RPX
+        beq .nd
+        lda RY
+        cmp RPY
+        beq .nd
+        lda RX
+        ldx RPY
+        jsr gidx
+        lda (SGZ),y
+        beq .nd
+        lda RPX
+        ldx RY
+        jsr gidx
+        lda (SGZ),y
+        beq .nd
+        clc
+        rts
+.nd:    lda RX                  ; there: clear
+        cmp RTX
+        bne .mid
+        lda RY
+        cmp RTY
+        bne .mid
+        sec
+        rts
+.mid:   lda RX                  ; a square between that stops sight: blocked
+        ldx RY
+        jsr gidx
+        lda (SGZ),y
+        lbeq .l
+        clc
+        rts
+RTX:    .byte 0
+RTY:    .byte 0
+RX:     .byte 0
+RY:     .byte 0
+RPX:    .byte 0
+RPY:    .byte 0
+RDX:    .byte 0
+RDY:    .byte 0
+RSX:    .byte 0
+RSY:    .byte 0
+RERR:   .byte 0
+RE2:    .byte 0
 ; A, X: the grid square - seen it now and queued, if not yet
 visit:  sta VX
         stx VY
@@ -303,10 +444,7 @@ blackcell:
         sta L32
         lda T4
         sta L32+1
-        lda #(FB >> 16)
-        sta L32+2
-        lda #0
-        sta L32+3
+        jsr ptrbank             ; (the hidden view while it is drawn - b1049)
         ldx #2
 .h:     ldz #0
         lda #0

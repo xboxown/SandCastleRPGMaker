@@ -797,6 +797,16 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   separate menu item gone). TRIED: the user's MEGA65 project - the view drawn whole each time; Look's crosshairs on Andrew; Tab:
   the crosshairs in the grid's cell; the ankh cursor in the text area's corner at a pause. (The cannon: walked into from 48,28 -
   blocked, then walked on; no freeze seen - the user's steps asked.)
+- b1050 (the user, 2026-12-24): TRUE LINE OF SIGHT on every platform (Windows U6Sight.cs SightRayReaches, the IIgs sight.s
+  RayFilter, the C player world.c sight_ray_reaches, here overlay 53 rayfilter): the fill's squares are seen only if Bresenham's
+  line from the eye gets there - nothing stopping sight between, no slipping between two blockers meeting at a corner (a gap at the
+  view's edge, a house's far door showed everything behind). THE RED SQUARES: overlay 53 painted the unseen squares onto the screen,
+  not the hidden view (ptrbank now). HELD ARROWS: the piled-up repeats of the same arrow dropped from $D610, the world's time going
+  on (idle) till 10 frames since the last step (the IIgs's StepPace) - the walking looks' frames play, the queue never fills. THE
+  TEXT'S CURSOR: shown steadily, not blinking (as the Sprite Editor shows it). THE SCENARIO DEVELOPER: F5's scenario on the IIgs,
+  C64 and MEGA65 test disks (MainWindow.Scenarios.cs WithDiskScenario: a copy - start first, party, stats, things, the variables'
+  starting values; the C64 reads them after its starting things - main.s startgear). TRIED: MEGA65 scenario disk (start square and
+  short sword), line of sight in the user's project, single and held steps; the C64 scenario disk built (not played to the map).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
