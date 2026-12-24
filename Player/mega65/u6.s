@@ -1730,7 +1730,18 @@ idle:   lda $d011               ; a frame: the raster's top bit falling
         sta OVTGT+1
         lda #55
         jsr ovcall
-.imu:   lda ANIMON              ; animated tiles and sprites: their frames (overlay 48)
+.imu:   lda FRAMES              ; every 2 frames: the mouse (overlay 56 - mouse.s)
+        and #$fe
+        cmp MSF
+        beq .ims
+        sta MSF
+        lda #<(OV+0)
+        sta OVTGT
+        lda #>(OV+0)
+        sta OVTGT+1
+        lda #56
+        jsr ovcall
+.ims:   lda ANIMON              ; animated tiles and sprites: their frames (overlay 48)
         beq .ian
         lda #<(OV+0)
         sta OVTGT

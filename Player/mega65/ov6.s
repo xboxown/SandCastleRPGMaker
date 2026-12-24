@@ -15,7 +15,7 @@ VERB_KEY = 8
         jmp cursorkey           ; +3 a key while the cursor is up (MODE 4)
         jmp movecounted         ; +6 Move's "How many?" answered: DROPREC the part (overlay 54)
         jmp farpick             ; +9 A = the verb on the cell NX, NY from afar (Telekinesis - spells2.s ETele)
-        jmp mapcursor           ; +12 (spare)
+        jmp mousepick           ; +12 the mouse (overlay 56): the cursor onto NX, NY - A 1: what is there (KIND back in OVA)
         jmp mapcursor           ; +15 A = the verb: the map's cursor on the Avatar, no word (Drop's "Where?")
         jmp gridpicked          ; +18 A = the verb: the grid's pick (DROPREC) - Look, Use, Move
 
@@ -1295,6 +1295,24 @@ attackpicked:
         jsr promptline
         jmp fightturn           ; (the world's turn after the Avatar's)
 C_REACH = 42
+
+; the mouse's click (mouse.s): the verb's cursor onto NX, NY, drawn there; A = 1: only what is there - KIND back
+mousepick:
+        pha
+        lda NX
+        sta CURX
+        lda NY
+        sta CURY
+        pla
+        cmp #1
+        bne .c
+        jsr whatisthere
+        lda KIND
+        rts
+.c:     jsr drawview
+        jsr drawcursor
+        lda #0
+        rts
 
 ; ---- Move (verbs.s MapFirst / MapTarget): a thing beside the Avatar that can be taken, "Where?", then one square on from it
 ; (a carried thing: within 5 of the Avatar) - onto the Avatar (carried), into a container there, or onto ground that can be

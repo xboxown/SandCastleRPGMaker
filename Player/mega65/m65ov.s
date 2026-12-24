@@ -322,7 +322,8 @@ EVVOL:  .byte 0                 ; its volume (0-255)
 MUSRQ:  .word 0                 ; music asked of overlay 24 (+24): the song, looping, volume
 MUSLP:  .byte 0
 MUSVL:  .byte 0
-MUSRSM: .byte 0                 ; RESUME: the combat music stops too (overlay 55)                ; line of sight (overlay 53 after each drawing of the view)
+MUSRSM: .byte 0                 ; RESUME: the combat music stops too (overlay 55)
+MSF:    .byte 0                 ; the mouse's frames (overlay 56 every 2)                ; line of sight (overlay 53 after each drawing of the view)
 TPMIN:  .byte 0                 ; a game minute on: the cold and the heat (overlay 51)
 HANDSON: .byte 0                ; weapons drawn in the hand (overlay 50 after the view's people)
 DOORN:  .byte 0                 ; door kinds (overlay 49); DRHAND: opened by hand (its double door follows)

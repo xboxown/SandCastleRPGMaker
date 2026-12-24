@@ -755,6 +755,13 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   back a stage or taken whole (soil left); soil a plant grows from with its seed at hand - sown (the plant's first stage).
   specrec's head-only mode (SPHEAD) for tools. TRIED: the fight test (overlay 12's turns) runs as before; the demo has no
   stations, plants or work schedules - the work itself not seen.
+- b1044: THE MOUSE (mouse.s) - overlay 56 (the sixth room's first), every 2 frames from the core's idle loop: a 1351-style mouse
+  in port 1 (SID POT X / Y moves, the port's fire line the left button); its pointer VIC sprite 7 (an arrow at $5FC00, the
+  VIC-IV's sprite pointer address $5FC40 with 16-bit pointers; offsets 24 / 50), shown from its first move. A click: "<more>",
+  Press a key, Acknowledgments - go on; a verb's cursor - that square (overlay 6's new +12 mousepick, then Return); walking -
+  a HUD command button's key (GAME.DAT's after the weapons), the map - Look there; a double click on the same square within
+  half a second - someone: Talk (in combat Attack), a thing: Use. (Clicks on the grid's cells, the title menu: not yet.) STEP 4
+  DONE. TRIED: the pointer forced on - drawn at the screen's middle (160, 100) exactly; without a mouse nothing shows.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
