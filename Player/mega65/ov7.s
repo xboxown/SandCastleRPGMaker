@@ -1229,7 +1229,17 @@ strike: lda #<OV                ; from afar: ammo, the missile's flight (overlay
         jsr charevq
         lda DMG                 ; its hit points less the damage (knocked out, or killed - hpafter)
         jsr hpafter
-        bcc .alive
+        bcs .dead
+        lda #<(OV+0)
+        sta OVTGT
+        lda #>(OV+0)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #52
+        jsr ovcall          ; survived: a monster that splits (overlay 52 - join.s MaybeSplit)
+        jmp .alive
+.dead:
         jsr dies
         jsr risemaybe           ; one that gets back up: its time starts (overlay 43 - tough.s MaybeRise)
         jsr wpisav              ; the Avatar killed: nothing more

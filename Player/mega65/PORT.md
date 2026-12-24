@@ -691,6 +691,12 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   legs, feet) under 100 get colder / hotter by 1 + (100 - it) / 20 (63 at most), else ease 5 a minute; a third of the time told
   ("cold", "freezing" from 30), hurt from 50 (1; from 60 1-3 - overlay 7's hurt); immune ones never. Not tried (the demo has no
   zones).
+- b1034: MONSTERS THAT JOIN - overlay 52 (join.s): a blow survived (overlay 7's strike) - one set to split, 1 in 2, brings a spare
+  of its kind (absent, flags 4 + $8000) onto a free cell beside it; each world turn (overlay 12's worldturn) every joiner with a
+  joined look shows the frame for the sides that have one of its kind next to it (+ a wobble; set into its first sprite, facing
+  0) and the joining rules run (a kind and its partner within reach after the wait, under the most, by the chance - 150 frames
+  later the result appears beside the first; fusing, both go first). GAME.DAT's M_JOINERS. TRIED: the attack test - as before
+  (the slime died at the first blow).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

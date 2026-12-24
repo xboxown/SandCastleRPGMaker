@@ -340,7 +340,15 @@ worldturn:
         inc MOVED
 .n:     jsr chrnext
         bra .c
-.x:     lda AVDEAD              ; the members strike foes within reach
+.x:     lda #<(OV+3)            ; joined looks, the joining rules (overlay 52 - join.s)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #52
+        jsr ovcall
+        lda AVDEAD              ; the members strike foes within reach
         bne .x2
         jsr partyturn
 .x2:    lda MOVED

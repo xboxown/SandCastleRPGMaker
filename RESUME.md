@@ -5,8 +5,9 @@ The detailed history of every build is in `Player/mega65/PORT.md` (one entry per
 
 ## Where I stopped
 
-- **Last build committed and pushed:** b1033, cold and hot zones (overlay 51). Step 4 continues. Core code ends $9CC4 (buf $9E00-$9EFF,
-  $9F00-$9FFF free); overlay 8 full; overlays 52-55 free. RULE: never [ATKP],z / [DEFP],z.
+- **Last build committed and pushed:** b1034, monsters that join (overlay 52). Step 4 continues: stacks split / join, pets' leading,
+  the open bag, music cues / fades / ambient, weather extras, walking up, work schedules, line of sight, the mouse, the knocked
+  out's Body pose. Overlays 53-55 free (then a sixth room). RULE: never [ATKP],z / [DEFP],z.
 - **AFTER the whole list below (the user, 2026-12-23):** check EVERY EXT sub-command in the IIgs's ext.s against the MEGA65 player and
   make them match the Apple IIgs / Windows 100%.
 - **THE USER'S ORDER (issues.odt page 3, 2026-12-23: "add it" to every item, "The order is fine"):**
