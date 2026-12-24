@@ -1600,6 +1600,14 @@ drophere:
         lbeq .no
 .ok:    jsr solidat
         lbcs .no
+        lda #<(OV+3)            ; it flies there first (overlay 43 - missile.s DropFly)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #43
+        jsr ovcall
         ldx #3
 .r:     lda DROPREC,x
         sta MOVEREC,x

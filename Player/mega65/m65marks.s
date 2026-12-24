@@ -58,3 +58,4 @@ M_PANELWORDS= 59
 M_TITLE     = 60
 M_QTY       = 61
 M_WEIGHTS   = 62
+M_WEAPONS   = 63

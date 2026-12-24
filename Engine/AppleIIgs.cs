@@ -1254,6 +1254,7 @@ public sealed class AppleIIgsGamePack
         w.Write((ushort)Math.Min(TitleButtons.Count, 8));
         foreach (var b in TitleButtons.Take(8)) foreach (int v in b) w.Write((ushort)v);
         w.Write((ushort)(LineOfSight ? 1 : 0));
+        Marks["weapons"] = (int)ms.Position; // (the MEGA65 finds the Weapons by it - b1018)
         w.Write((ushort)Math.Min(Weapons.Count, 64));
         foreach (var (wn, uses, fam, missile) in Weapons.Take(64)) { w.Write((ushort)wn); w.Write((ushort)uses); w.Write((ushort)fam); w.Write((ushort)missile); }
         w.Write((ushort)Math.Min(Buttons.Count, 16));

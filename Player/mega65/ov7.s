@@ -883,7 +883,17 @@ C_WEAPON = 40
 C_ARMOUR = 38
 W_ATTACKS = 26
 W_MISSED = 27
-strike: ldx #3                  ; {1} the one who strikes, {0} the one struck
+strike: lda #<OV                ; from afar: ammo, the missile's flight (overlay 43); carry set - it can't be done
+        sta OVTGT
+        lda #>OV
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #43
+        jsr ovcall
+        bcc .sh
+        rts
+.sh:    ldx #3                  ; {1} the one who strikes, {0} the one struck
 .a:     lda ATKP,x
         sta WP,x
         dex

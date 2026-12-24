@@ -589,6 +589,13 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   Look and the rest that find a thing by x y name) takes the object whose number the variable x holds, on this map - its own
   spot and name. FOUND MISSING: OBJECT KITS (kit.s - their pieces, bodies, $FFFC names, pushed / moved events) are not on the
   MEGA65 at all; neither are RANGED WEAPONS (missile.s). Not tried in the emulator.
+- b1018: RANGED WEAPONS - overlay 43 (missile.s): every blow (overlay 7's strike) asks it first: further than a square, the
+  missile flies across the view a square at a time - the Avatar's worn weapon's entry in GAME.DAT's Weapons (a new mark
+  "weapons", M_WEAPONS 63: name, uses 1 ammo / 2 thrown / 3 charges, ammo family, missile sprite); ammo of its family ($C8xx)
+  taken from what the party carries or a bag it carries (a stack one at a time - qtytake; none: "Out of ammo.", no blow);
+  next to it a sling still needs its stones; a thrown weapon lands by the target; a character's own missile (+62). Drop: the
+  thing flies to where it lands (DropFly). TRIED: a hand-to-hand attack still strikes ("Andrew attacks Green Slime." -
+  "Green Slime killed!"). Shooting itself: not tried (the demo has no bow).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
