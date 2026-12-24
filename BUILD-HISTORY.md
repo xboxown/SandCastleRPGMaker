@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1045** (2026-12-21) - MEGA65 Ultima 6: saves restore the position and map again; line of sight without flicker; the mouse ignores a port with nothing in it.
 - **b1044** (2026-12-21) - MEGA65 Ultima 6: the mouse - a 1351 mouse with a pointer; click to look, double click to talk or use, click HUD buttons and pick squares.
 - **b1043** (2026-12-21) - MEGA65 Ultima 6: work schedules - bakers, smiths and farmers really work stations and fields; room for 8 more overlays.
 - **b1042** (2026-12-21) - MEGA65 Ultima 6: the weather - cloud shadows, the overcast, lightning and thunder, the rain sound, none in caves.

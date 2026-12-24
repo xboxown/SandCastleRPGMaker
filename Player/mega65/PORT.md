@@ -762,6 +762,16 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   a HUD command button's key (GAME.DAT's after the weapons), the map - Look there; a double click on the same square within
   half a second - someone: Talk (in combat Attack), a thing: Use. (Clicks on the grid's cells, the title menu: not yet.) STEP 4
   DONE. TRIED: the pointer forced on - drawn at the screen's middle (160, 100) exactly; without a mouse nothing shows.
+- b1045: FIXES found checking the EXT sub-commands. SAVES: the core was kept only up to $93FF - the position, the map, CURBITS,
+  the objects' and characters' places (all past $9400 now) weren't restored; now $3000-$9DFF (a test's keys, the key queue and
+  the disk in the drive kept as they are on loading). The image outgrew its room with the sixth overlay room (b1043 - "could not
+  be saved"): now 768 KB (the editor wants that much past the last map) and 24 checksum blocks (3048 blocks at most; the image
+  from 1/25 - older saves don't load). LINE OF SIGHT WITHOUT FLICKER (the user saw the black area blink): overlay 53 runs at the
+  start of the drawing and fills a table ($5FD00 + row x 32 + column) - the core's new unseen: a square not seen is drawn black
+  at once and inview leaves out whatever stands on it; nothing is drawn and then covered. THE MOUSE: after the disk's work the
+  port's lines floated ($00) - taken for moves and a held button (Andrew wandered, readied things): POT readings of $00 / $FF are
+  no moves, port B an input while the button is read. TRIED: save to a blank disk (formatted), two steps south, load - "Thy
+  journey continues." at 49,26 where he was saved; no phantom moves.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

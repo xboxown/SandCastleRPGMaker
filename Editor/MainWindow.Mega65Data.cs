@@ -265,12 +265,12 @@ public partial class MainWindow
             if (animAt + all.Count > M2Maps) problems.Add($"The animation scenes take {all.Count / 1024} KB: there isn't room for them after GAME.DAT on the MEGA65.");
             else { sections.Add((animAt, all.ToArray())); W32(1144, animAt); }
         }
-        // The saved game's image (Player/mega65/ov34.s - b1001): 512 KB of the attic the game doesn't use - the map slots past the
-        // last map - its place at INFO + 1148 (the save is built there first, checked, then written).
+        // The saved game's image (Player/mega65/ov34.s - b1001; 768 KB from b1045: the whole core, six overlay rooms): the attic the
+        // game doesn't use - the map slots past the last map - its place at INFO + 1148 (the save is built there first, checked, then written).
         {
             uint mapsEnd = M2Maps + (uint)maps.Count * M2MapStride;
-            if (M2HudAlt >= mapsEnd + 0x80000) W32(1148, mapsEnd);
-            else problems.Add("No room left in the MEGA65's memory for a saved game (16 maps leave none): saving won't be possible.");
+            if (M2HudAlt >= mapsEnd + 0xC0000) W32(1148, mapsEnd);
+            else problems.Add($"No room left in the MEGA65's memory for a saved game ({maps.Count} maps leave less than 768 KB): saving won't be possible.");
         }
         // The maker's keys (System Settings > Ultima 6 - actkeys.s), as the MEGA65's key codes, 29 at INFO + 1064 (0: Ultima 6's).
         for (int ak = 0; ak < Math.Min(pack.ActKeys.Length, 29); ak++) info[1064 + ak] = Mega65Key(pack.ActKeys[ak]);

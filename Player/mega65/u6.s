@@ -1240,11 +1240,21 @@ drawview:
         lda #0
         sbc #0
         sta CY0+1
-        lda #0
+        lda SIGHTON             ; line of sight first (overlay 53 - sight.s: b1045, no flicker): the view's squares not seen
+        beq .nsg                ; drawn black at once, nothing on them drawn (unseen / inview)
+        lda #<(OV+0)
+        sta OVTGT
+        lda #>(OV+0)
+        sta OVTGT+1
+        lda #53
+        jsr ovcall
+.nsg:   lda #0
         sta ROW
 .r:     lda #0
         sta COL
-.c:     clc                     ; the cell: (CX0 + COL, CY0 + ROW) - outside the map: black
+.c:     jsr unseen              ; not seen: black
+        bcs .out
+        clc                     ; the cell: (CX0 + COL, CY0 + ROW) - outside the map: black
         lda CX0
         adc COL
         sta MX
@@ -1386,17 +1396,7 @@ drawview:
         jsr ovcall
         bcs .nrf
         jsr drawroofs
-.nrf:   lda SIGHTON             ; line of sight: what isn't seen black (overlay 53 - sight.s)
-        beq .nsg
-        lda #<(OV+0)
-        sta OVTGT
-        lda #>(OV+0)
-        sta OVTGT+1
-        lda #0
-        sta OVA
-        lda #53
-        jsr ovcall
-.nsg:   lda DKCHK               ; night and light (overlay 15)
+.nrf:   lda DKCHK               ; night and light (overlay 15)
         beq .nd
         lda #<OV
         sta OVTGT
@@ -2288,9 +2288,40 @@ inview: sec
         lda ROW
         cmp VRL
         bcs .no
+        jsr unseen              ; (b1045: on a square not seen - not drawn)
+        bcs .no
         sec
         rts
 .no:    clc
+        rts
+; carry set: line of sight on and view square COL, ROW not seen (overlay 53's table: $5FD00 + ROW x 32 + COL)
+unseen: lda SIGHTON
+        beq .s
+        lda ROW
+        lsr a
+        lsr a
+        lsr a
+        clc
+        adc #$fd
+        sta QP+1
+        lda ROW
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        ora COL
+        sta QP
+        lda #5
+        sta QP+2
+        lda #0
+        sta QP+3
+        ldz #0
+        lda [QP],z
+        beq .u
+.s:     clc
+        rts
+.u:     sec
         rts
 
 ; ---- a sprite (SPR) standing on view cell (COL, ROW): its bottom middle on the cell's (main.s DrawSprite), clipped to the view,

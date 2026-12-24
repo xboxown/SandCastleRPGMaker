@@ -1,7 +1,7 @@
 ; Sandcastle RPG Maker - MEGA65 Ultima 6 player, overlay 34: saving and loading (the user, 2026-12-23). The saved game goes on a
 ; saved-game disk of its own, in Sandcastle's own filesystem (only this game reads it: every block encrypted with the game's key):
 ;   block 1/0 the header ("SANDCASTLE SAVE ", the game's key, its state - 0 none or being written, 1 saved - the image's length,
-;   its regions: where each goes and how many blocks), blocks 1/1-1/16 every image block's checksum, the image from 1/17 on (track
+;   its regions: where each goes and how many blocks), blocks 1/1-1/24 every image block's checksum, the image from 1/25 on (track
 ;   40 left to the DOS). A disk that isn't one yet is prepared (asked first): formatted - CBM DOS's N:, through the KERNAL - then
 ;   given the header.
 ; Saving is a transaction (the user's): 1 requested - the game's state frozen (every overlay's into its place), the disk asked for
@@ -21,11 +21,11 @@ DS32  = $b8                     ; (a region's place: far)
 SVC   = $bc                     ; (a command's words: bank 0)
 W_SAVED    = 22
 W_NOSAVING = 119
-CKSOFF  = $7c000                ; the checksums: image + $7C000 (the image at most $7C000 - 1984 blocks)
-MAXBLK  = 1984
-CKBLKS  = 16                    ; (the checksums' blocks: 1/1 - 1/16)
+CKSOFF  = $be800                ; the checksums: image + $BE800 (b1045: the image at most $BE800 - 3048 blocks, its room 768 KB)
+MAXBLK  = 3048
+CKBLKS  = 24                    ; (the checksums' blocks: 1/1 - 1/24 - b1045)
 REG_N   = 16
-CORELEN = $9400 - $3000
+CORELEN = $9E00 - $3000          ; (b1045: all of the core's code and variables - $9400 on hold the position, the map...)
 
 opsave: jsr savegame
         lda #2
@@ -183,7 +183,7 @@ imgat:  lda #<(INFO+1148)
 buildregions:
         lda #0
         sta REGN
-        lda #$00                ; the core: $3000 - $93FF
+        lda #$00                ; the core: $3000 - $9DFF (b1045)
         ldx #$30
         ldy #$00
         jsr reg0
@@ -596,7 +596,7 @@ ckblocks:
         bpl .c
         rts
 imgfirst:
-        lda #1                  ; (the image's first block: 1/17)
+        lda #1                  ; (the image's first block: 1/25)
         sta dtrk
         lda #CKBLKS+1
         sta dsec
@@ -818,13 +818,25 @@ loadgame:
         jsr copyblocks
         inc REGI
         bra .r
-.core:  jsr imgstart            ; the core last: the image's first blocks -> $3000 (the stack begun again, into the loop)
+.core:  lda TKI                 ; (kept as they are: a test's keys, the key queue, the disk in the drive)
+        sta KTKI
+        lda KQ
+        sta KKQ
+        lda DISKNO
+        sta KDISK
+        jsr imgstart            ; the core last: the image's first blocks -> $3000 (the stack begun again, into the loop)
         lda #0
         sta REGI
         jsr regload
         lda #1
         sta DIR
         jsr copyblocks
+        lda KTKI
+        sta TKI
+        lda KKQ
+        sta KQ
+        lda KDISK
+        sta DISKNO
         ldx #$ff
         txs
         lda #0
@@ -1093,3 +1105,6 @@ SVM:    .byte 0
 TRIED:  .byte 0
 WAITF:  .word 0
 HDSTATE: .byte 0
+KTKI:   .byte 0
+KKQ:    .byte 0
+KDISK:  .byte 0

@@ -29,7 +29,8 @@ sightinit:
 drawsight:
         lda CAMON               ; the camera elsewhere: all seen
         beq .on
-        rts
+        lda #1
+        jmp fillvis
 .on:    lda VCL                 ; the grid: the view and a square round it
         clc
         adc #2
@@ -165,12 +166,59 @@ drawsight:
         beq .blk
         jsr wallshows
         bcs .np
-.blk:   jsr blackcell
-.np:    inc PC
+.blk:   lda #0                  ; (b1045: into the table - the core draws it black, nothing on it)
+        jsr setvis
+        bra .np2
+.np:    lda #1
+        jsr setvis
+.np2:   inc PC
         bra .pc
 .nr:    inc PR
         bra .pr
 .o:     rts
+; the table ($5FD00 + PR x 32 + PC): A (1 seen, 0 not) for the view square PC, PR
+setvis: pha
+        lda PR
+        lsr a
+        lsr a
+        lsr a
+        clc
+        adc #$fd
+        sta VT32+1
+        lda PR
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        ora PC
+        sta VT32
+        lda #5
+        sta VT32+2
+        lda #0
+        sta VT32+3
+        ldz #0
+        pla
+        sta [VT32],z
+        rts
+; every square of the table A (the camera elsewhere: all seen)
+fillvis:
+        sta T5
+        lda #0
+        sta VT32
+        sta VT32+3
+        lda #$fd
+        sta VT32+1
+        lda #5
+        sta VT32+2
+        ldz #0
+.l:     lda T5
+        sta [VT32],z
+        inz
+        bne .l
+        inc VT32+1
+        bne .l
+        rts
 ; A, X: the grid square - seen it now and queued, if not yet
 visit:  sta VX
         stx VY
@@ -416,6 +464,7 @@ objnext:
 .d:     dec CNT
         rts
 
+VT32 = $b4                      ; (the table: far)
 SNZ = $b0                       ; ((zp),y: the grids - bank 0, the overlay)
 SGZ = $b2
 DX8:    .byte 1, $ff, 0, 0, 1, 1, $ff, $ff

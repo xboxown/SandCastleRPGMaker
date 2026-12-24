@@ -17,7 +17,16 @@ VERB_ATTACK = 7
 MP32 = $b0
 
 mousepoll:
-        lda $d419               ; the moves since the last time (1351: 7-bit counters, bit 0 noise)
+        lda $d419               ; no mouse (b1045): the lines float - $FF, or $00 after the disk's work; not a move
+        beq .nom
+        cmp #$ff
+        beq .nom
+        lda $d41a
+        beq .nom
+        cmp #$ff
+        bne .yes
+.nom:   jmp .btn
+.yes:   lda $d419               ; the moves since the last time (1351: 7-bit counters, bit 0 noise)
         ldy OLDX
         jsr movchk
         sty OLDX
@@ -73,7 +82,11 @@ mousepoll:
 .btn:   lda SEEN
         bne .b
         rts
-.b:     lda $dc00               ; the left button: port 1's fire line (the keyboard's columns off a moment)
+.b:     lda $dc03               ; the left button: port 1's fire line (the keyboard's columns off, port B an input - the
+        pha                     ; disk's work can leave it an output - a moment)
+        lda #0
+        sta $dc03
+        lda $dc00
         pha
         lda #$ff
         sta $dc00
@@ -81,6 +94,8 @@ mousepoll:
         tax
         pla
         sta $dc00
+        pla
+        sta $dc03
         txa
         and #$10
         eor #$10                ; 1: down
