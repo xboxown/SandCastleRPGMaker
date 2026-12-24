@@ -661,6 +661,12 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   sprites at +3400); every frame (the core's ANIMON) - every 17 frames each animated tile's next frame copied over it (a DMA
   of 256 bytes in the attic), and each animated sprite's table entry swapped for its frame's (looping, or once - staying on
   the last), the view drawn again. TRIED: the demo has animations (ANIMON set); it starts and walks with overlay 48 running.
+- b1029: WALKING LOOKS AND CHAIRS (walk.s, sit.s) - in the core's drawing: a character that stepped within 20 frames shows its
+  Walking look for its facing (WMTAB remembers each one's place and when it changed), the Avatar his a moment after each step
+  (drawn standing again after - the idle loop); on a chair (Other $FFF0 + its way - drawobjects notes the chairs in view)
+  whoever stands still shows their Sit look facing the chair's way. The tables in bank 5's last saved bytes ($56200 WKTAB,
+  $56280 STTAB, $56300 WMTAB) - overlay 48's new +6 fills them at the start from GAME.DAT (after the factions' pairs; after
+  the stacks). TRIED: the demo's Walking looks load (the Avatar's sprite $84, one character's $88); it starts and walks.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

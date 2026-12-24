@@ -6,6 +6,93 @@
 ; entry (offset, width, height) swapped for its frame's (its own kept here). The view drawn again when something changed. b1028.
         jmp animrun             ; +0 every frame while ANIMON
         jmp animinit            ; +3 the game starts: ANIMON
+        jmp lookinit            ; +6 the game starts: the walking and sitting looks' tables (bank 5 - the core's WKTAB, STTAB)
+
+; GAME.DAT: after the factions' pairs (mark "facwar": u16 count, 6 bytes each) the Avatar's first Walking sprite, u16 count, each
+; (name, first Walking sprite); after the stacks (mark "qty": the digits' sprite, u16 count, 4 bytes each) the Avatar's first Sit
+; sprite, u16 count, each (name, first Sit sprite)
+lookinit:
+        lda #$00                ; the tables emptied (names $FFFF, no look): WKTAB, STTAB 256 bytes
+        sta LT32
+        lda #$62
+        sta LT32+1
+        lda #$05
+        sta LT32+2
+        lda #0
+        sta LT32+3
+        ldz #0
+        lda #$ff
+.z:     sta [LT32],z
+        inz
+        bne .z
+        lda #M_FACWAR           ; the walking looks: past the factions' default and pairs
+        jsr part
+        ldz #2
+        lda [P32],z
+        sta T3
+        asl a
+        clc
+        adc T3
+        asl a                   ; x 6
+        clc
+        adc #4
+        jsr padd
+        ldz #0                  ; the Avatar's first Walking sprite
+        lda [P32],z
+        sta WKAV
+        inz
+        lda [P32],z
+        sta WKAV+1
+        lda #0
+        sta LT32
+        jsr copylooks
+        lda #M_QTY              ; the sitting looks: past the stacks
+        jsr part
+        ldz #2
+        lda [P32],z
+        asl a
+        asl a
+        clc
+        adc #4
+        jsr padd
+        ldz #0                  ; the Avatar's first Sit sprite
+        lda [P32],z
+        sta STAV
+        inz
+        lda [P32],z
+        sta STAV+1
+        lda #$80
+        sta LT32
+; P32: the Avatar's sprite (2), u16 count, each 4 bytes -> LT32's table (32 at most)
+copylooks:
+        ldz #2
+        lda [P32],z
+        cmp #33
+        bcc .n
+        lda #32
+.n:     asl a
+        asl a
+        sta T3
+        lda #4
+        jsr padd
+        ldy #0
+.c:     cpy T3
+        bcs .o
+        tya
+        taz
+        lda [P32],z
+        sta [LT32],z
+        iny
+        bra .c
+.o:     rts
+padd:   clc
+        adc P32
+        sta P32
+        bcc .o
+        inc P32+1
+        bne .o
+        inc P32+2
+.o:     rts
 AT32  = $b0
 
 animinit:
@@ -273,6 +360,7 @@ setframe:
         rts
 
 TN:     .byte 0
+LT32  = $b4
 SN:     .byte 0
 TT:     .byte 0
 TFR:    .byte 0

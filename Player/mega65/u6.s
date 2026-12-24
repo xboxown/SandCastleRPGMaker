@@ -405,7 +405,11 @@ loop:   jsr getkey
         jsr ridestep
         bra .fd
 .fp:    jsr followparty         ; the members behind the Avatar
-.fd:    jsr drawview
+.fd:    lda FRAMES              ; (his Walking look from now - walk.s AvWalk)
+        sta AVWT
+        lda FRAMES+1
+        sta AVWT+1
+        jsr drawview
         jsr steppedevents       ; stepped off there, onto here (m65events.s)
         lda LIGHTLEFT           ; the Light spell burns down a turn
         beq .ll
@@ -989,6 +993,14 @@ facts:  jsr infop
         sta OVA
         lda #48
         jsr ovcall          ; animated tiles and sprites: ANIMON (overlay 48)
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #48
+        jsr ovcall              ; the walking and sitting looks (overlay 48)
         lda #M_CHRS             ; the characters: how many, then 64 bytes each
         jsr part
         jsr countat
@@ -1282,6 +1294,7 @@ drawview:
         lda AVFIRST+1
         adc #0
         sta SPR+1
+        jsr avlook              ; walking: his Walking look; on a chair: sitting (walk.s AvWalk, sit.s AvSit)
 .av:    lda PX                  ; at its cell (the camera elsewhere: in view or not)
         sta MX
         lda PY
@@ -1593,7 +1606,17 @@ idle:   lda $d011               ; a frame: the raster's top bit falling
         cmp #25
         bne .iav
         jsr fightturn
-.iav:   lda ANIMON              ; animated tiles and sprites: their frames (overlay 48)
+.iav:   lda AVWALK              ; the Avatar's Walking look over: drawn standing again
+        beq .iaw
+        sec
+        lda FRAMES
+        sbc AVWT
+        cmp #WALKF
+        bcc .iaw
+        lda #0
+        sta AVWALK
+        jsr drawview
+.iaw:   lda ANIMON              ; animated tiles and sprites: their frames (overlay 48)
         beq .ian
         lda #<(OV+0)
         sta OVTGT
@@ -1926,8 +1949,9 @@ cellfb: lda VXL
 
 ; the objects on this map in view (main.s DrawObjects: not carried, gone, inside or on another map; roofs not drawn here)
 drawobjects:
-        lda #0                  ; (roofs: seen in this pass)
+        lda #0                  ; (roofs: seen in this pass; chairs: this pass's)
         sta ROOFSEEN
+        sta CHN
         ldx #3
 .p:     lda OBJS,x
         sta Q32,x
@@ -1961,7 +1985,32 @@ drawobjects:
         lda #1
         sta ROOFSEEN
         jmp .n
-.vis:   lda HIDN                ; a hidden trap not sprung: not drawn (floor.s HiddenTrap)
+.vis:   ldz #11                 ; a chair (Other $FFF0 + its way): noted for who stands on it (sit.s ChairAt)
+        lda [Q32],z
+        cmp #$ff
+        bne .nch
+        dez
+        lda [Q32],z
+        and #$fc
+        cmp #$f0
+        bne .nch
+        ldx CHN
+        cpx #16*3
+        bcs .nch
+        lda [Q32],z
+        and #3
+        sta CHTAB+2,x
+        ldz #0
+        lda [Q32],z
+        sta CHTAB,x
+        ldz #2
+        lda [Q32],z
+        sta CHTAB+1,x
+        inx
+        inx
+        inx
+        stx CHN
+.nch:   lda HIDN                ; a hidden trap not sprung: not drawn (floor.s HiddenTrap)
         beq .vs
         jsr ishidden
         bcc .vs
@@ -2077,6 +2126,7 @@ drawchars:
         lda [Q32],z
         adc #0
         sta SPR+1
+        jsr charlook            ; stepping: its Walking look; on a chair: sitting (walk.s CharWalk, sit.s CharSit)
         jsr drawspr
 .n:     clc
         lda Q32
@@ -2791,6 +2841,254 @@ QDY:    .byte 0
 QDC:    .byte 0
 QDN:    .byte 0
 QDS:    .fill 4
+
+; ---- walking looks and chairs (walk.s, sit.s): the tables in bank 5 (overlay 48 +6 fills them at the start) - WKTAB 32 x
+; (name, first Walking sprite S N E W), STTAB 32 x (name, first Sit sprite), WMTAB 32 x (the character's place, x, y, the frame
+; it stepped); the Avatar's (WKAV, STAV - $FFFF none). A step shows the Walking look for 20 frames (0.4 s). ----
+WKTAB  = $56200                 ; (bank 5: saved with the game)
+STTAB  = $56280
+WMTAB  = $56300
+LK32   = $f8                    ; (the tables: m65disk's CK, free outside the disk)
+WALKF  = 20
+; Q32 (a character), SPR its look now: its Walking look if it stepped a moment ago, else its Sit look on a chair
+charlook:
+        lda #<WKTAB
+        jsr lkname              ; its Walking look (T5 / T6), carry set
+        bcc .sit
+        jsr wmstep              ; stepped a moment ago?
+        bcc .sit
+        ldz #8                  ; + its facing
+        lda [Q32],z
+        and #3
+        clc
+        adc T5
+        sta SPR
+        lda T6
+        adc #0
+        sta SPR+1
+        rts
+.sit:   lda CHN
+        beq .o
+        lda #<STTAB
+        jsr lkname
+        bcc .o
+        ldz #0
+        lda [Q32],z
+        tax
+        ldz #2
+        lda [Q32],z
+        tay
+        jsr chairat
+        bcc .o
+        clc
+        adc T5
+        sta SPR
+        lda T6
+        adc #0
+        sta SPR+1
+.o:     rts
+; A = the table's low byte (WKTAB / STTAB): carry set, T5 / T6 = Q32's name's sprite there
+lkname: sta LK32
+        lda #>WKTAB
+        sta LK32+1
+        lda #(WKTAB >> 16)
+        sta LK32+2
+        lda #0
+        sta LK32+3
+        ldy #32
+.l:     ldz #0
+        lda [LK32],z
+        sta T7
+        ldz #C_NAME
+        lda [Q32],z
+        cmp T7
+        bne .n
+        ldz #1
+        lda [LK32],z
+        sta T7
+        ldz #C_NAME+1
+        lda [Q32],z
+        cmp T7
+        bne .n
+        ldz #2
+        lda [LK32],z
+        sta T5
+        inz
+        lda [LK32],z
+        sta T6
+        cmp #$ff
+        beq .no
+        sec
+        rts
+.n:     clc
+        lda LK32
+        adc #4
+        sta LK32
+        dey
+        bne .l
+.no:    clc
+        rts
+; carry set: Q32 stepped within WALKF frames (WMTAB remembers each one's place and when it changed)
+wmstep: lda #<WMTAB
+        sta LK32
+        lda #>WMTAB
+        sta LK32+1
+        ldy #32
+.l:     ldz #0                  ; its entry (its place's low two bytes)
+        lda [LK32],z
+        cmp Q32
+        bne .n
+        inz
+        lda [LK32],z
+        cmp Q32+1
+        beq .got
+.n:     clc
+        lda LK32
+        adc #8
+        sta LK32
+        dey
+        bne .l
+        lda WMNEXT              ; new: remembered standing (an entry by turns)
+        and #31
+        asl a
+        asl a
+        asl a
+        sta LK32
+        inc WMNEXT
+        ldz #0
+        lda Q32
+        sta [LK32],z
+        inz
+        lda Q32+1
+        sta [LK32],z
+        jsr wmpos
+        sec
+        lda FRAMES
+        sbc #WALKF
+        ldz #4
+        sta [LK32],z
+        lda FRAMES+1
+        sbc #0
+        inz
+        sta [LK32],z
+        clc
+        rts
+.got:   ldz #0                  ; moved since: it steps now
+        lda [Q32],z
+        sta T7
+        ldz #2
+        lda [LK32],z
+        cmp T7
+        bne .mv
+        ldz #2
+        lda [Q32],z
+        sta T7
+        ldz #3
+        lda [LK32],z
+        cmp T7
+        beq .still
+.mv:    jsr wmpos
+        ldz #4
+        lda FRAMES
+        sta [LK32],z
+        inz
+        lda FRAMES+1
+        sta [LK32],z
+.still: ldz #4
+        lda [LK32],z
+        sta T3
+        inz
+        lda [LK32],z
+        sta T4
+        sec
+        lda FRAMES
+        sbc T3
+        sta T7
+        lda FRAMES+1
+        sbc T4
+        bne .no
+        lda T7
+        cmp #WALKF
+        bcs .no
+        sec
+        rts
+.no:    clc
+        rts
+wmpos:  ldz #0
+        lda [Q32],z
+        ldz #2
+        sta [LK32],z
+        ldz #2
+        lda [Q32],z
+        ldz #3
+        sta [LK32],z
+        rts
+; X, Y: carry set and A = the way the chair there faces (this pass's chairs in view)
+chairat:
+        stx T3
+        sty T4
+        ldx #0
+.l:     cpx CHN
+        bcs .no
+        lda CHTAB,x
+        cmp T3
+        bne .n
+        lda CHTAB+1,x
+        cmp T4
+        bne .n
+        lda CHTAB+2,x
+        sec
+        rts
+.n:     inx
+        inx
+        inx
+        bra .l
+.no:    clc
+        rts
+; the Avatar's look (SPR): walking a moment after a step; else on a chair, sitting
+avlook: lda WKAV+1
+        cmp #$ff
+        beq .sit
+        sec
+        lda FRAMES
+        sbc AVWT
+        tax
+        lda FRAMES+1
+        sbc AVWT+1
+        bne .sit
+        cpx #WALKF
+        bcs .sit
+        lda #1
+        sta AVWALK
+        lda WKAV
+        clc
+        adc FACING
+        sta SPR
+        lda WKAV+1
+        adc #0
+        sta SPR+1
+        rts
+.sit:   lda STAV+1
+        cmp #$ff
+        beq .o
+        ldx PX
+        ldy PY
+        jsr chairat
+        bcc .o
+        clc
+        adc STAV
+        sta SPR
+        lda STAV+1
+        adc #0
+        sta SPR+1
+.o:     rts
+WKAV:   .word $ffff
+STAV:   .word $ffff
+AVWT:   .word 0
+AVWALK: .byte 0
+WMNEXT: .byte 0
+CHN:    .byte 0
+CHTAB:  .fill 48
 
 ; carry set: Q32 is in HIDTAB (a hidden trap not sprung)
 ishidden:

@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1029** (2026-12-21) - MEGA65 Ultima 6: walking looks for the Avatar and characters; sitting on chairs.
 - **b1028** (2026-12-21) - MEGA65 Ultima 6: animated tiles and sprites; room for 8 more parts of the player.
 - **b1027** (2026-12-21) - MEGA65 Ultima 6: the rest of the spells - Teleport, Mark, Recall, Summon, Clone, Create Item, fields, Lock, Unlock, Douse, Ignite, Telekinesis, Resurrect, Reveal, Time Stop, Locate, Common Event.
 - **b1026** (2026-12-21) - MEGA65 Ultima 6: Object Kits - taken whole, put down whole, broken whole, their events follow them.
