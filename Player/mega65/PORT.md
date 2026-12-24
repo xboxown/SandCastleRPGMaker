@@ -737,6 +737,13 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   battle over - overlay 7's kill of a hostile, near death below a quarter, death - overlay 7), then the map's ambient sound
   (GAME.DAT's M_AMBIENT: dawn / day / dusk / night by M_DAYNIGHT's hours; M_MUSIC's zones). Found: part changes T3 / T4 too.
   TRIED: an ambient song set on the start map (the test copy) - started once, looping, and left playing.
+- b1042: THE WEATHER'S EXTRAS (weather.s) - overlay 25: cloud shadows (cover / 8, + 3 in rain or a storm, half of that, 8 at most)
+  drifting with the wind, every other pixel of every other row in the nearest black; the overcast (strength, + half the cover)
+  x GAME.DAT's overcast sixteenths / 100 - all 256 colours that far towards a dark grey (from INFO + 16, the core's swapn); a
+  storm's lightning (4 s + up to 9 s x (1.5 - strength / 100)): the colours white, back, paler, back - not under a roof
+  (overlay 36 +12) - and thunder 0.3 to 1.8 s after (overlay 24 +18); the rain sound looping on the sound channels (again when
+  another sound has ended); in a Cave zone none of it. Found: part changes T3-T6 (the overcast's strength kept apart). TRIED:
+  Change Weather to a storm - slanting rain and the colours greyed.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
