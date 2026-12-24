@@ -52,7 +52,22 @@ xtscene:
 .m5:    cmp #5
         bne .later
         jmp scend
-.later: jmp endtalk             ; (6-9, making a character: with their port)
+.later: cmp #10                 ; 6-9, making a character: overlay 42
+        bcs .lt2
+        sec
+        sbc #6
+        sta T3
+        asl a
+        clc
+        adc T3
+        sta OVTGT
+        lda #>OV
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #42
+        jmp ovcall
+.lt2:   jmp endtalk
 
 ; a colour word (A low, X high): an IIgs colour (0-15; bit 15: a [COLOR] slot - its low bits) as the MEGA65's
 colof:  jsr colix

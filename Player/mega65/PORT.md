@@ -577,6 +577,14 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   screen too: the MEGA65 has no line of sight yet), Was Killed (anyone - the history; the Avatar - dead now; someone - dead
   now, else the history), Is Open (a door on this map by name or any, open / shut; a bag's own: shut - no open bag in the
   MEGA65's grid). Not tried in the emulator (no events using them in the demo).
+- b1016: MAKING A CHARACTER - EXT 45 SCENE 6-9, overlay 42 (scene.s; before, overlay 2 skipped them): 6 Scene Type Text (the
+  prompt - LOGBUF - then the letters echoed as typed, Backspace writes the line again, Enter keeps them: a text into the
+  variable through txhelp's storevar), 7 Scene Pick Picture (the picture at x, y, "< n / N >" - Left / Right, Enter or Space:
+  its number into the variable, and Who's portrait if asked), 8 Set Gender (the core's GENTAB, by owner code; overlay 4's
+  Gender condition looks there first), 9 Scene Distribute Points (Up / Down a stat, Right / Left a point, least .. most, Enter
+  - spend: only with none left; the stats Who's, the points left into its variable). Shown in the text area (the IIgs's place
+  on the scene: here the text area). TRIED: Type Text then "Hello {name}!" - typed "bob": "Name: bob", "Hello bob!". Pick
+  Picture, Set Gender, Distribute Points: not tried.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

@@ -1476,11 +1476,25 @@ GCNM:   .word 0
 GCHW:   .byte 0
 GOWN:   .word 0
 gcgender:
-        jsr gcword              ; who (4), theirs (1), asked (1): their own gender against the asked
-        jsr gcword
+        jsr gcwho               ; who (4), theirs (1), asked (1): their own gender (Set Gender's - GENTAB - first) against the asked
         jsr exbyte
         sta T5
-        jsr exbyte
+        ldx #0
+.g:     lda GENTAB,x
+        cmp GOWN
+        bne .gn
+        lda GENTAB+1,x
+        cmp GOWN+1
+        bne .gn
+        lda GENTAB+2,x
+        sta T5
+        bra .gc
+.gn:    inx
+        inx
+        inx
+        cpx #48
+        bcc .g
+.gc:    jsr exbyte
         cmp T5
         lbeq gctrue
         lbra gcfalse
