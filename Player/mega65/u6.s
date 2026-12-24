@@ -1029,6 +1029,14 @@ facts:  jsr infop
         sta OVA
         lda #50
         jsr ovcall          ; weapons in hand: HANDSON (overlay 50)
+        lda #<(OV+3)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #53
+        jsr ovcall          ; line of sight: SIGHTON (overlay 53)
         lda #<(OV+6)
         sta OVTGT
         lda #>(OV+6)
@@ -1363,7 +1371,17 @@ drawview:
         jsr ovcall
         bcs .nrf
         jsr drawroofs
-.nrf:   lda DKCHK               ; night and light (overlay 15)
+.nrf:   lda SIGHTON             ; line of sight: what isn't seen black (overlay 53 - sight.s)
+        beq .nsg
+        lda #<(OV+0)
+        sta OVTGT
+        lda #>(OV+0)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #53
+        jsr ovcall
+.nsg:   lda DKCHK               ; night and light (overlay 15)
         beq .nd
         lda #<OV
         sta OVTGT

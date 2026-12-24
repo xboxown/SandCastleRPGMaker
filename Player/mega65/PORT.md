@@ -697,6 +697,14 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   0) and the joining rules run (a kind and its partner within reach after the wait, under the most, by the chance - 150 frames
   later the result appears beside the first; fusing, both go first). GAME.DAT's M_JOINERS. TRIED: the attack test - as before
   (the slime died at the first blow).
+- b1035: THE KNOCKED OUT'S BODY LOOK - overlay 7: knocked out, a character lies in its Body sprite (GAME.DAT's bodies by its
+  name; its own look kept in a 16-place table), facing 0; up again, its own look back. LINE OF SIGHT - overlay 53 (sight.s),
+  when the game has it on (the word before M_WEAPONS): after each drawing of the view a fill from the Avatar's square (up,
+  down, left, right) over the view and a square round it; what stops sight (the cell's bit 15, a closed door, ground not
+  walkable and not water, off the map) is seen but not seen through; walls beside an open seen square show; the rest painted
+  black (the core's cellfb). The camera elsewhere: all seen. TRIED: the demo - the hedge row hides what's north of it but
+  through its gap (and a test with every square stopping sight: all but the Avatar's and its 4 neighbours black - found the
+  core's cellat changing T7).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

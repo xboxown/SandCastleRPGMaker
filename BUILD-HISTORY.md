@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1035** (2026-12-21) - MEGA65 Ultima 6: line of sight (what can't be seen is black) and the knocked out lying in their body look.
 - **b1034** (2026-12-21) - MEGA65 Ultima 6: monsters that split when hit, their joined look, and joining rules.
 - **b1033** (2026-12-21) - MEGA65 Ultima 6: cold and hot zones - warmth and cooling from worn gear, getting colder or hotter, hurt in the end.
 - **b1032** (2026-12-21) - MEGA65 Ultima 6: the HUD's live clock - date and wind words, compass, sun and moons.

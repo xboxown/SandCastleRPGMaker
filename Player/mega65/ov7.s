@@ -538,8 +538,119 @@ upcheck:
         lda [WP],z
         and #$ff-32
         sta [WP],z
-        rts
+        jmp standlook           ; its own look again
 MN:     .word 0
+; WP knocked out: its look (+4) kept and set to its Body sprite (GAME.DAT's bodies by its name), facing 0 - 16 at most
+bodylook:
+        lda #M_BODIES
+        jsr part
+        ldz #4
+        lda [P32],z
+        sta BN
+        clc
+        lda P32
+        adc #6
+        sta P32
+        bcc .l
+        inc P32+1
+        bne .l
+        inc P32+2
+.l:     lda BN
+        beq .o
+        ldz #0
+        lda [P32],z
+        ldz #C_NAME
+        cmp [WP],z
+        bne .n
+        ldz #1
+        lda [P32],z
+        ldz #C_NAME+1
+        cmp [WP],z
+        beq .f
+.n:     clc
+        lda P32
+        adc #6
+        sta P32
+        bcc .c
+        inc P32+1
+        bne .c
+        inc P32+2
+.c:     dec BN
+        bra .l
+.o:     rts
+.f:     ldz #3                  ; its Body sprite ($FFFF none)
+        lda [P32],z
+        cmp #$ff
+        beq .o
+        ldx #0                  ; a free place in KOTAB (6 bytes: the record's place 4, its own look 2)
+.k:     cpx #16*6
+        bcs .o
+        lda KOTAB+3,x
+        beq .put
+        txa
+        clc
+        adc #6
+        tax
+        bra .k
+.put:   ldy #0
+.cp:    lda WP,y
+        sta KOTAB,x
+        inx
+        iny
+        cpy #4
+        bne .cp
+        lda #$80                ; (in use: its fourth byte - a place's own is always 0)
+        sta KOTAB-1,x
+        ldz #4
+        lda [WP],z
+        sta KOTAB,x
+        inz
+        lda [WP],z
+        sta KOTAB+1,x
+        ldz #2
+        lda [P32],z
+        ldz #4
+        sta [WP],z
+        ldz #3
+        lda [P32],z
+        ldz #5
+        sta [WP],z
+        ldz #8
+        lda #0
+        sta [WP],z
+        rts
+; WP up again: its own look back (KOTAB)
+standlook:
+        ldx #0
+.l:     cpx #16*6
+        bcs .o
+        lda KOTAB,x
+        cmp WP
+        bne .n
+        lda KOTAB+1,x
+        cmp WP+1
+        bne .n
+        lda KOTAB+2,x
+        cmp WP+2
+        bne .n
+        lda KOTAB+3,x
+        beq .n
+        ldz #4
+        lda KOTAB+4,x
+        sta [WP],z
+        inz
+        lda KOTAB+5,x
+        sta [WP],z
+        lda #0
+        sta KOTAB+3,x
+.o:     rts
+.n:     txa
+        clc
+        adc #6
+        tax
+        bra .l
+BN:     .byte 0
+KOTAB:  .fill 16*6
 risemaybe:
         jsr wpisav              ; (not the Avatar)
         bcc .r
@@ -617,6 +728,7 @@ hpafter:
         lda [WP],z
         ora #32
         sta [WP],z
+        jsr bodylook            ; lying in its Body look while down (bodies.s)
 .say:   lda #38                 ; "Rat is knocked out!"
         ldx #0
         jsr tell

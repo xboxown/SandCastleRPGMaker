@@ -297,6 +297,7 @@ KGN:    .byte 0
 WINDDIR: .byte $ff              ; Set Wind's wind (overlay 13) for WINDHRS game hours; the HUD's clock (overlay 8) each minute
 WINDHRS: .word 0
 HUDMIN: .byte 0
+SIGHTON: .byte 0                ; line of sight (overlay 53 after each drawing of the view)
 TPMIN:  .byte 0                 ; a game minute on: the cold and the heat (overlay 51)
 HANDSON: .byte 0                ; weapons drawn in the hand (overlay 50 after the view's people)
 DOORN:  .byte 0                 ; door kinds (overlay 49); DRHAND: opened by hand (its double door follows)
