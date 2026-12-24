@@ -9,6 +9,7 @@ decgval:
 ; a game minute on (cmds.s AddMinute): the hour, the day
 addminute:
         inc MINUTE
+        inc EGMIN               ; (weather eggs' minutes - overlay 45)
         lda MINUTE
         cmp #60
         bcc .x

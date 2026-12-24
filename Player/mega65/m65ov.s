@@ -279,6 +279,13 @@ LASTOK: .byte 1
 ITEMCAST: .word 0               ; a wand's / scroll's / potion's number + 1 waiting for its target (overlay 36 - 17)
 ITEMKIND: .byte 0
 KGN:    .byte 0
+EGGN:   .byte 0                 ; spawn points (overlay 45): how many; a thing put down (EGDROP at EGDX, EGDY); a new map; minutes
+EGDROP: .byte 0
+EGDX:   .byte 0
+EGDY:   .byte 0
+EGNEW:  .byte 0
+EGMIN:  .byte 0
+EGT:    .byte 0
 SHX:    .byte 0                 ; a shot (overlay 44 - 7): from, its step, its range, what flies, its harm
 SHY:    .byte 0
 SHDX:   .byte 0

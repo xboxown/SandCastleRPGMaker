@@ -1666,6 +1666,12 @@ drophere:
         lbeq .no
 .ok:    jsr solidat
         lbcs .no
+        lda #1                  ; something put down: the spawn points see it (overlay 45 - eggs.s EggDropped)
+        sta EGDROP
+        lda CURX
+        sta EGDX
+        lda CURY
+        sta EGDY
         lda #<(OV+3)            ; it flies there first (overlay 43 - missile.s DropFly)
         sta OVTGT
         lda #>(OV+3)

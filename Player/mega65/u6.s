@@ -965,6 +965,14 @@ facts:  jsr infop
         sta OVA
         lda #44
         jsr ovcall          ; the floor: hidden traps, FLOORON (overlay 44)
+        lda #<(OV+3)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #45
+        jsr ovcall          ; spawn points: EGGN (overlay 45)
         lda #M_CHRS             ; the characters: how many, then 64 bytes each
         jsr part
         jsr countat
@@ -1569,7 +1577,23 @@ idle:   lda $d011               ; a frame: the raster's top bit falling
         cmp #25
         bne .iav
         jsr fightturn
-.iav:   lda PLANTHR             ; a game hour on: the plants grow (overlay 41)
+.iav:   lda EGGN                ; spawn points: four times a second (every 12 frames - overlay 45)
+        beq .ieg
+        inc EGT
+        lda EGT
+        cmp #12
+        bcc .ieg
+        lda #0
+        sta EGT
+        lda #<(OV+0)
+        sta OVTGT
+        lda #>(OV+0)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #45
+        jsr ovcall
+.ieg:   lda PLANTHR             ; a game hour on: the plants grow (overlay 41)
         beq .ipl
         lda #0
         sta PLANTHR

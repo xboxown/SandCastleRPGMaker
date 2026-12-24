@@ -630,6 +630,14 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   shot line and flight Fire Missile uses - and the ones that shoot by themselves at the Avatar in their line each turn),
   fires (a lit light with fire damage burns whoever stands in it each turn). TRIED: a spike trap south of the start - Andrew
   stepped on it: "Spike Trap goes off!", "Andrew heavily wounded.".
+- b1025: SPAWN POINTS - overlay 45 (eggs.s): every 12 frames (the idle loop, EGGN from overlay 45 +3 at the start) each egg of
+  this map looked at - map entered, party / Avatar near, Avatar far, something put down (Drop - the core's EGDROP), button;
+  nocturnal; a 1-100 roll within its chance; once / auto-reset; monster eggs bring their absent characters onto a free cell by
+  them (healed, awake); music / sound / usecode / teleport / weather eggs queue their code (queueown 18), weather clearing
+  after its minutes (EGMIN from addminute, overlay 25's new +12); missile eggs shoot their way or at the Avatar in range
+  (overlay 7 +12) and keep shooting every delay while he stays; button eggs hatch the button eggs near them. A new map: its
+  eggs looked at afresh (EGNEW). States kept in the overlay (saved). TRIED: the trap test with eggs running - as before
+  (the demo has no eggs).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

@@ -30,6 +30,8 @@ eventsinit:
         sta EVRUN
         sta MODE
         sta KGN                 ; the fuses burning on the map left behind (keg.s)
+        lda #1                  ; its eggs looked at afresh (overlay 45 - eggs.s EggsArrive)
+        sta EGNEW
         rts
 
 ; A = trigger, X, Y = the cell (QEALL set: every event)

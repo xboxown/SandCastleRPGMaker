@@ -7,6 +7,12 @@
         jmp wtick               ; +3 each 7 frames: a new map's weather; the drops moved, the view drawn again
         jmp whour               ; +6 each game hour: it may turn
         jmp t_weather           ; +9 op 36 WEATHER kind strength clouds [variable]
+        jmp wclear              ; +12 the weather clears (a weather egg's minutes run out)
+
+wclear: lda #0
+        sta WKIND
+        sta WKIND+1
+        jmp wbuild
 
 W_CLEAR = 0
 W_RAIN  = 1
