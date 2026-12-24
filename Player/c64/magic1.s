@@ -116,9 +116,11 @@ gotbook: jsr typeword
         asl
         asl
         adc MR
-        sta MR                  ; x 40
+        pha                     ; x 40 (kept while the page comes in: its last bytes reach $6FF0 - b1048)
         txa
         jsr ovpage
+        pla
+        sta MR
         lda MR
         ldy #>PAGE
         jsr say

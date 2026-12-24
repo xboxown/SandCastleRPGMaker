@@ -1,5 +1,5 @@
 ; Magic, fifth part ($DE): 1 resurrect - the party's dead live again (all their hit points; the Commodore 64 keeps no bodies), 2 reveal -
-; the Avatar seen again (the target's square his), 3 clone - a double of the one at the target, beside it (till the map is left).
+; the Avatar seen again (the target's square his), 3 clone - a double of the one at the target, beside it (till the map is left). (4 summon: magic8.s.)
         .include "mainsyms.s"
         .include "extrasyms.s"
         .include "extra3syms.s"

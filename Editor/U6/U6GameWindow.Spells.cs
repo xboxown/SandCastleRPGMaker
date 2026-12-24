@@ -261,6 +261,9 @@ public partial class U6GameWindow
                 else StatusText.Text = "Nothing has been marked.";
                 break;
             case MagicEffectKind.Summon:
+                // Ultima 5 (as the Apple II game): only in a fight - on a combat map, which is built fresh for each fight, so the
+                // summoned are gone when it is over.
+                if (ProjectSession.IsUltima5 && !_map.IsCombatMap) { StatusText.Text = "No effect - summoning works only in combat."; break; }
                 if (_characters?.Characters.FirstOrDefault(c => c.Id == effect.ThingId) is { } kind) Summon(kind, caster, cell, Math.Max(1, amount), seconds);
                 break;
             case MagicEffectKind.CreateItem:

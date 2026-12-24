@@ -366,7 +366,7 @@ public static class Commodore64Pack
         List<(string Name, int Kind, int Power, bool Ready)>? startItems = null, byte[]? extra = null, List<(string Name, int Kind, int Power)>? itemNames = null,
         int startHour = 6, List<(int Minute, int Level)>? lightSteps = null, byte[]? extra2 = null,
         Func<int, D81Disk>? anotherDisk = null, Func<int, string>? swapWords = null, bool everyMapOnItsOwnDisk = false,
-        List<byte[]>? bankSongs = null, byte[]? extra3 = null, List<(byte Key, string Name, byte[] Code)>? commandKeys = null, byte[]? extra4 = null, bool movesThings = false, List<Change>? changes = null, ulong knownSpells = 0, (int PerHour, int HungryAt, int Chance, int Damage) hunger = default, (List<int> Needs, int Hits, int Most, int Cap)? levels = null, int poisonMost = 2, List<byte[]>? pictures = null, List<string>? windWords = null, List<(string Key, uint[] Picture, string Name, bool Blocked)>? fields = null)
+        List<byte[]>? bankSongs = null, byte[]? extra3 = null, List<(byte Key, string Name, byte[] Code)>? commandKeys = null, byte[]? extra4 = null, bool movesThings = false, List<Change>? changes = null, ulong knownSpells = 0, (int PerHour, int HungryAt, int Chance, int Damage) hunger = default, (List<int> Needs, int Hits, int Most, int Cap)? levels = null, int poisonMost = 2, List<byte[]>? pictures = null, List<string>? windWords = null, List<(string Key, uint[] Picture, string Name, bool Blocked)>? fields = null, List<uint[]>? summonLooks = null)
     {
         var names = new List<string>();
         var kindOf = new Dictionary<int, (int Kind, int Power)>();
@@ -422,6 +422,8 @@ public static class Commodore64Pack
         // The vehicles of every map: their boarded looks among the people's, each on every ground it can be left on (after the maps).
         var vehicles = maps.Where(m => m.VehicleAt is not null).SelectMany(m => Enumerable.Range(0, m.Height).SelectMany(y => Enumerable.Range(0, m.Width).Select(x => m.VehicleAt!(x, y)))).Where(v => v is not null).Select(v => v!).DistinctBy(v => v.Key).ToList();
         allPeople.InsertRange(0, vehicles.SelectMany(v => v.Ways is { Length: 4 } w ? w : new[] { v.Boarded }).Select(p => (0, 0, p, (byte[]?)null)));
+        // Summon's creatures (magic8.s - b1048): their looks first, so the spells' records can name them by number.
+        if (summonLooks is { Count: > 0 }) allPeople.InsertRange(0, summonLooks.Select(p => (0, 0, p, (byte[]?)null)));
         var waters = new Dictionary<string, (uint[]? Picture, int Count)>();
         var (multi1, multi2) = SharedColours(allPeople.Select(p => p.Picture).Prepend(avatar ?? new uint[256]));
         var looks = new List<(byte[] Data, int Own)>();

@@ -530,8 +530,24 @@ public partial class MainWindow
             keys.Add((useKey, "", useCode));
         }
         for (int i = 0; i < spells.Count; i++) if (spells[i].Known) known |= 1UL << i;
+        // Summon's creatures (Ultima 5 - magic8.s, b1048): their looks first among the people's (their numbers in the spells' records).
+        var summonPics = new List<uint[]>();
+        var summonAt = new Dictionary<int, int>();
+        foreach (var sid in spells.SelectMany(sp => sp.Spell.Effects).Where(e => e.Kind == MagicEffectKind.Summon).Select(e => e.ThingId).Distinct())
+        {
+            if (summonPics.Count >= 8 || _characterDatabase.Characters.FirstOrDefault(c => c.Id == sid) is not { } sk) continue;
+            if (!looks.TryGetValue(sk.Id, out var spic))
+            {
+                var sfile = LookFiles(sk).FirstOrDefault();
+                spic = sfile is not null && File.Exists(sfile) ? FitInto16(sfile) : new uint[256];
+                looks[sk.Id] = spic;
+            }
+            int si = summonPics.IndexOf(spic);
+            if (si < 0) { summonPics.Add(spic); si = summonPics.Count - 1; }
+            summonAt[sk.Id] = si;
+        }
         if (spells.Count > 0) keys.AddRange(Commodore64Magic(spells.Select(s => s.Spell).ToList(), ItemNumber, keys.Any(k => k.Item1 == (byte)'C'),
-            id => { if (_systemSettings.CommonEvents.FirstOrDefault(c => c.Id == id) is not { Commands.Count: > 0 } ce) return null; AppleIIgsTalk.Compile(ce.Commands, Variable, out var code, sound: SoundNumber, world: WorldIndex, who: Who, env: env); return code; }));
+            id => { if (_systemSettings.CommonEvents.FirstOrDefault(c => c.Id == id) is not { Commands.Count: > 0 } ce) return null; AppleIIgsTalk.Compile(ce.Commands, Variable, out var code, sound: SoundNumber, world: WorldIndex, who: Who, env: env); return code; }, id => summonAt.TryGetValue(id, out int sl) ? sl : -1));
         ScriptExpression.C64Text = null;
         if (variables.Count > 117) throw new InvalidOperationException($"The game uses {variables.Count} variables and switches in its events - the Commodore 64 holds 117.");
         // The Avatar's numbers for Ztats: hits, most hits, strength, dexterity, intelligence, level, experience, mana.
@@ -557,7 +573,7 @@ public partial class MainWindow
             n => { var more = new D81Disk(Commodore64Build.DiskFileName(_currentProjectName ?? "GAME") + " " + n, "D" + n); _c64MoreDisks.Add(more); return more; },
             n => _systemSettings.Ultima6.Hud.DiskSwap.Message.Replace("{0}", n.ToString()).Replace("{$}", _systemSettings.Ultima6.Hud.DiskSwap.NameOf(n, _currentProjectName ?? "Disk")), extra3: extra3, extra4: extra4, commandKeys: keys, movesThings: Commodore64Uses(EventCommandType.MoveObject), bankSongs: bankIds.Select(id => SongOf(id)!.Compile()).ToList(), changes: changes, knownSpells: known,
             hunger: player?.Survival is { CanGetHungry: true } sv ? (sv.FoodUsedPerHourMax, sv.HungryAtOrBelow, sv.StarvingChancePercent, sv.StarvingDamage) : default,
-            levels: system is null ? null : (system.LevelExperience, system.HitsPerLevel, system.MostHits, system.StatCap), poisonMost: player?.Survival.PoisonDamageMax ?? 2, pictures: c64Pictures, fields: Commodore64Spells().SelectMany(s => s.Spell.Effects).Where(e => e.Kind == MagicEffectKind.CreateField).Select(e => _objectDatabase.Objects.FirstOrDefault(o => o.Id == e.ThingId)).Where(o => o is not null).DistinctBy(o => o!.Id)
+            levels: system is null ? null : (system.LevelExperience, system.HitsPerLevel, system.MostHits, system.StatCap), poisonMost: player?.Survival.PoisonDamageMax ?? 2, pictures: c64Pictures, summonLooks: summonPics, fields: Commodore64Spells().SelectMany(s => s.Spell.Effects).Where(e => e.Kind == MagicEffectKind.CreateField).Select(e => _objectDatabase.Objects.FirstOrDefault(o => o.Id == e.ThingId)).Where(o => o is not null).DistinctBy(o => o!.Id)
                 .Select(o => (Key: "field" + o!.Id, Picture: ObjectPicture(o.Id), Name: o.Name, Blocked: o.IsSolid)).Where(f => f.Picture is not null).Select(f => (f.Key, f.Picture!, f.Name, f.Blocked)).ToList(), windWords: new List<string> { U6Words.Of(_systemSettings.Ultima6, "NoWind"), U6Words.Of(_systemSettings.Ultima6, "IntoTheWind") });
         return Commodore64Pack.GamePrg(playerPrg, data);
     }
@@ -680,21 +696,21 @@ public partial class MainWindow
         MagicEffectKind.Light => (0xF3, 1), MagicEffectKind.TimeStop => (0xF3, 2), MagicEffectKind.MagicUnlock => (0xF3, 3), MagicEffectKind.MagicLock => (0xF3, 4),
         MagicEffectKind.Teleport => (0xF3, 5), MagicEffectKind.CreateItem => (0xF3, 6), MagicEffectKind.Locate => (0xF3, 7), MagicEffectKind.Tremor => (0xF3, 8), MagicEffectKind.Peer => (0xF3, 9),
         MagicEffectKind.CommonEvent => (0xF3, 10), MagicEffectKind.RestoreMana => (0xF3, 11),
-        MagicEffectKind.Resurrect => (0xDE, 1), MagicEffectKind.RevealInvisible => (0xDE, 2), MagicEffectKind.Clone => (0xDE, 3),
+        MagicEffectKind.Resurrect => (0xDE, 1), MagicEffectKind.RevealInvisible => (0xDE, 2), MagicEffectKind.Clone => (0xDE, 3), MagicEffectKind.Summon => (0xDD, 1),
         MagicEffectKind.DestroyField => (0xDB, 1), MagicEffectKind.WizardEye => (0xDB, 2), MagicEffectKind.Mark => (0xDA, 1), MagicEffectKind.Recall => (0xDA, 2), MagicEffectKind.CreateField => (0xDB, 5), _ => (0, 0)
     };
 
-    private List<(byte Key, string Name, byte[] Code)> Commodore64Magic(List<SpellDefinition> spells, Func<string, int, int, int> itemNumber, bool cTaken, Func<int, byte[]?> common)
+    private List<(byte Key, string Name, byte[] Code)> Commodore64Magic(List<SpellDefinition> spells, Func<string, int, int, int> itemNumber, bool cTaken, Func<int, byte[]?> common, Func<int, int>? summonLook = null)
     {
         var parts = new List<(byte, string, byte[])>();
         byte[]? Part(int n) { string p = Path.Combine(C64RuntimeFolder, $"magic{n}.bin"); return File.Exists(p) ? File.ReadAllBytes(p) : null; }
-        if (Enumerable.Range(1, 7).Any(n => Part(n) is null)) throw new InvalidOperationException("The magic's parts (Runtimes\\C64\\magic1-7.bin) are missing - reinstall the editor.");
+        if (Enumerable.Range(1, 8).Any(n => Part(n) is null)) throw new InvalidOperationException("The magic's parts (Runtimes\\C64\\magic1-8.bin) are missing - reinstall the editor.");
         const string code = Commodore64Pack.CodePart;
         var cast = Part(1)!;
         byte[] who = File.ReadAllBytes(Path.Combine(C64RuntimeFolder, "whocast.bin")); // "Who casts?" (with a party), then the cast
         if (!cTaken) parts.Add(((byte)'C', code, who));
         parts.Add((0xD8, code, who));
-        parts.Add((0xF1, code, cast)); parts.Add((0xF2, code, Part(2)!)); parts.Add((0xF3, code, Part(3)!)); parts.Add((0xF4, code, Part(4)!)); parts.Add((0xDE, code, Part(5)!)); parts.Add((0xDB, code, Part(6)!)); parts.Add((0xDA, code, Part(7)!));
+        parts.Add((0xF1, code, cast)); parts.Add((0xF2, code, Part(2)!)); parts.Add((0xF3, code, Part(3)!)); parts.Add((0xF4, code, Part(4)!)); parts.Add((0xDE, code, Part(5)!)); parts.Add((0xDB, code, Part(6)!)); parts.Add((0xDA, code, Part(7)!)); parts.Add((0xDD, code, Part(8)!)); // Summon (magic8.s - b1048)
         // The index: 5 bits a letter of its words (In Lor: I L), then a page of 6 records of 40 bytes (magic1.s).
         var index = new byte[256]; index[0] = (byte)spells.Count;
         var eventAt = new Dictionary<int, byte>();
@@ -705,9 +721,10 @@ public partial class MainWindow
             index[1 + i * 3] = (byte)v; index[2 + i * 3] = (byte)(v >> 8); index[3 + i * 3] = (byte)(v >> 16);
         }
         parts.Add((0xF0, code, index));
+        var summonSlots = new int[(spells.Count + 5) / 6 + 1];
         for (int page = 0; page * 6 < spells.Count; page++)
         {
-            var p = new byte[240];
+            var p = new byte[254]; // (6 records of 40; 246-253 a summoned creature's record - b1048; one sector: 254 bytes at most)
             for (int s = 0; s < 6 && page * 6 + s < spells.Count; s++)
             {
                 var spell = spells[page * 6 + s]; int at = s * 40;
@@ -732,6 +749,18 @@ public partial class MainWindow
                     }
                     else if (effect.Kind is MagicEffectKind.DestroyField or MagicEffectKind.CreateField) // the field's kind (its name's number; 255: none chosen - only Create Field's)
                         value = _objectDatabase.Objects.FirstOrDefault(o => o.Id == effect.ThingId) is { } fk ? itemNumber(fk.Name, 0, 0) : 255;
+                    else if (effect.Kind == MagicEffectKind.Summon) // Ultima 5's Summon (magic8.s - b1048): the creature's record at the page's end (246)
+                    {
+                        if (_characterDatabase.Characters.FirstOrDefault(c => c.Id == effect.ThingId) is not { } kind || summonLook?.Invoke(kind.Id) is not int look || look < 0) continue;
+                        if (summonSlots[page] >= 1) continue; summonSlots[page] = 1; // (one a page: $6FF6 - $6FF0-$6FF3 are magic's own, set after the page comes in)
+                        int Num(BuiltInStatKind sk, int fallback) => _statDatabase.Stats.FirstOrDefault(st => st.Kind == sk) is { } sd && kind.StatValues.TryGetValue(sd.Id, out var v) && int.TryParse(v, out int n) && n > 0 ? n : fallback;
+                        var (sw, sa) = C64Gear(kind);
+                        const int r = 246;
+                        p[r] = (byte)look; p[r + 1] = (byte)Math.Clamp(Num(BuiltInStatKind.Hits, 10), 1, 255); p[r + 2] = (byte)Math.Clamp(Num(BuiltInStatKind.Strength, 10), 1, 255);
+                        p[r + 3] = (byte)Math.Clamp(Num(BuiltInStatKind.Dexterity, 10), 1, 255); p[r + 4] = (byte)Math.Clamp(sw, 0, 255); p[r + 5] = (byte)Math.Clamp(sa, 0, 255);
+                        p[r + 6] = (byte)itemNumber(kind.Name, 0, 0); p[r + 7] = (byte)Math.Clamp(Num(BuiltInStatKind.Level, 1), 1, 255);
+                        value = r;
+                    }
                     else if (effect.Kind == MagicEffectKind.CommonEvent)
                     {
                         if (!eventAt.TryGetValue(effect.CommonEventId, out byte key))

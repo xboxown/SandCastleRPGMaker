@@ -2736,7 +2736,12 @@ escape: lda #<mescaped
         lda #3
         sta grace
 backout:
-        lda #0
+        lda sumbase             ; the summoned leave with the fight (magic5.s summon)
+        bmi .ns
+        sta nparty
+        lda #255
+        sta sumbase
+.ns:    lda #0
         sta incombat
         lda retmap
         jsr loadmap
@@ -3966,6 +3971,7 @@ ptlvl:    .fill MAXPARTY
 ptexp:    .fill MAXPARTY          ; (in 50s)
 ptdex:    .fill MAXPARTY          ; (Join: from the map's list after the people)
 ptslot:   .fill MAXPARTY
+sumbase:  .byte 255             ; the party's size before a summoning (255: none - magic8.s; after the party's block, not saved)
 talker:   .byte 255
 jflag:    .byte 0
 jwho:     .byte 0

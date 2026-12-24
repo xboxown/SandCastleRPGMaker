@@ -9,7 +9,12 @@ The detailed history of every build is in `Player/mega65/PORT.md` (one entry per
   b1044 the mouse (overlay 56). STEP 4 DONE. b1045: saves keep the whole core + a 768 KB image; line of sight without flicker;
   the mouse ignores floating lines. b1046 first EXT fixes (23 party count, 31 bodies, 9 sound, 53 riding, carry limit).
   b1047 THE EXT CHECK DONE (17 heal / resurrect, 2 sound, 35 After Cast, RISE every member, conditions combat / map name).
-  ALL STEPS OF THIS LOOP DONE - waiting for the user. Overlay 8 FULL; overlays 57-63 free; the core full to $9FFF. Overlays 57-63 free; the core is full to $9FFF again (buf $9F00). RULES: never [ATKP],z / [DEFP],z; cellat changes T7; part changes T3-T6.
+  ALL STEPS OF THIS LOOP DONE. Overlay 8 FULL; overlays 57-63 free; the core full to $9FFF. (The MEGA65 resumes later - the user.)
+- **b1048 C64 Ultima 5 SUMMON done** (the user: "appear in combat only and leave after combat" - the Apple II game): Windows - Ultima 5
+  Summon only on a combat map (built fresh each fight, so gone after); C64 - magic8.s ($DD part): the creature (its record at the
+  spell page's end, 246-253 - pages are 254 bytes, one sector; magic1 keeps MR across the page load) joins the party beside the
+  Avatar, fights with it (partyfight), and leaves with the fight (main.s backout: nparty back to sumbase - kept after the party
+  block). The builder puts summonable creatures' looks first. Proven in VICE. NEXT in the queue: Task E (the sound composer). Overlays 57-63 free; the core is full to $9FFF again (buf $9F00). RULES: never [ATKP],z / [DEFP],z; cellat changes T7; part changes T3-T6.
 - **AFTER the whole list below (the user, 2026-12-23):** check EVERY EXT sub-command in the IIgs's ext.s against the MEGA65 player and
   make them match the Apple IIgs / Windows 100%.
 - **THE USER'S ORDER (issues.odt page 3, 2026-12-23: "add it" to every item, "The order is fine"):**
