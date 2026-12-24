@@ -290,6 +290,22 @@ worklink:
         inz
         lda T4
         sta [SQ32],z
+        lda DOORN               ; its sound, its motion, its double door (overlay 49 - door.s DoorMoved)
+        beq .dmz
+        ldx #3
+.dmq:   lda SQ32,x
+        sta DROPREC,x
+        dex
+        bpl .dmq
+        lda #<(OV+0)
+        sta OVTGT
+        lda #>(OV+0)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #49
+        jsr ovcall
+.dmz:
         jmp .out
 .nd:    ldz #11                 ; a lever: flips too
         lda [SQ32],z

@@ -1092,7 +1092,24 @@ pickcell:
         beq .open
         lda #14                 ; Locked.
         lbra .say
-.open:  jsr objflags            ; open <-> shut: its looks swap, it stops walkers only shut
+.open:  lda DOORN               ; one that isn't opened by hand (overlay 49)
+        beq .obh
+        ldx #3
+.nbq:   lda OBJREC,x
+        sta DROPREC,x
+        dex
+        bpl .nbq
+        lda #<(OV+3)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #49
+        jsr ovcall
+        bcc .obh
+        rts
+.obh:   jsr objflags            ; open <-> shut: its looks swap, it stops walkers only shut
         eor #16+1
         sta [FP32],z
         ldz #4
@@ -1115,6 +1132,24 @@ pickcell:
         inz
         lda T4
         sta [FP32],z
+        lda #1
+        sta DRHAND
+        lda DOORN               ; its sound, its motion, its double door (overlay 49 - door.s DoorMoved)
+        beq .dmz
+        ldx #3
+.dmq:   lda OBJREC,x
+        sta DROPREC,x
+        dex
+        bpl .dmq
+        lda #<(OV+0)
+        sta OVTGT
+        lda #>(OV+0)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #49
+        jsr ovcall
+.dmz:
         jsr drawview
         jmp promptline
 .talk:  lda KIND                ; Talk at no one

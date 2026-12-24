@@ -424,7 +424,17 @@ loop:   jsr getkey
         sta OVA
         lda #44
         jsr ovcall
-.lf:    lda RSN                 ; those whose time is up get back up (overlay 43 - tough.s RiseTurn)
+.lf:    lda DOORN               ; doors that open by themselves (overlay 49 - door.s DoorTurn)
+        beq .ld
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #49
+        jsr ovcall
+.ld:    lda RSN                 ; those whose time is up get back up (overlay 43 - tough.s RiseTurn)
         beq .lr
         lda #<(OV+12)
         sta OVTGT
@@ -457,7 +467,17 @@ loop:   jsr getkey
         sta OVA
         lda #44
         jsr ovcall
-.sf:    jsr fightturn
+.sf:    lda DOORN
+        beq .sd
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #49
+        jsr ovcall
+.sd:    jsr fightturn
         jmp loop
 
 ; the keys pressed while the game loaded: dropped (the MEGA65's key queue emptied)
@@ -993,6 +1013,14 @@ facts:  jsr infop
         sta OVA
         lda #48
         jsr ovcall          ; animated tiles and sprites: ANIMON (overlay 48)
+        lda #<(OV+9)
+        sta OVTGT
+        lda #>(OV+9)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #49
+        jsr ovcall          ; doors: DOORN (overlay 49)
         lda #<(OV+6)
         sta OVTGT
         lda #>(OV+6)

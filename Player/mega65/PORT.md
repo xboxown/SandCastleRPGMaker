@@ -667,6 +667,13 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   whoever stands still shows their Sit look facing the chair's way. The tables in bank 5's last saved bytes ($56200 WKTAB,
   $56280 STTAB, $56300 WMTAB) - overlay 48's new +6 fills them at the start from GAME.DAT (after the factions' pairs; after
   the stacks). TRIED: the demo's Walking looks load (the Avatar's sprite $84, one character's $88); it starts and walks.
+- b1030: DOORS - overlay 49 (door.s): after every door's swap (Use - overlay 6, DOOR - overlay 0's toggledoor, Act's Open Door -
+  overlay 19, a lever - overlay 38) its sound and its animation (opening frames, or its closing ones / the opening ones
+  backwards, a frame each so many ticks - the look only: who can pass changes at once) and, by hand, its double door (the same
+  door one cell away follows); a door not opened by hand: Use says "Not possible."; each turn (both the step's and the
+  stay's) doors that open by themselves open when anyone is within their cells and shut after their turns with nobody near.
+  GAME.DAT's doors (M_DOORS, the core's DOORN). TRIED: the lever test - the gate still opens and Andrew walks through (the
+  demo has no door kinds). The core now ends at $9EFF: more goes into overlays or bank 5.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

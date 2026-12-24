@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1030** (2026-12-21) - MEGA65 Ultima 6: door animations and sounds, double doors, doors that open by themselves, doors not opened by hand.
 - **b1029** (2026-12-21) - MEGA65 Ultima 6: walking looks for the Avatar and characters; sitting on chairs.
 - **b1028** (2026-12-21) - MEGA65 Ultima 6: animated tiles and sprites; room for 8 more parts of the player.
 - **b1027** (2026-12-21) - MEGA65 Ultima 6: the rest of the spells - Teleport, Mark, Recall, Summon, Clone, Create Item, fields, Lock, Unlock, Douse, Ignite, Telekinesis, Resurrect, Reveal, Time Stop, Locate, Common Event.

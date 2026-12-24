@@ -5,8 +5,8 @@ The detailed history of every build is in `Player/mega65/PORT.md` (one entry per
 
 ## Where I stopped
 
-- **Last build committed and pushed:** b1029, walking looks and chairs (core + overlay 48 +6). Step 3 next: doors (door.s),
-  weapons in hand + the hit spark (inhand.s, fight2.s), the live clock (hud.s).
+- **Last build committed and pushed:** b1030, doors (overlay 49). Step 3 next: weapons in hand + the hit spark (inhand.s, fight2.s),
+  the live clock (hud.s). NOTE: the core ends at $9EFF (the overlay window at $A000) - new code into overlays 50-55 or bank 5.
 - **AFTER the whole list below (the user, 2026-12-23):** check EVERY EXT sub-command in the IIgs's ext.s against the MEGA65 player and
   make them match the Apple IIgs / Windows 100%.
 - **THE USER'S ORDER (issues.odt page 3, 2026-12-23: "add it" to every item, "The order is fine"):**
