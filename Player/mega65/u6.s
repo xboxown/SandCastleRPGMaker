@@ -90,7 +90,13 @@ main:   lda #0
 .go0:
         jsr drawview
         jsr arriveevents
-loop:   jsr getkey
+loop:   lda QN                  ; events left queued by a command (a thing broken - its By Destroy Item): run now, while SELFREC
+        beq .lk                 ; is still it (b1052: they waited for the next step - "at itself" was then another's square)
+        lda MODE
+        ora EVRUN
+        bne .lk
+        jsr runqueue
+.lk:    jsr getkey
         bne .key
         jsr idle                ; nothing pressed: the clock, the people's turns
         jmp loop

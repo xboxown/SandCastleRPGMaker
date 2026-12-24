@@ -808,7 +808,7 @@ breakhit1:
         sta OENAME+1
         lda #T_DESTROYED
         jsr objevqueue
-        jsr brrec
+        jsr brrec               ; (it runs once the command is over - the core's loop: b1052)
         ldz #0                  ; where it stood
         lda [FP32],z
         sta BRX

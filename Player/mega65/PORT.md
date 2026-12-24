@@ -819,6 +819,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   its hit points nor its own events under "Mirror ": "No effect". The editor puts both under both names now (the IIgs too).
   TRIED: Attack on the user's mirror kit twice - "Mirror breaks apart." STILL: its By Destroy Item's Create Object (at itself:
   the broken mirror) shows nothing.
+- b1053: EVENTS A COMMAND LEFT QUEUED (a thing broken: its By Destroy Item) run as the command ends - the core's loop, QN and no
+  event or mode on: they waited for the next step, when "at itself" (SELFREC) was someone else's square (the broken mirror on the
+  cannon). (Run from overlay 14 itself it loaded other overlays over it: a crash.) TRIED: the user's fresh project - the Mirror
+  kit broken, the broken mirror where it stood, the cannon untouched. (b1052's fix was real: the test harness had put an older
+  editor beside it - its tests then said No effect.)
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
