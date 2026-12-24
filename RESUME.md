@@ -6,7 +6,16 @@ The detailed history of every build is in `Player/mega65/PORT.md` (one entry per
 ## Where I stopped
 
 - **Last build committed and pushed:** b1017, things from a variable ($FFFE) in overlay 3. See the bottom of `Player/mega65/PORT.md`.
-- **Big systems found missing (ask the user in the report):** RANGED WEAPONS (missile.s), OBJECT KITS (kit.s).
+- **THE USER'S ORDER (issues.odt page 3, 2026-12-23: "add it" to every item, "The order is fine"):**
+  1. Combat: RANGED WEAPONS (missile.s), knocked out / getting back up + damage types (bodies.s, tough.s), Dexterity turns (turns.s),
+     worn magic (worn.s), party members' own belongings (owner.s).
+  2. The world: ground traps, floor tiles with events, fires (floor.s), spawn points (eggs.s), OBJECT KITS (kit.s), the rest of the
+     spells (spells2.s).
+  3. Looks: animated sprites and tiles (sprite.s, look.s), walking looks (walk.s), doors (door.s), chairs (sit.s), weapons in hand
+     and the hit spark (inhand.s, fight2.s), the live clock (hud.s).
+  4. The rest: stacks split / join, pets' Sniff And Lead, spells on a square, the open bag, combat music / fades / ambient sounds,
+     lightning / clouds / rain sound, walking up to a bed or thing, cold / hot zones (temp.s), splitting monsters (join.s), work
+     schedules (work.s), line of sight (sight.s, linetest.s), the mouse (mouse.s).
 - **Test harness note:** copy Editor/bin/Debug/net8.0-windows/SandcastleRpgMaker.*.dll into iigsreal/run/ after editor changes (else the disk silently isn't made).
 - **User rule (2026-12-23):** the editor is closed while this loop runs: install every build into H:\Sand Castle RPG Maker right after committing it.
 - **Running:** the user's /loop (2026-12-23): "finish the still-on-the-list details, complete M65 events C, complete M65 events B, and complete M65 events D; then stop and update me, and if there is any question at that point ask it there".
