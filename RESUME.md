@@ -5,11 +5,11 @@ The detailed history of every build is in `Player/mega65/PORT.md` (one entry per
 
 ## Where I stopped
 
-- **Last build committed and pushed:** b1019, knocked out and mending (overlay 7). See the bottom of `Player/mega65/PORT.md`.
+- **Last build committed and pushed:** b1020, damage types and getting back up (overlay 43). See the bottom of `Player/mega65/PORT.md`.
 - **AFTER the whole list below (the user, 2026-12-23):** check EVERY EXT sub-command in the IIgs's ext.s against the MEGA65 player and
   make them match the Apple IIgs / Windows 100%.
 - **THE USER'S ORDER (issues.odt page 3, 2026-12-23: "add it" to every item, "The order is fine"):**
-  1. Combat: ranged weapons (done b1018), knocked out (done b1019) / getting back up + damage types (tough.s), body poses for the knocked out, Dexterity turns (turns.s),
+  1. Combat: ranged weapons (done b1018), knocked out (b1019), damage types / getting back up (b1020), body poses for the knocked out, Dexterity turns (turns.s),
      worn magic (worn.s), party members' own belongings (owner.s).
   2. The world: ground traps, floor tiles with events, fires (floor.s), spawn points (eggs.s), OBJECT KITS (kit.s), the rest of the
      spells (spells2.s).

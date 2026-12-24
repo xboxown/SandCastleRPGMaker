@@ -601,6 +601,13 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   every half minute (the idle loop, 1500 frames - overlay 7 +9) the knocked out (the Avatar, this map's characters, the
   members) get a point back 1 in 6, up again at 1 or more; while the Avatar is down keys do nothing and the world goes on
   (a turn every 25 frames). TRIED: the attack test still fights (both missed this run). Knocked out: not seen yet.
+- b1020: DAMAGE TYPES AND GETTING BACK UP (tough.s) - overlay 43 +6: a blow's type is the striker's worn weapon's (GAME.DAT's
+  weapons' types after the worn magic; the Avatar's or a map character's things - members': with their belongings), the one
+  struck immune, half or adjusted by its rule (the "responses" part); strike (overlay 7) now shares hurt's hit points
+  (hpafter: knocked out / dead) - before, a blow still killed at 0. +9: a riser that died (its body - RBODY from makebody)
+  starts its time (least .. most turns) unless the type that killed it stops it; +12 each Avatar step (the core's RSN): its
+  time up, it rises where its body lies (the body gone), whole, with what the body held. TRIED: three attacks on the Green
+  Slime - blows and wounds told as before. Types / rising: not tried (the demo has none set).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

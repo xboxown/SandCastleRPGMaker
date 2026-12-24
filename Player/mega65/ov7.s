@@ -386,67 +386,12 @@ harmwho:
 
 ; WP takes A hit points: told as a wound ("{0} was ... hurt"); at 0 it dies (ailments.s Hurt)
 hurt:   sta EAMT
-        ldz #C_HP
-        sec
-        lda [WP],z
-        sbc EAMT
-        sta T3
-        inz
-        lda [WP],z
-        sbc #0
-        sta T4                  ; (signed: below 0 knocked out - bodies.s DefState)
-        sta [WP],z
-        dez
-        lda T3
-        sta [WP],z
         jsr defname             ; FMTNAME = its name
         jsr newline
-        lda T4
-        bmi .low
-        ora T3
-        beq .low
-        jsr tellwound           ; still standing
-        bra .alive
-.low:   ldz #C_STR              ; dead below -(Strength / 3)
-        lda [WP],z
-        ldx #0
-.d3:    cmp #3
-        bcc .q
-        sbc #3
-        inx
-        bra .d3
-.q:     txa
-        clc                     ; hp + Strength / 3 still 0 or more: knocked out
-        adc T3
-        lda T4
-        adc #0
-        bpl .out
-        ldz #C_HP               ; dead
-        lda #0
-        sta [WP],z
-        inz
-        sta [WP],z
-        jsr tellwound
+        lda EAMT
+        jsr hpafter
+        bcc .alive
         jsr dies
-        bra .alive
-.out:   jsr wpisav
-        bcc .chr
-        lda AVDOWN
-        bne .told
-        lda #1
-        sta AVDOWN
-        bra .say
-.chr:   ldz #6
-        lda [WP],z
-        and #32
-        bne .told
-        lda [WP],z
-        ora #32
-        sta [WP],z
-.say:   lda #38                 ; "Rat is knocked out!"
-        ldx #0
-        jsr tell
-.told:  jsr drawview
 .alive: lda MODE
         cmp #7
         beq .o
@@ -560,6 +505,89 @@ upcheck:
         sta [WP],z
         rts
 MN:     .word 0
+risemaybe:
+        jsr wpisav              ; (not the Avatar)
+        bcc .r
+        rts
+.r:     lda BIDX                ; its body (the core's RBODY)
+        sta RBODY
+        lda BIDX+1
+        sta RBODY+1
+        lda #<(OV+9)
+        sta OVTGT
+        lda #>(OV+9)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #43
+        jmp ovcall
+
+; WP loses A hit points (signed: 0 or below knocked out, dead only below -(Strength / 3) - bodies.s DefState): told; carry
+; set - dead (its hit points 0; the caller makes it die)
+hpafter:
+        sta EAMT
+        ldz #C_HP
+        sec
+        lda [WP],z
+        sbc EAMT
+        sta T3
+        inz
+        lda [WP],z
+        sbc #0
+        sta T4
+        sta [WP],z
+        dez
+        lda T3
+        sta [WP],z
+        lda T4
+        bmi .low
+        ora T3
+        beq .low
+        jsr tellwound           ; still standing
+        clc
+        rts
+.low:   ldz #C_STR
+        lda [WP],z
+        ldx #0
+.d3:    cmp #3
+        bcc .q
+        sbc #3
+        inx
+        bra .d3
+.q:     txa
+        clc
+        adc T3
+        lda T4
+        adc #0
+        bpl .out
+        ldz #C_HP               ; dead
+        lda #0
+        sta [WP],z
+        inz
+        sta [WP],z
+        jsr tellwound
+        sec
+        rts
+.out:   jsr wpisav
+        bcc .chr
+        lda AVDOWN
+        bne .told
+        lda #1
+        sta AVDOWN
+        bra .say
+.chr:   ldz #6
+        lda [WP],z
+        and #32
+        bne .told
+        lda [WP],z
+        ora #32
+        sta [WP],z
+.say:   lda #38                 ; "Rat is knocked out!"
+        ldx #0
+        jsr tell
+.told:  jsr drawview
+        clc
+        rts
 
 ; FMTNAME = WP's name
 defname:
@@ -1137,34 +1165,25 @@ strike: lda #<OV                ; from afar: ammo, the missile's flight (overlay
         lda [WP],z
         ora #2
         sta [WP],z
-.fb:    lda DMG
+.fb:    lda DMG                 ; its damage type, and the struck one's rule for it (overlay 43 - tough.s BlowType)
+        sta OVA
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #43
+        jsr ovcall
+        sta DMG
+        lda DMG
         bne .hurt
         rts                     ; no damage: nothing more told (as Windows)
-.hurt:  ldz #C_HP               ; its hit points less the damage (0 or below: killed)
-        sec
-        lda [WP],z
-        sbc DMG
-        sta T3
-        inz
-        lda [WP],z
-        sbc #0
-        bpl .ok
-        lda #0
-        sta T3
-.ok:    ldz #C_HP+1
-        sta [WP],z
-        dez
-        lda T3
-        sta [WP],z
-        lda #T_HIT              ; its own By Hit event
+.hurt:  lda #T_HIT              ; its own By Hit event
         jsr charevq
-        jsr tellwound
-        ldz #C_HP
-        lda [WP],z
-        inz
-        ora [WP],z
-        bne .alive
+        lda DMG                 ; its hit points less the damage (knocked out, or killed - hpafter)
+        jsr hpafter
+        bcc .alive
         jsr dies
+        jsr risemaybe           ; one that gets back up: its time starts (overlay 43 - tough.s MaybeRise)
         jsr wpisav              ; the Avatar killed: nothing more
         bcs .alive
         ldz #C_EXP              ; Exult: the killer gets the victim's experience
