@@ -315,6 +315,12 @@ togglecombat:
         eor #1
         sta COMBATON
         jsr nextcommander       ; (combat over: the Avatar moved again)
+        lda #<(OV+3)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #55
+        jsr ovcall          ; run away: combat left with a foe close (overlay 55 - music.s CombatChanged)
         lda COMBATON
         beq .off
         lda #W_BEGIN

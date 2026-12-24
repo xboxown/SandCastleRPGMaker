@@ -672,6 +672,19 @@ risemaybe:
 ; set - dead (its hit points 0; the caller makes it die)
 hpafter:
         sta EAMT
+        jsr wpisav              ; a blow on the Avatar or a member: the battle music after the danger's (overlay 55)
+        bcs .ph
+        lda WP+2
+        cmp #5
+        bne .nph
+.ph:
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #55
+        jsr ovcall
+.nph:
         ldz #C_HP
         sec
         lda [WP],z
@@ -711,7 +724,26 @@ hpafter:
         sta [WP],z
         inz
         sta [WP],z
-        jsr tellwound
+        jsr wpisav              ; the music: the Avatar's death, a foe's (overlay 55)
+        bcc .kf
+        lda #<(OV+12)
+        sta OVTGT
+        lda #>(OV+12)
+        sta OVTGT+1
+        lda #55
+        jsr ovcall
+        bra .km
+.kf:    ldz #6
+        lda [WP],z
+        and #2
+        beq .km
+        lda #<(OV+9)
+        sta OVTGT
+        lda #>(OV+9)
+        sta OVTGT+1
+        lda #55
+        jsr ovcall
+.km:    jsr tellwound
         sec
         rts
 .out:   jsr wpisav

@@ -990,7 +990,12 @@ facts:  jsr infop
         sta OBJS,x
         dex
         bpl .o
-        jsr qtyinit             ; the stacks' counts (qty.s)
+        lda #<(OV+15)           ; the stacks' counts (qty.s - overlay 54)
+        sta OVTGT
+        lda #>(OV+15)
+        sta OVTGT+1
+        lda #54
+        jsr ovcall
         lda #<(OV+9)
         sta OVTGT
         lda #>(OV+9)
@@ -1714,7 +1719,18 @@ idle:   lda $d011               ; a frame: the raster's top bit falling
         sta OVA
         lda #51
         jsr ovcall
-.itp:   lda ANIMON              ; animated tiles and sprites: their frames (overlay 48)
+.itp:   lda FRAMES              ; every 8 frames: the music (overlay 55 - music.s MusicRun)
+        and #$f8
+        cmp MUSF
+        beq .imu
+        sta MUSF
+        lda #<(OV+0)
+        sta OVTGT
+        lda #>(OV+0)
+        sta OVTGT+1
+        lda #55
+        jsr ovcall
+.imu:   lda ANIMON              ; animated tiles and sprites: their frames (overlay 48)
         beq .ian
         lda #<(OV+0)
         sta OVTGT
@@ -2672,78 +2688,6 @@ ridelook0:
 ; then u16 count, each (object, how many) ----
 QTY32  = $55000
 QP     = $fc                    ; (VP32's: free between variable reads)
-qtyinit:
-        lda #0                  ; all 1
-        sta QP
-        lda #>QTY32
-        sta QP+1
-        lda #(QTY32 >> 16)
-        sta QP+2
-        lda #0
-        sta QP+3
-.z:     ldz #0
-        lda #0
-.zz:    sta [QP],z
-        inz
-        bne .zz
-        inc QP+1
-        lda QP+1
-        cmp #(>QTY32)+16
-        bne .z
-        lda #M_QTY
-        jsr part
-        ldz #0
-        lda [P32],z
-        sta QTYDIGIT
-        inz
-        lda [P32],z
-        sta QTYDIGIT+1
-        inz
-        lda [P32],z
-        sta QN2
-        inz
-        lda [P32],z
-        sta QN2+1
-        clc
-        lda P32
-        adc #4
-        sta P32
-        bcc .l
-        inc P32+1
-        bne .l
-        inc P32+2
-.l:     lda QN2
-        ora QN2+1
-        beq .o
-        ldz #0
-        lda [P32],z
-        tax
-        inz
-        lda [P32],z
-        jsr qtyptr
-        bcs .nx
-        ldz #2
-        lda [P32],z
-        ldz #0
-        sta [QP],z
-        ldz #3
-        lda [P32],z
-        ldz #1
-        sta [QP],z
-.nx:    clc
-        lda P32
-        adc #4
-        sta P32
-        bcc .d
-        inc P32+1
-        bne .d
-        inc P32+2
-.d:     lda QN2
-        bne .d2
-        dec QN2+1
-.d2:    dec QN2
-        bra .l
-.o:     rts
 ; QP = the count's place of object X (low) A (high); carry set: past the table (2048)
 qtyptr: cmp #8
         bcs .o

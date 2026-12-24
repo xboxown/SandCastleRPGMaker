@@ -9,6 +9,35 @@
         jmp t_resume            ; +15 op 35 RESUME: the event's music stops
         jmp playreq             ; +18 sound SREQ at full volume (SREQL: looping) - for other overlays (vehicles)
         jmp stopreq             ; +21 sound SREQ stopped, if it is the one playing
+        jmp musplay             ; +24 music MUSRQ (MUSLP looping) at MUSVL (overlay 55)
+        jmp musvolset           ; +27 the music's volume MUSVL now (a fade's step)
+        jmp musoff              ; +30 the music stopped
+
+musplay:
+        lda MUSRQ
+        sta SNDN
+        lda MUSRQ+1
+        sta SNDN+1
+        lda MUSVL
+        sta SNDV
+        lda MUSLP
+        sta SLOOP
+        lda MUSPCT
+        jsr pctof
+        sta SNDV
+        lda #1
+        sta SKIND
+        jmp playany
+musvolset:
+        lda MUSVL
+        sta SNDV
+        lda MUSPCT
+        jsr pctof
+        lsr a
+        lsr a
+        sta $d739
+        sta $d759
+        rts
 
 playreq:
         lda SREQ
@@ -74,13 +103,46 @@ t_music:
         and SNDN+1
         cmp #$ff
         bne .play
-        jsr musoff
+        ldz #5                  ; stop: at once, or faded out (overlay 55)
+        jsr tword
+        sta EVFADE
+        stx EVFADE+1
+        ora EVFADE+1
+        beq .st
+        lda #2
+        sta EVFDIR
         bra .n
-.play:  ldz #3
-        lda [TALKW],z
-        sta SLOOP
+.st:    jsr musoff
+        lda #$ff
+        sta EVMUS
+        sta EVMUS+1
+        bra .n
+.play:  lda SNDN                ; (the music director: the event's, its fade - overlay 55)
+        sta EVMUS
+        lda SNDN+1
+        sta EVMUS+1
+        ldz #5
+        jsr tword
+        sta EVFADE
+        stx EVFADE+1
         ldz #4
         lda [TALKW],z
+        sta EVVOL
+        lda EVFADE
+        ora EVFADE+1
+        beq .nf
+        lda #1                  ; faded in from silence
+        sta EVFDIR
+        lda #0
+        bra .vs
+.nf:    lda #0
+        sta EVFDIR
+        lda EVVOL
+.vs:    pha
+        ldz #3
+        lda [TALKW],z
+        sta SLOOP
+        pla
         sta SNDV
         lda MUSPCT
         jsr pctof
@@ -165,6 +227,13 @@ MQ:     .word 0
 ; op 35 RESUME: the event's music stops
 t_resume:
         jsr musoff
+        lda #$ff
+        sta EVMUS
+        sta EVMUS+1
+        lda #0
+        sta EVFDIR
+        lda #1                  ; (the combat music too: the map's own sound again - overlay 55)
+        sta MUSRSM
         lda #1
         jsr tpcadd
         jmp runtalk

@@ -7,6 +7,7 @@
         jmp countkey            ; +6 MODE 23: a key of "How many?"
         jmp dropask             ; +9 Drop: DROPREC picked - its name, "How many?" or "Where?"
         jmp moveask             ; +12 Move: DROPREC its thing - a stack: "How many?" (carry set), else carry clear
+        jmp qtyinit             ; +15 the game starts: the stacks' counts (moved from the core - b1041)
 VERB_DROP = 5
 SQ32 = $b0                      ; (another object)
 MS32 = $b4                      ; (the stacking table)
@@ -497,6 +498,80 @@ dropsplit:
         sta DROPCNT+1
         rts
 
+; ---- the stacks' counts (qty.s): one count an object (0: 1) in bank 5 - QTY32; GAME.DAT's (M_QTY): the digits' first
+; sprite, then u16 count, each (object, how many) ----
+qtyinit:
+        lda #0                  ; all 1
+        sta QP
+        lda #>QTY32
+        sta QP+1
+        lda #(QTY32 >> 16)
+        sta QP+2
+        lda #0
+        sta QP+3
+.z:     ldz #0
+        lda #0
+.zz:    sta [QP],z
+        inz
+        bne .zz
+        inc QP+1
+        lda QP+1
+        cmp #(>QTY32)+16
+        bne .z
+        lda #M_QTY
+        jsr part
+        ldz #0
+        lda [P32],z
+        sta QTYDIGIT
+        inz
+        lda [P32],z
+        sta QTYDIGIT+1
+        inz
+        lda [P32],z
+        sta QN2
+        inz
+        lda [P32],z
+        sta QN2+1
+        clc
+        lda P32
+        adc #4
+        sta P32
+        bcc .l
+        inc P32+1
+        bne .l
+        inc P32+2
+.l:     lda QN2
+        ora QN2+1
+        beq .o
+        ldz #0
+        lda [P32],z
+        tax
+        inz
+        lda [P32],z
+        jsr qtyptr
+        bcs .nx
+        ldz #2
+        lda [P32],z
+        ldz #0
+        sta [QP],z
+        ldz #3
+        lda [P32],z
+        ldz #1
+        sta [QP],z
+.nx:    clc
+        lda P32
+        adc #4
+        sta P32
+        bcc .d
+        inc P32+1
+        bne .d
+        inc P32+2
+.d:     lda QN2
+        bne .d2
+        dec QN2+1
+.d2:    dec QN2
+        bra .l
+.o:     rts
 HOWMANY: .text "How many? "
         .byte 0
 NM:     .word 0

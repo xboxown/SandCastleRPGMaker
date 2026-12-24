@@ -729,6 +729,14 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   Bed (the Avatar to the nearest bed - overlay 23), Attack Object (overlay 14 +3), Picklock / the Jimmy key (pkgo - EXT 64 /
   65) and Take From Container (overlay 13). TRIED: Sleep On Bed - Andrew walked across the map to the bed, then "How many hours
   wilt thou sleep?".
+- b1041: THE MUSIC (music.s) - overlay 55, every 8 frames from the core's idle loop (a new hook; qtyinit moved out of the core to
+  overlay 54 +15 to make room): one music stream (overlay 24's channels 1 and 3, new +24 play / +27 volume / +30 off) - the
+  event's MUSIC first (its fade: 16 steps - EVMUS / EVFADE / EVFDIR / EVVOL in the core, set by overlay 24's MUSIC; RESUME
+  stops the combat music too), then the conversation's (while a reply is typed), then a combat cue (Exult's: danger with a foe
+  within 9, battle when a fight starts - not within half a minute of the last, escaped, run away - overlay 30's B, victory or
+  battle over - overlay 7's kill of a hostile, near death below a quarter, death - overlay 7), then the map's ambient sound
+  (GAME.DAT's M_AMBIENT: dawn / day / dusk / night by M_DAYNIGHT's hours; M_MUSIC's zones). Found: part changes T3 / T4 too.
+  TRIED: an ambient song set on the start map (the test copy) - started once, looping, and left playing.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
