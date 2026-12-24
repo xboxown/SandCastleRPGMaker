@@ -13,6 +13,96 @@ S_KEY  = 56
         jmp xtfight             ; +9 EXT 47 FIGHT
         jmp xtfollow            ; +12 EXT 6 FOLLOW
         jmp actstep             ; +15 the character DROPREC: a step toward ACTGX, ACTGY (carry set: it moved)
+        jmp turnworld           ; +18 a fight's world turn by points (turns.s TurnWorld): carry set if anyone moved
+
+; ---- Ultima 6's turns in a fight (turns.s, Nuvie): each character gets its Dexterity in points every Avatar turn and acts once
+; for each Avatar's Dexterity of them (the rest kept - no more than its own and a turn's worth); the world goes round while
+; anyone still has a turn's worth (4 times at most). b1022. ----
+TU_MAX = 128
+turnworld:
+        lda AVREC+C_DEX         ; a turn's worth: the Avatar's Dexterity
+        bne .ad
+        lda #1
+.ad:    sta TUDEX
+        jsr chrfirst            ; everyone's points
+        ldx #0
+.p:     lda CNT4
+        ora CNT4+1
+        beq .pd
+        cpx #TU_MAX
+        bcs .pd
+        ldz #C_DEX
+        lda [Q32],z
+        bne .dx
+        lda #1
+.dx:    sta T5
+        clc
+        adc TUPTS,x
+        bcc .s
+        lda #255
+.s:     sta TUPTS,x
+        lda T5                  ; kept no more than its own and a turn's worth
+        clc
+        adc TUDEX
+        bcs .ok
+        cmp TUPTS,x
+        bcs .ok
+        sta TUPTS,x
+.ok:    inx
+        phx
+        jsr chrnext
+        plx
+        bra .p
+.pd:    lda #1
+        sta TUON
+        lda #0
+        sta TUPASS
+        sta TUMOVED
+.r:     lda #0
+        sta TUACTED
+        jsr worldturn
+        bcc .nm
+        inc TUMOVED
+.nm:    inc TUPASS
+        lda TUACTED
+        beq .d
+        lda TUPASS
+        cmp #4
+        bcc .r
+.d:     lda #0
+        sta TUON
+        lda TUMOVED
+        cmp #1
+        rts
+; worldturn, the character Q32 (its place CHRN - CNT4): in a fight, its turn only with a turn's worth of points (taken). Carry
+; set: it has its turn
+tumay:  lda TUON
+        bne .f
+        sec
+        rts
+.f:     sec
+        lda CHRN
+        sbc CNT4
+        cmp #TU_MAX
+        bcs .y
+        tax
+        lda TUPTS,x
+        cmp TUDEX
+        bcc .no
+        sbc TUDEX
+        sta TUPTS,x
+        inc TUACTED
+.y:     sec
+        rts
+.no:    clc
+        rts
+TUON:   .byte 0
+TUDEX:  .byte 1
+TUPASS: .byte 0
+TUACTED: .byte 0
+TUMOVED: .byte 0
+TUPTS:  .fill TU_MAX
+C_DEX = 22
 
 ; P32 = this map's schedules (a count, then 10 bytes each: place, period, activity, x, y): map 0's - GAME.DAT's; another's -
 ; after its events in MAP.n
@@ -213,6 +303,8 @@ worldturn:
         bne .n
         lda AVDEAD
         bne .x
+        jsr tumay               ; in a fight: only with a turn's worth of points (turns.s)
+        bcc .n
         jsr fightturn           ; fighting someone (Fight - EXT 47): its turn
         bcc .nf
         lda FTMOVED

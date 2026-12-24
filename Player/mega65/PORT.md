@@ -613,6 +613,10 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   to him (what was added before taken back first - the core's MGDONE), its light (MGLIGHT) lighting round him at night like
   the Light spell (overlay 15). Only the Avatar (members' gear: with their belongings). Not tried (the demo has no magic
   items).
+- b1022: DEXTERITY TURNS (turns.s, Nuvie) - in a fight the core's fightturn runs overlay 12's new +18: each character gets its
+  Dexterity in points every Avatar turn (kept no more than its own and a turn's worth), worldturn lets one act only with a
+  turn's worth (the Avatar's Dexterity - taken), and the world goes round while anyone acted (4 times at most). TRIED: the
+  attack test - the slime fought and was killed, its body left ("Attack-Body: No effect.").
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

@@ -1688,7 +1688,7 @@ fightturn:
         lda #6
         jsr people
         bcc .o
-        lda #3
+        lda #18                 ; a fight: the world's turn by points (overlay 12 - turns.s TurnWorld)
         jsr people
         bcc .o
         jsr drawview
