@@ -589,6 +589,7 @@ SVCOL:  .byte 0
 ; wrapping maps: u16 count, each name, tenths, bag - a bag that weighs only itself); the Avatar's E (worn and held - at most his
 ; Strength: more can't be readied, "Too heavy!") and I (everything he carries - at most 2 x Strength). b1012.
 invdraw:
+        jsr ownerrec            ; (the shown member's - owner.s)
         jsr invgrid
         jmp drawweights
 ; A / X = the weight of the name A / X (tenths; 0 not known), WTBAG = 1 a bag that weighs only itself
@@ -683,11 +684,13 @@ worntenths:
         lda [Q32],z
         and #$f0
         beq .n
-        ldz #14
+        ldz #14                 ; the shown member's (CUROWNER - owner.s)
         lda [Q32],z
+        cmp CUROWNER
+        bne .n
         inz
-        and [Q32],z
-        cmp #$ff
+        lda [Q32],z
+        cmp CUROWNER+1
         bne .n
         ldx #3                  ; (not the one being readied)
 .s:     lda Q32,x
@@ -794,11 +797,13 @@ carriedtenths:
         lda [WTUP],z
         and #64
         beq .n
-        ldz #14
+        ldz #14                 ; the shown member's (CUROWNER - owner.s)
         lda [WTUP],z
+        cmp CUROWNER
+        bne .n
         inz
-        and [WTUP],z
-        cmp #$ff
+        lda [WTUP],z
+        cmp CUROWNER+1
         bne .n
         jsr wtq
         clc
@@ -871,7 +876,9 @@ wearok: ldx #3
         txa
         adc WTE+1
         sta WTE+1
-        lda AVREC+C_STR         ; his most: Strength x 10
+        jsr ownerrec            ; their most: Strength x 10
+        ldz #C_STR
+        lda [GR32],z
         jsr tenths
         lda #$ff
         sta WTSKIP
@@ -891,6 +898,13 @@ wearok: ldx #3
         clc
         rts
 .ok:    sec
+        rts
+; A = the shown member's Strength (X kept)
+wstr:   phx
+        jsr ownerrec
+        plx
+        ldz #C_STR
+        lda [GR32],z
         rts
 ; T3 / T4 = A x 10
 tenths: sta T3
@@ -981,7 +995,7 @@ drawweights:
         bra .num
 .c2:    cmp #2
         bne .c3
-        lda AVREC+C_STR
+        jsr wstr
         stx WTXX
         jsr tenths
         ldx WTXX
@@ -993,7 +1007,7 @@ drawweights:
         lda WTI
         ldy WTI+1
         bra .num
-.c4:    lda AVREC+C_STR         ; 2 x Strength
+.c4:    jsr wstr                ; 2 x Strength
         asl a
         stx WTXX
         jsr tenths
@@ -1247,11 +1261,13 @@ invgrid:
         lda [Q32],z
         and #$f1                ; (not worn: a slot in the top 4 bits)
         bne .n
-        ldz #14                 ; the Avatar's
+        ldz #14                 ; the shown member's (CUROWNER - owner.s)
         lda [Q32],z
+        cmp CUROWNER
+        bne .n
         inz
-        and [Q32],z
-        cmp #$ff
+        lda [Q32],z
+        cmp CUROWNER+1
         bne .n
         jsr cellthing
         inc ICELLS
@@ -1609,11 +1625,13 @@ nthcarried:
         lda [Q32],z
         and #$f1
         bne .n
-        ldz #14
+        ldz #14                 ; the shown member's (CUROWNER - owner.s)
         lda [Q32],z
+        cmp CUROWNER
+        bne .n
         inz
-        and [Q32],z
-        cmp #$ff
+        lda [Q32],z
+        cmp CUROWNER+1
         bne .n
         lda T5
         beq .x
@@ -2469,23 +2487,23 @@ wearuse:
         lda [FP32],z
         ora #64
         sta [FP32],z
-        ldz #14
-        lda #$ff
+        ldz #14                 ; the shown member's
+        lda CUROWNER
         sta [FP32],z
         inz
+        lda CUROWNER+1
         sta [FP32],z
         lda #T_EQUIPPED
         sta ETRIG
         lda #W_READIES
 .said:  pha
         jsr recalcgear
-        lda #<AVREC             ; {1} the Avatar, {0} the thing
-        sta WP
-        lda #>AVREC
-        sta WP+1
-        lda #0
-        sta WP+2
-        sta WP+3
+        jsr ownerrec            ; {1} the shown member, {0} the thing
+        ldx #3
+.wq:    lda GR32,x
+        sta WP,x
+        dex
+        bpl .wq
         jsr wpname
         ldx #3
 .c3:    lda DROPREC,x
@@ -2524,18 +2542,25 @@ wearuse:
 
 ; the Avatar's weapon (damage, reach - 1/2/4/8) and armour (all worn armour's points) from what it wears
 recalcgear:
+        jsr ownerrec            ; GR32 = the shown member's record
         lda #0                  ; nothing magic counted yet (worn.s MagicClear)
         ldx #6
 .mz:    sta MGR,x
         dex
         bpl .mz
-        sta AVREC+C_WEAPON
-        sta AVREC+C_WEAPON+1
-        sta AVREC+C_ARMOUR
-        sta AVREC+C_ARMOUR+1
-        sta AVREC+C_REACH+1
+        ldz #C_WEAPON
+        sta [GR32],z
+        inz
+        sta [GR32],z
+        ldz #C_ARMOUR
+        sta [GR32],z
+        inz
+        sta [GR32],z
+        ldz #C_REACH+1
+        sta [GR32],z
+        dez
         lda #1
-        sta AVREC+C_REACH
+        sta [GR32],z
         ldx #3
 .p:     lda OBJS,x
         sta Q32,x
@@ -2560,11 +2585,13 @@ recalcgear:
         bcc .n
         and #1
         bne .n
-        ldz #14
+        ldz #14                 ; the shown member's (CUROWNER - owner.s)
         lda [Q32],z
+        cmp CUROWNER
+        bne .n
         inz
-        and [Q32],z
-        cmp #$ff
+        lda [Q32],z
+        cmp CUROWNER+1
         bne .n
         jsr wornmagic           ; its magic counted (worn.s)
         ldz #11
@@ -2576,23 +2603,21 @@ recalcgear:
         bne .arm
         ldz #10                 ; a weapon: its damage, its reach
         lda [Q32],z
-        sta AVREC+C_WEAPON
-        inz
+        ldz #C_WEAPON
+        sta [GR32],z
+        ldz #11
         lda [Q32],z
         and #3
         tax
         lda REACHT,x
-        sta AVREC+C_REACH
+        ldz #C_REACH
+        sta [GR32],z
         bra .n
 .arm:   cmp #$80
         bne .n
         ldz #10
-        clc
         lda [Q32],z
-        adc AVREC+C_ARMOUR
-        sta AVREC+C_ARMOUR
-        bcc .n
-        inc AVREC+C_ARMOUR+1
+        jsr addarm
 .n:     clc
         lda Q32
         adc #16
@@ -2606,35 +2631,108 @@ recalcgear:
         dec WN+1
 .dd:    dec WN
         lbra .l
-.d:     clc                     ; the magic's defense and reach (worn.s MagicGear); its stats on the Avatar (MagicApply)
-        lda MGD
-        adc AVREC+C_ARMOUR
-        sta AVREC+C_ARMOUR
-        bcc .mr
-        inc AVREC+C_ARMOUR+1
-.mr:    lda MGR
-        cmp AVREC+C_REACH
+.d:     lda MGD                 ; the magic's defense and reach (worn.s MagicGear); its stats on them (MagicApply)
+        jsr addarm
+        ldz #C_REACH
+        lda MGR
+        cmp [GR32],z
         bcc .ms
-        sta AVREC+C_REACH
-.ms:    ldx #0
+        sta [GR32],z
+.ms:    lda VIEWIDX             ; (what was added before: theirs - 3 bytes each)
+        asl a
+        clc
+        adc VIEWIDX
+        sta T7
+        ldx #0
 .st:    lda STOFF,x
+        taz
+        txa
+        clc
+        adc T7
         tay
         lda MGS,x               ; the bonus now less the one added before
         sec
-        sbc MGDONE,x
+        sbc MGDONE,y
         sta T3
         clc
-        lda AVREC,y
+        lda [GR32],z
         adc T3
-        sta AVREC,y
+        sta [GR32],z
         lda MGS,x
-        sta MGDONE,x
+        sta MGDONE,y
         inx
         cpx #3
         bne .st
+        lda VIEWIDX             ; the Avatar's light
+        bne .nl
         lda MGL
         sta MGLIGHT
+.nl:    rts
+addarm: ldz #C_ARMOUR
+        clc
+        adc [GR32],z
+        sta [GR32],z
+        inz
+        lda [GR32],z
+        adc #0
+        sta [GR32],z
         rts
+; GR32 = the shown member's record (VIEWIDX 0: the Avatar's), CUROWNER their owner code (owner.s SetOwner)
+ownerrec:
+        lda VIEWIDX
+        bne .m
+        lda #<AVREC
+        sta GR32
+        lda #>AVREC
+        sta GR32+1
+        lda #0
+        sta GR32+2
+        sta GR32+3
+        lda #$ff
+        sta CUROWNER
+        sta CUROWNER+1
+        rts
+.m:     sec                     ; member n: PARTYT + (n - 1) x 64
+        sbc #1
+        sta T3
+        lda #0
+        sta T4
+        ldx #6
+.x:     asl T3
+        rol T4
+        dex
+        bne .x
+        clc
+        lda PARTYP
+        adc T3
+        sta GR32
+        lda PARTYP+1
+        adc T4
+        sta GR32+1
+        lda PARTYP+2
+        adc #0
+        sta GR32+2
+        lda PARTYP+3
+        sta GR32+3
+        ldz #58                 ; their code: $8000 + map x 64 + place (P_MAP 58, P_IDX 60)
+        lda [GR32],z
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        ldz #60
+        ora [GR32],z
+        sta CUROWNER
+        ldz #58
+        lda [GR32],z
+        lsr a
+        lsr a
+        ora #$80
+        sta CUROWNER+1
+        rts
+GR32   = $b4
 STOFF:  .byte C_STR, C_DEX, C_INT
 ; the worn thing Q32: its magic counted - the longest reach, the brightest light, defense and stats added (GAME.DAT's worn
 ; magic: u16 items, each 8 words - name, reach, defense, light, strength, dexterity, intelligence, 0)

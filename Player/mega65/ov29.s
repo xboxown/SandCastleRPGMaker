@@ -55,7 +55,17 @@ viewmember:
         beq .set
         bcs .o
 .set:   sta VIEWIDX
-        jsr panelrect
+        lda PANELVIEW           ; the inventory showing: theirs (overlay 8 - owner.s)
+        bne .pv
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #8
+        jmp ovcall
+.pv:    jsr panelrect
         lda PRW
         ora PRW+1
         beq .o

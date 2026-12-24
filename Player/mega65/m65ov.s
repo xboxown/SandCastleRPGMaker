@@ -280,7 +280,8 @@ ITEMCAST: .word 0               ; a wand's / scroll's / potion's number + 1 wait
 ITEMKIND: .byte 0
 KGN:    .byte 0
 MGLIGHT: .byte 0                ; the Avatar's worn magic: its light, the stat bonuses added (overlay 8 - worn.s MagicApply)
-MGDONE: .fill 3
+MGDONE: .fill 27                ; (3 each: the Avatar, members 1-8)
+CUROWNER: .word $ffff           ; the shown member's owner code (overlay 8 - owner.s; VIEWIDX 0: the Avatar)
 RBODY:  .word 0                 ; a dead one's body (overlay 7 - 43: getting back up)
 RSN:    .byte 0                 ; those waiting to get back up (overlay 43's table)
 AVDOWN: .byte 0                 ; the Avatar knocked out (overlay 7 - bodies.s AvDown): can't act, the world goes on

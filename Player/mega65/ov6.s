@@ -1255,8 +1255,9 @@ movetarget:
         bne .k2
         jmp topack
 .k2:    cmp #2
-        beq .np
-        cmp #3
+        bne .k3
+        jmp givetochr           ; onto a member: theirs (owner.s GiveToChr)
+.k3:    cmp #3
         bne .ground
         jsr objflags            ; a container there (not the thing itself)
         and #128
@@ -1383,6 +1384,71 @@ topack: jsr moverec
         sta [FP32],z
         inz
         sta [FP32],z
+        jmp movedone
+
+; Move onto a character (CHRREC): a member gets it - "{1} gets {0}."; anyone else: Not possible
+givetochr:
+        lda CHRREC+2            ; a member: bank 5, PARTYT .. + 8 x 64
+        cmp #5
+        bne .np
+        lda CHRREC+1
+        cmp #>PARTYT
+        bcc .np
+        cmp #(>PARTYT)+2
+        bcs .np
+        jsr moverec
+        ldz #6                  ; carried, not worn, not in a bag
+        lda [FP32],z
+        ora #64
+        sta [FP32],z
+        inz
+        lda [FP32],z
+        and #$0e
+        sta [FP32],z
+        ldx #3
+.c:     lda CHRREC,x
+        sta WP,x
+        dex
+        bpl .c
+        ldz #58                 ; their code
+        lda [WP],z
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        ldz #60
+        ora [WP],z
+        ldz #14
+        sta [FP32],z
+        ldz #58
+        lda [WP],z
+        lsr a
+        lsr a
+        ora #$80
+        ldz #15
+        sta [FP32],z
+        jsr wpname              ; {1} them, {0} the thing
+        ldz #8
+        lda [FP32],z
+        pha
+        inz
+        lda [FP32],z
+        tax
+        pla
+        jsr namenumber
+        lda #1
+        sta USEWHO
+        lda #69                 ; {1} gets {0}.
+        ldx #0
+        jsr format
+        lda #0
+        sta USEWHO
+        jmp movedone
+.np:    lda #9
+        ldx #0
+        jsr format
         jmp movedone
 
 ; into the container OBJREC (not locked; never into itself or what it holds)

@@ -617,6 +617,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   Dexterity in points every Avatar turn (kept no more than its own and a turn's worth), worldturn lets one act only with a
   turn's worth (the Avatar's Dexterity - taken), and the world goes round while anyone acted (4 times at most). TRIED: the
   attack test - the slime fought and was killed, its body left ("Attack-Body: No effect.").
+- b1023: PARTY MEMBERS' OWN BELONGINGS (owner.s) - the core's CUROWNER (the shown member's owner code: VIEWIDX 0 the Avatar
+  $FFFF, member n $8000 + map x 64 + place - P_MAP 58 / P_IDX 60): overlay 8's grid, slots, weights and readying go by it
+  (ownerrec; readied things become theirs), recalcgear works on their record (weapon, reach, armour, worn magic - each one's
+  bonuses kept apart, MGDONE 3 x 9); digits switch the shown member in the inventory view too (overlay 29); Move onto a member
+  gives it ("{1} gets {0}." - overlay 6's givetochr). TRIED: the start screen draws as before. Members' things: not tried.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
