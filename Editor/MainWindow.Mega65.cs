@@ -23,11 +23,9 @@ public partial class MainWindow
             check.Click += (_, _) => ShowMega65Check(onlyIfProblems: false);
             var build = new MenuItem { Header = "MEGA65 Build Disk...", ToolTip = "Writes the game's D81: only its BASIC65 boot program shows in the directory; the player and the game are encrypted (a new key every build)" };
             build.Click += (_, _) => BuildMega65Disk(null);
-            var test = new MenuItem { Header = "Test on the MEGA65 Emulator", ToolTip = "Builds the disk and starts it in the MEGA65 emulator (Game > MEGA65 Emulator...)" };
-            test.Click += (_, _) => TestOnMega65();
             var emulator = new MenuItem { Header = "MEGA65 Emulator...", ToolTip = "Which MEGA65 emulator to use (xemu's xmega65.exe)" };
             emulator.Click += (_, _) => PickMega65Emulator();
-            _mega65Items.AddRange(new object[] { new Separator(), check, build, test, emulator });
+            _mega65Items.AddRange(new object[] { new Separator(), check, build, emulator }); // (testing: Test the Engine, F5 - the user, 2026-12-24)
             foreach (var item in _mega65Items) GameMenu.Items.Add(item);
         }
         foreach (var item in _mega65Items.OfType<Control>()) item.Visibility = IsMega65 ? Visibility.Visible : Visibility.Collapsed;

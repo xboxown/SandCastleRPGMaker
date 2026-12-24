@@ -1225,6 +1225,8 @@ DDST:   .byte 0, 0, 0
 
 ; ---- the view (main.s DrawView): the tiles, the objects, the characters, the Avatar ----
 drawview:
+        lda #1                  ; drawn into the hidden view, shown in one go at the end (present - b1049: no flicker)
+        sta VBON
         jsr viewctr             ; the middle: the Avatar's cell, Move Camera's spot, or the one Camera Follows
         sec                     ; the corner: CVX - HALFC, CVY - HALFR (16-bit)
         lda CVX
@@ -1308,8 +1310,7 @@ drawview:
         sta DDST
         lda T4
         sta DDST+1
-        lda #(FB >> 16)
-        sta DDST+2
+        jsr dstbank
         jsr dmago               ; the left strip
         lda DCMD
         bne .f2
@@ -1430,8 +1431,97 @@ drawview:
         lda DSHOLD              ; a faded-out view stays covered (Fade Screen - overlay 11)
         beq .x
         lda DSCOL
-        jmp viewfill
-.x:     rts
+        jsr viewfill
+.x:     jmp present
+
+; ---- the hidden view (b1049 - the IIgs's VIEWBUF): while drawview draws (VBON), the view goes to VIEW ($8770000, the
+; framebuffer's order), then present copies its columns onto the screen in one go - nothing half-drawn is ever seen ----
+VIEWB = $8770000
+; DDST+2 / DMBD: the screen's, or the hidden view's while it is drawn
+dstbank:
+        lda VBON
+        beq .s
+        lda #((VIEWB >> 16) & $0f)
+        sta DDST+2
+        lda #(VIEWB >> 20)
+        sta DMBD
+        rts
+.s:     lda #(FB >> 16)
+        sta DDST+2
+        lda #0
+        sta DMBD
+        rts
+; L32+2 / +3: the same for a pointer
+ptrbank:
+        lda VBON
+        beq .s
+        lda #((VIEWB >> 16) & 255)
+        sta L32+2
+        lda #(VIEWB >> 24)
+        sta L32+3
+        rts
+.s:     lda #(FB >> 16)
+        sta L32+2
+        lda #0
+        sta L32+3
+        rts
+; the hidden view's columns onto the screen: each 8-pixel column of the view, its rows (VRL x 16 x 8 bytes) - a DMA each
+present:
+        lda #0
+        sta VBON
+        lda VXL
+        lsr a
+        lsr a
+        lsr a
+        sta PSX
+        lda VCL
+        asl a
+        sta PSN
+        lda VYL                 ; the rows' start in a column: VY x 8
+        sta T3
+        lda #0
+        sta T4
+        asl T3
+        rol T4
+        asl T3
+        rol T4
+        asl T3
+        rol T4
+        lda VRL                 ; how many: VR x 128
+        lsr a
+        sta DCNT+1
+        lda #0
+        ror a
+        sta DCNT
+.l:     ldx PSX
+        clc
+        lda COLLO,x
+        adc T3
+        sta DSRC
+        sta DDST
+        lda COLHI,x
+        adc T4
+        sta DSRC+1
+        sta DDST+1
+        lda #((VIEWB >> 16) & $0f)
+        sta DSRC+2
+        lda #(VIEWB >> 20)
+        sta DMBS
+        lda #(FB >> 16)
+        sta DDST+2
+        lda #0
+        sta DMBD
+        sta DCMD
+        lda #6
+        sta DTRANS
+        jsr dmago
+        inc PSX
+        dec PSN
+        bne .l
+        rts
+VBON:   .byte 0
+PSX:    .byte 0
+PSN:    .byte 0
 
 ; ---- the party's members (overlay 22: Join / Leave): PARTYN of them at PARTYP (bank 5), 64 bytes each - each steps to
 ; the cell the one before it left (party.s FollowParty) ----
@@ -1586,10 +1676,8 @@ viewfill:
         lda COLHI,x
         adc T4
         sta DDST+1
-        lda #(FB >> 16)
-        sta DDST+2
+        jsr dstbank
         lda #0
-        sta DMBD
         sta DMBS
         sta DSRC+1
         sta DSRC+2
@@ -2571,10 +2659,7 @@ plot:   lda XX+1                ; off the screen (x 320 on, y 200 on): nothing (
         lda COLHI,x
         adc T4
         sta L32+1
-        lda #(FB >> 16)
-        sta L32+2
-        lda #0
-        sta L32+3
+        jsr ptrbank             ; (the screen, or the hidden view while it is drawn - b1049)
         ldz #0
         lda PIX
         sta [L32],z

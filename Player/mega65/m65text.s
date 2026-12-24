@@ -353,10 +353,13 @@ printword:
 
 ; a key (the test keys too): waits till there is one
 waitkey:
-        inc DBGWK
-.w:     jsr getkey
-        beq .w
-        sta DBGKEY
+        lda #<(OV+3)            ; (the text area's cursor sprite blinking while it waits - overlay 57, b1049)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #57
+        jsr ovcall
+        cmp #0
         rts
 
 ; the next line; at the bottom the area scrolls up a line (talk.s NewLine)

@@ -322,10 +322,7 @@ shadecell:
         sta L32
         lda T4
         sta L32+1
-        lda #(FB >> 16)
-        sta L32+2
-        lda #0
-        sta L32+3
+        jsr ptrbank             ; (the screen, or the hidden view while it is drawn - b1049)
         lda #0
         sta HALF
 .h:     ldz #0

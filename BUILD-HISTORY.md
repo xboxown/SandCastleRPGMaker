@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1049** (2026-12-21) - MEGA65 Ultima 6: no flicker (the view drawn hidden, then shown at once); the crosshairs cursors on the map and grid; the blinking text cursor at pauses; F5 tests in the MEGA65 emulator.
 - **b1048** (2026-12-21) - Ultima 5 Summon (Kal Xen Corp): only in combat; the summoned creature fights with the party and leaves when the fight is over - Windows and the Commodore 64.
 - **b1047** (2026-12-21) - MEGA65 Ultima 6: EXT check done - Heal Fully clears ailments and knocked out, Resurrect takes back the body, the destroyed sound, After Cast events, Rise Level for every member, In Combat and Map Name conditions.
 - **b1046** (2026-12-21) - MEGA65 Ultima 6: EXT check - Count Items counts the party, Find Thing finds bodies, Shake plays its sound, Enter Cave and riding, the carry limit for Get and Take From Container.

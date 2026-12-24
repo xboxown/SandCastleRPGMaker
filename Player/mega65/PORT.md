@@ -785,6 +785,18 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   member too. The game conditions In Combat (COMBATON) and Map Name (GAME.DAT's map names after the text variables). Found
   already there (old notes): EXT 46 4 / 5 panels (overlay 28), EXT 57's Escape, EXT 7's work activities (the schedule step),
   $FFFC kit pieces. TRIED: the fight test as before (the slime killed).
+- b1049 (issues.odt 2026-12-24): NO FLICKER - the IIgs's VIEWBUF: drawview draws into a hidden view ($8770000, the framebuffer's
+  order; VBON while it draws - the core's dstbank / ptrbank route the tiles' DMA, the plotter, the night's shading, the weather,
+  the roofs, the panels over the view there), then present copies the view's columns onto the screen (a DMA each) - nothing
+  half-drawn is ever seen (the editor keeps $8770000 free: 15 other maps at most). THE CURSORS: the crosshairs sprite (System
+  Settings > Mouse Pointers - GAME.DAT 30 bytes before the stacks, read at the start into CROSSSPR) on the map's cursor (overlay
+  6) and the grid's (overlay 8, in the cell's middle - blitcell, shared with the icons); none: the frame as before. THE TEXT'S
+  CURSOR: the text area's cursor sprite (the word before the objects) blinks in the text area's bottom right (sprite.s
+  CaretCorner) while a key is waited for (waitkey -> overlay 57 +3; what is under it kept and given back). Overlay 8's HUD clock
+  moved to overlay 57 (+0) to give overlay 8 room. Editor: F5 in MEGA65 mode builds the disk and starts the emulator (the
+  separate menu item gone). TRIED: the user's MEGA65 project - the view drawn whole each time; Look's crosshairs on Andrew; Tab:
+  the crosshairs in the grid's cell; the ankh cursor in the text area's corner at a pause. (The cannon: walked into from 48,28 -
+  blocked, then walked on; no freeze seen - the user's steps asked.)
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

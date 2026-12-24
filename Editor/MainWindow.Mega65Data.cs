@@ -10,6 +10,8 @@ namespace SandcastleRpgMaker.Editor;
 public partial class MainWindow
 {
     // The attic RAM (8 MB, $8000000-$87FFFFF): nothing overlaps - each part's room checked (MakeMega65Data's problems).
+    /// <summary>The player's hidden view ($8770000, 64 KB - Player/mega65/u6.s present, b1049): kept free of the game's data.</summary>
+    public const uint M2View = 0x8770000;
     public const uint M2HudAlt = 0x8780000, M2Panels = 0x8080000, M2PortPanel = 0x8000000, M2Title = 0x8010000, M2Snd = 0x87C0000, M2Ovl = 0x8020000, M2Ovl2 = 0x8060000, M2Ovl3 = 0x8050000, M2Ovl4 = 0x82F0000, M2Ovl5 = 0x82E0000, M2Ovl6 = 0x82D0000, M2Info = 0x8040000, M2Game = 0x8300000, M2Maps = 0x8480000, M2MapStride = 0x30000, M2Tiles = 0x8100000,
         M2SpriteTable = 0x8180000, M2SpriteData = 0x8190000, M2Font = 0x8048000, M2Hud = 0x8140000, M2Swap = 0x8150000, M2SwapFrames = 0x8160000;
     /// <summary>GAME.DAT's parts, in this order, their offsets at INFO + 800 (4 bytes each; the IIgs writer's Marks).</summary>
@@ -269,7 +271,7 @@ public partial class MainWindow
         // game doesn't use - the map slots past the last map - its place at INFO + 1148 (the save is built there first, checked, then written).
         {
             uint mapsEnd = M2Maps + (uint)maps.Count * M2MapStride;
-            if (M2HudAlt >= mapsEnd + 0xC0000) W32(1148, mapsEnd);
+            if (M2View >= mapsEnd + 0xC0000) W32(1148, mapsEnd); // (below the hidden view the player draws into - b1049)
             else problems.Add($"No room left in the MEGA65's memory for a saved game ({maps.Count} maps leave less than 768 KB): saving won't be possible.");
         }
         // The maker's keys (System Settings > Ultima 6 - actkeys.s), as the MEGA65's key codes, 29 at INFO + 1064 (0: Ultima 6's).
@@ -356,7 +358,7 @@ public partial class MainWindow
         if (M2SpriteData + spriteData.Length > M2Ovl6) problems.Add($"The sprites take {spriteData.Length / 1024} KB: the MEGA65 player has room for {(M2Ovl6 - M2SpriteData) / 1024} KB.");
         if (M2Game + game.Length > M2Maps) problems.Add($"GAME.DAT is {game.Length / 1024} KB: the MEGA65 player has room for {(M2Maps - M2Game) / 1024} KB.");
         if (sections.Count > 32) problems.Add($"{sections.Count} parts of data: the MEGA65 player's loader holds 32.");
-        if (maps.Count > 16 || maps.Any(mp => mp.Length > M2MapStride)) problems.Add("More than 16 other maps, or one bigger than 192 KB: the MEGA65 player can't hold it.");
+        if (maps.Count > 15 || maps.Any(mp => mp.Length > M2MapStride)) problems.Add("More than 15 other maps, or one bigger than 192 KB: the MEGA65 player can't hold it (its hidden view takes the 16th's room - b1049)."); // (M2Maps + 16 x stride reaches M2View)
         return sections;
     }
 

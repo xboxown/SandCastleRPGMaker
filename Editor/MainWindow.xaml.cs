@@ -1592,6 +1592,7 @@ public partial class MainWindow : Window
 
         if (IsCommodore64) { LaunchCommodore64Test(); return; } // Ultima 5 Commodore 64 mode: the D81 in VICE (MainWindow.Commodore64.cs)
         if (IsAppleIIgs) { LaunchAppleIIgsTest(); return; } // Ultima 6 Apple IIgs mode: the game in the emulator (MainWindow.AppleIIgs.cs)
+        if (IsMega65) { TestOnMega65(); return; } // Ultima 6 MEGA65 mode: the disk in the MEGA65 emulator (MainWindow.Mega65.cs)
         if (IsUltima8) { LaunchU8GameTest(atTitle); return; } // an Ultima 8 project: its own engine (MainWindow.U8.cs)
         if (IsUltima6) { LaunchU6GameTest(atTitle); return; } // an Ultima 6 project: its own engine (MainWindow.U6.cs)
         // A loaded save carries on in a new window built from it (GameTestWindow.SaveLoad.cs); Return To Title and New Game start a fresh one.

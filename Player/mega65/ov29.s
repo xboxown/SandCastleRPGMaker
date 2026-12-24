@@ -351,10 +351,7 @@ colbase:
         lda L32+1
         adc Q1
         sta L32+1
-        lda #(FB >> 16)
-        sta L32+2
-        lda #0
-        sta L32+3
+        jsr ptrbank             ; (the screen, or the hidden view while it is drawn - b1049)
         rts
 
 ; whose portrait in the HUD's Portrait place (INFO + 1120): the Avatar's from Change Portrait (+12: +1, 0 none), a member's

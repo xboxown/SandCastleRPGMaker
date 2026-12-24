@@ -71,7 +71,7 @@ public partial class MainWindow
         _convertAudioMenuItem.Visibility = _iigsCheckMenuItem!.Visibility = _iigsEmulatorMenuItem!.Visibility = _iigsPreviewMenuItem!.Visibility = _iigsSeparator!.Visibility = shown;
         if (_convertAudioToolButton is not null) _convertAudioToolButton.Visibility = shown;
         BuildGameMenuItem.ToolTip = iigs ? "Build the game as an Apple IIgs hard disk image (.2mg) with GS/OS's ProDOS inside" : "Build a standalone game: choose the platform and where";
-        TestEngineMenuItem.Header = iigs ? "Test the Engine (Apple IIgs emulator)" : "Test the Engine";
+        TestEngineMenuItem.Header = iigs ? "Test the Engine (Apple IIgs emulator)" : IsMega65 ? "Test the Engine (MEGA65 emulator)" : "Test the Engine";
         TestTitleScreenMenuItem.Visibility = iigs ? Visibility.Collapsed : Visibility.Visible;
     }
 

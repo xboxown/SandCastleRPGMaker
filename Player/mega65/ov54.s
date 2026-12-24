@@ -520,6 +520,24 @@ qtyinit:
         bne .z
         lda #M_QTY
         jsr part
+        sec                     ; the crosshairs: 30 bytes before (verbs.s DrawCursor - b1049)
+        lda P32
+        sbc #30
+        sta FP32
+        lda P32+1
+        sbc #0
+        sta FP32+1
+        lda P32+2
+        sbc #0
+        sta FP32+2
+        lda P32+3
+        sta FP32+3
+        ldz #0
+        lda [FP32],z
+        sta CROSSSPR
+        inz
+        lda [FP32],z
+        sta CROSSSPR+1
         ldz #0
         lda [P32],z
         sta QTYDIGIT

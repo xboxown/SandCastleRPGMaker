@@ -323,7 +323,8 @@ MUSRQ:  .word 0                 ; music asked of overlay 24 (+24): the song, loo
 MUSLP:  .byte 0
 MUSVL:  .byte 0
 MUSRSM: .byte 0                 ; RESUME: the combat music stops too (overlay 55)
-MSF:    .byte 0                 ; the mouse's frames (overlay 56 every 2)                ; line of sight (overlay 53 after each drawing of the view)
+MSF:    .byte 0                 ; the mouse's frames (overlay 56 every 2)
+CROSSSPR: .word $ffff           ; the crosshairs sprite (System Settings > Mouse Pointers; $FFFF: a frame) - the cursors (b1049)                ; line of sight (overlay 53 after each drawing of the view)
 TPMIN:  .byte 0                 ; a game minute on: the cold and the heat (overlay 51)
 HANDSON: .byte 0                ; weapons drawn in the hand (overlay 50 after the view's people)
 DOORN:  .byte 0                 ; door kinds (overlay 49); DRHAND: opened by hand (its double door follows)

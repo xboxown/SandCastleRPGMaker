@@ -315,7 +315,8 @@ mapcursor:
         jsr drawview
         jmp drawcursor
 
-; a frame round the cursor's cell in the keyword colour (the crosshairs sprite with the mouse pointers' port)
+; the crosshairs sprite on the cursor's cell (System Settings > Mouse Pointers - verbs.s DrawCursor, b1049); none: a frame round
+; it in the keyword colour
 drawcursor:
         lda CURX
         sta MX
@@ -328,7 +329,15 @@ drawcursor:
         jsr inview
         bcs .in
         rts
-.in:    lda KWCOL
+.in:    lda CROSSSPR+1
+        cmp #$ff
+        beq .fr
+        lda CROSSSPR
+        sta SPR
+        lda CROSSSPR+1
+        sta SPR+1
+        jmp drawspr
+.fr:    lda KWCOL
         jsr colmap16
         sta PIX
         lda COL                 ; its corner: VX + COL x 16, VY + ROW x 16

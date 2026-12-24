@@ -608,10 +608,7 @@ plot:   lda PXX
         sta L32
         bcc .c
         inc L32+1
-.c:     lda #(FB >> 16)
-        sta L32+2
-        lda #0
-        sta L32+3
+.c:     jsr ptrbank             ; (the screen, or the hidden view while it is drawn - b1049)
         ldz #0
         lda PCOL
         sta [L32],z
