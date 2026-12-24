@@ -323,6 +323,23 @@ pkgo:   jsr readwho2
         sta BRWHO,x
         dex
         bpl .w
+        lda BRX
+        sta NX
+        lda BRY
+        sta NY
+        lda #<(OV+3)            ; up to it first (overlay 19 - acts.s AcBeside)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #19
+        jsr ovcall
+        ldx #3
+.w3:    lda BRWHO,x
+        sta WP,x
+        dex
+        bpl .w3
         ldz #6                  ; the owner code (carried by them)
         lda JMAP
         and JMAP+1
@@ -510,6 +527,18 @@ xtatkobj:
         stx BRT+1
         lda #120
         sta BRLEFT
+        lda BRX
+        sta NX
+        lda BRY
+        sta NY
+        lda #<(OV+3)            ; up to it first (overlay 19 - acts.s AcBeside)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #19
+        jsr ovcall
 .blow:  jsr brfind              ; still there?
         bcc .done
         ldx #3

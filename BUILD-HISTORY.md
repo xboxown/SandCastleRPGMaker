@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1040** (2026-12-21) - MEGA65 Ultima 6: walking up first - Sleep On Bed, Attack Object, Picklock and Take From Container walk up to their target.
 - **b1039** (2026-12-21) - MEGA65 Ultima 6: the open bag - Use a carried bag and the grid shows what is inside.
 - **b1038** (2026-12-21) - MEGA65 Ultima 6: pets Sniff And Lead - the pet leads to the scent, waits sniffing when the Avatar falls behind.
 - **b1037** (2026-12-21) - MEGA65 Ultima 6: Move asks How many? for a stack.

@@ -725,6 +725,10 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   Use): open in the grid - the grid lists what is in it (overlay 8's listed: inside, its bag OPENBAG; the member's loose
   things otherwise); Use on it again, or Escape on the grid's cursor, shuts it; locked: "Locked." Drop and Move from it work
   through the same grid. TRIED: Get-backbag, Use-backbag - the grid shows the sling and the 6 rocks inside.
+- b1040: WALKING UP FIRST (acts.s AcBeside) - overlay 19 +3 walkbeside (WP up beside NX, NY - the ACT walk) before: Sleep On
+  Bed (the Avatar to the nearest bed - overlay 23), Attack Object (overlay 14 +3), Picklock / the Jimmy key (pkgo - EXT 64 /
+  65) and Take From Container (overlay 13). TRIED: Sleep On Bed - Andrew walked across the map to the bed, then "How many hours
+  wilt thou sleep?".
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

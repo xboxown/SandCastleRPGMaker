@@ -262,6 +262,32 @@ xtbed:  lda #1
         bra .l
 .found: lda BDGOT
         beq .done
+        lda #<AVREC             ; the Avatar walks up to it first (bed.s - acts.s AcBeside)
+        sta WP
+        lda #>AVREC
+        sta WP+1
+        lda #0
+        sta WP+2
+        sta WP+3
+        ldx #3
+.kq:    lda DROPREC,x
+        sta Q32,x
+        dex
+        bpl .kq
+        ldz #0
+        lda [Q32],z
+        sta NX
+        ldz #2
+        lda [Q32],z
+        sta NY
+        lda #<(OV+3)            ; up to it first (overlay 19 - acts.s AcBeside)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #19
+        jsr ovcall
         jsr beduse
 .done:  lda #0
         sta BDEVENT

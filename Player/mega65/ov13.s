@@ -1366,7 +1366,21 @@ xttakec:
         asl a
         ora JIDX
         sta TCOWN
-.box:   jsr objfirst            ; the container there: on this map, not gone, not carried / inside
+.box:   jsr whorec              ; who walks up to it first
+        bcs .box2
+        lda TCX
+        sta NX
+        lda TCY
+        sta NY
+        lda #<(OV+3)            ; up to it first (overlay 19 - acts.s AcBeside)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #19
+        jsr ovcall
+.box2:  jsr objfirst            ; the container there: on this map, not gone, not carried / inside
 .b:     lda CNT
         ora CNT+1
         bne .b1

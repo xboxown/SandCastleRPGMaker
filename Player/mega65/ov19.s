@@ -5,6 +5,7 @@
 ; door walks up to it first. b973. (9-12 - pets' Call, Order, Sniff: with the pets' port.)
 C_SITBITS = 50
         jmp t_act               ; +0 op 45
+        jmp walkbeside          ; +3 WP walks up beside NX, NY (Attack Object, Picklock, Take From Container, Sleep On Bed)
 
 t_act:  lda #1                  ; Last command succeeded: so, unless it fails
         sta LASTOK
@@ -586,6 +587,15 @@ PTBEST: .byte 0
 PTX:    .byte 0
 PTY:    .byte 0
 
+walkbeside:
+        lda NX
+        sta ACA
+        lda NY
+        sta ACB
+        lda #0
+        sta ACA+1
+        sta ACB+1
+        jmp acbeside
 ; ---- walking: to ACA, ACB (acbeside: next to it); blocked three times or 80 steps - given up ----
 acwalk: lda #0
         sta ACNEAR
