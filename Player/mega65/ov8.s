@@ -595,6 +595,16 @@ SVCOL:  .byte 0
 invdraw:
         jsr ownerrec            ; (the shown member's - owner.s)
         jsr invgrid
+        lda OPENBAG             ; the HUD's Character Sprite (overlay 57 +15 - charspr.s; b1054)
+        sta CSBAG
+        lda OPENBAG+1
+        sta CSBAG+1
+        lda #<(OV+15)
+        sta OVTGT
+        lda #>(OV+15)
+        sta OVTGT+1
+        lda #57
+        jsr ovcall
         jmp drawweights
 ; A / X = the weight of the name A / X (tenths; 0 not known), WTBAG = 1 a bag that weighs only itself
 namewt: sta WTNM
@@ -1700,6 +1710,14 @@ listed: ldz #6
         lda OPENBAG+1
         cmp #$ff
         beq .pack
+        jsr qtyidx              ; the open bag itself: listed too - picked, Use shuts it (inventory.s: its cell 0; b1054)
+        cpx OPENBAG
+        bne .in
+        cmp OPENBAG+1
+        bne .in
+        sec
+        rts
+.in:    ldz #6
         lda [Q32],z
         and #32
         bne .no
@@ -1773,6 +1791,49 @@ bagtoggle:
         sec
         rts
 OPENBAG: .word $ffff
+; A = FP32's slot by the slot rules (GAME.DAT's M_SLOTRULES: u16 count, each name, rule - bits 0-3 its slot); 0 none (Z set)
+slotrule:
+        lda #M_SLOTRULES
+        jsr part
+        ldz #0
+        lda [P32],z
+        sta SRN
+        lda #0
+        sta SRI
+.l:     lda SRI
+        cmp SRN
+        bcs .no
+        asl a                   ; entry: 2 + i x 4
+        asl a
+        clc
+        adc #2
+        taz
+        lda [P32],z
+        sta T5
+        inz
+        lda [P32],z
+        sta T6
+        phz
+        ldz #8
+        lda [FP32],z
+        cmp T5
+        bne .n
+        inz
+        lda [FP32],z
+        cmp T6
+        bne .n
+        plz
+        inz
+        lda [P32],z
+        and #$0f
+        rts
+.n:     plz
+        inc SRI
+        bra .l
+.no:    lda #0
+        rts
+SRN:    .byte 0
+SRI:    .byte 0
 
 nthcarried:
         sta T5
@@ -2577,7 +2638,26 @@ slotthing:
         clc
         adc IGCELL
         sta YEND
-        jmp blit
+        ldx #3                  ; (Q32 kept for its count)
+.k:     lda Q32,x
+        sta IQ,x
+        dex
+        bpl .k
+        jsr blit
+        ldx #3
+.b:     lda IQ,x
+        sta Q32,x
+        dex
+        bpl .b
+        lda SVX                 ; a stack readied (rocks): how many under it, as in the grid (b1054)
+        sta QDX
+        lda SVX+1
+        sta QDX+1
+        lda SVY
+        sta QDY
+        lda IGCELL
+        sta QDC
+        jmp qtydigits
 
 ; Use on a weapon or armour (DROPREC): worn - back to the pack; else into its slot (none: a hand - 10, else 11), what is
 ; there back to the pack; "{1} readies {0}." / "{1} puts away {0}."; the Avatar's gear again; its On Equip / On Unequip
@@ -2606,13 +2686,20 @@ wearuse:
         sta FP32,x
         dex
         bpl .rc
-        ldz #11                 ; its slot: Other bits 10-13
-        lda [FP32],z
+        ldz #11                 ; ammo (Other $C8xx): its slot by its rule (fight2.s WearSlot, qty.s SlotRuleOf - b1054: rocks went to
+        lda [FP32],z            ; slot 2 from the special's bits)
+        and #$fc
+        cmp #$c8
+        bne .own
+        jsr slotrule
+        bne .x
+        bra .hand
+.own:   lda [FP32],z            ; its slot: Other bits 10-13
         lsr a
         lsr a
         and #$0f
         bne .x
-        lda #10                 ; none: a hand - the right, else the left
+.hand:  lda #10                 ; none: a hand - the right, else the left
         sta SCODE
         jsr wornin
         lda #10

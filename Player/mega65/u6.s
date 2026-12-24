@@ -1874,7 +1874,18 @@ idle:   lda $d011               ; a frame: the raster's top bit falling
         sta OVA
         lda #48
         jsr ovcall
-.ian:   lda SPTIMERS            ; every half second: Time Stop, summoned members', fields' times (overlay 47)
+.ian:   lda FRAMES              ; every 16 frames: the HUD's Character Sprite again - an animated look's frames (overlay 57 +15 -
+        and #15                 ; b1054)
+        bne .ics
+        lda MODE
+        bne .ics
+        lda #<(OV+15)
+        sta OVTGT
+        lda #>(OV+15)
+        sta OVTGT+1
+        lda #57
+        jsr ovcall
+.ics:   lda SPTIMERS            ; every half second: Time Stop, summoned members', fields' times (overlay 47)
         beq .isp
         lda FRAMES
         and #31

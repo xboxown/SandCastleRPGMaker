@@ -5,6 +5,7 @@
         jmp qtydigits           ; +6 a stack's count under it (moved from the core - b1050)
         jmp deathblood          ; +9 a death's blood at MX, MY (floor.s DeathBlood - b1050)
         jmp drawblood           ; +12 drawview, before the objects: the blood in view (floor.s DrawBlood)
+        jmp charspr             ; +15 the HUD's Character Sprite: the open bag's icon, else the Avatar's look (charspr.s DrawCharSpr)
 LV_N   = 24
 LV_SIZE = 50
 hudclock:
@@ -1317,3 +1318,147 @@ BLF:    .word $ffff
 BLFR:   .byte 0
 BLN:    .byte 0
 BLT:    .fill 68
+
+; ---- the HUD's Character Sprite (charspr.s DrawCharSpr - b1054): its rectangle (GAME.DAT 28 bytes before the stacks: x, y, w, h;
+; w 0 none) - the HUD's picture back under it, then the open bag's icon (CSBAG), else the Avatar's own look, in its middle. Drawn
+; with the grid, and every 16 frames (an animated look's frames). ----
+charspr:
+        lda PANELVIEW           ; (the portrait view: not)
+        beq .a
+.o:     rts
+.a:     lda CSOK
+        bne .k
+        inc CSOK
+        lda #M_QTY
+        jsr part
+        sec
+        lda P32
+        sbc #28
+        sta CP32
+        lda P32+1
+        sbc #0
+        sta CP32+1
+        lda P32+2
+        sbc #0
+        sta CP32+2
+        lda P32+3
+        sta CP32+3
+        ldz #0
+        ldx #0
+.r:     lda [CP32],z
+        sta CSX,x
+        inz
+        inx
+        cpx #8
+        bne .r
+.k:     lda CSW
+        ora CSW+1
+        beq .o
+        lda CSX                 ; the HUD's picture back (restore: LVCX, LVCY, LVE's w h)
+        sta LVCX
+        lda CSX+1
+        sta LVCX+1
+        lda CSY
+        sta LVCY
+        lda CSW
+        sta LVE+8
+        lda CSW+1
+        sta LVE+9
+        lda CSH
+        sta LVE+10
+        lda #0
+        sta LVE+11
+        jsr restore
+        lda CSBAG+1             ; its sprite: the open bag's icon, else the Avatar's look (facing south)
+        cmp #$ff
+        beq .av
+        lda CSBAG
+        sta T5
+        lda CSBAG+1
+        sta T6
+        ldx #4
+.m:     asl T5
+        rol T6
+        dex
+        bne .m
+        clc
+        lda OBJS
+        adc T5
+        sta CP32
+        lda OBJS+1
+        adc T6
+        sta CP32+1
+        lda OBJS+2
+        adc #0
+        sta CP32+2
+        lda OBJS+3
+        sta CP32+3
+        ldz #12
+        lda [CP32],z
+        sta SPR
+        inz
+        lda [CP32],z
+        sta SPR+1
+        bra .d
+.av:    lda AVFIRST
+        sta SPR
+        lda AVFIRST+1
+        sta SPR+1
+.d:     lda SPR
+        and SPR+1
+        cmp #$ff
+        beq .x
+        jsr sprsetup
+        sec                     ; x = CSX + (w - SW) / 2 (0 if it is wider)
+        lda CSW
+        sbc SW
+        sta T5
+        lda CSW+1
+        sbc #0
+        bcs .xp
+        lda #0
+        sta T5
+.xp:    lsr a
+        ror T5
+        clc
+        lda CSX
+        adc T5
+        sta X0
+        lda CSX+1
+        adc #0
+        sta X0+1
+        sec
+        lda CSH
+        sbc SH
+        bcs .yp
+        lda #0
+.yp:    lsr a
+        clc
+        adc CSY
+        sta Y0
+        lda #0
+        adc #0
+        sta Y0+1
+        lda CSX
+        sta XBEG
+        lda CSX+1
+        sta XBEG+1
+        clc
+        lda CSX
+        adc CSW
+        sta XEND
+        lda CSX+1
+        adc CSW+1
+        sta XEND+1
+        lda CSY
+        sta YBEG
+        clc
+        adc CSH
+        sta YEND
+        jsr blit
+.x:     rts
+CSOK:   .byte 0
+CSX:    .word 0
+CSY:    .word 0
+CSW:    .word 0
+CSH:    .word 0

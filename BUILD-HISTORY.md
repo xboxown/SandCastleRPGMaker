@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1054** (2026-12-21) - MEGA65: the cannon loads with cannonballs (and on the Apple IIgs), the grid updates after things are taken or given, the open backpack shows in the grid so it can be closed, the HUD's Character Sprite shows the main character (or the open bag), rocks go to the right-hand side and show their count.
 - **b1053** (2026-12-21) - MEGA65: a broken thing's By Destroy Item event runs at once, so its Create Object at itself lands where it stood (the broken mirror no longer appears on the cannon).
 - **b1052** (2026-12-21) - An Object Kit with the same name as its first piece (the Mirror) can be attacked and broken on the Apple IIgs and MEGA65 - it said No effect.
 - **b1051** (2026-12-21) - MEGA65: the tiles no longer get corrupted (animated tiles past 25 copied frames over others - now up to 255), blood where someone dies, a spawned creature with no body leaves none, the boat says it needs its deed, held and mixed keys answer at once, the text cursor plays its frames, 31 animated sprites.

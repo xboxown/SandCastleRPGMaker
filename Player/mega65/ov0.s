@@ -287,7 +287,8 @@ t_give: ldx #3
         dec CNT+1
 .d1:    dec CNT
         jmp .l
-.done:  lda #$ff
+.done:  jsr gridnow              ; (the grid drawn again - b1054)
+        lda #$ff
         sta GOWN
         sta GOWN+1
         lda #11
@@ -381,9 +382,20 @@ t_take: ldz #1
         dec CNT+1
 .d1:    dec CNT
         jmp .l
-.done:  lda #5
+.done:  jsr gridnow              ; the grid drawn again (b1054: the cannonballs stayed in it till something else drew it)
+        lda #5
         jsr tpcadd
         jmp runtalk
+; the Carried Items grid drawn again (overlay 8 +6)
+gridnow:
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #8
+        jmp ovcall
 
 
 ; HP who, u8 op (0 add 1 subtract 2 set), i16 amount, u8 can kill

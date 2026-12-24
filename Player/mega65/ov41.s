@@ -323,8 +323,11 @@ useoncell:
         sta OENAME+1
         lda #T_USEON
         jsr objevqueue
+        bcs .hit
+        lda #T_TOOLED           ; none: its By Tool Used On It (a thing used on it that isn't a tool kind - the cannonballs on
+        jsr objevqueue          ; the cannon: Windows fires it for any tool - b1054)
         bcc .sq
-        inc UHIT
+.hit:   inc UHIT
 .sq:    jsr eventhere           ; a map event on the square with an item page
         bcc .run
         lda NX

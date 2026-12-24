@@ -15,6 +15,9 @@ The detailed history of every build is in `Player/mega65/PORT.md` (one entry per
   spell page's end, 246-253 - pages are 254 bytes, one sector; magic1 keeps MR across the page load) joins the party beside the
   Avatar, fights with it (partyfight), and leaves with the fight (main.s backout: nparty back to sumbase - kept after the party
   block). The builder puts summonable creatures' looks first. Proven in VICE. NEXT in the queue: Task E (the sound composer).
+- **b1054:** cannon loads (tool-used-on fallback, MEGA65 + IIgs), grid redraw after Take/Give, open bag in the grid, Character
+  Sprite, ammo slot rules + counts on slots. Tile 100 near the boat is a real red tile in the user's map. ASKED the user: steps
+  for "ready from container says readies" (Windows/IIgs) and what "step by step instead of zooming" means on Windows/IIgs.
 - **b1053:** queued events run as a command ends - the mirror's broken mirror appears in place. HARNESS NOTE: after building
   iigsreal, copy Editor/bin/Debug/net8.0-windows/*.dll into run/ again (the build puts an old editor there). NEXT: ready from an
   open container (Windows + IIgs), cannon load refresh, backpack icon, Avatar sprite in inventory, rock hand + count, Windows/IIgs

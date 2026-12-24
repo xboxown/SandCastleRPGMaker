@@ -536,8 +536,14 @@ UseOnCell:
         lda [ItemPtr],y
         ldx #T_USEON
         jsr ObjEvQueue
+        bcs .hit
+        jsr ObjFlags            ; none: its By Tool Used On It (15) - a thing used on it that isn't a tool kind (the cannonballs on
+        ldy #8                  ; the cannon: Windows fires it for any tool - b1054)
+        lda [ItemPtr],y
+        ldx #15
+        jsr ObjEvQueue
         bcc .sq
-        inc UseHit
+.hit:   inc UseHit
 .sq:    jsr EventHere           ; a map event on the square with an item page
         bcc .run
         ldx CurX

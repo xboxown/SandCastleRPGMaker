@@ -824,6 +824,13 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   cannon). (Run from overlay 14 itself it loaded other overlays over it: a crash.) TRIED: the user's fresh project - the Mirror
   kit broken, the broken mirror where it stood, the cannon untouched. (b1052's fix was real: the test harness had put an older
   editor beside it - its tests then said No effect.)
+- b1054: THE CANNON: a thing used on another that isn't a tool kind (the cannonballs) - no By Use Item On page: its By Tool Used
+  On It (15) is tried (overlay 41; the IIgs's ownev.s too - Windows fires it for any tool); TAKE / GIVE draw the grid again (the
+  cannonballs stayed). THE OPEN BAG listed in the grid itself (picked, Use shuts it - inventory.s cell 0). THE CHARACTER SPRITE
+  (charspr.s DrawCharSpr): overlay 57 +15 - the open bag's icon, else the Avatar's look, in the HUD's rectangle (GAME.DAT 28
+  before the stacks), with the grid and every 16 frames. AMMO's SLOT by the slot rules (a new mark "slotrules" - M_SLOTRULES 66;
+  fight2.s WearSlot): rocks on the right side, as the IIgs; a readied stack shows its count. TRIED (the user's project): the
+  cannon loaded and the grid redrawn; the bag shown and openable; the Character Sprite; sling and rocks readied, rocks "6".
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

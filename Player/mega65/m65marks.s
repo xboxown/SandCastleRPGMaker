@@ -61,3 +61,4 @@ M_WEIGHTS   = 62
 M_WEAPONS   = 63
 M_KITS      = 64
 M_SPARK     = 65
+M_SLOTRULES = 66                ; (b1054: the slot rules - two-handed, ammo's and bags' own slots)

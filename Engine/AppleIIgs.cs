@@ -1299,6 +1299,7 @@ public sealed class AppleIIgsGamePack
         foreach (var (sn, ss) in SitLooks.Take(32)) { w.Write((ushort)sn); w.Write((ushort)ss); }
         w.Write((ushort)Math.Min(StackMost.Count, 64)); // version 77: what stacks (qty.s)
         foreach (var (kn, km) in StackMost.Take(64)) { w.Write((ushort)kn); w.Write((ushort)Math.Clamp(km, 1, 999)); }
+        Marks["slotrules"] = (int)ms.Position; // (the MEGA65 finds the slot rules by it - b1054)
         w.Write((ushort)Math.Min(SlotRules.Count, 64)); // version 78: two-handed things, ammo's and bags' own slots (qty.s)
         foreach (var (rn, rr) in SlotRules.Take(64)) { w.Write((ushort)rn); w.Write((ushort)rr); }
         w.Write((ushort)Math.Min(SlotCovers.Count, 16)); // version 79: body slots while two-handed (wear.s)
