@@ -705,6 +705,12 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   black (the core's cellfb). The camera elsewhere: all seen. TRIED: the demo - the hedge row hides what's north of it but
   through its gap (and a test with every square stopping sight: all but the Avatar's and its 4 neighbours black - found the
   core's cellat changing T7).
+- b1036: STACKS, THE REST - overlay 54 (qty.s QtyCanJoin / QtyJoinApply, inventory.s DropSplit): Get - a stack of the same thing
+  the Avatar carries with room (GAME.DAT's things that stack and the most in one, after the chairs) takes its count, this one a
+  spare (gone, no name); Drop of a stack asks "How many?" on its own line (digits up to 3, Delete, Return alone all, 0 or Escape
+  nothing - MODE 23), then "Where?"; put down, a spare takes that many, the rest stays carried. The core is now full to $9FFF
+  (its buffer at $9F00). TRIED: 5 bread got, "How many? 2" - 2 on the ground, 3 carried; got again (made stackable in the test):
+  one stack of 5. (Move's "How many?" still to do.)
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

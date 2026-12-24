@@ -135,7 +135,17 @@ loop:   jsr getkey
         jsr ovcall
         jmp loop
 .nt20:
-        cpx #2                  ; typing a reply: the key is the reply's (m65talk.s)
+        cpx #23                 ; "How many?" (overlay 54: a stack's Drop)
+        bne .n23
+        sta OVA
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #54
+        jsr ovcall
+        jmp loop
+.n23:   cpx #2                  ; typing a reply: the key is the reply's (m65talk.s)
         bne .pk
         jsr talkkey
         jmp loop

@@ -920,6 +920,14 @@ pickcell:
         jsr ownthing            ; its own By Pickup event (ownev.s)
         lda #T_PICK
         jsr objevqueue
+        lda #<(OV+0)
+        sta OVTGT
+        lda #>(OV+0)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #54
+        jsr ovcall          ; a stack of it carried: joins that (overlay 54 - qty.s QtyCanJoin)
         lda #8                  ; {1} gets {0}.
         ldx #0
         jsr format
@@ -1742,6 +1750,14 @@ drophere:
         lbeq .no
 .ok:    jsr solidat
         lbcs .no
+        lda #<(OV+3)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #54
+        jsr ovcall          ; a part of a stack: a spare takes it (overlay 54 - DropSplit)
         lda #1                  ; something put down: the spawn points see it (overlay 45 - eggs.s EggDropped)
         sta EGDROP
         lda CURX

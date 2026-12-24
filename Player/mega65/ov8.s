@@ -2184,36 +2184,16 @@ invkey: cmp #27
         ldx #3
 .c:     lda Q32,x
         sta DROPREC,x
-        sta FP32,x
         dex
         bpl .c
         lda #0
         sta MODE
         jsr invdraw
-        ldz #8                  ; its name, "Where?"
-        lda [FP32],z
-        pha
-        inz
-        lda [FP32],z
-        tax
-        pla
-        ldy #1
-        jsr strof
-        lda TXTCOL
-        jsr setcolor
-        jsr printword
-        lda #' '
-        jsr drawch
-        lda #16
-        ldx #0
-        jsr printsaid
-        lda #VERB_DROP          ; the map's cursor (overlay 6: Drop's pick)
-        sta OVA
-        lda #<(OV+15)
+        lda #<(OV+9)            ; its name; a stack: "How many?" - then "Where?" (overlay 54)
         sta OVTGT
-        lda #>(OV+15)
+        lda #>(OV+9)
         sta OVTGT+1
-        lda #6
+        lda #54
         jmp ovcall
 
 ; Q32 = the A-th thing the Avatar carries (the grid's order)
