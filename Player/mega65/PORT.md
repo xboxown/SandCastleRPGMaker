@@ -714,6 +714,13 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
 - b1037: MOVE'S "HOW MANY?" (fight2.s MoveAsk / MoveCounted) - Move of a stack (from the map or the grid) asks "How many?"
   first (overlay 54 +12); answered, a spare takes that many where the stack is and overlay 6's new +6 (movecounted) goes on to
   "Where?" with it. TRIED: Move-Stale Bread, "How many? 2", "Where? grass" - 2 south, 3 left where they were.
+- b1038: PETS' SNIFF AND LEAD (pets.s Lead / Scent / PtKeys) - overlay 19's ACT 11 / 12 is now the IIgs's loop: to a character (a
+  its map, b its place in that map's characters - it was taken for a place before) or the nearest thing named a lying on this
+  map; each quarter second the creature finds the scent and steps toward it, waiting in its Sniffing look (the 4 words after c,
+  by its facing) while the Avatar is more than c's low byte behind; done there (within 1), the scent cold, or c's high byte
+  seconds gone; its behaviour kept and put back; the arrows walk the Avatar meanwhile (mayenter, the party behind). TRIED:
+  Call Character on the slime, then Sniff And Lead to the Stale Bread: it got the scent and stopped beside the bread (a test
+  to the Torch, not on this map: the scent cold at once).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

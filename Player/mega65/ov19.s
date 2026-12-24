@@ -239,20 +239,280 @@ acorder:
         dex
         bpl .r2
         rts
-; 11 / 12 Sniff And Lead (to a character at a's map / b's place; to the nearest thing named a): here it walks there (the
-; IIgs's leading the Avatar along the scent, waiting with its Sniffing look: with the pets' second part)
+; 11 / 12 Sniff And Lead (pets.s Lead - U6GameWindow.Pets.cs): to a character (a its map, b its place in that map's) or the nearest
+; thing named a lying on this map - each quarter second the creature finds the scent and steps toward it; the Avatar more than
+; c's low byte (2 at least) cells behind: it stops in its Sniffing look (the 4 words after c, by its facing) and waits; there
+; (within 1), the scent cold, or c's high byte seconds (5 at least) gone: done. Meanwhile the arrows walk the Avatar.
 acsniff:
+        jsr wpisav              ; (the Avatar leads no one)
+        bcc .go
+        rts
+.go:    ldx #3
+.p:     lda WP,x
+        sta LDP,x
+        dex
+        bpl .p
         lda ACWHAT
         cmp #12
         beq .thing
-        lda ACB                 ; (b: its place - x low, y high)
-        sta T3
+        lda ACA0                ; a character: on this map
+        cmp CURMAP
+        bne .no
         lda ACB+1
-        sta ACB
+        bne .no
+        lda ACB
+        cmp CHRN
+        bcs .no
+        sta T3                  ; CHRS + b x 64
+        lda #0
+        sta T4
+        ldx #6
+.m:     asl T3
+        rol T4
+        dex
+        bne .m
+        clc
+        lda CHRS
+        adc T3
+        sta LDC
+        lda CHRS+1
+        adc T4
+        sta LDC+1
+        lda CHRS+2
+        adc #0
+        sta LDC+2
+        lda CHRS+3
+        sta LDC+3
+        lda #0
+        sta LDKIND
+        bra .set
+.no:    rts
+.thing: lda #1
+        sta LDKIND
+.set:   ldz #C_BEHAV            ; (not following while it leads)
+        lda [WP],z
+        sta LDBEH
+        lda #0
+        sta [WP],z
+        lda ACC                 ; waits at this many behind
+        cmp #2
+        bcs .wc
+        lda #2
+.wc:    sta LDWAIT
+        lda ACC+1               ; gives up after so many seconds: frames (50 a second)
+        cmp #5
+        bcs .gs
+        lda #5
+.gs:    sta T3
+        lda #0
+        sta LDGIVE
+        sta LDGIVE+1
+        ldx #50
+.gm:    clc
+        lda LDGIVE
+        adc T3
+        sta LDGIVE
+        bcc .gn
+        inc LDGIVE+1
+.gn:    dex
+        bne .gm
+        ldz #12                 ; its sniffing looks
+        ldx #0
+.sl:    lda [TALKW],z
+        sta LDSNIFF,x
+        inz
+        inx
+        cpx #8
+        bne .sl
+        ldz #4                  ; its own look
+        lda [WP],z
+        sta LDOWN
+        inz
+        lda [WP],z
+        sta LDOWN+1
+        lda #0
+        sta LDPOSED
+        lda FRAMES
+        sta LDT0
+        sta LDTHINK
+        lda FRAMES+1
+        sta LDT0+1
+        sta LDTHINK+1
+.l:     jsr tick
+        jsr ldkeys              ; the player walks the Avatar meanwhile
+        sec                     ; given up?
+        lda FRAMES
+        sbc LDT0
+        sta T3
+        lda FRAMES+1
+        sbc LDT0+1
+        cmp LDGIVE+1
+        bcc .t
+        lbne .end
         lda T3
+        cmp LDGIVE
+        lbcs .end
+.t:     sec                     ; a think each quarter second
+        lda FRAMES
+        sbc LDTHINK
+        lda FRAMES+1
+        sbc LDTHINK+1
+        bmi .l
+        clc
+        lda FRAMES
+        adc #12
+        sta LDTHINK
+        lda FRAMES+1
+        adc #0
+        sta LDTHINK+1
+        jsr ldwp
+        jsr scent               ; ACA, ACB: where the scent is
+        lbcc .end
+        jsr ldwp
+        jsr acwhere
+        lda ACX
+        sec
+        sbc ACA
+        jsr absa
+        sta T5
+        lda ACY
+        sec
+        sbc ACB
+        jsr absa
+        cmp T5
+        bcs .m1
+        lda T5
+.m1:    cmp #2
+        bcc .end                ; there
+        lda ACX                 ; the Avatar fallen behind: it stops, sniffs and waits
+        sec
+        sbc PX
+        jsr absa
+        sta T5
+        lda ACY
+        sec
+        sbc PY
+        jsr absa
+        cmp T5
+        bcs .m2
+        lda T5
+.m2:    cmp LDWAIT
+        beq .near
+        bcc .near
+        lda LDPOSED
+        bne .l2
+        lda #1
+        sta LDPOSED
+        jsr ldwp
+        ldz #8                  ; its sniffing look, the way it faces
+        lda [WP],z
+        and #3
+        asl a
+        tax
+        lda LDSNIFF+1,x
+        cmp #$ff
+        beq .l2
+        ldz #5
+        sta [WP],z
+        dez
+        lda LDSNIFF,x
+        sta [WP],z
+        jsr drawview
+.l2:    jmp .l
+.near:  jsr unpose              ; on again
+        jsr ldwp
+        jsr acstep
+        jsr drawview
+        jmp .l
+.end:   jsr unpose
+        jsr ldwp
+        ldz #C_BEHAV
+        lda LDBEH
+        sta [WP],z
+        rts
+ldwp:   ldx #3
+.p:     lda LDP,x
+        sta WP,x
+        dex
+        bpl .p
+        rts
+; its own look again
+unpose: lda LDPOSED
+        beq .o
+        lda #0
+        sta LDPOSED
+        jsr ldwp
+        ldz #4
+        lda LDOWN
+        sta [WP],z
+        inz
+        lda LDOWN+1
+        sta [WP],z
+        jsr drawview
+.o:     rts
+; an arrow pressed while it leads: the Avatar a step that way (where he may go), the party behind
+ldkeys: jsr getkey
+        bne .k
+        rts
+.k:     ldx PX
+        ldy PY
+        cmp #145
+        bne .k1
+        dey
+        bra .try
+.k1:    cmp #17
+        bne .k2
+        iny
+        bra .try
+.k2:    cmp #29
+        bne .k3
+        inx
+        bra .try
+.k3:    cmp #157
+        bne .o
+        dex
+.try:   stx NX
+        sty NY
+        jsr mayenter
+        bcc .o
+        lda PX
+        sta OLDX
+        lda PY
+        sta OLDY
+        lda NX
+        sta PX
+        lda NY
+        sta PY
+        jsr followparty
+        jsr drawview
+.o:     rts
+; where the scent leads now (ACA, ACB); carry clear: nowhere (the one dead, no such thing lying here)
+scent:  lda LDKIND
+        bne .obj
+        ldx #3
+.c:     lda LDC,x
+        sta Q32,x
+        dex
+        bpl .c
+        ldz #6
+        lda [Q32],z
+        and #4
+        bne .no
+        ldz #0
+        lda [Q32],z
         sta ACA
-        jmp acbeside
-.thing: jsr objs0               ; the nearest thing named a on this map
+        ldz #2
+        lda [Q32],z
+        sta ACB
+        lda #0
+        sta ACA+1
+        sta ACB+1
+        sec
+        rts
+.no:    clc
+        rts
+.obj:   jsr acwhere             ; the nearest thing named a on this map
+        jsr objs0
         lda #$ff
         sta PTBEST
 .l:     lda CNT
@@ -268,7 +528,6 @@ acsniff:
         bne .n
         jsr onmapq
         bcc .n
-        jsr acwhere
         ldz #0
         lda [Q32],z
         sec
@@ -282,6 +541,7 @@ acsniff:
         jsr absa
         clc
         adc T3
+        bcs .n
         cmp PTBEST
         bcs .n
         sta PTBEST
@@ -295,13 +555,27 @@ acsniff:
         bra .l
 .d:     lda PTBEST
         cmp #$ff
-        beq .o
+        beq .no
         lda PTX
         sta ACA
         lda PTY
         sta ACB
-        jmp acbeside
-.o:     rts
+        lda #0
+        sta ACA+1
+        sta ACB+1
+        sec
+        rts
+LDP:    .fill 4
+LDC:    .fill 4
+LDKIND: .byte 0
+LDBEH:  .byte 0
+LDWAIT: .byte 0
+LDGIVE: .word 0
+LDSNIFF: .fill 8
+LDOWN:  .word 0
+LDPOSED: .byte 0
+LDT0:   .word 0
+LDTHINK: .word 0
 ACC:    .word 0
 DF32  = $b8                     ; (DEFP's copy in zero page)
 ACA0:   .word 0
