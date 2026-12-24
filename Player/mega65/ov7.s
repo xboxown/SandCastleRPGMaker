@@ -936,6 +936,18 @@ dies:   jsr wpisav
         ora #4
         and #$ff-32
         sta [WP],z
+        ldz #0                  ; blood where it fell (overlay 57 - floor.s DeathBlood, b1050)
+        lda [WP],z
+        sta MX
+        ldz #2
+        lda [WP],z
+        sta MY
+        lda #<(OV+9)
+        sta OVTGT
+        lda #>(OV+9)
+        sta OVTGT+1
+        lda #57
+        jsr ovcall
         jsr makebody
         jmp drawview
 

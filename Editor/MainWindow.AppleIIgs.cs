@@ -1651,10 +1651,10 @@ public partial class MainWindow
         }
         // Bodies: each placed character's (and the Avatar's) Body pose picture, whether it leaves one, whether it can be lifted.
         {
+            // (b1050: every character, not only those placed - a spawn point's slime left a body: no entry, no "no body")
             var seenBody = new HashSet<int>();
-            foreach (var world in worldList)
-                foreach (var placed in world.Characters)
-                    if (_characterDatabase.Characters.FirstOrDefault(c => c.Id == placed.CharacterId) is { } bc && seenBody.Add(bc.Id))
+            foreach (var bc in _characterDatabase.Characters)
+                if (seenBody.Add(bc.Id) && (bc.Body.NoBody || bc.Body.TooHeavy || SpriteOf(BodyFile(bc)) is >= 0))
                         pack.CharBodies.Add((pack.NameOf(bc.Name), SpriteOf(BodyFile(bc)) is int bs and >= 0 ? bs : 0xFFFF, (bc.Body.NoBody ? 1 : 0) | (bc.Body.TooHeavy ? 2 : 0)));
             if (PlayerCharacter() is { } av && SpriteOf(BodyFile(av)) is int avb and >= 0) pack.AvatarBody = avb;
             pack.BodyName = pack.NameOf(_systemSettings.BodyContainer.Name.Trim().Length > 0 ? _systemSettings.BodyContainer.Name : "Body");

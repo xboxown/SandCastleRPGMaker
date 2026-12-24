@@ -356,11 +356,21 @@ loop:   jsr getkey
         jsr OV+0
         jmp loop
 .walk2:
-        sta WKKEY               ; an arrow held (the IIgs's StepPace - b1049): its piled-up repeats dropped, then the world's
-.wd:    lda $d610               ; time goes on (the idle loop: the clock, the looks' frames, the people) till 10 frames since
-        cmp WKKEY               ; the last step
-        bne .wp
-        sta $d610
+        sta WKKEY               ; an arrow (the IIgs's StepPace - b1049/1050): the keys piled up behind it taken now - the latest
+.wd:    lda $d610               ; arrow is the one walked; any other key kept for after the step (PENDKEY) - then the world's
+        beq .wp                 ; time goes on (the idle loop: the clock, the looks' frames, the people) till 10 frames since
+        sta $d610               ; the last step
+        cmp #17
+        beq .wa
+        cmp #145
+        beq .wa
+        cmp #29
+        beq .wa
+        cmp #157
+        beq .wa
+        sta PENDKEY
+        bra .wp
+.wa:    sta WKKEY
         bra .wd
 .wp:    sec
         lda FRAMES
@@ -1348,6 +1358,12 @@ drawview:
         beq .things
         jmp .r
 .things:
+        lda #<(OV+12)           ; a death's blood, under everything (overlay 57 - b1050)
+        sta OVTGT
+        lda #>(OV+12)
+        sta OVTGT+1
+        lda #57
+        jsr ovcall
         jsr drawobjects
         jsr drawchars
         lda RIDEON              ; riding: the vehicle's look (overlay 39; none set - the Avatar's own)
@@ -2908,112 +2924,13 @@ qtyidx: sec
         rts
 ; the object Q32's count under it, if more than one - its digits (QTYDIGIT + d) centred at the bottom of the cell QDX, QDY
 ; (QDC square), inside the clip set (XBEG..YEND)
-qtydigits:
-        lda QTYDIGIT+1
-        cmp #$ff
-        bne .s
-.o:     rts
-.s:     jsr qtyof
-        cpx #0
-        bne .m
-        cmp #2
-        bcc .o
-.m:     cpx #4                  ; (999 at most)
-        bcc .m2
-        lda #<999
-        ldx #>999
-        bra .m3
-.m2:    cpx #3
-        bne .m3
-        cmp #<1000
-        bcc .m3
-        lda #<999
-.m3:    sta EXA
-        stx EXA+1
-        lda #0                  ; its digits, the last first
-        sta QDN
-.dg:    lda EXA
-        ldx #0
-        ldy EXA+1
-.dv:    cpy #0
-        bne .sb
-        cmp #10
-        bcc .rm
-.sb:    sec
-        sbc #10
-        bcs .sb2
-        dey
-.sb2:   inx
-        bra .dv
-.rm:    ldy QDN
-        sta QDS,y
-        inc QDN
-        stx EXA
-        lda #0
-        sta EXA+1
-        txa
-        bne .dg
-        lda QDN                 ; the first's left: the cell's middle less the number's half width (4 a digit)
-        asl a
-        sta T7
-        lda QDC
-        lsr a
-        sec
-        sbc T7
-        clc
-        adc QDX
-        sta QDXX
-        lda QDX+1
-        adc #0
-        sta QDXX+1
-.e:     lda QDN
-        beq .o
-        dec QDN
-        ldy QDN
-        lda QDS,y
-        clc
-        adc QTYDIGIT
-        sta SPR
-        lda QTYDIGIT+1
-        adc #0
-        sta SPR+1
-        lda Q32
-        pha
-        lda Q32+1
-        pha
-        lda Q32+2
-        pha
-        lda Q32+3
-        pha
-        jsr sprsetup
-        lda QDXX
-        sta X0
-        lda QDXX+1
-        sta X0+1
-        clc
-        lda QDY
-        adc QDC
-        sec
-        sbc SH
-        sta Y0
-        lda #0
-        sta Y0+1
-        jsr blit
-        pla
-        sta Q32+3
-        pla
-        sta Q32+2
-        pla
-        sta Q32+1
-        pla
-        sta Q32
-        clc
-        lda QDXX
-        adc #4
-        sta QDXX
-        bcc .e
-        inc QDXX+1
-        bra .e
+qtydigits:                      ; (b1050: in overlay 57 +6 - the core's room)
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #57
+        jmp ovcall
 QTYDIGIT: .word $ffff
 QN2:    .word 0
 QI:     .word 0

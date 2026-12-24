@@ -1,6 +1,6 @@
 ; Sandcastle RPG Maker - MEGA65 Ultima 6 player, overlay 48 (the first of the fifth room): animated tiles and sprites (the IIgs's
 ; look.s TileAnim, sprite.s - the Windows engine's SpriteAnimator). The editor's tables in INFO (Editor/MainWindow.Mega65Data.cs):
-; tiles at INFO + 3584 (count, 10 bytes each: the tile, frames, 4 frames' tiles - the first its own pixels' spare copy) - every 17
+; tiles at INFO + 4096 (b1050 - was 3584; count, 10 bytes each: the tile, frames, 4 frames' tiles - the first its own pixels' spare copy) - every 17
 ; frames (3 a second) each animated tile's next frame copied over it (one DMA of 256 bytes); sprites at INFO + 3400 (count, 8
 ; bytes each: the sprite, its first other frame, frames - bit 15 once, staying on the last -, ticks a frame) - the sprite's table
 ; entry (offset, width, height) swapped for its frame's (its own kept here). The view drawn again when something changed. b1028.
@@ -96,9 +96,9 @@ padd:   clc
 AT32  = $b0
 
 animinit:
-        lda #<(INFO+3584)       ; anything to animate?
+        lda #<(INFO+4096)       ; anything to animate?
         sta AT32
-        lda #>(INFO+3584)
+        lda #>(INFO+4096)
         sta AT32+1
         lda #((INFO >> 16) & 255)
         sta AT32+2
@@ -214,18 +214,33 @@ tiles:  lda TN
         bcc .one
         inc DREW
         rts
-.one:   txa                     ; its entry: INFO + 3585 + X x 10
-        asl a
+.one:   txa                     ; its entry: INFO + 4097 + X x 10 (16 bits - b1050: past 25 it wrapped, frames copied over other
+        sta T3                  ; tiles)
+        lda #0
+        sta T4
+        asl T3                  ; x 2
+        rol T4
+        lda T3
+        sta T5
+        lda T4
+        sta T6
+        asl T3                  ; x 8
+        rol T4
+        asl T3
+        rol T4
+        clc                     ; x 10
+        lda T3
+        adc T5
         sta T3
-        asl a
-        asl a
+        lda T4
+        adc T6
+        sta T4
         clc
-        adc T3
-        clc
-        adc #<(INFO+3585)
+        lda T3
+        adc #<(INFO+4097)
         sta AT32
-        lda #>(INFO+3585)
-        adc #0
+        lda T4
+        adc #>(INFO+4097)
         sta AT32+1
         lda #((INFO >> 16) & 255)
         sta AT32+2
@@ -365,7 +380,7 @@ SN:     .byte 0
 TT:     .byte 0
 TFR:    .byte 0
 DREW:   .byte 0
-SFR:    .fill 20
-STK:    .fill 20
+SFR:    .fill 31                ; (b1050: 31 animated sprites - was 20)
+STK:    .fill 31
 FBUF:   .fill 8
-ORIG:   .fill 160
+ORIG:   .fill 248

@@ -2,6 +2,9 @@
 ; room): the dials (compass, sun and moons) and the date words, each game minute (the core's HUDMIN). With a copy of overlay 8's restore.
         jmp hudclock            ; +0 each game minute
         jmp caretwait           ; +3 a key waited for, the text area's cursor sprite blinking at the pen (sprite.s Caret - b1049)
+        jmp qtydigits           ; +6 a stack's count under it (moved from the core - b1050)
+        jmp deathblood          ; +9 a death's blood at MX, MY (floor.s DeathBlood - b1050)
+        jmp drawblood           ; +12 drawview, before the objects: the blood in view (floor.s DrawBlood)
 LV_N   = 24
 LV_SIZE = 50
 hudclock:
@@ -783,7 +786,8 @@ caretwait:
         bcc .sh
         lda #16
         sta SH
-.sh:    clc                     ; the text area's bottom right, inside it (sprite.s CaretCorner): x + w - its w - 2, y + h - its h - 1
+.sh:    jsr crfind              ; (animated: its frames - INFO + 3400's table)
+        clc                     ; the text area's bottom right, inside it (sprite.s CaretCorner): x + w - its w - 2, y + h - its h - 1
         lda TXL
         adc TWL
         sta CRX
@@ -814,12 +818,59 @@ caretwait:
         sbc #1
         sta CRY
         jsr crsave
-        jsr crshow              ; shown, not blinking (as the Sprite Editor shows it - the user, 2026-12-24)
-        lda #1
+        jsr crshow              ; shown, not blinking (as the Sprite Editor shows it - the user, 2026-12-24); an animated one
+        lda #1                  ; plays its frames (b1050)
         sta CRON
+        lda #0
+        sta CRT
+        sta CRFR
 .l:     jsr getkey
         bne .key
         jsr tick
+        lda CRAN
+        cmp #2
+        bcc .l
+        inc CRT
+        lda CRT
+        cmp CRTK
+        bcc .l
+        lda #0
+        sta CRT
+        inc CRFR                ; the next frame: its own, then first other + frame - 1
+        lda CRFR
+        cmp CRAN
+        bcc .fr
+        lda #0
+        sta CRFR
+.fr:    lda CRFR
+        bne .fo
+        lda CRSPR
+        sta SPR
+        lda CRSPR+1
+        sta SPR+1
+        bra .fs
+.fo:    sec
+        sbc #1
+        clc
+        adc CRF0
+        sta SPR
+        lda CRF0+1
+        adc #0
+        sta SPR+1
+.fs:    jsr crrest
+        jsr sprsetup
+        lda SW
+        cmp #17
+        bcc .w2
+        lda #16
+        sta SW
+.w2:    lda SH
+        cmp #17
+        bcc .h2
+        lda #16
+        sta SH
+.h2:    jsr crsave
+        jsr crshow
         bra .l
 .key:   pha
         lda CRON
@@ -827,6 +878,56 @@ caretwait:
         jsr crrest
 .k2:    pla
         rts
+; the cursor sprite's animation (INFO + 3400: count, 8 bytes each - sprite, first other frame, frames, ticks): CRAN frames (0 none)
+crfind: lda #0
+        sta CRAN
+        lda #<(INFO+3400)
+        sta CP32
+        lda #>(INFO+3400)
+        sta CP32+1
+        lda #((INFO >> 16) & 255)
+        sta CP32+2
+        lda #(INFO >> 24)
+        sta CP32+3
+        ldz #0
+        lda [CP32],z
+        sta CRK
+        inc CP32
+        ldx #0
+.s:     cpx CRK
+        bcs .o
+        ldz #0
+        lda [CP32],z
+        cmp CRSPR
+        bne .n
+        inz
+        lda [CP32],z
+        cmp CRSPR+1
+        bne .n
+        ldz #2
+        lda [CP32],z
+        sta CRF0
+        inz
+        lda [CP32],z
+        sta CRF0+1
+        ldz #4
+        lda [CP32],z
+        sta CRAN
+        ldz #6
+        lda [CP32],z
+        bne .t
+        lda #1
+.t:     sta CRTK
+.o:     rts
+.n:     clc
+        lda CP32
+        adc #8
+        sta CP32
+        lda CP32+1
+        adc #0
+        sta CP32+1
+        inx
+        bra .s
 ; CQ32 = the screen's byte at CRX + T5, CRY + T6
 crpix:  clc
         lda CRX
@@ -966,3 +1067,253 @@ CRON:   .byte 0
 CRT:    .byte 0
 CRI:    .word 0
 CRBUF:  .fill 256
+CRAN:   .byte 0
+CRK:    .byte 0
+CRTK:   .byte 0
+CRFR:   .byte 0
+CRF0:   .word 0
+
+; ---- (moved from the core, b1050) ----
+qtydigits:
+        lda QTYDIGIT+1
+        cmp #$ff
+        bne .s
+.o:     rts
+.s:     jsr qtyof
+        cpx #0
+        bne .m
+        cmp #2
+        bcc .o
+.m:     cpx #4                  ; (999 at most)
+        bcc .m2
+        lda #<999
+        ldx #>999
+        bra .m3
+.m2:    cpx #3
+        bne .m3
+        cmp #<1000
+        bcc .m3
+        lda #<999
+.m3:    sta EXA
+        stx EXA+1
+        lda #0                  ; its digits, the last first
+        sta QDN
+.dg:    lda EXA
+        ldx #0
+        ldy EXA+1
+.dv:    cpy #0
+        bne .sb
+        cmp #10
+        bcc .rm
+.sb:    sec
+        sbc #10
+        bcs .sb2
+        dey
+.sb2:   inx
+        bra .dv
+.rm:    ldy QDN
+        sta QDS,y
+        inc QDN
+        stx EXA
+        lda #0
+        sta EXA+1
+        txa
+        bne .dg
+        lda QDN                 ; the first's left: the cell's middle less the number's half width (4 a digit)
+        asl a
+        sta T7
+        lda QDC
+        lsr a
+        sec
+        sbc T7
+        clc
+        adc QDX
+        sta QDXX
+        lda QDX+1
+        adc #0
+        sta QDXX+1
+.e:     lda QDN
+        beq .o
+        dec QDN
+        ldy QDN
+        lda QDS,y
+        clc
+        adc QTYDIGIT
+        sta SPR
+        lda QTYDIGIT+1
+        adc #0
+        sta SPR+1
+        lda Q32
+        pha
+        lda Q32+1
+        pha
+        lda Q32+2
+        pha
+        lda Q32+3
+        pha
+        jsr sprsetup
+        lda QDXX
+        sta X0
+        lda QDXX+1
+        sta X0+1
+        clc
+        lda QDY
+        adc QDC
+        sec
+        sbc SH
+        sta Y0
+        lda #0
+        sta Y0+1
+        jsr blit
+        pla
+        sta Q32+3
+        pla
+        sta Q32+2
+        pla
+        sta Q32+1
+        pla
+        sta Q32
+        clc
+        lda QDXX
+        adc #4
+        sta QDXX
+        bcc .e
+        inc QDXX+1
+        bra .e
+
+; ---- a death's blood (floor.s - b1050): where someone dies, blood under the body - a random frame of the Blood folder's sprite;
+; once out of view (or on another map) it is gone. GAME.DAT: 6 bytes before the levers - its first sprite ($FFFF none), frames,
+; its name. BLT: 16 of x, y, map, frame. ----
+blinit: lda BLOK
+        bne .o
+        inc BLOK
+        lda #M_LEVERS
+        jsr part
+        sec
+        lda P32
+        sbc #6
+        sta CP32
+        lda P32+1
+        sbc #0
+        sta CP32+1
+        lda P32+2
+        sbc #0
+        sta CP32+2
+        lda P32+3
+        sta CP32+3
+        ldz #0
+        lda [CP32],z
+        sta BLF
+        inz
+        lda [CP32],z
+        sta BLF+1
+        inz
+        lda [CP32],z
+        sta BLFR
+.o:     rts
+deathblood:
+        jsr blinit
+        lda BLF+1
+        cmp #$ff
+        beq .o
+        lda BLFR
+        beq .o
+        lda BLN                 ; full: the first goes
+        cmp #16
+        bcc .r
+        ldx #0
+        jsr blrem
+.r:     lda BLN
+        asl a
+        asl a
+        tax
+        lda MX
+        sta BLT,x
+        lda MY
+        sta BLT+1,x
+        lda CURMAP
+        sta BLT+2,x
+        lda FRAMES              ; (a frame of them, as the IIgs's Random)
+        eor RASTB
+.m:     cmp BLFR
+        bcc .f
+        sec
+        sbc BLFR
+        bra .m
+.f:     sta BLT+3,x
+        inc BLN
+.o:     rts
+; entry X (x 4) taken out
+blrem:  txa
+        tay
+.s:     lda BLT+4,y
+        sta BLT,y
+        iny
+        cpy #60
+        bcc .s
+        dec BLN
+        rts
+drawblood:
+        lda BLN
+        beq .o
+        ldx #0
+.l:     txa
+        lsr a
+        lsr a
+        cmp BLN
+        bcs .o
+        lda BLT+2,x
+        cmp CURMAP
+        bne .gone
+        lda BLT,x               ; in the view's rectangle? (else gone)
+        sta MX
+        lda #0
+        sta MX+1
+        sta MY+1
+        lda BLT+1,x
+        sta MY
+        sec
+        lda MX
+        sbc CX0
+        tay
+        lda #0
+        sbc CX0+1
+        bne .gone
+        cpy VCL
+        bcs .gone
+        sec
+        lda MY
+        sbc CY0
+        tay
+        lda #0
+        sbc CY0+1
+        bne .gone
+        cpy VRL
+        bcs .gone
+        phx
+        jsr inview              ; (a square not seen: not drawn, kept)
+        bcc .nd
+        plx
+        phx
+        clc
+        lda BLT+3,x
+        adc BLF
+        sta SPR
+        lda BLF+1
+        adc #0
+        sta SPR+1
+        jsr drawspr
+.nd:    plx
+        inx
+        inx
+        inx
+        inx
+        bra .l
+.gone:  jsr blrem
+        bra .l
+.o:     rts
+BLOK:   .byte 0
+BLF:    .word $ffff
+BLFR:   .byte 0
+BLN:    .byte 0
+BLT:    .fill 68

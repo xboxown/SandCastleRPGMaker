@@ -807,6 +807,14 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   C64 and MEGA65 test disks (MainWindow.Scenarios.cs WithDiskScenario: a copy - start first, party, stats, things, the variables'
   starting values; the C64 reads them after its starting things - main.s startgear). TRIED: MEGA65 scenario disk (start square and
   short sword), line of sight in the user's project, single and held steps; the C64 scenario disk built (not played to the map).
+- b1051 (issues.odt 2026-12-24): THE TILES' DISASTER: overlay 48 found an animated tile's entry as X x 10 in 8 bits - past 25 it
+  wrapped and copied frames over other tiles (grass as shore corners, red squares, frozen water); now 16 bits, the table moved to
+  INFO + 4096 (255 at most - was 48). Animated sprites 31 (was 20). BLOOD (floor.s DeathBlood, DrawBlood): overlay 57 +9 / +12 -
+  under the body where someone dies, gone out of view or on another map. BODIES: every character's flags in the table (a spawned
+  slime had none: a body) - the IIgs too. THE BOAT: its deed words queued as trigger 18 (their page's - T_USED never matched).
+  THE KEY QUEUE: at a step every piled-up key is taken - the latest arrow walked, another key kept (PENDKEY). THE TEXT'S CURSOR:
+  its frames play (the sprite anims table). qtydigits moved to overlay 57 +6 (the core's room). TRIED: the boat's deed words,
+  the water animating, the cursor sprite found in the table.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

@@ -178,7 +178,7 @@ rideuse:
         bcs .go
         ldx SPREC+28            ; its words: a Show Text of their own (a code)
         ldy SPREC+29
-        lda #T_USED
+        lda #18                 ; (its page's trigger - ride.s QueueEvent 18; T_USED never matched it: nothing said, b1050)
         jsr queueown
         jsr runqueue
         sec
