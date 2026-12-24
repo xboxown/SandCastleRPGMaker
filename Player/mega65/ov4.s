@@ -1354,12 +1354,127 @@ gchappened:
         jsr histask
         bcs gctrue
         bra gcfalse
-; the next ones: their bytes read; their tests come with their systems (owners, sight, levers, bags)
-gcworn: jsr gcword              ; who (4), name (2), how (1)
+; who (4), name (2 - $FFFF any), how (1 - 0 wears it, else doesn't): their carried things (not inside), worn - a slot in
+; the flags' top bits (hist.s GcWorn)
+gcworn: jsr gcwho
         jsr gcword
-        jsr gcword
+        lda EXA
+        sta GCNM
+        lda EXA+1
+        sta GCNM+1
         jsr exbyte
-        bra gcfalse
+        sta GCHW
+        jsr gobjs0
+.l:     lda CNT
+        ora CNT+1
+        beq .no
+        ldz #6
+        lda [Q32],z
+        and #96
+        cmp #64
+        bne .n
+        inz
+        lda [Q32],z
+        and #1
+        bne .n
+        ldz #14
+        lda [Q32],z
+        cmp GOWN
+        bne .n
+        inz
+        lda [Q32],z
+        cmp GOWN+1
+        bne .n
+        lda GCNM+1
+        cmp #$ff
+        bne .nm
+        lda GCNM
+        cmp #$ff
+        beq .any
+.nm:    ldz #8
+        lda [Q32],z
+        cmp GCNM
+        bne .n
+        inz
+        lda [Q32],z
+        cmp GCNM+1
+        bne .n
+.any:   ldz #7
+        lda [Q32],z
+        and #$f0
+        ldx GCHW
+        bne .cw
+        cmp #0
+        bne .yes
+        bra .n
+.cw:    cmp #0
+        beq .yes
+.n:     jsr gobjnext
+        bra .l
+.no:    jmp gcfalse
+.yes:   jmp gctrue
+; JMAP, JIDX read; GOWN = their owner code ($FFFF the Avatar)
+gcwho:  jsr gcword
+        lda EXA
+        sta JMAP
+        lda EXA+1
+        sta JMAP+1
+        jsr gcword
+        lda EXA
+        sta JIDX
+        lda EXA+1
+        sta JIDX+1
+gowner: lda JMAP
+        and JMAP+1
+        cmp #$ff
+        bne .c
+        lda #$ff
+        sta GOWN
+        sta GOWN+1
+        rts
+.c:     lda JMAP
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        ora JIDX
+        sta GOWN
+        lda JMAP
+        lsr a
+        lsr a
+        ora #$80
+        sta GOWN+1
+        rts
+gobjs0: ldx #3
+.p:     lda OBJS,x
+        sta Q32,x
+        dex
+        bpl .p
+        lda OBJN
+        sta CNT
+        lda OBJN+1
+        sta CNT+1
+        rts
+gobjnext:
+        clc
+        lda Q32
+        adc #16
+        sta Q32
+        bcc .c
+        inc Q32+1
+        bne .c
+        inc Q32+2
+.c:     lda CNT
+        bne .d
+        dec CNT+1
+.d:     dec CNT
+        rts
+H_KILLED = 11
+GCNM:   .word 0
+GCHW:   .byte 0
+GOWN:   .word 0
 gcgender:
         jsr gcword              ; who (4), theirs (1), asked (1): their own gender against the asked
         jsr gcword
@@ -1367,26 +1482,88 @@ gcgender:
         sta T5
         jsr exbyte
         cmp T5
-        beq gctrue
+        lbeq gctrue
         lbra gcfalse
-gcsees: jsr gcword
-        jsr gcword
+; who (4), how (1 - 0 on the screen, else sees the Avatar - here: on the screen too, the MEGA65 has no line of sight yet)
+gcsees: jsr gcwho
         jsr exbyte
-        lbra gcfalse
+        sta GCHW
+        jsr whorec              ; WP
+        bcs .no
+        jsr wpisav
+        bcc .chr
+        lda GCHW                ; the Avatar seeing himself: no; on the screen: yes
+        bne .no
+        bra .yes
+.chr:   ldz #6                  ; not the dead
+        lda [WP],z
+        and #4
+        bne .no
+        ldz #0
+        lda [WP],z
+        sta MX
+        inz
+        lda [WP],z
+        sta MX+1
+        inz
+        lda [WP],z
+        sta MY
+        inz
+        lda [WP],z
+        sta MY+1
+        jsr inview
+        bcs .yes
+.no:    jmp gcfalse
+.yes:   jmp gctrue
+; who (4 - $FFFE $FFFE anyone), at least, within (2 + 2): the Avatar - dead now; someone - dead now, else the history
 gckilled:
-        jsr gcword              ; who (4), at least, within (2 + 2): the Avatar - dead now
+        jsr gcwho
+        jsr gcword
         lda EXA
-        and EXA+1
-        sta T5
+        sta HSLEAST
+        lda EXA+1
+        sta HSLEAST+1
         jsr gcword
-        jsr gcword
-        jsr gcword
-        lda T5
+        lda EXA
+        sta HSWITHIN
+        lda EXA+1
+        sta HSWITHIN+1
+        lda #H_KILLED
+        sta HSK
+        lda #0
+        sta HSB2
+        sta HSB2+1
+        lda JMAP+1
         cmp #$ff
-        bne .f
-        lda AVDEAD
-        lbne gctrue
-.f:     jmp gcfalse
+        bne .one
+        lda JMAP
+        cmp #$fe
+        bne .one
+        lda #$ff                ; anyone killed
+        sta HSA2
+        sta HSA2+1
+        bra .h
+.one:   lda JMAP
+        and JMAP+1
+        cmp #$ff
+        bne .chr
+        lda AVDEAD              ; the Avatar
+        bne .yes
+        jmp gcfalse
+.chr:   lda GOWN
+        sta HSA2
+        lda GOWN+1
+        sta HSA2+1
+        jsr whorec              ; dead now
+        bcs .h
+        ldz #6
+        lda [WP],z
+        and #4
+        bne .yes
+.h:     jsr histask
+        bcs .yes
+        jmp gcfalse
+.yes:   jmp gctrue
 gclever:
         jsr gcword              ; a lever on this map (its name; $FFFF any) on / off (overlay 38)
         lda EXA
@@ -1406,10 +1583,61 @@ gclever:
         bcs .t
         jmp gcfalse
 .t:     jmp gctrue
+; name (2 - $FFFF any), how (1 - 1 open, 0 shut), bag (1): a door on this map open / shut as asked (a bag's own: the MEGA65
+; has no open bag in the grid - shut)
 gcopen: jsr gcword
+        lda EXA
+        sta GCNM
+        lda EXA+1
+        sta GCNM+1
         jsr exbyte
+        sta GCHW
         jsr exbyte
-        jmp gcfalse
+        beq .door
+        lda GCHW                ; a bag: never open here
+        beq .yes
+        bra .no
+.door:  jsr gobjs0
+.l:     lda CNT
+        ora CNT+1
+        beq .no
+        ldz #6
+        lda [Q32],z
+        and #4+32+64
+        cmp #4
+        bne .n
+        inz
+        lda [Q32],z
+        and #$f1
+        cmp CURBITS
+        bne .n
+        lda GCNM+1
+        cmp #$ff
+        bne .nm
+        lda GCNM
+        cmp #$ff
+        beq .d
+.nm:    ldz #8
+        lda [Q32],z
+        cmp GCNM
+        bne .n
+        inz
+        lda [Q32],z
+        cmp GCNM+1
+        bne .n
+.d:     ldz #6                  ; open (16) as asked
+        lda [Q32],z
+        and #16
+        beq .sh
+        lda GCHW
+        bne .yes
+        bra .n
+.sh:    lda GCHW
+        beq .yes
+.n:     jsr gobjnext
+        bra .l
+.no:    jmp gcfalse
+.yes:   jmp gctrue
 gclastok:
         lda LASTOK
         bne .t

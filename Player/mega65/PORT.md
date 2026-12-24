@@ -572,6 +572,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   kegs checks of b1006-b1010 sat at the end of drawview (run only when the view was drawn, the riding one calling drawview
   from inside it) - moved into the idle loop. TRIED: the keg test again - the fuse burns down from the idle loop, "Torch
   explodes!". Roofs: not seen (the demo has none - new projects make roofs from solid tiles).
+- b1015: GAME CONDITIONS (overlay 4, hist.s) - four that always answered "no": Is Wearing (who, the thing's name or any, worn /
+  not worn - their carried things with a slot in the flags' top bits), Can See (on the screen; "sees the Avatar" - on the
+  screen too: the MEGA65 has no line of sight yet), Was Killed (anyone - the history; the Avatar - dead now; someone - dead
+  now, else the history), Is Open (a door on this map by name or any, open / shut; a bag's own: shut - no open bag in the
+  MEGA65's grid). Not tried in the emulator (no events using them in the demo).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

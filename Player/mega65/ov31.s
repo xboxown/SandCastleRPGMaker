@@ -127,7 +127,7 @@ showtitle:
         sta MODE
         lda #0
         sta INTROON
-        lda #1                  ; Create New Character (Journey Onward: with the saves' port)
+        lda #1                  ; Create New Character first (Journey Onward asks for the saved-game disk - b1001)
         sta TPICK
         lda TTBN                ; a title HUD: its first button
         beq .d
