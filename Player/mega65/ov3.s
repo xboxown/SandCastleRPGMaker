@@ -310,7 +310,8 @@ indexof:
         rts
 
 ; x y name at TALKW + 2 (AOX, AOY, AONAME): Q32 = that thing on this map (not gone, carried or inside) - carry set.
-; Name $FFFD: this object (SELFREC). ($FFFE a thing from a variable, $FFFC a kit's piece: with their ports.)
+; Name $FFFD: this object (SELFREC); $FFFE a thing from a variable (Find Thing's - x the variable: its value the object's number;
+; its own spot and name - ext.s ThingOfVar, b1017). ($FFFC a kit's piece: with the Object Kits' port.)
 xtthing:
         ldz #2
         jsr tword
@@ -325,8 +326,66 @@ xtthing:
         sta AONAME
         stx AONAME+1
         cpx #$ff
-        bne .any
-        cmp #$fd
+        lbne .any
+        cmp #$fe
+        lbne .nv
+        lda AOX                 ; from a variable: its value the object's number
+        sta T3
+        lda AOX+1
+        sta T4
+        jsr getvar
+        lda EXA+1
+        lbmi .no
+        cmp OBJN+1
+        bcc .vk
+        lbne .no
+        lda EXA
+        cmp OBJN
+        lbcs .no
+.vk:    lda EXA
+        sta T3
+        lda EXA+1
+        sta T4
+        ldx #4
+.vm:    asl T3
+        rol T4
+        dex
+        bne .vm
+        clc
+        lda OBJS
+        adc T3
+        sta Q32
+        lda OBJS+1
+        adc T4
+        sta Q32+1
+        lda OBJS+2
+        adc #0
+        sta Q32+2
+        lda OBJS+3
+        sta Q32+3
+        jsr onmap
+        lbcc .no
+        ldz #0                  ; its own spot and name
+        lda [Q32],z
+        sta AOX
+        inz
+        lda [Q32],z
+        sta AOX+1
+        inz
+        lda [Q32],z
+        sta AOY
+        inz
+        lda [Q32],z
+        sta AOY+1
+        ldz #8
+        lda [Q32],z
+        sta AONAME
+        inz
+        lda [Q32],z
+        sta AONAME+1
+        sec
+        rts
+.nv:    cmp #$fd
         bne .any
         lda SELFREC+2           ; this object
         ora SELFREC+3

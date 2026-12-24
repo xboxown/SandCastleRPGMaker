@@ -585,6 +585,10 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   - spend: only with none left; the stats Who's, the points left into its variable). Shown in the text area (the IIgs's place
   on the scene: here the text area). TRIED: Type Text then "Hello {name}!" - typed "bob": "Name: bob", "Hello bob!". Pick
   Picture, Set Gender, Distribute Points: not tried.
+- b1017: A THING FROM A VARIABLE (name $FFFE - Find Thing's): overlay 3's xtthing (Move Object, Delete Object, Change Object
+  Look and the rest that find a thing by x y name) takes the object whose number the variable x holds, on this map - its own
+  spot and name. FOUND MISSING: OBJECT KITS (kit.s - their pieces, bodies, $FFFC names, pushed / moved events) are not on the
+  MEGA65 at all; neither are RANGED WEAPONS (missile.s). Not tried in the emulator.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
