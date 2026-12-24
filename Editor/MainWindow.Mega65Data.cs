@@ -97,7 +97,7 @@ public partial class MainWindow
         }
 
         // INFO: what the player reads first.
-        var info = new byte[4096 + 1 + 255 * 10];
+        var info = new byte[4096 + 1 + 255 * 20];
         void W16(int at, int v) { info[at] = (byte)v; info[at + 1] = (byte)(v >> 8); }
         void W32(int at, uint v) { BitConverter.GetBytes(v).CopyTo(info, at); }
         System.Text.Encoding.ASCII.GetBytes("M65U").CopyTo(info, 0);
@@ -111,15 +111,16 @@ public partial class MainWindow
         W16(1032, pack.TextArea.X & ~7); W16(1034, pack.TextArea.Y); W16(1036, pack.TextArea.Width); W16(1038, pack.TextArea.Height);
         W16(1040, pack.StartX); W16(1042, pack.StartY);
         W16(1044, avatarFirst); W16(1046, avatar.Count); W16(1048, hud is null ? 0 : 1);
-        // Animated tiles (INFO + 4096 - b1050, was 3584: room for 48 only - count, then 10 bytes each - the tile, frames, 4 frames' tiles - the first its spare copy) and
+        // Animated tiles (INFO + 4096 - b1050, was 3584: room for 48 only - count, then 12 bytes each - the tile, frames, 4 frames' tiles - the first its spare copy) and
         // animated sprites (INFO + 3400: count, then 8 bytes each - the sprite, its first other frame, frames - bit 15 once - and
         // ticks a frame; at most 20) - Player/mega65/ov48.s (b1028)
         info[4096] = (byte)animTiles.Count;
         for (int a = 0; a < animTiles.Count; a++)
         {
-            var f = animTiles[a]; int at = 4097 + a * 10;
-            W16(at, f[0]); W16(at + 2, Math.Min(f.Count, 4));
-            for (int k = 0; k < 4; k++) W16(at + 4 + k * 2 - 2 + 2, k == 0 ? pack.ArgbTiles.Count + a : f[Math.Min(k, f.Count - 1)]);
+            // (b1055: 20 bytes each - the tile, frames, 8 frames' tiles; at 10 the 4th frame was the next one's tile: shore over grass)
+            var f = animTiles[a]; int at = 4097 + a * 20;
+            W16(at, f[0]); W16(at + 2, Math.Min(f.Count, 8));
+            for (int k = 0; k < 8; k++) W16(at + 4 + k * 2, k == 0 ? pack.ArgbTiles.Count + a : f[Math.Min(k, f.Count - 1)]);
         }
         var sanims = pack.SpriteAnims.GroupBy(a => a.Sprite).Select(g => g.First()).Where(a => a.Sprite >= 0 && a.Sprite < pack.ArgbSprites.Count).Take(31).ToList(); // (b1050: 31 - was 20)
         info[3400] = (byte)sanims.Count;

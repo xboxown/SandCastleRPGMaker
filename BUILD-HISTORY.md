@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1056** (2026-12-21) - MEGA65: the shore and water draw and animate as on Windows and the Apple IIgs - the animated tiles' table was laid out short, so every fourth frame pasted a different tile.
 - **b1055** (2026-12-21) - Ultima 6 walking goes square by square with a beat between steps (no sliding on Windows), and in combat the beat is twice as long - turn by turn - on Windows, the Apple IIgs and the MEGA65.
 - **b1054** (2026-12-21) - MEGA65: the cannon loads with cannonballs (and on the Apple IIgs), the grid updates after things are taken or given, the open backpack shows in the grid so it can be closed, the HUD's Character Sprite shows the main character (or the open bag), rocks go to the right-hand side and show their count.
 - **b1053** (2026-12-21) - MEGA65: a broken thing's By Destroy Item event runs at once, so its Create Object at itself lands where it stood (the broken mirror no longer appears on the cannon).

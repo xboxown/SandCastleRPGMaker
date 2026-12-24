@@ -835,6 +835,10 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   combat (COMBATON); the IIgs's StepPace the same (CombatOn: STEP_TICKS x 2); Windows: a whole square at once - no sliding - then
   the beat (a step's time, twice in combat - U6Steps.cs _u6StepWait). Windows' Use on a weapon inside an open bag tried in the
   harness: readied in the right hand, out of the bag.
+- b1056: THE SHORE / WATER AT LAST: the animated tiles' table was written 10 bytes an entry but each holds 12 (the tile, frames,
+  4 frames' tiles) - each entry's 4th frame was the NEXT entry's tile: every 4th step pasted another tile (a shore corner, another
+  water piece) over it - the shore over the grass, the water rocking back and forth. Now 20 bytes an entry (room for 8; 4 used, as
+  the IIgs), overlay 48 X x 20. TRIED: the river north of the start - as the Windows game draws it (harness "winshot" beside it).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

@@ -1,6 +1,6 @@
 ; Sandcastle RPG Maker - MEGA65 Ultima 6 player, overlay 48 (the first of the fifth room): animated tiles and sprites (the IIgs's
 ; look.s TileAnim, sprite.s - the Windows engine's SpriteAnimator). The editor's tables in INFO (Editor/MainWindow.Mega65Data.cs):
-; tiles at INFO + 4096 (b1050 - was 3584; count, 10 bytes each: the tile, frames, 4 frames' tiles - the first its own pixels' spare copy) - every 17
+; tiles at INFO + 4096 (b1050 - was 3584; count, 20 bytes each: the tile, frames, 8 frames' tiles - the first its own pixels' spare copy) - every 17
 ; frames (3 a second) each animated tile's next frame copied over it (one DMA of 256 bytes); sprites at INFO + 3400 (count, 8
 ; bytes each: the sprite, its first other frame, frames - bit 15 once, staying on the last -, ticks a frame) - the sprite's table
 ; entry (offset, width, height) swapped for its frame's (its own kept here). The view drawn again when something changed. b1028.
@@ -189,7 +189,7 @@ tabat:  lda T5
 animrun:
         lda #0
         sta DREW
-        inc TT                  ; tiles: every 17 frames
+        inc TT                  ; tiles: every 17 frames (3 a second, as the IIgs)
         lda TT
         cmp #17
         bcc .sp
@@ -214,21 +214,23 @@ tiles:  lda TN
         bcc .one
         inc DREW
         rts
-.one:   txa                     ; its entry: INFO + 4097 + X x 10 (16 bits - b1050: past 25 it wrapped, frames copied over other
-        sta T3                  ; tiles)
+.one:   txa                     ; its entry: INFO + 4097 + X x 20 (16 bits; 20 bytes each - tile, frames, 8 frames: b1055 - at 10 the
+        sta T3                  ; 4th frame was the next entry's tile, the shore pasted over the grass)
         lda #0
         sta T4
-        asl T3                  ; x 2
+        asl T3                  ; x 4
+        rol T4
+        asl T3
         rol T4
         lda T3
         sta T5
         lda T4
         sta T6
-        asl T3                  ; x 8
+        asl T3                  ; x 16
         rol T4
         asl T3
         rol T4
-        clc                     ; x 10
+        clc                     ; x 20
         lda T3
         adc T5
         sta T3
