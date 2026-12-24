@@ -973,6 +973,14 @@ facts:  jsr infop
         sta OVA
         lda #45
         jsr ovcall          ; spawn points: EGGN (overlay 45)
+        lda #<(OV+18)
+        sta OVTGT
+        lda #>(OV+18)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #46
+        jsr ovcall          ; Object Kits: KITN (overlay 46)
         lda #M_CHRS             ; the characters: how many, then 64 bytes each
         jsr part
         jsr countat

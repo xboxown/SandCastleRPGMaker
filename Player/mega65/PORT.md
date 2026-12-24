@@ -638,6 +638,13 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   (overlay 7 +12) and keep shooting every delay while he stays; button eggs hatch the button eggs near them. A new map: its
   eggs looked at afresh (EGNEW). States kept in the overlay (saved). TRIED: the trap test with eggs running - as before
   (the demo has no eggs).
+- b1026: OBJECT KITS - overlay 46 (kit.s): GAME.DAT's bodies (a new mark "kits", M_KITS 64) copied into the overlay at the start
+  (the core's KITN); Get on any piece folds the whole body into its first piece (the kit's look, name, icon; the other pieces
+  and its events hidden - overlay 6); after each command (promptline) a folded body lying on the map unfolds where it lies (the
+  first piece itself again, the others and its events round it); a blow on any piece is a blow on the body (overlay 14's
+  breakhit: the first piece under the kit's name; broken - every piece and event gone); a new map: its bodies' events where
+  they lie; name $FFFC (overlay 3): the piece of the body whose event runs. TRIED: the trap test with kits in - as before
+  (the test copy has no placed kit).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

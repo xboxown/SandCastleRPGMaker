@@ -385,7 +385,24 @@ xtthing:
         sta AONAME+1
         sec
         rts
-.nv:    cmp #$fd
+.nv:    cmp #$fc                ; a kit's piece: the body whose event runs (overlay 46 +15)
+        bne .nk
+        lda KITN
+        lbeq .no
+        lda #<(OV+15)
+        sta OVTGT
+        lda #>(OV+15)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #46
+        jsr ovcall
+        bcc .no
+        jsr onmap
+        bcc .no
+        sec
+        rts
+.nk:    cmp #$fd
         bne .any
         lda SELFREC+2           ; this object
         ora SELFREC+3

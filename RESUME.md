@@ -5,8 +5,7 @@ The detailed history of every build is in `Player/mega65/PORT.md` (one entry per
 
 ## Where I stopped
 
-- **Last build committed and pushed:** b1025, spawn points (overlay 45). Step 2 next: OBJECT KITS (kit.s), the rest of the spells
-  (spells2.s).
+- **Last build committed and pushed:** b1026, Object Kits (overlay 46). Step 2 next: the rest of the spells (spells2.s).
 - **AFTER the whole list below (the user, 2026-12-23):** check EVERY EXT sub-command in the IIgs's ext.s against the MEGA65 player and
   make them match the Apple IIgs / Windows 100%.
 - **THE USER'S ORDER (issues.odt page 3, 2026-12-23: "add it" to every item, "The order is fine"):**

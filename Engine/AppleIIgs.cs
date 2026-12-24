@@ -1324,6 +1324,7 @@ public sealed class AppleIIgsGamePack
         // version 83: Object Kits' bodies (kit.s) - u16 count, each: u16 pieces, events, kit sprite, name, icon, takeable, the first
         // piece's own sprite, name, icon, other, flags; then each piece u16 object, i16 dx, dy; each event u16 map, event, i16 dx, dy
         var kits = Kits.Where(k => k.Pieces.Count > 0).Take(20).ToList(); // (kit.s: 20 bodies, 12 pieces and 6 events each)
+        Marks["kits"] = (int)ms.Position; // (the MEGA65 finds the Object Kits by it - b1026)
         w.Write((ushort)kits.Count);
         foreach (var k in kits)
         {

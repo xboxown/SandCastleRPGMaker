@@ -622,6 +622,43 @@ roll1:  sta EXC
 ; a blow of A at BRREC: what happens written; carry set - it broke
 breakhit:
         sta BRDMG
+        lda KITN                ; a piece of an Object Kit: a blow on the body (overlay 46 - kit.s KitBreakRedirect / After)
+        beq breakhit0
+        ldx #3
+.kq:    lda BRREC,x
+        sta DROPREC,x
+        dex
+        bpl .kq
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #46
+        jsr ovcall
+        ldx #3
+.kr:    lda DROPREC,x
+        sta BRREC,x
+        dex
+        bpl .kr
+        lda BRDMG
+        jsr breakhit1
+        php
+        lda #<(OV+9)
+        sta OVTGT
+        lda #>(OV+9)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #46
+        jsr ovcall
+        plp
+        rts
+breakhit0:
+        lda BRDMG
+breakhit1:
+        sta BRDMG
         jsr brrec               ; a powder keg struck: it goes off, if set so (overlay 37)
         ldx #3
 .kq:    lda FP32,x

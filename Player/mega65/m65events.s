@@ -32,6 +32,17 @@ eventsinit:
         sta KGN                 ; the fuses burning on the map left behind (keg.s)
         lda #1                  ; its eggs looked at afresh (overlay 45 - eggs.s EggsArrive)
         sta EGNEW
+        lda KITN                ; its Object Kits' events where their bodies lie (overlay 46 - kit.s KitEvSync)
+        beq .nk
+        lda #<(OV+12)
+        sta OVTGT
+        lda #>(OV+12)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #46
+        jsr ovcall
+.nk:
         rts
 
 ; A = trigger, X, Y = the cell (QEALL set: every event)

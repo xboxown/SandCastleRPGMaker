@@ -633,7 +633,17 @@ printsaid:
 
 ; the prompt on a new line (talk.s PromptLine)
 promptline:
-        jsr newline
+        lda KITN                ; after each command: Object Kits put down unfolded where they lie (overlay 46 - kit.s KitSettle)
+        beq .nk
+        lda #<(OV+3)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #46
+        jsr ovcall
+.nk:    jsr newline
         lda TXTCOL
         jsr setcolor
         lda #'>'

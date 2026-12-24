@@ -842,7 +842,28 @@ pickcell:
         lbne .use
         lda KIND
         cmp #3
-        bne .np
+        lbne .np
+        lda KITN                ; a piece of an Object Kit: the whole body folded into its first piece (overlay 46)
+        beq .nkit
+        ldx #3
+.kq:    lda OBJREC,x
+        sta DROPREC,x
+        dex
+        bpl .kq
+        lda #<(OV+0)
+        sta OVTGT
+        lda #>(OV+0)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #46
+        jsr ovcall
+        ldx #3
+.kr:    lda DROPREC,x
+        sta OBJREC,x
+        dex
+        bpl .kr
+.nkit:
         jsr objflags
         and #2                  ; can be taken
         beq .np

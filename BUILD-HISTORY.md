@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1026** (2026-12-21) - MEGA65 Ultima 6: Object Kits - taken whole, put down whole, broken whole, their events follow them.
 - **b1025** (2026-12-21) - MEGA65 Ultima 6: spawn points - monsters, music, sound, events, weather, missiles and buttons.
 - **b1024** (2026-12-21) - MEGA65 Ultima 6: ground, explosive and shooting traps; floor tiles with Step On, Stand On and Step Off events; fires that burn.
 - **b1023** (2026-12-21) - MEGA65 Ultima 6: each party member carries and wears their own things; Move onto a member gives it to them.
