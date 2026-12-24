@@ -13,7 +13,7 @@ VERB_DROP = 5
 VERB_KEY = 8
         jmp startverb           ; +0 A = the verb
         jmp cursorkey           ; +3 a key while the cursor is up (MODE 4)
-        jmp startverb           ; +6 (spare)
+        jmp movecounted         ; +6 Move's "How many?" answered: DROPREC the part (overlay 54)
         jmp farpick             ; +9 A = the verb on the cell NX, NY from afar (Telekinesis - spells2.s ETele)
         jmp mapcursor           ; +12 (spare)
         jmp mapcursor           ; +15 A = the verb: the map's cursor on the Avatar, no word (Drop's "Where?")
@@ -54,6 +54,24 @@ startverb:
 
 ; the grid's pick (verbs.s GridVerb): its name; Look - "You see {0}."; Use - its own Use event, else "Not possible."
 ; (bags, keys, weapons, food, lights, books: with their ports); Move - "Where?" and the map's cursor (movetarget)
+; Move's "How many?" answered (overlay 54): the part (DROPREC) is Move's thing - "Where?" and the map's cursor
+movecounted:
+        ldx #3
+.c:     lda DROPREC,x
+        sta MOVEREC,x
+        sta OBJREC,x
+        dex
+        bpl .c
+        lda #1
+        sta MOVEST
+        lda #16                 ; Where?
+        ldx #0
+        jsr printsaid
+        lda #' '
+        jsr drawch
+        lda #VERB_MOVE
+        jmp mapcursor
+
 gridpicked:
         sta VERB
         ldx #3
@@ -90,6 +108,22 @@ gridpicked:
         bpl .m
         lda #1
         sta MOVEST
+        ldx #3                  ; a stack: "How many?" first (overlay 54 - fight2.s MoveAsk)
+.qa1:  lda MOVEREC,x
+        sta DROPREC,x
+        dex
+        bpl .qa1
+        lda #<(OV+12)
+        sta OVTGT
+        lda #>(OV+12)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #54
+        jsr ovcall
+        bcc .qb1
+        rts
+.qb1:
         lda #' '
         jsr drawch
         lda #16                 ; Where?
@@ -1270,6 +1304,22 @@ movefirst:
         sta MOVEREC,x
         dex
         bpl .k
+        ldx #3                  ; a stack: "How many?" first (overlay 54 - fight2.s MoveAsk)
+.qa2:  lda MOVEREC,x
+        sta DROPREC,x
+        dex
+        bpl .qa2
+        lda #<(OV+12)
+        sta OVTGT
+        lda #>(OV+12)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #54
+        jsr ovcall
+        bcc .qb2
+        rts
+.qb2:
         lda #' '
         jsr drawch
         lda #16                 ; Where?

@@ -6,6 +6,7 @@
         jmp dropsplit           ; +3 Drop's place picked: DROPREC a part of a stack -> a spare takes it
         jmp countkey            ; +6 MODE 23: a key of "How many?"
         jmp dropask             ; +9 Drop: DROPREC picked - its name, "How many?" or "Where?"
+        jmp moveask             ; +12 Move: DROPREC its thing - a stack: "How many?" (carry set), else carry clear
 VERB_DROP = 5
 SQ32 = $b0                      ; (another object)
 MS32 = $b4                      ; (the stacking table)
@@ -259,7 +260,9 @@ dropask:
         cmp #2
         bcs .ask
         jmp where
-.ask:   jsr newline
+.ask:
+askcount:
+        jsr newline
         ldx #0
 .w:     lda HOWMANY,x
         beq .w2
@@ -274,6 +277,29 @@ dropask:
         sta TYPED+1
         lda #23
         sta MODE
+        rts
+; Move's thing DROPREC: a stack - "How many?" on a new line (MODE 23, MVASK), carry set; else carry clear
+moveask:
+        ldx #3
+.c:     lda DROPREC,x
+        sta Q32,x
+        dex
+        bpl .c
+        jsr cntof
+        lda CNT+1
+        bne .ask
+        lda CNT
+        cmp #2
+        bcs .ask
+        clc
+        rts
+.ask:   lda #1
+        sta MVASK
+        lda #$ff
+        sta DROPCNT
+        sta DROPCNT+1
+        jsr askcount
+        sec
         rts
 ; "Where?" and the map's cursor (overlay 6: Drop's pick)
 where:  lda #16
@@ -346,6 +372,7 @@ countkey:
         jmp drawch
 .none:  lda #0
         sta MODE
+        sta MVASK
         jsr newline
         jmp promptline
 .ret:   lda #0
@@ -373,7 +400,18 @@ countkey:
         lda TYPED+1
         sta DROPCNT+1
 .all:   jsr newline
+        lda MVASK
+        bne .mv
         jmp where
+.mv:    lda #0                  ; Move: the part on its own (a spare, where the stack is), then "Where?" (overlay 6)
+        sta MVASK
+        jsr dropsplit
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #6
+        jmp ovcall
 
 ; ---- Drop's place picked: a part of a stack (DROPCNT) - a spare object (gone, no name) takes that many, the rest stays ----
 dropsplit:
@@ -468,3 +506,4 @@ MINE:   .word 0
 LEFT:   .word 0
 DIGN:   .byte 0
 TYPED:  .word 0
+MVASK:  .byte 0

@@ -710,7 +710,10 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   spare (gone, no name); Drop of a stack asks "How many?" on its own line (digits up to 3, Delete, Return alone all, 0 or Escape
   nothing - MODE 23), then "Where?"; put down, a spare takes that many, the rest stays carried. The core is now full to $9FFF
   (its buffer at $9F00). TRIED: 5 bread got, "How many? 2" - 2 on the ground, 3 carried; got again (made stackable in the test):
-  one stack of 5. (Move's "How many?" still to do.)
+  one stack of 5.
+- b1037: MOVE'S "HOW MANY?" (fight2.s MoveAsk / MoveCounted) - Move of a stack (from the map or the grid) asks "How many?"
+  first (overlay 54 +12); answered, a spare takes that many where the stack is and overlay 6's new +6 (movecounted) goes on to
+  "Where?" with it. TRIED: Move-Stale Bread, "How many? 2", "Where? grass" - 2 south, 3 left where they were.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1037** (2026-12-21) - MEGA65 Ultima 6: Move asks How many? for a stack.
 - **b1036** (2026-12-21) - MEGA65 Ultima 6: stacks - Drop asks How many? and splits a stack; Get joins a carried stack.
 - **b1035** (2026-12-21) - MEGA65 Ultima 6: line of sight (what can't be seen is black) and the knocked out lying in their body look.
 - **b1034** (2026-12-21) - MEGA65 Ultima 6: monsters that split when hit, their joined look, and joining rules.

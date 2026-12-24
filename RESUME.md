@@ -5,7 +5,7 @@ The detailed history of every build is in `Player/mega65/PORT.md` (one entry per
 
 ## Where I stopped
 
-- **Last build committed and pushed:** b1036, stacks join / split (overlay 54). Step 4 continues: Move's "How many?", pets' leading,
+- **Last build committed and pushed:** b1037, stacks join / split, Drop's and Move's "How many?" (overlay 54). Step 4 continues: pets' leading,
   the open bag, music cues / fades / ambient, weather extras, walking up, work schedules, the mouse. THE CORE IS FULL ($9FFF):
   new code only in overlays (55 free, then a sixth room). RULES: never [ATKP],z / [DEFP],z; cellat changes T7; part changes T5/T6.
 - **AFTER the whole list below (the user, 2026-12-23):** check EVERY EXT sub-command in the IIgs's ext.s against the MEGA65 player and
