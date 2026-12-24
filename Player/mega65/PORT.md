@@ -815,6 +815,10 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   THE KEY QUEUE: at a step every piled-up key is taken - the latest arrow walked, another key kept (PENDKEY). THE TEXT'S CURSOR:
   its frames play (the sprite anims table). qtydigits moved to overlay 57 +6 (the core's room). TRIED: the boat's deed words,
   the water animating, the cursor sprite found in the table.
+- b1052: AN OBJECT KIT WHOSE FIRST PIECE HAS ITS NAME ("Mirror" - the body named "Mirror " to tell it folded) was found by neither
+  its hit points nor its own events under "Mirror ": "No effect". The editor puts both under both names now (the IIgs too).
+  TRIED: Attack on the user's mirror kit twice - "Mirror breaks apart." STILL: its By Destroy Item's Create Object (at itself:
+  the broken mirror) shows nothing.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

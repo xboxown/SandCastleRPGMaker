@@ -898,8 +898,13 @@ public partial class MainWindow
                 if (pack.Breakables.All(b => b.Name != pack.NameOf(bc.Name))) pack.Breakables.Add((pack.NameOf(bc.Name), Math.Max(1, bc.HitPoints), bc.Defense, BrSnd(bc.DestructibleSoundResourceId), 1));
             // Object Kits (kit.s): the whole body's hit points and defense, under the kit's name - a blow on any piece is a blow on it
             foreach (var kd in _objectDatabase.Objects.Where(o => o.Type == ObjectType.Custom && o.Kit is not null && !o.CannotBeDestroyed))
-                if (ObjectKitBuilder.Totals(kd, _objectDatabase, _bookDatabase, _containerDatabase) is { Hits: > 0 } kt && pack.Breakables.All(b => b.Name != pack.NameOf(kd.Name)))
-                    pack.Breakables.Add((pack.NameOf(kd.Name), kt.Hits, kt.Defense, BrSnd(kd.DestroyedSoundResourceId), 0));
+                if (ObjectKitBuilder.Totals(kd, _objectDatabase, _bookDatabase, _containerDatabase) is { Hits: > 0 } kt)
+                    // (b1052: also under "name " - the body's name when its first piece has the same one; a blow on the Mirror kit
+                    // found no hit points under "Mirror " and said "No effect")
+                    foreach (string kn in new[] { kd.Name, kd.Name + " " })
+                    {
+                        if (pack.Breakables.All(b => b.Name != pack.NameOf(kn))) pack.Breakables.Add((pack.NameOf(kn), kt.Hits, kt.Defense, BrSnd(kd.DestroyedSoundResourceId), 0));
+                    }
         }
         // Wands, scrolls and potions: known (their spells made) before the spells are finished.
         foreach (var od in _objectDatabase.Objects.Where(o => o.Type is ObjectType.UseableObject or ObjectType.Potion)) SpecialOf(od);
@@ -1980,7 +1985,13 @@ public partial class MainWindow
         else pack.RiseByThemselves = true;
         // Objects' and containers' own events: by the thing's name.
         foreach (var od in _objectDatabase.Objects.Where(o => o.EventPages.Any(pg => pg.Commands.Count > 0) || o.Magic.OnEquipCommonEventId >= 0 || o.Magic.OnUnequipCommonEventId >= 0))
-            if (OwnEvents(od.EventPages, "o" + od.Id, od.Name, od) is int oc) pack.ObjEvents.Add((pack.NameOf(od.Name), oc));
+            if (OwnEvents(od.EventPages, "o" + od.Id, od.Name, od) is int oc)
+            {
+                pack.ObjEvents.Add((pack.NameOf(od.Name), oc));
+                // (b1052: an Object Kit's also under "name " - the body's name when its first piece has the same one: its By Destroy Item
+                // never ran, no broken mirror)
+                if (od.Type == ObjectType.Custom && od.Kit is not null) pack.ObjEvents.Add((pack.NameOf(od.Name + " "), oc));
+            }
         foreach (var cd in _containerDatabase.Containers.Where(c => c.EventPages.Any(pg => pg.Commands.Count > 0)))
             if (OwnEvents(cd.EventPages, "k" + cd.Id, cd.Name) is int kc) pack.ObjEvents.Add((pack.NameOf(cd.Name), kc));
         // Books' own events too (b900): Use (opened), Picked Up, Put Down, Destroyed.

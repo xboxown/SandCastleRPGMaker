@@ -15,6 +15,8 @@ The detailed history of every build is in `Player/mega65/PORT.md` (one entry per
   spell page's end, 246-253 - pages are 254 bytes, one sector; magic1 keeps MR across the page load) joins the party beside the
   Avatar, fights with it (partyfight), and leaves with the fight (main.s backout: nparty back to sumbase - kept after the party
   block). The builder puts summonable creatures' looks first. Proven in VICE. NEXT in the queue: Task E (the sound composer).
+- **b1052:** mirror kit breaks (kit hit points/events under "name " too). NEXT: the kit's broken mirror not created; ready from
+  an open container on Windows + IIgs (user chose: allowed everywhere); then the rest of the b1051 list.
 - **b1051:** tile corruption fixed (ov48 8-bit wrap), blood, slime bodies, boat deed words, key queue, cursor frames. STILL from
   issues.odt 2026-12-24: cannon load refresh, backpack icon/close, Avatar sprite in inventory, rock hand + count, mirror reflection
   / attack, cannon-turned-mirror, Windows+IIgs step-by-step walking, "insertion point" check, red tile 100.
