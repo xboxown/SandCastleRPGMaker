@@ -655,6 +655,12 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   loop): Time Stop, summoned members gone when their time is up, fields gone. TRIED: Use on a torch-made sextant still works
   after overlay 6's changes. The spells themselves: not tried (the demo has none of these). Overlay 47: the last of the
   fourth room - the next needs a fifth.
+- b1028: A FIFTH OVERLAY ROOM (OVLS5 $82E0000, overlays 48-55; ovaddr, the save keeps $82E0000-$82FFFFF, the editor's M2Ovl5 -
+  the sprites' room another 64 KB smaller). ANIMATED TILES AND SPRITES - overlay 48 (look.s TileAnim, sprite.s): the editor
+  writes the tables into INFO (tiles at +3584: each animated tile's own pixels copied after the tiles as its first frame;
+  sprites at +3400); every frame (the core's ANIMON) - every 17 frames each animated tile's next frame copied over it (a DMA
+  of 256 bytes in the attic), and each animated sprite's table entry swapped for its frame's (looping, or once - staying on
+  the last), the view drawn again. TRIED: the demo has animations (ANIMON set); it starts and walks with overlay 48 running.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

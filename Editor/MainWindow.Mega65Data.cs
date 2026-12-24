@@ -10,7 +10,7 @@ namespace SandcastleRpgMaker.Editor;
 public partial class MainWindow
 {
     // The attic RAM (8 MB, $8000000-$87FFFFF): nothing overlaps - each part's room checked (MakeMega65Data's problems).
-    public const uint M2HudAlt = 0x8780000, M2Panels = 0x8080000, M2PortPanel = 0x8000000, M2Title = 0x8010000, M2Snd = 0x87C0000, M2Ovl = 0x8020000, M2Ovl2 = 0x8060000, M2Ovl3 = 0x8050000, M2Ovl4 = 0x82F0000, M2Info = 0x8040000, M2Game = 0x8300000, M2Maps = 0x8480000, M2MapStride = 0x30000, M2Tiles = 0x8100000,
+    public const uint M2HudAlt = 0x8780000, M2Panels = 0x8080000, M2PortPanel = 0x8000000, M2Title = 0x8010000, M2Snd = 0x87C0000, M2Ovl = 0x8020000, M2Ovl2 = 0x8060000, M2Ovl3 = 0x8050000, M2Ovl4 = 0x82F0000, M2Ovl5 = 0x82E0000, M2Info = 0x8040000, M2Game = 0x8300000, M2Maps = 0x8480000, M2MapStride = 0x30000, M2Tiles = 0x8100000,
         M2SpriteTable = 0x8180000, M2SpriteData = 0x8190000, M2Font = 0x8048000, M2Hud = 0x8140000, M2Swap = 0x8150000, M2SwapFrames = 0x8160000;
     /// <summary>GAME.DAT's parts, in this order, their offsets at INFO + 800 (4 bytes each; the IIgs writer's Marks).</summary>
     public static readonly string[] M2MarkOrder = { "tiles", "map", "avatar", "sprites", "font", "objects", "characters", "hud", "words",
@@ -63,13 +63,18 @@ public partial class MainWindow
         }
 
         // Tiles: 16 x 16, as two 8-pixel strips (left, right) of 16 rows - the framebuffer's columns (player: FB address).
-        var tiles = new byte[pack.ArgbTiles.Count * 256];
-        for (int t = 0; t < pack.ArgbTiles.Count; t++)
+        // Animated tiles (look.s TileAnim - b1028): each one's first frame (the tile itself) copied after the tiles, so the player can
+        // copy a frame's pixels over the tile and back (Player/mega65/ov48.s); the table at INFO + 3584.
+        var animTiles = pack.AnimTiles.Where(f => f.Count > 1 && f[0] >= 0 && f[0] < pack.ArgbTiles.Count).Take(48).ToList();
+        var tileSrc = pack.ArgbTiles.ToList();
+        foreach (var f in animTiles) tileSrc.Add(pack.ArgbTiles[f[0]]);
+        var tiles = new byte[tileSrc.Count * 256];
+        for (int t = 0; t < tileSrc.Count; t++)
             for (int strip = 0; strip < 2; strip++)
                 for (int y = 0; y < 16; y++)
                     for (int x = 0; x < 8; x++)
                     {
-                        uint c = pack.ArgbTiles[t][y * 16 + strip * 8 + x];
+                        uint c = tileSrc[t][y * 16 + strip * 8 + x];
                         tiles[t * 256 + strip * 128 + y * 8 + x] = (c >> 24) < 128 ? (byte)0 : Near(c);
                     }
         // Sprites: row by row (0 see-through); their table: offset from M2SpriteData (4), width, height (2 each). After GAME.DAT's
@@ -103,6 +108,23 @@ public partial class MainWindow
         W16(1032, pack.TextArea.X & ~7); W16(1034, pack.TextArea.Y); W16(1036, pack.TextArea.Width); W16(1038, pack.TextArea.Height);
         W16(1040, pack.StartX); W16(1042, pack.StartY);
         W16(1044, avatarFirst); W16(1046, avatar.Count); W16(1048, hud is null ? 0 : 1);
+        // Animated tiles (INFO + 3584: count, then 10 bytes each - the tile, frames, 4 frames' tiles - the first its spare copy) and
+        // animated sprites (INFO + 3400: count, then 8 bytes each - the sprite, its first other frame, frames - bit 15 once - and
+        // ticks a frame; at most 20) - Player/mega65/ov48.s (b1028)
+        info[3584] = (byte)animTiles.Count;
+        for (int a = 0; a < animTiles.Count; a++)
+        {
+            var f = animTiles[a]; int at = 3585 + a * 10;
+            W16(at, f[0]); W16(at + 2, Math.Min(f.Count, 4));
+            for (int k = 0; k < 4; k++) W16(at + 4 + k * 2 - 2 + 2, k == 0 ? pack.ArgbTiles.Count + a : f[Math.Min(k, f.Count - 1)]);
+        }
+        var sanims = pack.SpriteAnims.GroupBy(a => a.Sprite).Select(g => g.First()).Where(a => a.Sprite >= 0 && a.Sprite < pack.ArgbSprites.Count).Take(20).ToList();
+        info[3400] = (byte)sanims.Count;
+        for (int a = 0; a < sanims.Count; a++)
+        {
+            int at = 3401 + a * 8; var sa = sanims[a];
+            W16(at, sa.Sprite); W16(at + 2, sa.First); W16(at + 4, (sa.Frames & 0x7FFF) | (sa.Once ? 0x8000 : 0)); W16(at + 6, Math.Max(1, sa.Ticks));
+        }
         // the HUD's Carried Items grid: x, y, columns, rows, cell (columns 0: none) - Player/mega65/ov8.s invdraw (b947)
         W16(1120, pack.PortraitRect.X); W16(1122, pack.PortraitRect.Y); W16(1124, pack.PortraitRect.Width); W16(1126, pack.PortraitRect.Height); // the talker's portrait (b992)
         W16(1050, pack.CarriedGrid.X); W16(1052, pack.CarriedGrid.Y); W16(1054, pack.CarriedGrid.Columns); W16(1056, pack.CarriedGrid.Rows); W16(1058, pack.CarriedGrid.Cell);
@@ -321,13 +343,15 @@ public partial class MainWindow
             if (ovl.Length > room) sections.Add((M2Ovl2, ovl.Length > 2 * room ? ovl[room..(2 * room)] : ovl[room..]));
             const int third = 2 * room + 8 * 0x2000;
             if (ovl.Length > 2 * room) sections.Add((M2Ovl3, ovl.Length > third ? ovl[(2 * room)..third] : ovl[(2 * room)..]));
-            if (ovl.Length > third) sections.Add((M2Ovl4, ovl[third..]));
-            if (ovl.Length > third + 8 * 0x2000) problems.Add("More than 48 overlays: the MEGA65 player has room for 48.");
+            const int fourth = third + 8 * 0x2000;
+            if (ovl.Length > third) sections.Add((M2Ovl4, ovl.Length > fourth ? ovl[third..fourth] : ovl[third..]));
+            if (ovl.Length > fourth) sections.Add((M2Ovl5, ovl[fourth..])); // 48-55 (b1028)
+            if (ovl.Length > fourth + 8 * 0x2000) problems.Add("More than 56 overlays: the MEGA65 player has room for 56.");
         }
         else problems.Add("The MEGA65 player's overlays.bin isn't beside the editor: events won't run.");
         // Each part in its room: the tiles before the HUD, the sprites' pixels before GAME.DAT, GAME.DAT before the maps.
         if (M2Tiles + tiles.Length > M2Hud) problems.Add($"The tiles take {tiles.Length / 1024} KB: the MEGA65 player has room for {(M2Hud - M2Tiles) / 1024} KB.");
-        if (M2SpriteData + spriteData.Length > M2Ovl4) problems.Add($"The sprites take {spriteData.Length / 1024} KB: the MEGA65 player has room for {(M2Ovl4 - M2SpriteData) / 1024} KB.");
+        if (M2SpriteData + spriteData.Length > M2Ovl5) problems.Add($"The sprites take {spriteData.Length / 1024} KB: the MEGA65 player has room for {(M2Ovl5 - M2SpriteData) / 1024} KB.");
         if (M2Game + game.Length > M2Maps) problems.Add($"GAME.DAT is {game.Length / 1024} KB: the MEGA65 player has room for {(M2Maps - M2Game) / 1024} KB.");
         if (sections.Count > 32) problems.Add($"{sections.Count} parts of data: the MEGA65 player's loader holds 32.");
         if (maps.Count > 16 || maps.Any(mp => mp.Length > M2MapStride)) problems.Add("More than 16 other maps, or one bigger than 192 KB: the MEGA65 player can't hold it.");

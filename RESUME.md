@@ -5,9 +5,8 @@ The detailed history of every build is in `Player/mega65/PORT.md` (one entry per
 
 ## Where I stopped
 
-- **Last build committed and pushed:** b1027, the rest of the spells (overlay 47). STEP 2 DONE. Step 3 next (looks). Overlays 0-47
-  used: a fifth room is needed for the next one (e.g. OVLS5 $82E0000 - the sprites' room 64 KB smaller again; ovaddr, ov34's save
-  regions, the editor's M2Ovl5).
+- **Last build committed and pushed:** b1028, a fifth overlay room (48-55) and animated tiles / sprites (overlay 48). Step 3 next:
+  walking looks (walk.s), doors (door.s), chairs (sit.s), weapons in hand + the hit spark (inhand.s, fight2.s), the live clock (hud.s).
 - **AFTER the whole list below (the user, 2026-12-23):** check EVERY EXT sub-command in the IIgs's ext.s against the MEGA65 player and
   make them match the Apple IIgs / Windows 100%.
 - **THE USER'S ORDER (issues.odt page 3, 2026-12-23: "add it" to every item, "The order is fine"):**

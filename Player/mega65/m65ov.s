@@ -6,6 +6,7 @@ OVLS   = $8020000               ; (the editor's M2Ovl) - overlays 0-15
 OVLS2  = $8060000               ; (the editor's M2Ovl2) - overlays 16-31
 OVLS3  = $8050000               ; (the editor's M2Ovl3) - overlays 32-39
 OVLS4  = $82F0000               ; (the editor's M2Ovl4) - overlays 40-47: another megabyte, before GAME.DAT (b1008)
+OVLS5  = $82E0000               ; (the editor's M2Ovl5) - overlays 48-55 (b1028)
 
 ; overlay A in the window (if it isn't already)
 ovload: cmp CUROV
@@ -69,7 +70,21 @@ ovsave: jsr ovaddr
 ; OVAL, OVAH = overlay A's place in the attic: bits 8-15 and 16-19 of OVLS + A x $2000
 ovaddr: ldx #(OVLS >> 20)
         stx OVAM
-        cmp #40                 ; overlays 40-47: a fourth room (OVLS4 - its own megabyte, b1008)
+        cmp #48                 ; overlays 48-55: a fifth room (OVLS5 - b1028)
+        bcc .lo4
+        sec
+        sbc #48
+        sta OVAL
+        lsr a
+        lsr a
+        lsr a
+        clc
+        adc #((OVLS5 >> 16) & $0f)
+        sta OVAH
+        lda #(OVLS5 >> 20)
+        sta OVAM
+        bra .lo
+.lo4:   cmp #40                 ; overlays 40-47: a fourth room (OVLS4 - its own megabyte, b1008)
         bcc .lo3
         sec
         sbc #40
@@ -279,6 +294,7 @@ LASTOK: .byte 1
 ITEMCAST: .word 0               ; a wand's / scroll's / potion's number + 1 waiting for its target (overlay 36 - 17)
 ITEMKIND: .byte 0
 KGN:    .byte 0
+ANIMON: .byte 0                 ; animated tiles or sprites (overlay 48 every frame)
 ETHING: .word 0
 EAMT47: .byte 0
 EREACH: .byte 0                 ; a spell effect's thing and seconds; its spot (overlay 17 - 47)

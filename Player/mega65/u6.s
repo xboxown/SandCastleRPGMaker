@@ -981,6 +981,14 @@ facts:  jsr infop
         sta OVA
         lda #46
         jsr ovcall          ; Object Kits: KITN (overlay 46)
+        lda #<(OV+3)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #48
+        jsr ovcall          ; animated tiles and sprites: ANIMON (overlay 48)
         lda #M_CHRS             ; the characters: how many, then 64 bytes each
         jsr part
         jsr countat
@@ -1585,7 +1593,17 @@ idle:   lda $d011               ; a frame: the raster's top bit falling
         cmp #25
         bne .iav
         jsr fightturn
-.iav:   lda SPTIMERS            ; every half second: Time Stop, summoned members', fields' times (overlay 47)
+.iav:   lda ANIMON              ; animated tiles and sprites: their frames (overlay 48)
+        beq .ian
+        lda #<(OV+0)
+        sta OVTGT
+        lda #>(OV+0)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #48
+        jsr ovcall
+.ian:   lda SPTIMERS            ; every half second: Time Stop, summoned members', fields' times (overlay 47)
         beq .isp
         lda FRAMES
         and #31
