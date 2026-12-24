@@ -596,6 +596,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   next to it a sling still needs its stones; a thrown weapon lands by the target; a character's own missile (+62). Drop: the
   thing flies to where it lands (DropFly). TRIED: a hand-to-hand attack still strikes ("Andrew attacks Green Slime." -
   "Green Slime killed!"). Shooting itself: not tried (the demo has no bow).
+- b1019: KNOCKED OUT (bodies.s DefState / MendRun / UpCheck) - overlay 7's hurt keeps hit points signed: at 0 or below someone
+  is knocked out ("{0} is knocked out!" - a character's flag 32, the Avatar's core AVDOWN), dead only below -(Strength / 3);
+  every half minute (the idle loop, 1500 frames - overlay 7 +9) the knocked out (the Avatar, this map's characters, the
+  members) get a point back 1 in 6, up again at 1 or more; while the Avatar is down keys do nothing and the world goes on
+  (a turn every 25 frames). TRIED: the attack test still fights (both missed this run). Knocked out: not seen yet.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

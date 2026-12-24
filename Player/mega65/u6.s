@@ -95,7 +95,12 @@ loop:   jsr getkey
         jsr idle                ; nothing pressed: the clock, the people's turns
         jmp loop
 .key:
-        ldx MODE                ; the Avatar dead: a key - the title (overlay 31)
+        ldx MODE                ; the Avatar knocked out: no keys (the world goes on - the idle loop)
+        bne .nkd
+        ldx AVDOWN
+        beq .nkd
+        jmp loop
+.nkd:   ldx MODE                ; the Avatar dead: a key - the title (overlay 31)
         cpx #7
         bne .nd7
         lda #<(OV+15)
@@ -1496,7 +1501,37 @@ idle:   lda $d011               ; a frame: the raster's top bit falling
         sta RIDEMV
         jsr ridelook0
         jsr drawview
-.irm:   lda PLANTHR             ; a game hour on: the plants grow (overlay 41)
+.irm:   sec                     ; every half minute (1500 frames): the knocked out may mend (overlay 7 - bodies.s MendRun)
+        lda FRAMES
+        sbc MENDT
+        tax
+        lda FRAMES+1
+        sbc MENDT+1
+        cmp #>1500
+        bcc .imd
+        bne .imd2
+        cpx #<1500
+        bcc .imd
+.imd2:  lda FRAMES
+        sta MENDT
+        lda FRAMES+1
+        sta MENDT+1
+        lda #<(OV+9)
+        sta OVTGT
+        lda #>(OV+9)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #7
+        jsr ovcall
+.imd:   lda AVDOWN              ; the Avatar knocked out: the world goes on without him (a turn each 25 frames)
+        beq .iav
+        lda FRAMES
+        and #31
+        cmp #25
+        bne .iav
+        jsr fightturn
+.iav:   lda PLANTHR             ; a game hour on: the plants grow (overlay 41)
         beq .ipl
         lda #0
         sta PLANTHR

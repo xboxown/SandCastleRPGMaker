@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1019** (2026-12-21) - MEGA65 Ultima 6: knocked out below 0 hit points, dead only past a third of Strength; the knocked out mend.
 - **b1018** (2026-12-21) - MEGA65 Ultima 6: ranged weapons - bows, slings and thrown weapons with ammo; dropped things fly to where they land.
 - **b1017** (2026-12-21) - MEGA65 Ultima 6: event commands can find a thing held in a variable.
 - **b1016** (2026-12-21) - MEGA65 Ultima 6: making a character - Scene Type Text, Scene Pick Picture, Set Gender, Scene Distribute Points.

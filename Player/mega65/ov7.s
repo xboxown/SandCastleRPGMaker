@@ -9,6 +9,7 @@ H_KILLED = 11
         jmp xtfire              ; +0 EXT 60
         jmp hurt                ; +3 WP takes A hit points (told; it can kill)
         jmp strike              ; +6 ATKP strikes DEFP (the core's pointers): told, the die, the damage, the wound, death
+        jmp mendrun             ; +9 every half minute: the knocked out may mend a point (bodies.s MendRun)
 
 ; EXT 60 FIRE sprite min max xvar yvar who range from aim (20 bytes)
 xtfire: ldz #2
@@ -393,28 +394,173 @@ hurt:   sta EAMT
         inz
         lda [WP],z
         sbc #0
-        bpl .h
-        lda #0
-        sta T3
-.h:     ldz #C_HP+1
+        sta T4                  ; (signed: below 0 knocked out - bodies.s DefState)
         sta [WP],z
         dez
         lda T3
         sta [WP],z
         jsr defname             ; FMTNAME = its name
         jsr newline
-        jsr tellwound
-        ldz #C_HP
+        lda T4
+        bmi .low
+        ora T3
+        beq .low
+        jsr tellwound           ; still standing
+        bra .alive
+.low:   ldz #C_STR              ; dead below -(Strength / 3)
         lda [WP],z
+        ldx #0
+.d3:    cmp #3
+        bcc .q
+        sbc #3
+        inx
+        bra .d3
+.q:     txa
+        clc                     ; hp + Strength / 3 still 0 or more: knocked out
+        adc T3
+        lda T4
+        adc #0
+        bpl .out
+        ldz #C_HP               ; dead
+        lda #0
+        sta [WP],z
         inz
-        ora [WP],z
-        bne .alive
+        sta [WP],z
+        jsr tellwound
         jsr dies
+        bra .alive
+.out:   jsr wpisav
+        bcc .chr
+        lda AVDOWN
+        bne .told
+        lda #1
+        sta AVDOWN
+        bra .say
+.chr:   ldz #6
+        lda [WP],z
+        and #32
+        bne .told
+        lda [WP],z
+        ora #32
+        sta [WP],z
+.say:   lda #38                 ; "Rat is knocked out!"
+        ldx #0
+        jsr tell
+.told:  jsr drawview
 .alive: lda MODE
         cmp #7
         beq .o
         jmp promptline
 .o:     rts
+; every half minute: the knocked out (the Avatar, this map's characters, the members) - 1 in 6 a point back; 1 or more: up
+mendrun:
+        lda AVDOWN
+        beq .chars
+        lda #<AVREC
+        sta WP
+        lda #>AVREC
+        sta WP+1
+        lda #0
+        sta WP+2
+        sta WP+3
+        jsr mend1
+.chars: ldx #3
+.p:     lda CHRS,x
+        sta WP,x
+        dex
+        bpl .p
+        lda CHRN
+        sta MN
+        lda CHRN+1
+        sta MN+1
+.l:     lda MN
+        ora MN+1
+        beq .mem
+        ldz #6
+        lda [WP],z
+        and #4+32
+        cmp #32
+        bne .n
+        jsr mend1
+.n:     clc
+        lda WP
+        adc #64
+        sta WP
+        bcc .c
+        inc WP+1
+        bne .c
+        inc WP+2
+.c:     lda MN
+        bne .c2
+        dec MN+1
+.c2:    dec MN
+        bra .l
+.mem:   ldx #3
+.mp:    lda PARTYP,x
+        sta WP,x
+        dex
+        bpl .mp
+        lda PARTYN
+        sta MN
+.m:     lda MN
+        beq .d
+        ldz #6
+        lda [WP],z
+        and #4+32
+        cmp #32
+        bne .mn
+        jsr mend1
+.mn:    clc
+        lda WP
+        adc #64
+        sta WP
+        bcc .m2
+        inc WP+1
+.m2:    dec MN
+        bra .m
+.d:     lda MODE
+        bne .o
+        jmp drawview
+.o:     rts
+mend1:  ldz #C_HP+1
+        lda [WP],z
+        bmi .roll
+        dez
+        ora [WP],z
+        bne upcheck
+.roll:  lda #0
+        ldx #5
+        jsr roll
+        cmp #0
+        bne .o
+        ldz #C_HP
+        lda [WP],z
+        clc
+        adc #1
+        sta [WP],z
+        inz
+        lda [WP],z
+        adc #0
+        sta [WP],z
+        bmi .o
+        dez
+        ora [WP],z
+        bne upcheck
+.o:     rts
+; WP with 1 hit point or more: back on its feet
+upcheck:
+        jsr wpisav
+        bcc .c
+        lda #0
+        sta AVDOWN
+        rts
+.c:     ldz #6
+        lda [WP],z
+        and #$ff-32
+        sta [WP],z
+        rts
+MN:     .word 0
+
 ; FMTNAME = WP's name
 defname:
         jsr wpisav

@@ -279,6 +279,8 @@ LASTOK: .byte 1
 ITEMCAST: .word 0               ; a wand's / scroll's / potion's number + 1 waiting for its target (overlay 36 - 17)
 ITEMKIND: .byte 0
 KGN:    .byte 0
+AVDOWN: .byte 0                 ; the Avatar knocked out (overlay 7 - bodies.s AvDown): can't act, the world goes on
+MENDT:  .word 0                 ; the frame of the last mending
 GENTAB: .fill 48                ; Set Gender's (overlay 42): 16 x owner code (2), gender (1 male, 2 female) - saved with the core
 PTPICK: .byte 0                 ; a pet's order: picked (overlay 6 - 19), what was there
 PTKIND: .byte 0
