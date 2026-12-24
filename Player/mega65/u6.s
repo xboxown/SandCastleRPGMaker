@@ -1585,7 +1585,21 @@ idle:   lda $d011               ; a frame: the raster's top bit falling
         cmp #25
         bne .iav
         jsr fightturn
-.iav:   lda EGGN                ; spawn points: four times a second (every 12 frames - overlay 45)
+.iav:   lda SPTIMERS            ; every half second: Time Stop, summoned members', fields' times (overlay 47)
+        beq .isp
+        lda FRAMES
+        and #31
+        cmp #12
+        bne .isp
+        lda #<(OV+3)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #47
+        jsr ovcall
+.isp:   lda EGGN                ; spawn points: four times a second (every 12 frames - overlay 45)
         beq .ieg
         inc EGT
         lda EGT

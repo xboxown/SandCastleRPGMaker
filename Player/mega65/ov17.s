@@ -608,7 +608,15 @@ castat: cmp #1
         bra .go
 .c2:    cmp #2
         beq .chr
-        lda #0                  ; (a wand's / potion's target refused: nothing spent)
+        jsr cellspell           ; a spell on a square (teleport, a field, a door...): on it (spells2.s)
+        bcc .np
+        jsr avwp
+        lda NX
+        sta CASTX
+        lda NY
+        sta CASTY
+        bra .go2
+.np:    lda #0                  ; (a wand's / potion's target refused: nothing spent)
         sta ITEMCAST
         sta ITEMCAST+1
         lda #9                  ; Not possible. (a spell on a square: with its port)
@@ -620,7 +628,11 @@ castat: cmp #1
         sta WP,x
         dex
         bpl .c
-.go:    jsr applyspell
+.go:    lda NX                  ; its spot: the cursor's cell
+        sta CASTX
+        lda NY
+        sta CASTY
+.go2:   jsr applyspell
         lda ITEMCAST            ; a wand's / scroll's / potion's: it spent (overlay 36)
         ora ITEMCAST+1
         beq .p
@@ -736,6 +748,14 @@ applyspell:
         sta EMIN
         lda SPBUF+38,x
         sta EMAX
+        lda SPBUF+40,x          ; its thing, its seconds (overlay 47)
+        sta ETHING
+        lda SPBUF+41,x
+        sta ETHING+1
+        lda SPBUF+42,x
+        sta ESECS
+        lda SPBUF+43,x
+        sta ESECS+1
         jsr effect
         plx
         txa
@@ -745,6 +765,26 @@ applyspell:
         cpx #20
         bcc .e
         rts
+; carry set: the spell (SPBUF) works on a square: teleport, a field, a door, lights, telekinesis, resurrect, dispel
+cellspell:
+        ldx #0
+.l:     lda SPBUF+34,x
+        ldy #8
+.k:     cmp CELLK,y
+        beq .y
+        dey
+        bpl .k
+        txa
+        clc
+        adc #10
+        tax
+        cpx #20
+        bcc .l
+        clc
+        rts
+.y:     sec
+        rts
+CELLK:  .byte 16, 21, 22, 23, 24, 25, 28, 32, 38
 ; one effect: EKIND, EMIN..EMAX on WP
 effect: lda EKIND
         and EKIND+1
@@ -878,7 +918,24 @@ effect: lda EKIND
         adc T5
         sta LIGHTLEFT
         jmp drawview
-.out:   rts
+.out:   lda EKIND               ; the other effects (16-43: overlay 47 - spells2.s MoreEffect), EAMT how many
+        cmp #16
+        bcc .x
+        cmp #44
+        bcs .x
+        lda EAMT
+        sta EAMT47
+        lda SPBUF+54            ; (its reach)
+        sta EREACH
+        lda #<(OV+0)
+        sta OVTGT
+        lda #>(OV+0)
+        sta OVTGT+1
+        lda EKIND
+        sta OVA
+        lda #47
+        jsr ovcall
+.x:     rts
 
 ; A = how many things named RGNAME the Avatar carries (in the pack or worn)
 countitem:

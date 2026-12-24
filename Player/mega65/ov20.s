@@ -22,6 +22,20 @@ AIL_N = 10                      ; (10 x 24 = 240: an 8-bit index)
         jmp t_ail               ; +3 op 28 AIL
         jmp ailspell            ; +6 a spell's effect EFK (kind) on WP: carry set if it was an ailment's
         jmp ailon               ; +9 WP gets ailment A (a trap's)
+        jmp reveal              ; +12 no one invisible any more (Reveal - spells2.s EReveal)
+
+reveal: ldy #0
+.l:     cpy #AIL_N*24
+        bcs .o
+        lda AILTAB+4,y
+        and #$ff-A_INVIS
+        sta AILTAB+4,y
+        tya
+        clc
+        adc #24
+        tay
+        bra .l
+.o:     rts
 
 ; Y = WP's place in AILTAB (carry set), else carry clear
 ailfind:

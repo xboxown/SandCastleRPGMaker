@@ -645,6 +645,16 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   breakhit: the first piece under the kit's name; broken - every piece and event gone); a new map: its bodies' events where
   they lie; name $FFFC (overlay 3): the piece of the body whose event runs. TRIED: the trap test with kits in - as before
   (the test copy has no placed kit).
+- b1027: THE REST OF THE SPELLS - overlay 47 (spells2.s): effects 16-43 (overlay 17's effect hands them over - kind, how many,
+  thing, seconds, reach; the spot CASTX / CASTY from the cursor - overlay 6 passes NX / NY; a spell on a square - Teleport,
+  fields, doors, lights, Telekinesis, Resurrect, Dispel - cast at the ground or a thing works there now instead of "Not
+  possible."): Teleport, Mark / Recall (changemap), Summon (GAME.DAT's summons join the party for their seconds, P_MAP $FFFF)
+  and Clone, Create Item (to the Avatar), Create Field / Dispel Field, Magic Unlock / Lock, Douse / Ignite, Telekinesis
+  (overlay 6's new +9: the verb from afar - FARUSE), Resurrect, Reveal (overlay 20's new +12), Time Stop (overlay 12: the
+  map's characters stand), Locate ("You are at x, y."), a Common Event (queueown). Every half second (SPTIMERS, the idle
+  loop): Time Stop, summoned members gone when their time is up, fields gone. TRIED: Use on a torch-made sextant still works
+  after overlay 6's changes. The spells themselves: not tried (the demo has none of these). Overlay 47: the last of the
+  fourth room - the next needs a fifth.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

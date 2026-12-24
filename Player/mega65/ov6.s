@@ -14,7 +14,7 @@ VERB_KEY = 8
         jmp startverb           ; +0 A = the verb
         jmp cursorkey           ; +3 a key while the cursor is up (MODE 4)
         jmp startverb           ; +6 (spare)
-        jmp startverb           ; +9 (spare)
+        jmp farpick             ; +9 A = the verb on the cell NX, NY from afar (Telekinesis - spells2.s ETele)
         jmp mapcursor           ; +12 (spare)
         jmp mapcursor           ; +15 A = the verb: the map's cursor on the Avatar, no word (Drop's "Where?")
         jmp gridpicked          ; +18 A = the verb: the grid's pick (DROPREC) - Look, Use, Move
@@ -680,7 +680,11 @@ chrat:  ldx #3
         rts
 
 ; carry set: the cursor is beside the Avatar (or on it)
-nextto: lda CURX
+nextto: lda FARUSE              ; (from afar: as if beside it)
+        beq .nt
+        sec
+        rts
+.nt:    lda CURX
         sec
         sbc PX
         jsr absa
@@ -697,6 +701,18 @@ nextto: lda CURX
 .no:    clc
         rts
 
+farpick:
+        sta VERB
+        lda NX
+        sta CURX
+        lda NY
+        sta CURY
+        lda #1
+        sta FARUSE
+        jsr pickcell
+        lda #0
+        sta FARUSE
+        rts
 ; the cursor's cell picked: the verb on what is there
 pickcell:
         jsr whatisthere
@@ -732,6 +748,10 @@ pickcell:
         lda VERB
         cmp #9                  ; Cast's target (overlay 17: the character in DEFP)
         bne .ncs
+        lda CURX                ; (its spot: NX, NY)
+        sta NX
+        lda CURY
+        sta NY
         ldx #3
 .cd:    lda CHRREC,x
         sta DEFP,x

@@ -303,6 +303,8 @@ worldturn:
         bne .n
         lda AVDEAD
         bne .x
+        lda TIMESTOP            ; time stopped (Time Stop - spells2.s): they stand
+        bne .n
         jsr tumay               ; in a fight: only with a turn's worth of points (turns.s)
         bcc .n
         jsr fightturn           ; fighting someone (Fight - EXT 47): its turn
