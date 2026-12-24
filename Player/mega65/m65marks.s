@@ -60,3 +60,4 @@ M_QTY       = 61
 M_WEIGHTS   = 62
 M_WEAPONS   = 63
 M_KITS      = 64
+M_SPARK     = 65

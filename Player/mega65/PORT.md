@@ -674,6 +674,13 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   stay's) doors that open by themselves open when anyone is within their cells and shut after their turns with nobody near.
   GAME.DAT's doors (M_DOORS, the core's DOORN). TRIED: the lever test - the gate still opens and Andrew walks through (the
   demo has no door kinds). The core now ends at $9EFF: more goes into overlays or bank 5.
+- b1031: WEAPONS IN HAND AND THE HIT SPARK - overlay 50 (inhand.s, fight2.s): after the view's people (the core's HANDSON) the
+  Avatar and the map's characters in view who hold a weapon in a hand slot (10, 11) are drawn with its Held look (mirrored
+  facing east / west), its grip on their look's hand point (GAME.DAT's hands - M_HANDS); a blow that lands (overlay 7's
+  strike) shows the spark (a new mark "spark", M_SPARK 65) on whoever is struck for 10 frames. FIX: overlays 19, 43 and 50
+  read through ATKP / DEFP as if they were zero-page pointers (they are the core's bytes) - the shot's distance (b1018) and
+  the damage types / rising (b1020) used the wrong memory, the spark crashed xemu; now each copies them to its own zero page
+  (blowptrs). TRIED: the attack test runs through three blows (all missed this run - the spark not seen).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

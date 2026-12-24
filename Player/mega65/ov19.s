@@ -211,10 +211,11 @@ acorder:
         sta ATKP,x
         lda DROPREC,x
         sta DEFP,x
+        sta DF32,x
         dex
         bpl .s
         ldz #6
-        lda [DEFP],z
+        lda [DF32],z
         and #4
         bne .o
         lda #<(OV+6)
@@ -302,6 +303,7 @@ acsniff:
         jmp acbeside
 .o:     rts
 ACC:    .word 0
+DF32  = $b8                     ; (DEFP's copy in zero page)
 ACA0:   .word 0
 PTP:    .fill 4
 PTMODE: .byte 0

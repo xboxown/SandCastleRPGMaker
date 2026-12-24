@@ -294,6 +294,7 @@ LASTOK: .byte 1
 ITEMCAST: .word 0               ; a wand's / scroll's / potion's number + 1 waiting for its target (overlay 36 - 17)
 ITEMKIND: .byte 0
 KGN:    .byte 0
+HANDSON: .byte 0                ; weapons drawn in the hand (overlay 50 after the view's people)
 DOORN:  .byte 0                 ; door kinds (overlay 49); DRHAND: opened by hand (its double door follows)
 DRHAND: .byte 0
 ANIMON: .byte 0                 ; animated tiles or sprites (overlay 48 every frame)

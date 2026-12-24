@@ -1320,6 +1320,7 @@ public sealed class AppleIIgsGamePack
         else w.Write((ushort)0xFFFF);
         w.Write((ushort)Math.Min(Hearing.Count, 32)); // version 81: who hears its enemies, how far in squares (senses.s)
         foreach (var (hn, far) in Hearing.Take(32)) { w.Write((ushort)hn); w.Write((ushort)Math.Clamp(far, 1, 100)); }
+        Marks["spark"] = (int)ms.Position; // (the MEGA65 finds the hit's spark by it - b1031)
         w.Write((ushort)SparkSprite); // version 82: the hit's spark (fight2.s)
         // version 83: Object Kits' bodies (kit.s) - u16 count, each: u16 pieces, events, kit sprite, name, icon, takeable, the first
         // piece's own sprite, name, icon, other, flags; then each piece u16 object, i16 dx, dy; each event u16 map, event, i16 dx, dy

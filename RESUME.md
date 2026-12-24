@@ -5,8 +5,8 @@ The detailed history of every build is in `Player/mega65/PORT.md` (one entry per
 
 ## Where I stopped
 
-- **Last build committed and pushed:** b1030, doors (overlay 49). Step 3 next: weapons in hand + the hit spark (inhand.s, fight2.s),
-  the live clock (hud.s). NOTE: the core ends at $9EFF (the overlay window at $A000) - new code into overlays 50-55 or bank 5.
+- **Last build committed and pushed:** b1031, weapons in hand + the hit spark (overlay 50); the ATKP / DEFP zero-page fix. Step 3
+  next: the live clock (hud.s). Core at $9EFF: new code into overlays 51-55 or bank 5. RULE: never [ATKP],z / [DEFP],z - copy them to zero page first.
 - **AFTER the whole list below (the user, 2026-12-23):** check EVERY EXT sub-command in the IIgs's ext.s against the MEGA65 player and
   make them match the Apple IIgs / Windows 100%.
 - **THE USER'S ORDER (issues.odt page 3, 2026-12-23: "add it" to every item, "The order is fine"):**

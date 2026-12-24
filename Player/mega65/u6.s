@@ -1021,6 +1021,14 @@ facts:  jsr infop
         sta OVA
         lda #49
         jsr ovcall          ; doors: DOORN (overlay 49)
+        lda #<(OV+3)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #50
+        jsr ovcall          ; weapons in hand: HANDSON (overlay 50)
         lda #<(OV+6)
         sta OVTGT
         lda #>(OV+6)
@@ -1333,7 +1341,17 @@ drawview:
         jsr inview
         bcc .noav
         jsr drawspr
-.noav:  lda ROOFSEEN            ; roofs over everything, unless the Avatar is under one (look.s DrawRoofs - overlay 36 +12)
+.noav:  lda HANDSON              ; weapons in the hand (overlay 50 - inhand.s)
+        beq .nh
+        lda #<(OV+0)
+        sta OVTGT
+        lda #>(OV+0)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #50
+        jsr ovcall
+.nh:    lda ROOFSEEN            ; roofs over everything, unless the Avatar is under one (look.s DrawRoofs - overlay 36 +12)
         beq .nrf
         lda #<(OV+12)
         sta OVTGT

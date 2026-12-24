@@ -1212,7 +1212,20 @@ strike: lda #<OV                ; from afar: ammo, the missile's flight (overlay
         lda DMG
         bne .hurt
         rts                     ; no damage: nothing more told (as Windows)
-.hurt:  lda #T_HIT              ; its own By Hit event
+.hurt:  lda #<(OV+6)            ; the spark on whoever is struck (overlay 50 - fight2.s HitSpark)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #50
+        jsr ovcall
+        ldx #3                  ; (WP: the one struck again)
+.wq:    lda DEFP,x
+        sta WP,x
+        dex
+        bpl .wq
+        lda #T_HIT              ; its own By Hit event
         jsr charevq
         lda DMG                 ; its hit points less the damage (knocked out, or killed - hpafter)
         jsr hpafter

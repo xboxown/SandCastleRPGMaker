@@ -16,6 +16,7 @@
 ; most turns, the types that stop it (a bit each). b1020. ----
 blowtype:
         sta DM
+        jsr blowptrs
         lda #0
         sta HTYPE
         jsr strikercode         ; the striker's owner code (TWC; carry clear: none weighed)
@@ -101,12 +102,12 @@ blowtype:
         ldz #0
         lda [P32],z
         ldz #C_NAME
-        cmp [DEFP],z
+        cmp [DF32],z
         bne .rn
         ldz #1
         lda [P32],z
         ldz #C_NAME+1
-        cmp [DEFP],z
+        cmp [DF32],z
         bne .rn
         ldz #2
         lda [P32],z
@@ -245,6 +246,7 @@ strikercode:
 
 ; DEFP died, its body RBODY: one that gets back up starts its time (least .. most turns), unless the type that killed it stops it
 risemaybe:
+        jsr blowptrs
         lda RBODY+1
         cmp #$ff
         beq .o                  ; no body to rise from
@@ -268,12 +270,12 @@ risemaybe:
         ldz #0
         lda [P32],z
         ldz #C_NAME
-        cmp [DEFP],z
+        cmp [DF32],z
         bne .n
         ldz #1
         lda [P32],z
         ldz #C_NAME+1
-        cmp [DEFP],z
+        cmp [DF32],z
         beq .f
 .n:     lda #8
         jsr p32add
@@ -472,7 +474,8 @@ riseturn:
 SQ32  = $b0                     ; (a thing)
 WE32  = $b4                     ; (GAME.DAT's Weapons)
 
-shoot:  lda #$ff
+shoot:  jsr blowptrs
+        lda #$ff
         sta MSPR
         sta MSPR+1
         lda #0
@@ -518,10 +521,10 @@ shoot:  lda #$ff
         ora ATKP+3
         beq .fly
 .cw:    ldz #62
-        lda [ATKP],z
+        lda [AK32],z
         sta MSPR
         inz
-        lda [ATKP],z
+        lda [AK32],z
         sta MSPR+1
 .fly:   lda MSPR+1
         cmp #$ff
@@ -536,15 +539,15 @@ shoot:  lda #$ff
 
 ; A = how far ATKP is from DEFP (the larger of the two ways)
 dist:   ldz #0
-        lda [ATKP],z
+        lda [AK32],z
         sec
-        sbc [DEFP],z
+        sbc [DF32],z
         jsr absa
         sta T5
         ldz #2
-        lda [ATKP],z
+        lda [AK32],z
         sec
-        sbc [DEFP],z
+        sbc [DF32],z
         jsr absa
         cmp T5
         bcs .o
@@ -840,10 +843,10 @@ thrownlands:
         dex
         bpl .k
         ldz #0
-        lda [DEFP],z
+        lda [DF32],z
         sta [SQ32],z
         ldz #2
-        lda [DEFP],z
+        lda [DF32],z
         sta [SQ32],z
         ldz #14
         lda #$ff
@@ -863,16 +866,16 @@ thrownlands:
 
 ; the missile (MSPR) flies from ATKP to DEFP, a square at a time (the view drawn, it over it)
 fly:    ldz #0
-        lda [ATKP],z
+        lda [AK32],z
         sta FX
         ldz #2
-        lda [ATKP],z
+        lda [AK32],z
         sta FY
         ldz #0
-        lda [DEFP],z
+        lda [DF32],z
         sta TX
         ldz #2
-        lda [DEFP],z
+        lda [DF32],z
         sta TY
 flyto:
 .l:     lda TX                  ; a step toward the target
@@ -992,3 +995,14 @@ FX:     .byte 0
 FY:     .byte 0
 TX:     .byte 0
 TY:     .byte 0
+AK32  = $b8                     ; (ATKP / DEFP's copies in zero page: [zp],z)
+DF32  = $bc
+blowptrs:
+        ldx #3
+.c:     lda ATKP,x
+        sta AK32,x
+        lda DEFP,x
+        sta DF32,x
+        dex
+        bpl .c
+        rts
