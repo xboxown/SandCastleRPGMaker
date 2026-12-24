@@ -721,6 +721,10 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   seconds gone; its behaviour kept and put back; the arrows walk the Avatar meanwhile (mayenter, the party behind). TRIED:
   Call Character on the slime, then Sniff And Lead to the Stale Bread: it got the scent and stopped beside the bread (a test
   to the Torch, not on this map: the scent cold at once).
+- b1039: THE OPEN BAG (verbs.s, inventory.s Listed) - Use on a carried bag from the grid (overlay 8 +33, from overlay 6's grid
+  Use): open in the grid - the grid lists what is in it (overlay 8's listed: inside, its bag OPENBAG; the member's loose
+  things otherwise); Use on it again, or Escape on the grid's cursor, shuts it; locked: "Locked." Drop and Move from it work
+  through the same grid. TRIED: Get-backbag, Use-backbag - the grid shows the sling and the 6 rocks inside.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

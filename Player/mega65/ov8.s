@@ -15,6 +15,7 @@ LV_SIZE = 50                    ; kind, panel, x, y, w, h, sprite, key, colour (
         jmp xtequipped          ; +24 EXT 26 EQUIPPED
         jmp xtselect            ; +27 EXT 62 SELECT
         jmp hudclock            ; +30 each game minute: the HUD's dials (compass, sun and moons) and date words (hud.s)
+        jmp bagtoggle           ; +33 Use on a carried bag (DROPREC): open in the grid, or shut (verbs.s); carry set - done
 
 ; LVE = piece A's record (GAME.DAT's "live": panels (count, 12 bytes each), pieces (count, 50 bytes each))
 lvload: sta LVI2
@@ -1860,23 +1861,8 @@ invgrid:
         ora ICNT+1
         bne .one
         jmp showworn
-.one:   ldz #6                  ; carried, not gone; not inside
-        lda [Q32],z
-        and #96
-        cmp #64
-        bne .n
-        inz
-        lda [Q32],z
-        and #$f1                ; (not worn: a slot in the top 4 bits)
-        bne .n
-        ldz #14                 ; the shown member's (CUROWNER - owner.s)
-        lda [Q32],z
-        cmp CUROWNER
-        bne .n
-        inz
-        lda [Q32],z
-        cmp CUROWNER+1
-        bne .n
+.one:   jsr listed              ; in the grid: carried loose by the shown member, or in the open bag
+        bcc .n
         jsr cellthing
         inc ICELLS
         lda ICELLS
@@ -2075,7 +2061,17 @@ invkey: cmp #27
         cmp #VERB_SELECT
         bne .esc2
         jmp selectnone
-.esc2:  lda #0
+.esc2:  lda OPENBAG+1             ; an open bag: shut first (the member's things again)
+        cmp #$ff
+        beq .esc3
+        lda #$ff
+        sta OPENBAG
+        sta OPENBAG+1
+        lda #0
+        sta INVSEL
+        jsr invdraw
+        jmp invcursor
+.esc3:  lda #0
         sta MODE
         jsr invdraw
         jmp promptline
@@ -2197,6 +2193,86 @@ invkey: cmp #27
         jmp ovcall
 
 ; Q32 = the A-th thing the Avatar carries (the grid's order)
+; carry set: Q32 is in the grid (inventory.s Listed) - the open bag's: in it (not gone, inside, its bag OPENBAG); else carried
+; loose by the shown member (carried, not gone, not in a bag, not worn - CUROWNER)
+listed: ldz #6
+        lda OPENBAG+1
+        cmp #$ff
+        beq .pack
+        lda [Q32],z
+        and #32
+        bne .no
+        inz
+        lda [Q32],z
+        and #1
+        beq .no
+        ldz #14
+        lda [Q32],z
+        cmp OPENBAG
+        bne .no
+        inz
+        lda [Q32],z
+        cmp OPENBAG+1
+        bne .no
+        sec
+        rts
+.pack:  lda [Q32],z
+        and #96
+        cmp #64
+        bne .no
+        inz
+        lda [Q32],z
+        and #$f1
+        bne .no
+        ldz #14
+        lda [Q32],z
+        cmp CUROWNER
+        bne .no
+        inz
+        lda [Q32],z
+        cmp CUROWNER+1
+        bne .no
+        sec
+        rts
+.no:    clc
+        rts
+; Use on DROPREC: a carried bag (flags 128) - open in the grid (its number in OPENBAG), the open one shut; locked: "Locked."
+bagtoggle:
+        ldx #3
+.c:     lda DROPREC,x
+        sta Q32,x
+        dex
+        bpl .c
+        ldz #6
+        lda [Q32],z
+        and #128
+        bne .bag
+        clc
+        rts
+.bag:   lda [Q32],z
+        and #8
+        beq .op
+        lda #14                 ; Locked.
+        ldx #0
+        jsr format
+        bra .d
+.op:    jsr qtyidx              ; its number (X low, A high)
+        cpx OPENBAG
+        bne .set
+        cmp OPENBAG+1
+        bne .set
+        lda #$ff
+        tax
+.set:   stx OPENBAG
+        sta OPENBAG+1
+        lda #0
+        sta INVSEL
+.d:     jsr invdraw
+        jsr promptline
+        sec
+        rts
+OPENBAG: .word $ffff
+
 nthcarried:
         sta T5
         ldx #3
@@ -2204,23 +2280,8 @@ nthcarried:
         sta Q32,x
         dex
         bpl .p
-.l:     ldz #6
-        lda [Q32],z
-        and #96
-        cmp #64
-        bne .n
-        inz
-        lda [Q32],z
-        and #$f1
-        bne .n
-        ldz #14                 ; the shown member's (CUROWNER - owner.s)
-        lda [Q32],z
-        cmp CUROWNER
-        bne .n
-        inz
-        lda [Q32],z
-        cmp CUROWNER+1
-        bne .n
+.l:     jsr listed
+        bcc .n
         lda T5
         beq .x
         dec T5

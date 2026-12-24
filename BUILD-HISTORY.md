@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1039** (2026-12-21) - MEGA65 Ultima 6: the open bag - Use a carried bag and the grid shows what is inside.
 - **b1038** (2026-12-21) - MEGA65 Ultima 6: pets Sniff And Lead - the pet leads to the scent, waits sniffing when the Avatar falls behind.
 - **b1037** (2026-12-21) - MEGA65 Ultima 6: Move asks How many? for a stack.
 - **b1036** (2026-12-21) - MEGA65 Ultima 6: stacks - Drop asks How many? and splits a stack; Get joins a carried stack.

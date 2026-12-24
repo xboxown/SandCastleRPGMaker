@@ -175,7 +175,17 @@ gridpicked:
         lda #VERB_KEY
         jmp mapcursor
 .nkey:
-        lda #<OV
+        lda #<(OV+33)           ; a carried bag: open in the grid, or shut (overlay 8)
+        sta OVTGT
+        lda #>(OV+33)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #8
+        jsr ovcall
+        bcc .nbag
+        rts
+.nbag:  lda #<OV
         sta OVTGT
         lda #>OV
         sta OVTGT+1
