@@ -5,8 +5,8 @@ The detailed history of every build is in `Player/mega65/PORT.md` (one entry per
 
 ## Where I stopped
 
-- **Last build committed and pushed:** b1032, the live clock (overlay 8 +30). STEP 3 DONE. Step 4 next (the rest - see the list below;
-  also the knocked out's Body pose). Core at $9EFF; overlay 8 at 7.9 KB (full); overlays 51-55 free. RULE: never [ATKP],z / [DEFP],z.
+- **Last build committed and pushed:** b1033, cold and hot zones (overlay 51). Step 4 continues. Core code ends $9CC4 (buf $9E00-$9EFF,
+  $9F00-$9FFF free); overlay 8 full; overlays 52-55 free. RULE: never [ATKP],z / [DEFP],z.
 - **AFTER the whole list below (the user, 2026-12-23):** check EVERY EXT sub-command in the IIgs's ext.s against the MEGA65 player and
   make them match the Apple IIgs / Windows 100%.
 - **THE USER'S ORDER (issues.odt page 3, 2026-12-23: "add it" to every item, "The order is fine"):**

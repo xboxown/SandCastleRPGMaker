@@ -686,6 +686,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   HUD's picture under them first) and the date words ("M-D-YYYY Wind:X": 12 months of 28 days from 161; the wind turning every
   3 hours - Windows' HudWind hash - or Set Wind's while it blows, C when calm). Set Wind's WINDDIR / WINDHRS moved into the core
   (counting down each game hour). TRIED: the demo (no dials or date) starts and walks as before. STEP 3 DONE.
+- b1033: COLD AND HOT ZONES - overlay 51 (temp.s): each game minute (the core's TPMIN) the Avatar and each member in a Cold / Hot
+  zone of this map (GAME.DAT's M_TEMPZONES) with worn warmth / cooling (-75 + each worn thing's on the head, body, hands, back,
+  legs, feet) under 100 get colder / hotter by 1 + (100 - it) / 20 (63 at most), else ease 5 a minute; a third of the time told
+  ("cold", "freezing" from 30), hurt from 50 (1; from 60 1-3 - overlay 7's hurt); immune ones never. Not tried (the demo has no
+  zones).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

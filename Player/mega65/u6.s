@@ -1674,7 +1674,19 @@ idle:   lda $d011               ; a frame: the raster's top bit falling
         sta OVA
         lda #8
         jsr ovcall
-.ihm:   lda ANIMON              ; animated tiles and sprites: their frames (overlay 48)
+.ihm:   lda TPMIN               ; a game minute on: the cold and the heat (overlay 51)
+        beq .itp
+        lda #0
+        sta TPMIN
+        lda #<(OV+0)
+        sta OVTGT
+        lda #>(OV+0)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #51
+        jsr ovcall
+.itp:   lda ANIMON              ; animated tiles and sprites: their frames (overlay 48)
         beq .ian
         lda #<(OV+0)
         sta OVTGT

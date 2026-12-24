@@ -10,7 +10,8 @@ decgval:
 addminute:
         inc MINUTE
         inc EGMIN
-        inc HUDMIN              ; (the HUD's date, compass, sun and moons - overlay 8)               ; (weather eggs' minutes - overlay 45)
+        inc HUDMIN              ; (the HUD's date, compass, sun and moons - overlay 8)
+        inc TPMIN               ; (the cold and the heat - overlay 51)               ; (weather eggs' minutes - overlay 45)
         lda MINUTE
         cmp #60
         bcc .x
