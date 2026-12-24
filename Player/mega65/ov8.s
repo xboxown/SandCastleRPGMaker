@@ -2524,7 +2524,11 @@ wearuse:
 
 ; the Avatar's weapon (damage, reach - 1/2/4/8) and armour (all worn armour's points) from what it wears
 recalcgear:
-        lda #0
+        lda #0                  ; nothing magic counted yet (worn.s MagicClear)
+        ldx #6
+.mz:    sta MGR,x
+        dex
+        bpl .mz
         sta AVREC+C_WEAPON
         sta AVREC+C_WEAPON+1
         sta AVREC+C_ARMOUR
@@ -2543,7 +2547,7 @@ recalcgear:
         sta WN+1
 .l:     lda WN
         ora WN+1
-        beq .d
+        lbeq .d
         ldz #6
         lda [Q32],z
         and #96
@@ -2562,6 +2566,7 @@ recalcgear:
         and [Q32],z
         cmp #$ff
         bne .n
+        jsr wornmagic           ; its magic counted (worn.s)
         ldz #11
         lda [Q32],z
         cmp #$ff
@@ -2601,7 +2606,129 @@ recalcgear:
         dec WN+1
 .dd:    dec WN
         lbra .l
-.d:     rts
+.d:     clc                     ; the magic's defense and reach (worn.s MagicGear); its stats on the Avatar (MagicApply)
+        lda MGD
+        adc AVREC+C_ARMOUR
+        sta AVREC+C_ARMOUR
+        bcc .mr
+        inc AVREC+C_ARMOUR+1
+.mr:    lda MGR
+        cmp AVREC+C_REACH
+        bcc .ms
+        sta AVREC+C_REACH
+.ms:    ldx #0
+.st:    lda STOFF,x
+        tay
+        lda MGS,x               ; the bonus now less the one added before
+        sec
+        sbc MGDONE,x
+        sta T3
+        clc
+        lda AVREC,y
+        adc T3
+        sta AVREC,y
+        lda MGS,x
+        sta MGDONE,x
+        inx
+        cpx #3
+        bne .st
+        lda MGL
+        sta MGLIGHT
+        rts
+STOFF:  .byte C_STR, C_DEX, C_INT
+; the worn thing Q32: its magic counted - the longest reach, the brightest light, defense and stats added (GAME.DAT's worn
+; magic: u16 items, each 8 words - name, reach, defense, light, strength, dexterity, intelligence, 0)
+wornmagic:
+        lda Q32
+        pha
+        lda Q32+1
+        pha
+        lda Q32+2
+        pha
+        lda Q32+3
+        pha
+        ldz #8
+        lda [Q32],z
+        sta T5
+        inz
+        lda [Q32],z
+        sta T6
+        lda #M_WORNMAGIC
+        jsr part
+        ldz #0
+        lda [P32],z
+        sta WK
+        clc
+        lda P32
+        adc #2
+        sta P32
+        bcc .l
+        inc P32+1
+.l:     lda WK
+        beq .o
+        ldz #0
+        lda [P32],z
+        cmp T5
+        bne .n
+        inz
+        lda [P32],z
+        cmp T6
+        bne .n
+        ldz #2                  ; the longest reach
+        lda [P32],z
+        cmp MGR
+        bcc .r
+        sta MGR
+.r:     ldz #6                  ; the brightest light
+        lda [P32],z
+        cmp MGL
+        bcc .li
+        sta MGL
+.li:    ldz #4
+        lda [P32],z
+        clc
+        adc MGD
+        sta MGD
+        ldz #8
+        lda [P32],z
+        clc
+        adc MGS
+        sta MGS
+        ldz #10
+        lda [P32],z
+        clc
+        adc MGS+1
+        sta MGS+1
+        ldz #12
+        lda [P32],z
+        clc
+        adc MGS+2
+        sta MGS+2
+        bra .o
+.n:     clc
+        lda P32
+        adc #16
+        sta P32
+        bcc .c
+        inc P32+1
+        bne .c
+        inc P32+2
+.c:     dec WK
+        bra .l
+.o:     pla
+        sta Q32+3
+        pla
+        sta Q32+2
+        pla
+        sta Q32+1
+        pla
+        sta Q32
+        rts
+MGR:    .byte 0
+MGD:    .byte 0
+MGL:    .byte 0
+MGS:    .fill 3
+        .byte 0
 REACHT: .byte 1, 2, 4, 8
 SLOTN:  .byte 0
 SIDX:   .byte 0

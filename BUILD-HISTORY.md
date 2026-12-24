@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1021** (2026-12-21) - MEGA65 Ultima 6: magic worn or held - defense, reach, light and stat bonuses.
 - **b1020** (2026-12-21) - MEGA65 Ultima 6: damage types (immune, half, adjusted) and characters who get back up after dying.
 - **b1019** (2026-12-21) - MEGA65 Ultima 6: knocked out below 0 hit points, dead only past a third of Strength; the knocked out mend.
 - **b1018** (2026-12-21) - MEGA65 Ultima 6: ranged weapons - bows, slings and thrown weapons with ammo; dropped things fly to where they land.

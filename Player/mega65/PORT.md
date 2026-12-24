@@ -608,6 +608,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   starts its time (least .. most turns) unless the type that killed it stops it; +12 each Avatar step (the core's RSN): its
   time up, it rises where its body lies (the body gone), whole, with what the body held. TRIED: three attacks on the Green
   Slime - blows and wounds told as before. Types / rising: not tried (the demo has none set).
+- b1021: WORN MAGIC (worn.s) - overlay 8's recalcgear counts each worn thing's magic (GAME.DAT's worn magic: reach, defense,
+  light, strength, dexterity, intelligence): the defense onto the Avatar's armour, the longest reach, the stat bonuses added
+  to him (what was added before taken back first - the core's MGDONE), its light (MGLIGHT) lighting round him at night like
+  the Light spell (overlay 15). Only the Avatar (members' gear: with their belongings). Not tried (the demo has no magic
+  items).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

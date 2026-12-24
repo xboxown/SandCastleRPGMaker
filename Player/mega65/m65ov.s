@@ -279,6 +279,8 @@ LASTOK: .byte 1
 ITEMCAST: .word 0               ; a wand's / scroll's / potion's number + 1 waiting for its target (overlay 36 - 17)
 ITEMKIND: .byte 0
 KGN:    .byte 0
+MGLIGHT: .byte 0                ; the Avatar's worn magic: its light, the stat bonuses added (overlay 8 - worn.s MagicApply)
+MGDONE: .fill 3
 RBODY:  .word 0                 ; a dead one's body (overlay 7 - 43: getting back up)
 RSN:    .byte 0                 ; those waiting to get back up (overlay 43's table)
 AVDOWN: .byte 0                 ; the Avatar knocked out (overlay 7 - bodies.s AvDown): can't act, the world goes on
