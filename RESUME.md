@@ -15,6 +15,8 @@ The detailed history of every build is in `Player/mega65/PORT.md` (one entry per
   spell page's end, 246-253 - pages are 254 bytes, one sector; magic1 keeps MR across the page load) joins the party beside the
   Avatar, fights with it (partyfight), and leaves with the fight (main.s backout: nparty back to sumbase - kept after the party
   block). The builder puts summonable creatures' looks first. Proven in VICE. NEXT in the queue: Task E (the sound composer).
+- **b1055:** step-by-step walking with a beat (twice in combat) on Windows, IIgs, MEGA65. Windows readies from a bag (tested). The
+  user to try the walking feel.
 - **b1054:** cannon loads (tool-used-on fallback, MEGA65 + IIgs), grid redraw after Take/Give, open bag in the grid, Character
   Sprite, ammo slot rules + counts on slots. Tile 100 near the boat is a real red tile in the user's map. ASKED the user: steps
   for "ready from container says readies" (Windows/IIgs) and what "step by step instead of zooming" means on Windows/IIgs.

@@ -831,6 +831,10 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   before the stacks), with the grid and every 16 frames. AMMO's SLOT by the slot rules (a new mark "slotrules" - M_SLOTRULES 66;
   fight2.s WearSlot): rocks on the right side, as the IIgs; a readied stack shows its count. TRIED (the user's project): the
   cannon loaded and the grid redrawn; the bag shown and openable; the Character Sprite; sling and rocks readied, rocks "6".
+- b1055 (the user: step by step as Ultima 6 / Savage Empire, turn by turn in combat): held arrows here wait twice the beat in
+  combat (COMBATON); the IIgs's StepPace the same (CombatOn: STEP_TICKS x 2); Windows: a whole square at once - no sliding - then
+  the beat (a step's time, twice in combat - U6Steps.cs _u6StepWait). Windows' Use on a weapon inside an open bag tried in the
+  harness: readied in the right hand, out of the bag.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

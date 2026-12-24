@@ -1920,6 +1920,7 @@ public partial class U6GameWindow : Window
             U6StepOn(deltaSeconds);
             _wasMovingLastFrame = true;
         }
+        else if (U6WholeSquares && _u6StepWait > 0) _u6StepWait -= deltaSeconds; // the beat between steps (U6GameWindow.U6Steps.cs - b1055)
         else if (TryGetActiveHeldDirection(out int dx, out int dy))
         {
             CancelPlayerWalk(); // the keys take over from walking to a chair or bed

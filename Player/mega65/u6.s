@@ -381,7 +381,10 @@ loop:   lda QN                  ; events left queued by a command (a thing broke
 .wp:    sec
         lda FRAMES
         sbc LSTEP
-        cmp #10
+        ldx COMBATON            ; (in combat twice the beat - turn by turn, b1055)
+        beq .wn
+        lsr a
+.wn:    cmp #10
         bcs .wg
         jsr idle
         lda MODE                ; (something began meanwhile: the step not taken)

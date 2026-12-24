@@ -11,6 +11,9 @@ namespace SandcastleRpgMaker.Editor;
 public partial class U6GameWindow
 {
     private double _u6StepLeft;     // pixels to the middle of the next square (0: not walking)
+    /// <summary>Seconds before the next step (b1055 - the user, 2026-12-24: step by step as Ultima 6 / Savage Empire, not sliding; in
+    /// combat a slower beat, turn by turn, the key held or not).</summary>
+    private double _u6StepWait;
     private int _u6StepDx, _u6StepDy;
     private bool U6WholeSquares => ProjectSession.IsUltima6 && !ProjectSession.IsUltima5; // (Ultima 5: its turns' own - U5SquareFree)
 
@@ -33,7 +36,10 @@ public partial class U6GameWindow
         }
         (_u6StepDx, _u6StepDy) = (dx, dy);
         _u6StepLeft = dx != 0 ? _tileWidth : _tileHeight;
-        U6StepOn(seconds);
+        // The whole square at once (no sliding), then the beat before the next: a step's time - twice that in combat (turn by turn).
+        double stepTime = 1.0 / Math.Max(0.5, PlayerTilesPerSecond);
+        _u6StepWait = TurnByTurn ? stepTime * 2 : stepTime;
+        U6StepOn(stepTime);
     }
 
     private void U6StepOn(double seconds)
@@ -55,9 +61,7 @@ public partial class U6GameWindow
         _playerPixelY = CellCenterY(_playerY);
         SnapPlayerPosition();
         UpdateCamera(); // (the view on whole squares again)
-        // The key still held: on without a pause (the bit past the middle goes into the next step).
-        if (!TurnByTurn && over > 0.01 && TryGetActiveHeldDirection(out int dx, out int dy) && !IsIncapacitated(_player))
-            U6StartStep(dx, dy, Math.Min(seconds, over / Math.Max(1, PlayerTilesPerSecond * _tileWidth)));
+        // (The key still held: the next step after the beat - _u6StepWait, the frame loop.)
     }
 
     /// <summary>Things stand in the middle of their squares, as on the Apple IIgs, whose map has only squares: a placed thing's nudge

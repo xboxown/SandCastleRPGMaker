@@ -297,9 +297,14 @@ StepPace:
         lda SpNow
         sec
         sbc SpLast
-        cmp #STEP_TICKS
+        ldx CombatOn            ; in combat a slower beat, turn by turn (the user, 2026-12-24 - as Savage Empire; b1055)
+        beq .nc
+        cmp #STEP_TICKS*2
         bcs .go
-        jsr TimeGoesOn          ; (combat.s)
+        bra .wt
+.nc:    cmp #STEP_TICKS
+        bcs .go
+.wt:    jsr TimeGoesOn          ; (combat.s)
         bra .w
 .go:    lda SpNow
         sta SpLast
