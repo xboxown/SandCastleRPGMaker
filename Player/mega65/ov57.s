@@ -1402,7 +1402,23 @@ charspr:
         lda [CP32],z
         sta SPR+1
         bra .d
-.av:    lda AVFIRST
+.av:    lda #<(INFO+3390)       ; the Avatar's Idle pose, animated (the editor's - b1060); none: the still look
+        sta CP32
+        lda #>(INFO+3390)
+        sta CP32+1
+        lda #((INFO >> 16) & 255)
+        sta CP32+2
+        lda #(INFO >> 24)
+        sta CP32+3
+        ldz #0
+        lda [CP32],z
+        sta SPR
+        inz
+        lda [CP32],z
+        sta SPR+1
+        cmp #$ff
+        bne .d
+        lda AVFIRST
         sta SPR
         lda AVFIRST+1
         sta SPR+1

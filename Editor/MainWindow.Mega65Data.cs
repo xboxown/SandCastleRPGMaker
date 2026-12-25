@@ -122,8 +122,9 @@ public partial class MainWindow
             W16(at, f[0]); W16(at + 2, Math.Min(f.Count, 8));
             for (int k = 0; k < 8; k++) W16(at + 4 + k * 2, k == 0 ? pack.ArgbTiles.Count + a : f[Math.Min(k, f.Count - 1)]);
         }
-        var sanims = pack.SpriteAnims.GroupBy(a => a.Sprite).Select(g => g.First()).Where(a => a.Sprite >= 0 && a.Sprite < pack.ArgbSprites.Count).Take(31).ToList(); // (b1050: 31 - was 20)
+        var sanims = pack.SpriteAnims.OrderBy(a => a.Sprite == pack.AvatarIdleSprite ? 0 : 1).GroupBy(a => a.Sprite).Select(g => g.First()).Where(a => a.Sprite >= 0 && a.Sprite < pack.ArgbSprites.Count).Take(31).ToList(); // (b1050: 31 - was 20)
         info[3400] = (byte)sanims.Count;
+        W16(3390, pack.AvatarIdleSprite); // the Character Sprite's look: the Avatar's Idle pose, animated (Player/mega65/ov57.s charspr - b1060)
         for (int a = 0; a < sanims.Count; a++)
         {
             int at = 3401 + a * 8; var sa = sanims[a];

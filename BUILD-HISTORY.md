@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1061** (2026-12-21) - MEGA65: the main character's sprite in the inventory plays its idle pose.
 - **b1060** (2026-12-21) - MEGA65: stack numbers pulse live; holding left and up together no longer walks extra steps down.
 - **b1059** (2026-12-21) - MEGA65: an open backpack is closed from the Character Sprite at the top of the inventory (cursor up or left from the first cell, then Return), as on Windows and the Apple IIgs; an event already waiting is not queued twice.
 - **b1058** (2026-12-21) - MEGA65: the event queue can no longer count below zero (a guard); the cannon's reset to empty is traced to its load event running twice.

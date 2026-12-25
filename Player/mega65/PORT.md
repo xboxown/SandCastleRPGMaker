@@ -860,6 +860,12 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   +6 - the stacks' numbers pulse live; it draws the Character Sprite). realkey (getkey's and the held-arrow drain's): a down / right
   while the real cursor up / left key is held ($D60F bit 1 / 0) is up / left - two held together came out as down (the user: left
   and up held walked 3-4 steps down). TRIED: walking down twice and left (49,26 -> 48,28).
+- b1061: THE CHARACTER SPRITE ANIMATES: the editor registers the Avatar's Idle pose facing south as a sprite (its frames come
+  with it - the animated sprites' rule) and puts its number at INFO + 3390 (first among the 31 animated sprites); overlay 57's
+  charspr draws it (the still AVFIRST only if there is none). TRIED: the corner differs between two screenshots a second apart.
+  THE MIRROR (the user's question): its kit event's square is the mirror's own (event -8,1 against the piece's -9,-10, in pixels)
+  - the reflection comes on stepping on the mirror, not in front: the user to move the E down a square. SLIMES split (b1034) only
+  on a blow survived, 1 in 2, if set to split.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

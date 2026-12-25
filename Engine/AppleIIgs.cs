@@ -684,6 +684,8 @@ public sealed class AppleIIgsGamePack
     public int AvatarSprite { get; set; }
     /// <summary>Walking looks (version 72, walk.s): the Avatar's first Walking sprite ($FFFF none); each character name's (south, north, east, west).</summary>
     public int AvatarWalk { get; set; } = 0xFFFF;
+    /// <summary>The MEGA65's Character Sprite: the Avatar's Idle pose facing south as an animated sprite ($FFFF none - b1060).</summary>
+    public int AvatarIdleSprite { get; set; } = 0xFFFF;
     public List<(int Name, int Sprite)> WalkLooks { get; } = new();
     /// <summary>Traps by name (Object Editor > Trap), 12 words each - floor.s: name, damage min, max, ailment bit (1 poisoned,
     /// 2 asleep, 4 paralyzed), flags (1 hidden, 2 one-shot), re-arm turns, sound ($FFFF none), kind (0 ground, 1 explosive,

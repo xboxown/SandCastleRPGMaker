@@ -2408,6 +2408,9 @@ public partial class MainWindow
             && ObjectLooks.Find(_spriteDatabase, caretArea.Sprite.SpriteGroup, caretArea.Sprite.SpriteName)?.Frames.FirstOrDefault()?.FilePath is { } caretFile
             && SpriteOf(caretFile) is int caretSp and >= 0)
             pack.CaretSprite = caretSp;
+        // (the MEGA65's Character Sprite: the Avatar's Idle pose facing south, so its frames come with it - b1060)
+        if (PlayerCharacter() is { } idleWho && LookFiles(idleWho).FirstOrDefault() is { } idleFile && File.Exists(idleFile) && SpriteOf(idleFile) is int idleSp and >= 0)
+            pack.AvatarIdleSprite = idleSp;
         // Animated sprites (issues.odt 2026-11-30: nothing animated on the IIgs): a sprite whose picture is an animated sprite's first
         // frame (an object's, a character's facing, a wall's...) gets that sprite's other frames, as the Windows engine's SpriteAnimator
         // plays them - its FPS (at most 10 a second on the IIgs), its Loop; at most 16 frames, 254 animated sprites (sprite.s).
