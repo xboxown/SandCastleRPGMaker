@@ -388,7 +388,28 @@ newgame:
         ldz #0
         lda #$a5
         sta [NOTE32],z
-        jmp ($fffc)
+        lda #0                  ; the core as first loaded, back from the attic ($87A0000 - main kept it), then its start: a
+        sta DSRC                ; fresh game (the note starts it at once). (b1056: jmp ($FFFC) went into RAM - a crash, $CBB0)
+        sta DSRC+1
+        sta DDST
+        sta DDST+2
+        sta DMBD
+        sta DCMD
+        lda #$0a
+        sta DSRC+2
+        lda #$87
+        sta DMBS
+        lda #>$3000
+        sta DDST+1
+        lda #<$7000
+        sta DCNT
+        lda #>$7000
+        sta DCNT+1
+        lda #6
+        sta DTRANS
+        sei
+        jsr dmago
+        jmp start
 .first: lda #1
         sta PLAYED
 gamestart:

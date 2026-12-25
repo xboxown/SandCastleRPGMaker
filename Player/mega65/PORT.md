@@ -839,6 +839,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   4 frames' tiles) - each entry's 4th frame was the NEXT entry's tile: every 4th step pasted another tile (a shore corner, another
   water piece) over it - the shore over the grass, the water rocking back and forth. Now 20 bytes an entry (room for 8; 4 used, as
   the IIgs), overlay 48 X x 20. TRIED: the river north of the start - as the Windows game draws it (harness "winshot" beside it).
+- b1057: A NEW GAME AFTER ONE WAS PLAYED (the Avatar dead, Create New Character): jmp ($FFFC) went into RAM ($CBB0) - a crash.
+  Now main keeps the core as first loaded in the attic ($87A0000 - COREKEPT, outside the $3003 header the disk builder fills)
+  and overlay 31 copies it back and jumps to start: loaded again from the disk (the loading border shows - the user loves it,
+  keep), the note starts the new game at once. TRIED: killed by the slimes (scenario, 1 hit point), a key, Create New Character
+  - a fresh game, killed again, no crash.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

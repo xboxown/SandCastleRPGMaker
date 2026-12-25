@@ -31,7 +31,30 @@ tkeys:  .fill 32                ; $3034: test keys (a test disk only)
 dmore:  .byte 0                 ; $3054: how many more disks the data goes on to (the disk builder; b934)
 dtab2:  .fill 7*6               ; $3055: each one's sectors (2) and its first 4 data bytes (to know it is in)
 
-main:   lda #0
+main:   lda COREKEPT            ; the first start: the core as loaded kept in the attic ($87A0000) - a new game after one was
+        bne .kept               ; played copies it back and starts here again, as fresh (b1056: the reset vector crashed it)
+        inc COREKEPT
+        lda #0
+        sta DSRC
+        sta DSRC+2
+        sta DMBS
+        sta DDST
+        sta DDST+1
+        sta DCMD
+        lda #>$3000
+        sta DSRC+1
+        lda #$0a
+        sta DDST+2
+        lda #$87
+        sta DMBD
+        lda #<$7000
+        sta DCNT
+        lda #>$7000
+        sta DCNT+1
+        lda #6
+        sta DTRANS
+        jsr dmago
+.kept:  lda #0
         sta $d020
         jsr loaddata
         jsr video
@@ -3205,6 +3228,7 @@ WKAV:   .word $ffff
 STAV:   .word $ffff
 AVWT:   .word 0
 AVWALK: .byte 0
+COREKEPT: .byte 0               ; (the core kept in the attic - main; not in the header at $3003: the disk builder fills that)
 WKKEY:  .byte 0
 LSTEP:  .byte 0
 WMNEXT: .byte 0
