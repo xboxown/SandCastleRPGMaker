@@ -77,6 +77,14 @@ first (ov8 +39 invpulse, the core's 16-frame call) - no whole-grid wipe; 6 death
 keep MODE 7 when AVDEAD, killwp + dies call ov7 +18 avdies (AVDOWN, AVBODYS = the bodies part's first word - the core's avlook draws
 it, the death music) - xemu: "Andrew killed!", lying, a key -> the title; 7 IIgs: SpecUse sends a tool on the map to StartUseOn
 (Windows already did - UseThing). Next: the user's word.
+b1074 (the user: "do 1 and 2 ... do final edition as well"): 2 the MEGA65 disk swap TRIED in xemu (DISKROOM=1000: 2 disks) - the
+swap screen shows the user's picture + its animation (the same picture at 144,60 - their settings); the real swap needs xemu's
+disk menu (the user). 1 loading: random border colours (RNDB 8-bit LFSR in loaddata); errors Kickstart style - getb: READST
+& $83 after a sector -> the whole screen RED (2), the section count 0 or > 32 -> PURPLE (4), the drive's light on, stopped
+(loadfail) - not provoked (the disk is encrypted). FIXED my b1070 slip: the idle loop's "lda DSKERR" had been folded into the
+jsr MDRV line's comment. NEXT: THE FINAL EDITION - Containers + Books into the Object Editor with the project upgrader (memory
+note future-cleanup-plan): backup, every container / book an object, every reference re-pointed, before/after check; run on
+copies of I:\test, I:\Ultima6Mega65, I:\Ultima6Demo(Apple2gs), I:\Ultima5C64 first.
 
 ## Last before the final build - C
 Random border colours while loading; error codes as border colours (Amiga Kickstart style) - the MEGA65 already flashes its

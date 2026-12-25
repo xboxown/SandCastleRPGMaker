@@ -647,7 +647,12 @@ loaddata:
         sta HAVE
         jsr getb
         sta NSEC
-        jsr getb                ; (at most 255 sections)
+        beq .bad                ; (none, or more than SECT holds: the data is damaged - PURPLE)
+        cmp #33
+        bcc .nok
+.bad:   lda #4
+        lbra loadfail
+.nok:   jsr getb                ; (at most 255 sections)
         ldx #0
 .h:     cpx NSEC
         beq .hd
@@ -704,11 +709,16 @@ loaddata:
         ora L32+3
         bne .tok
         jmp .nexts
-.tok:   inc LOADED              ; (the border flickers while loading)
+.tok:   inc LOADED              ; (the border flickers while loading - random colours, b1074)
         lda LOADED
         and #$0f
         bne .t
-        inc $d020
+        lda RNDB
+        asl a
+        bcc .rn
+        eor #$1d
+.rn:    sta RNDB
+        sta $d020
 .t:     jsr getb
         bmi .match
         tax                     ; $00-$7F: that many + 1 bytes as they are
@@ -764,6 +774,16 @@ loaddata:
         sta $d020
         rts
 
+; a load error (Kickstart style): the whole screen colour A (2 red: the drive, 4 purple: the data), the drive's light on - stopped
+loadfail:
+        sta $d020
+        sta $d021
+        lda $d080
+        ora #$40
+        sta $d080
+.f:     bra .f
+RNDB:   .byte $a5
+
 p32inc: inc P32
         bne .x
         inc P32+1
@@ -796,7 +816,12 @@ getb:   stx GX                  ; (X and Y kept: the reading and decrypting use 
         jsr swapdisk
         bra .got
 .rd:    jsr readsec
-        jsr decrypt
+        jsr $ffb7               ; READST (the KERNAL's jump table): a timeout or no drive - the load stops, the screen RED
+        and #$83                ; (Kickstart style - b1074)
+        beq .rok
+        lda #2
+        bra loadfail
+.rok:   jsr decrypt
         jsr dnext
         lda SLEFT
         bne .dl
@@ -1819,7 +1844,8 @@ idle:   lda $d011               ; a frame: the raster's top bit falling
         inc FRAMES              ; (vehicles' speed - overlay 26)
         bne .fr
         inc FRAMES+1
-.fr:    jsr MDRV                ; the music a frame on (overlay 58 - b1070)    lda DSKERR              ; a disk error: the drive's LED flashes ($D080 bit 6, every 16 frames)
+.fr:    jsr MDRV                ; the music a frame on (overlay 58 - b1070)
+        lda DSKERR              ; a disk error: the drive's LED flashes ($D080 bit 6, every 16 frames)
         beq .nde
         lda FRAMES
         and #15
