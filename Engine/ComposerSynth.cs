@@ -133,7 +133,12 @@ public static class ComposerSynth
             double hard = (c % 4) is 0 or 3 ? -1 : 1; // Paula: 0 and 3 left, 1 and 2 right
             return hard * song.Paula.StereoSeparation / 100.0;
         }
-        if (p == ComposerPlatform.Vampire && song.Pamela.PaulaVoicesFirst && c < 4) return (c % 4) is 0 or 3 ? -1 : 1;
+        if (p == ComposerPlatform.Vampire)
+        {
+            if (!song.Pamela.Stereo) return 0;
+            double w = song.Pamela.StereoSeparation / 100.0;
+            return (song.Pamela.PaulaVoicesFirst && c < 4 ? ((c % 4) is 0 or 3 ? -1 : 1) : Math.Clamp(pan, -1, 1)) * w;
+        }
         return Math.Clamp(pan, -1, 1);
     }
 

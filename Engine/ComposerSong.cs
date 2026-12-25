@@ -186,6 +186,10 @@ public class PamelaSettings
     /// <summary>Channels 0-3 hard left / right as Paula's; off: PAMELA's own left / right volumes for every channel.</summary>
     public bool PaulaVoicesFirst { get; set; }
     public bool LedFilter { get; set; }
+    /// <summary>Stereo out (off: mono - every channel in both speakers).</summary>
+    public bool Stereo { get; set; } = true;
+    /// <summary>0 = mono .. 100 = full width (the channels' pans scaled).</summary>
+    public int StereoSeparation { get; set; } = 100;
     public bool Pal { get; set; } = true;
     /// <summary>0..128: scales each channel's VOL (PAMELA has no master register).</summary>
     public int MasterVolume { get; set; } = 128;

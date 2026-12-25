@@ -105,6 +105,24 @@ public static class ComposerExport
                     ms.WriteByte((byte)fxv);
                 }
         foreach (var (d, _, _, _) in samples) foreach (var b in d) ms.WriteByte((byte)b);
+        // The machine's settings (Sandcastle's own block at the end - other players ignore it; the game reads it, mod.c):
+        // "SCND", version 1, platform (0 Paula, 1 PAMELA), stereo, separation 0-100, LED filter, A500 filter, master 0-128, then
+        // each channel's pan (0 left .. 255 right).
+        bool pamela = channels > 4;
+        ms.Write("SCND"u8);
+        ms.WriteByte(1);
+        ms.WriteByte((byte)(pamela ? 1 : 0));
+        ms.WriteByte((byte)((pamela ? song.Pamela.Stereo : song.Paula.Stereo) ? 1 : 0));
+        ms.WriteByte((byte)Math.Clamp(pamela ? song.Pamela.StereoSeparation : song.Paula.StereoSeparation, 0, 100));
+        ms.WriteByte((byte)((pamela ? song.Pamela.LedFilter : song.Paula.LedFilter) ? 1 : 0));
+        ms.WriteByte((byte)(!pamela && song.Paula.A500Filter ? 1 : 0));
+        ms.WriteByte((byte)Math.Clamp(pamela ? song.Pamela.MasterVolume : 128, 0, 128));
+        ms.WriteByte((byte)channels);
+        for (int c = 0; c < channels; c++)
+        {
+            double pan = !pamela || song.Pamela.PaulaVoicesFirst && c < 4 ? ((c % 4) is 0 or 3 ? -1 : 1) : c < song.Channels.Count ? song.Channels[c].Pan : 0;
+            ms.WriteByte((byte)Math.Clamp(128 + pan * 127, 0, 255));
+        }
         return ms.ToArray();
     }
 

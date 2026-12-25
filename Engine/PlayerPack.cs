@@ -24,6 +24,18 @@ public static class PlayerPack
     /// (the user, 2026-12-24: a PAMELA song plays only in the Vampire V4 build, a PS2 song only on the PS2...). Null: keep all.</summary>
     public static string? ComposerTarget { get; set; }
 
+    /// <summary>The file a sound goes into the Build as: null = left out (another platform's song, or missing). A Sound Composer
+    /// song for the Amiga 68k / Vampire V4 / PS2 goes in its machine's own format (the .mod Paula / PAMELA plays, the SPU2's
+    /// .vag - mod.c plays them); the others their WAV.</summary>
+    public static string? SoundFileFor(ResourceEntry entry)
+    {
+        if (string.IsNullOrEmpty(entry.FilePath) || !File.Exists(entry.FilePath)) return null;
+        if (ComposerTarget is not null && entry.ComposerPlatform is { } made && made != ComposerTarget) return null;
+        if (entry.ComposerPlatform is SandcastleRpgMaker.Engine.ComposerPlatform.Amiga68k or SandcastleRpgMaker.Engine.ComposerPlatform.Vampire or SandcastleRpgMaker.Engine.ComposerPlatform.Ps2
+            && entry.ComposerNativePath is { } native && File.Exists(native)) return native;
+        return entry.FilePath;
+    }
+
     public const int FormatVersion = 1;
 
     /// <summary>The Object Kits' picture sizes for a map (the editor sets it: Editor/ObjectKitPicture.cs) - each Custom object is built into its body as the pack is made.</summary>
@@ -86,10 +98,9 @@ public static class PlayerPack
         int nextSound = 0;
         foreach (var entry in resources?.Entries.Where(e => e.Kind is ResourceKind.Sound or ResourceKind.Music) ?? Enumerable.Empty<ResourceEntry>())
         {
-            if (string.IsNullOrEmpty(entry.FilePath) || !File.Exists(entry.FilePath)) continue;
-            if (ComposerTarget is not null && entry.ComposerPlatform is { } made && made != ComposerTarget) continue; // another platform's song
-            string name = $"{nextSound++}{Path.GetExtension(entry.FilePath).ToLowerInvariant()}";
-            soundFiles.Add((name, File.ReadAllBytes(entry.FilePath)));
+            if (SoundFileFor(entry) is not { } file) continue; // missing, or another platform's song
+            string name = $"{nextSound++}{Path.GetExtension(file).ToLowerInvariant()}";
+            soundFiles.Add((name, File.ReadAllBytes(file)));
             soundIndex.Add(new { entry.Id, entry.Name, File = name, entry.Volume, Music = entry.Kind == ResourceKind.Music });
         }
         WriteArchive(Path.Combine(folder, "sounds.sdbx"), id, soundFiles, soundIndex);

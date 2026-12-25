@@ -25,6 +25,7 @@ void game_log(const char *line);
 #define DR_MP3_IMPLEMENTATION
 #define DR_MP3_NO_STDIO
 #include "../third_party/dr_mp3.h"
+#include "mod.h" /* the Sound Composer's machine songs: Paula / PAMELA modules, the PS2's VAG (b1069) */
 
 char *read_whole_file(const char *path, long *length);
 
@@ -37,7 +38,7 @@ static SoundFile *files; static int fileCount;
 static char folder[1024];
 static Archive *soundArchive;
 
-enum { DEC_NONE, DEC_WAV, DEC_MP3, DEC_8SVX };
+enum { DEC_NONE, DEC_WAV, DEC_MP3, DEC_8SVX, DEC_MOD, DEC_VAG };
 
 typedef struct Voice
 {
@@ -45,6 +46,7 @@ typedef struct Voice
     double base, fade, fadeFrom, fadeTo, fadeSeconds, fadeAt; int fading, stopAtEnd;
     drwav wav; drmp3 mp3;
     const signed char *svx; long svxLength, svxAt; int svxRate;
+    Mod *mod; Vag *vag;
     int channels, rate;
     int16_t buffer[CHUNK * 2]; int buffered, at;  /* decoded frames (stereo), and where we are in them */
     unsigned frac;                                /* the position between frames, for resampling (FRAC_ONE = a whole frame) */
@@ -149,6 +151,15 @@ static long decode_frames(Voice *v, int16_t *out)
     {
         while (got < CHUNK && v->svxAt < v->svxLength) raw[got++] = (int16_t)(v->svx[v->svxAt++] * 256);
     }
+    else if (v->kind == DEC_MOD) got = mod_render(v->mod, raw, CHUNK);
+    else if (v->kind == DEC_VAG) got = vag_render(v->vag, raw, CHUNK);
+    if (got <= 0 && (v->kind == DEC_MOD || v->kind == DEC_VAG))
+    {
+        if (!v->loop) return 0;
+        if (v->kind == DEC_MOD) { mod_restart(v->mod); got = mod_render(v->mod, raw, CHUNK); }
+        else { vag_restart(v->vag); got = vag_render(v->vag, raw, CHUNK); }
+        if (got <= 0) return 0;
+    }
     if (got <= 0)
     {
         if (!v->loop) return 0;
@@ -226,6 +237,8 @@ static void finish_close(Voice *v)
 {
     if (v->kind == DEC_WAV) drwav_uninit(&v->wav);
     else if (v->kind == DEC_MP3) drmp3_uninit(&v->mp3);
+    free(v->mod); v->mod = NULL;
+    free(v->vag); v->vag = NULL;
     v->kind = DEC_NONE;
 #ifdef PLATFORM_PS2
     if (v->ringSize > 16384) { free(v->ring); v->ring = NULL; v->ringSize = 0; } /* a long sound's big buffer back to the game */
@@ -423,7 +436,8 @@ static Voice *start_at(int id, double volume, int loop, int owner, double startF
     LOCK_DECODER();
 #endif
     unsigned char head[12];
-    int svx = pack_stream_read(f->stream, 0, head, 12) == 12 && !memcmp(head, "FORM", 4) && !memcmp(head + 8, "8SVX", 4);
+    int svx = pack_stream_read(f->stream, 0, head, 12) == 12 && ((!memcmp(head, "FORM", 4) && !memcmp(head + 8, "8SVX", 4)) || !memcmp(head, "VAGp", 4));
+    if (!svx) { unsigned char tag[1084]; svx = pack_stream_read(f->stream, 0, tag, 1084) == 1084 && mod_is(tag, 1084); } /* a module: from memory too */
     if (svx && !f->data)
     {
         f->size = pack_stream_length(f->stream); /* 8SVX is played from memory: decrypted whole (they're small) */
@@ -458,7 +472,12 @@ static Voice *start_at(int id, double volume, int loop, int owner, double startF
 #ifdef PLATFORM_PS2
     v->cacheLength = 0;
 #endif
-    if (svx) { if (open_8svx(v, f->data, f->size)) v->kind = DEC_8SVX; }
+    if (svx)
+    {
+        if (open_8svx(v, f->data, f->size)) v->kind = DEC_8SVX;
+        else if (mod_is(f->data, f->size) && (v->mod = (Mod *)malloc(sizeof(Mod))) && mod_open(v->mod, f->data, f->size, 44100, loop)) { v->kind = DEC_MOD; v->channels = 2; v->rate = 44100; }
+        else if ((v->vag = (Vag *)malloc(sizeof(Vag))) && vag_open(v->vag, f->data, f->size)) { v->kind = DEC_VAG; v->channels = 1; v->rate = v->vag->rate; }
+    }
     else if (drwav_init(&v->wav, on_read, wav_seek, wav_tell, v, NULL)) { v->kind = DEC_WAV; v->channels = v->wav.channels; v->rate = (int)v->wav.sampleRate; }
     else if ((v->pos = 0, drmp3_init(&v->mp3, on_read, mp3_seek, mp3_tell, NULL, v, NULL))) { v->kind = DEC_MP3; v->channels = (int)v->mp3.channels; v->rate = (int)v->mp3.sampleRate; }
     if (v->kind == DEC_NONE || v->channels < 1 || v->rate < 1000) { finish_close(v); UNLOCK_DECODER(); return NULL; }

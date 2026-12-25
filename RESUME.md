@@ -46,6 +46,13 @@ $DFF400+n*$10, PTR/LEN/VOL(8.8 L|R)/CTL(16-bit, one-shot, stereo)/PER, per flype
 Composer; IIgs / MEGA65 = one composer, no tabs. NOT YET: the Windows build doesn't filter by platform; the players still play the
 preview WAV - NEXT the players' native drivers (Paula / PAMELA .mod replayer in the C player's Amiga audio, SPU2 .vag on the PS2,
 then the IIgs DOC and MEGA65 DMA sequencers).
+b1069: the C player plays them natively - Player/src/mod.c (ProTracker / PAMELA module replayer: M.K. / 6CHN / 8CHN / 16CH,
+effects 0-F + E; the SPU2 VAG decoder), sound.c DEC_MOD / DEC_VAG (in memory as 8SVX), mod.c in every build script; the module
+carries the machine's settings in a "SCND" block at its end (stereo / mono, separation, LED filter, A500 filter, master, pans) -
+on a real Amiga / Vampire the game sets the power-LED filter (CIA-A $BFE001 bit 1, platform_amiga_audio.c led_filter); PAMELA
+tab: stereo / mono + separation added (the user). PlayerPack.SoundFileFor: the Amiga 68k / Vampire / PS2 builds pack the native
+file (Ps2Sounds too). Tested in Ubuntu: the editor's .mod / .vag played by mod.c - length, pitch (zero crossings within 4%), pans,
+LED wish right. NOT on real hardware yet. NEXT: the IIgs DOC and MEGA65 DMA sequencers; the Windows build's platform filter.
 
 ## Last before the final build - C
 Random border colours while loading; error codes as border colours (Amiga Kickstart style) - the MEGA65 already flashes its

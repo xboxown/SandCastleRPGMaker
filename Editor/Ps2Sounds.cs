@@ -35,13 +35,13 @@ internal static class Ps2Sounds
             var entries = resources?.Entries.Where(e => e.Kind is ResourceKind.Sound or ResourceKind.Music).ToList() ?? new List<ResourceEntry>();
             foreach (var entry in entries)
             {
-                if (string.IsNullOrEmpty(entry.FilePath) || !File.Exists(entry.FilePath)) continue;
+                if (PlayerPack.SoundFileFor(entry) is not { } file) continue; // missing, or another platform's song (b1069)
                 int number = nextSound++;
-                string ext = Path.GetExtension(entry.FilePath).ToLowerInvariant();
+                string ext = Path.GetExtension(file).ToLowerInvariant();
                 byte[] data;
-                string? made = ext is ".mp3" or ".wav" ? MakeAdpcm(entry.FilePath, Path.Combine(work, number + ".ima.wav"), entry.Name, status) : null;
+                string? made = ext is ".mp3" or ".wav" ? MakeAdpcm(file, Path.Combine(work, number + ".ima.wav"), entry.Name, status) : null;
                 if (made is not null) { data = File.ReadAllBytes(made); File.Delete(made); ext = ".wav"; converted++; }
-                else data = File.ReadAllBytes(entry.FilePath);
+                else data = File.ReadAllBytes(file); // (a composed song's .vag: the SPU2's own ADPCM, as it is)
                 string name = $"{number}{ext}";
                 byte[] sealedBytes = ProjectContainer.Encrypt(id, data);
                 data = Array.Empty<byte>();

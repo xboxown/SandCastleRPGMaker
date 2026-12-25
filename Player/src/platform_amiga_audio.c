@@ -248,9 +248,23 @@ static void sound_task(void)
     Signal(mainTask, SIGBREAKF_CTRL_F);
 }
 
+#include "mod.h"
+#if !defined(__MORPHOS__) && !defined(__amigaos4__)
+/* The power-LED audio filter (a real Amiga or the Vampire - CIA-A PRA $BFE001 bit 1: 0 = the LED bright, the filter on):
+   a Sound Composer song's wish (b1069). */
+static void led_filter(int on)
+{
+    volatile unsigned char *pra = (volatile unsigned char *)0xBFE001;
+    if (on) *pra &= (unsigned char)~2; else *pra |= 2;
+}
+#endif
+
 int platform_audio_open(int rate, AudioFill fill)
 {
     (void)rate;
+#if !defined(__MORPHOS__) && !defined(__amigaos4__)
+    mod_filter_hook = led_filter;
+#endif
     audioFill = fill;
     InitSemaphore(&lock);
     mainTask = FindTask(NULL);

@@ -208,7 +208,9 @@ public sealed class SoundComposerWindow : Window
                 C("Sound effects one-shot (music loops) - CTL bit 1", () => s().Pamela.OneShotEffects, v => s().Pamela.OneShotEffects = v, "SAUDnCTL bit 1");
                 C("Stereo samples - CTL bit 2", () => s().Pamela.StereoSamples, v => s().Pamela.StereoSamples = v, "SAUDnCTL bit 2: left / right in one sample");
                 C("Channels 1-4 hard left / right as Paula's", () => s().Pamela.PaulaVoicesFirst, v => s().Pamela.PaulaVoicesFirst = v, "Off: PAMELA's own left / right volumes (SAUDnVOL) for every channel - the mixer's pan");
-                C("The LED filter on (the power LED bright)", () => s().Pamela.LedFilter, v => s().Pamela.LedFilter = v, "Paula's 3.3 kHz filter (CIA-A)");
+                C("Stereo (off: mono, every channel in both speakers)", () => s().Pamela.Stereo, v => s().Pamela.Stereo = v, "PAMELA's stereo out, or mono");
+                C("Power LED on = the filter on (the 3.3 kHz low-pass); off = the LED dim, no filter", () => s().Pamela.LedFilter, v => s().Pamela.LedFilter = v, "Paula's audio filter, switched with the power LED (CIA-A $BFE001 bit 1) - set by the game as the song starts");
+                K("Separation %", 0, 100, () => s().Pamela.StereoSeparation, v => s().Pamela.StereoSeparation = (int)v, "0 = mono .. 100 = the channels' full width");
                 C("PAL clock (off: NTSC)", () => s().Pamela.Pal, v => s().Pamela.Pal = v, "3546895 / 3579545 Hz: the period = clock / rate");
                 K("Channels", 4, 8, () => s().Pamela.Channels, v => s().Pamela.Channels = (int)v, "PAMELA's 8 (DMACON AUD0-3 + DMACON2 AUD4-7)");
                 K("Sample kHz", 8, 56, () => s().Pamela.SampleRate / 1000.0, v => s().Pamela.SampleRate = (int)(v * 1000), "The rate the samples are stored at");
