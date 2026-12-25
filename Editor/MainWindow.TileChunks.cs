@@ -26,6 +26,23 @@ public partial class MainWindow
         var animationSprite = tileIndex >= 0 ? LinkedAnimationOfMapTile(tileIndex) : null; // its own sheet's tile animation
         if (animationSprite is { Frames.Count: > 0 })
         {
+            // (issues.odt 2026-12-25: a 256 x 256 map's water took minutes to build, close and undo - a picture and an animator for
+            // every animated square. Now only the squares on the screen have them, made and dropped as the view moves - b1072.)
+            _animatedCells[(x, y)] = animationSprite;
+            HookAnimatedCellsView();
+            if (!_deferChunks && CellInView(x, y)) MaterializeAnimatedCell(x, y);
+        }
+        MarkChunk(x, y);
+    }
+
+    /// <summary>Every animated square of the picked floor (its animation) - only those on the screen have a picture.</summary>
+    private readonly Dictionary<(int X, int Y), SpriteEntry> _animatedCells = new();
+
+    /// <summary>An animated square's own picture and animator (it is on the screen).</summary>
+    private void MaterializeAnimatedCell(int x, int y)
+    {
+        if (_tileset is null || _mapCellVisuals.ContainsKey((x, y)) || !_animatedCells.TryGetValue((x, y), out var animationSprite)) return;
+        {
             var image = new Image { Width = _tileset.TileWidth, Height = _tileset.TileHeight, IsHitTestVisible = false };
             RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
             Canvas.SetLeft(image, x * CellW);
@@ -35,8 +52,6 @@ public partial class MainWindow
             _mapCellVisuals[(x, y)] = image;
             var cellAnimator = new SpriteAnimator(animationSprite, image, _resourceDatabase);
             _mapCellAnimators[(x, y)] = cellAnimator;
-            HookAnimatedCellsView();
-            if (!CellInView(x, y)) cellAnimator.Pause(); // (off the screen: still - it moves when scrolled into view)
             // Ultima 6 / 5: the overlay's tile over the moving ground (issues.odt 2026-12-08: the sea under its shore stood still) - the
             // chunk draws the overlay under this picture, so the square's own overlay goes over it.
             if (_currentFloor <= 1 && _map?.OverlayLayer() is { } over && over.GetTile(x, y, _map.Width) is int o and >= 0 && TileSource(o) is { } top)
@@ -49,7 +64,6 @@ public partial class MainWindow
                 _mapCellOverlays[(x, y)] = overImage;
             }
         }
-        MarkChunk(x, y);
     }
 
     private readonly Dictionary<(int X, int Y), Image> _mapCellOverlays = new();
@@ -77,10 +91,33 @@ public partial class MainWindow
         return x >= left && x <= right && y >= top && y <= bottom;
     }
 
+    /// <summary>The view moved (scrolled, zoomed, laid out): the animated squares leaving it dropped, those coming in made.</summary>
     private void UpdateAnimatedCellsInView()
     {
-        foreach (var ((x, y), animator) in _mapCellAnimators)
-            if (CellInView(x, y)) animator.Resume(); else animator.Pause();
+        if (_map is null) return;
+        foreach (var key in _mapCellVisuals.Keys.Where(k => !CellInView(k.x, k.y)).ToList()) DropAnimatedPicture(key.x, key.y);
+        if (IsUltima8 || MapScrollViewer.ViewportWidth <= 0 || MapScrollViewer.ViewportHeight <= 0)
+        {
+            if (IsUltima8) foreach (var key in _animatedCells.Keys.ToList()) MaterializeAnimatedCell(key.X, key.Y); // (the diamonds: all)
+            return;
+        }
+        double cw = CellW * ZoomScale, ch = CellH * ZoomScale;
+        if (cw <= 0 || ch <= 0) return;
+        int left = Math.Max(0, (int)Math.Floor(MapScrollViewer.HorizontalOffset / cw) - 2), top = Math.Max(0, (int)Math.Floor(MapScrollViewer.VerticalOffset / ch) - 2);
+        int right = Math.Min(_map.Width - 1, (int)Math.Ceiling((MapScrollViewer.HorizontalOffset + MapScrollViewer.ViewportWidth) / cw) + 2);
+        int bottom = Math.Min(_map.Height - 1, (int)Math.Ceiling((MapScrollViewer.VerticalOffset + MapScrollViewer.ViewportHeight) / ch) + 2);
+        if ((long)(right - left + 1) * (bottom - top + 1) > 40000) return; // (zoomed far out: they stand still, their tile in the chunks)
+        for (int y = top; y <= bottom; y++)
+            for (int x = left; x <= right; x++)
+                if (_animatedCells.ContainsKey((x, y))) MaterializeAnimatedCell(x, y);
+    }
+
+    /// <summary>An animated square's picture and animator dropped (it left the screen) - it is still animated.</summary>
+    private void DropAnimatedPicture(int x, int y)
+    {
+        if (_mapCellAnimators.Remove((x, y), out var animator)) animator.Stop();
+        if (_mapCellVisuals.Remove((x, y), out var image)) MapCanvas.Children.Remove(image);
+        if (_mapCellOverlays.Remove((x, y), out var over)) MapCanvas.Children.Remove(over);
     }
 
     /// <summary>A square drawn again from what it is now: its ground (moving, if animated) and its overlay over it - after painting
@@ -95,6 +132,7 @@ public partial class MainWindow
     /// <summary>A cell's own animated picture, stopped and taken away.</summary>
     private void RemoveAnimatedCell(int x, int y)
     {
+        _animatedCells.Remove((x, y));
         if (_mapCellAnimators.Remove((x, y), out var animator)) animator.Stop();
         if (_mapCellVisuals.Remove((x, y), out var image)) MapCanvas.Children.Remove(image);
         if (_mapCellOverlays.Remove((x, y), out var over)) MapCanvas.Children.Remove(over);
@@ -180,7 +218,7 @@ public partial class MainWindow
                 {
                     int mx = cx * EditorChunkCells + x, my = cy * EditorChunkCells + y;
                     if (mx >= _map.Width || my >= _map.Height) continue;
-                    if (skipAnimated && _mapCellVisuals.ContainsKey((mx, my))) continue;
+                    if (skipAnimated && false) continue; // (b1072: an animated square's tile is drawn too - its moving picture, while on the screen, covers it)
                     int tile = layer.GetTile(mx, my, _map.Width);
                     if (tile < 0 || TileSource(tile) is not { } source) continue;
                     var at = new Rect(x * tw, y * th, tw, th);
@@ -228,7 +266,7 @@ public partial class MainWindow
             for (int my = y0; my < y1; my++)
                 for (int mx = x0; mx < x1; mx++)
                 {
-                    if (skipAnimated && _mapCellVisuals.ContainsKey((mx, my))) continue;
+                    if (skipAnimated && false) continue; // (b1072: an animated square's tile is drawn too - its moving picture, while on the screen, covers it)
                     int tile = layer.GetTile(mx, my, _map.Width);
                     if (tile < 0 || TileSource(tile) is not { } source) continue;
                     // The cell's north corner on the screen: (x - y, (x + y) / 2) of its top-left; its diamond spans c either side.

@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1072** (2026-12-21) - Editor speed: closing a project, undo and building a big map no longer freeze for minutes (animated squares only drawn while on the screen); Sound Composer previews play whole.
 - **b1071** (2026-12-21) - Apple IIgs music driver: Sound Composer songs play note by note on the Ensoniq DOC (wavetables in its RAM, five oscillators, envelopes); the Windows game skips songs made for other platforms. The Sound Composer plan is complete.
 - **b1070** (2026-12-21) - MEGA65 music driver: Sound Composer songs play note by note - two audio DMA channels with instrument samples and envelopes, three SID voices - resident at $2400, a frame at a time.
 - **b1069** (2026-12-21) - The players play composed songs natively: a ProTracker / PAMELA module replayer and the PS2's VAG in the C player; the Amiga and Vampire songs carry stereo / mono, separation and the power-LED filter, set by the game as the song starts.

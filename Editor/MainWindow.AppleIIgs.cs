@@ -230,6 +230,8 @@ public partial class MainWindow
     /// <summary>A sound the IIgs can play: an 8-bit mono WAV of 22050 a second or less, at most 60 KB.</summary>
     private static (bool Ok, string Why) IIgsSoundOk(ResourceEntry r)
     {
+        if (r.ComposerPlatform is ComposerPlatform.Iigs or ComposerPlatform.Mega65 && r.ComposerNativePath is { } seq && File.Exists(seq))
+            return (true, ""); // a Sound Composer song: its notes go in, not the preview (b1072)
         try
         {
             if (!File.Exists(r.FilePath)) return (false, "its file is missing");

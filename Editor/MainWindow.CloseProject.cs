@@ -45,6 +45,8 @@ public partial class MainWindow
         foreach (var animator in _mapCellAnimators.Values) animator.Stop();
         _mapCellAnimators.Clear();
         _mapCellVisuals.Clear();
+        _mapCellOverlays.Clear();
+        _animatedCells.Clear();
         _tileChunks.Clear();
         _dirtyChunks.Clear();
         _mapObjectVisuals.Clear();

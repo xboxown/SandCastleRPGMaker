@@ -66,6 +66,11 @@ SeqStart, StopGen stops it, TimeGoesOn runs SeqRun (GetTick, caught up); the IIg
 KEGS (real ROM + GS/OS; harness IIGSSONG=<.iigssq> writes the .2mg): SqOn 1 on generator 4, rows 123 -> 39 (wrapping 128), 4
 channels' envelopes live, header right - not listened to. Windows: SoundPlayback.InGame - the game windows don't play another
 platform's song. (The IIgs's frequencies assume GS/OS's 32 oscillators.) Then: issues.odt.
+## issues.odt 2026-12-25 (7 items) - b1072: 1 composer previews whole (the IIgs / MEGA65 play the notes; IIgsSoundOk skips songs;
+songs saved as Music are in Play Music / the map's ambient, not Play Sound - tell the user); 2 + 3 Close Project 85 s -> 0.13 s,
+Undo 97 s -> 0.4 s, map build 102 s -> 0.4 s (animated squares: a picture + animator only while on the screen - TileChunks.cs
+_animatedCells; harness "x timing"). STILL: 4 mirror break on the MEGA65, 5 inventory flicker on the pulsing count, 6 death by
+the cannon (body pose, key -> title), 7 IIgs + Windows: a cannonball lying on the map usable on the cannon (as the MEGA65).
 
 ## Last before the final build - C
 Random border colours while loading; error codes as border colours (Amiga Kickstart style) - the MEGA65 already flashes its

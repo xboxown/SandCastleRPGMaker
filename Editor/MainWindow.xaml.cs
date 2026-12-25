@@ -1694,6 +1694,8 @@ public partial class MainWindow : Window
         foreach (var animator in _mapCellAnimators.Values) animator.Stop();
         _mapCellAnimators.Clear();
         _mapCellVisuals.Clear();
+        _mapCellOverlays.Clear();
+        _animatedCells.Clear();
         _tileChunks.Clear(); // tiles drawn by chunks (MainWindow.TileChunks.cs), once at the end
         _dirtyChunks.Clear();
         _deferChunks = true;
@@ -1751,6 +1753,7 @@ public partial class MainWindow : Window
                     PaintCellVisual(x, y, tileIndex);
             }
         }
+        Dispatcher.BeginInvoke(UpdateAnimatedCellsInView, System.Windows.Threading.DispatcherPriority.Loaded); // the animated squares on the screen (b1072)
         if (_currentFloor <= 1 && _map.OverlayLayer() is { } overlay) // the overlay's squares too (drawn with the ground's chunks)
             for (int y = 0; y < _map.Height; y++)
                 for (int x = 0; x < _map.Width; x++)

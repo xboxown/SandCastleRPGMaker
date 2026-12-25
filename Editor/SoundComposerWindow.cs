@@ -557,10 +557,10 @@ public sealed class SoundComposerWindow : Window
         Directory.CreateDirectory(Folder);
         string path = Path.Combine(Folder, $"{Guid.NewGuid():N}.wav");
         _song.Platform = Platform;
-        bool eightBit = Platform is ComposerPlatform.Iigs or ComposerPlatform.Mega65; // their builds take 8-bit mono (60 KB on the IIgs)
-        int rate8 = Platform == ComposerPlatform.Iigs ? 11025 : Math.Clamp(_song.Mega65.SampleRate, 8000, 22050);
-        var pcm = ComposerSynth.Render(_song, Platform, eightBit ? 5.5 * 11025 / rate8 * 2 : 600);
-        if (eightBit) ComposerSynth.WriteWav8Mono(path, pcm, rate8); else ComposerSynth.WriteWav(path, pcm);
+        // the preview (the Sound Editor plays it) - whole: the IIgs and the MEGA65 play the song itself, note by note (b1072)
+        bool eightBit = false;
+        int rate8 = ComposerSynth.Rate;
+        ComposerSynth.WriteWav(path, ComposerSynth.Render(_song, Platform, 600));
         var entry = _entry ?? _resources.CreateNew(_song.IsEffect ? ResourceKind.Sound : ResourceKind.Music);
         entry.Kind = _song.IsEffect ? ResourceKind.Sound : ResourceKind.Music;
         entry.Name = _song.Name.Trim();
