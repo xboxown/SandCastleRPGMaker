@@ -22,6 +22,7 @@ public static class ComposerExport
             case ComposerPlatform.Vampire: File.WriteAllBytes(path, Mod(song, 8)); break;
             case ComposerPlatform.Ps2: File.WriteAllBytes(path, Vag(ComposerSynth.Render(song, platform, 600), 48000, song.Name)); break;
             case ComposerPlatform.Ps3: WriteWavAt(path, ComposerSynth.Render(song, platform, 600), song.Ps3.SampleRate); break;
+            case ComposerPlatform.Mega65: File.WriteAllBytes(path, Mega65Seq(song)); break;
             default: ComposerSynth.WriteWav(path, ComposerSynth.Render(song, platform, 600)); break;
         }
         return path;
@@ -160,6 +161,92 @@ public static class ComposerExport
         }
         if (data.Count < 2) data.AddRange(new sbyte[] { 0, 0 });
         return (data.ToArray(), loopStart, loopLen, (int)Math.Clamp(inst.Volume * 64, 0, 64));
+    }
+
+    // ---------------- MEGA65 (Player/mega65/ov58.s - the music driver) ----------------
+
+    /// <summary>The MEGA65's song ("SQ", version 1 - ov58.s's header): channels 1-2 on the audio DMA (8-bit unsigned samples at
+    /// 16744 Hz - 64 a cycle of C-4, looped while they sustain; the envelope as steps a frame), channels 3-5 on SID 1's voices.</summary>
+    public static byte[] Mega65Seq(ComposerSong song)
+    {
+        const int rate = 16744, cycle = 64;
+        int channels = Math.Clamp(song.Channels.Count, 1, 5), rows = Math.Clamp(song.Rows, 1, 4096);
+        var insts = song.Instruments.Take(32).ToList();
+        if (insts.Count == 0) insts.Add(ComposerInstrument.Lead());
+        int rowFrames = Math.Clamp((int)Math.Round(song.SecondsPerRow * 50), 1, 255);
+        var samples = new List<(byte[] Data, bool Loops)>();
+        var rnd = new Random(1);
+        foreach (var i in insts)
+        {
+            if (i.Wave == ComposerWave.Sample && i.SamplePath is { Length: > 0 } && ComposerSynth.SampleLoader?.Invoke(i.SamplePath) is { Length: > 0 } rec)
+            {
+                double step = ComposerSynth.Rate / (double)rate;
+                var d = new List<byte>();
+                for (double pos = 0; pos < rec.Length && d.Count < 6000; pos += step) d.Add((byte)Math.Clamp(128 + rec[(int)pos] * 127, 0, 255));
+                samples.Add((d.ToArray(), false));
+            }
+            else if (i.Wave == ComposerWave.Noise)
+            {
+                var d = new byte[4096];
+                for (int k = 0; k < d.Length; k++) d[k] = (byte)rnd.Next(256);
+                samples.Add((d, false));
+            }
+            else
+            {
+                var d = new byte[cycle * 8];
+                for (int k = 0; k < d.Length; k++)
+                {
+                    double ph = k % cycle / (double)cycle;
+                    double v = i.Wave switch
+                    {
+                        ComposerWave.Saw => 2 * ph - 1,
+                        ComposerWave.Triangle => ph < 0.5 ? 4 * ph - 1 : 3 - 4 * ph,
+                        ComposerWave.Sine => Math.Sin(2 * Math.PI * ph),
+                        _ => ph < i.PulseWidth ? 0.8 : -0.8
+                    };
+                    d[k] = (byte)Math.Clamp(128 + v * 120, 0, 255);
+                }
+                samples.Add((d, true));
+            }
+        }
+        var ms = new MemoryStream();
+        void W8(int v) => ms.WriteByte((byte)v);
+        void W16(int v) { ms.WriteByte((byte)v); ms.WriteByte((byte)(v >> 8)); }
+        ms.Write("SQ"u8); W8(1); W8(channels); W8(rowFrames); W16(rows); W8(song.Loop && !song.IsEffect ? 1 : 0); W8(insts.Count);
+        int tables = 9 + insts.Count * 16, rowsAt = tables + 216 + 216, sampleAt = rowsAt + rows * channels * 2;
+        int at = sampleAt;
+        static int Steps(double ms) => Math.Clamp((int)Math.Round(63.0 / Math.Max(1, ms / 20.0)), 1, 63); // 0-63 in ms (50 frames a second)
+        static int SidIndex(double ms, double[] table) { int best = 0; for (int k = 1; k < 16; k++) if (Math.Abs(table[k] - ms) < Math.Abs(table[best] - ms)) best = k; return best; }
+        double[] sidA = { 2, 8, 16, 24, 38, 56, 68, 80, 100, 250, 500, 800, 1000, 3000, 5000, 8000 }, sidD = { 6, 24, 48, 72, 114, 168, 204, 240, 300, 750, 1500, 2400, 3000, 9000, 15000, 24000 };
+        for (int k = 0; k < insts.Count; k++)
+        {
+            var i = insts[k];
+            W16(at); W16(samples[k].Data.Length); W8(samples[k].Loops ? 1 : 0); W8(Math.Clamp((int)(i.Volume * 63), 0, 63));
+            int wave = i.Wave switch { ComposerWave.Saw => 0x20, ComposerWave.Triangle or ComposerWave.Sine => 0x10, ComposerWave.Noise => 0x80, _ => 0x40 };
+            W8(wave);
+            W8(SidIndex(i.AttackMs, sidA) << 4 | SidIndex(i.DecayMs, sidD));
+            W8((int)Math.Clamp(i.Sustain * 15, 0, 15) << 4 | SidIndex(i.ReleaseMs, sidD));
+            W16((int)Math.Clamp(i.PulseWidth * 4095, 1, 4095));
+            W8(Steps(i.AttackMs)); W8(Steps(i.DecayMs)); W8(Steps(i.ReleaseMs)); W8((int)Math.Clamp(i.Sustain * 63, 0, 63)); W8(0);
+            at += samples[k].Data.Length;
+        }
+        for (int n = 0; n < 108; n++) // the audio DMA's step: the rate the C-4 sample plays at for note n
+        {
+            double r = rate * Math.Pow(2, (n - 48) / 12.0);
+            W16((int)Math.Clamp(r * (1L << 24) / 40_500_000, 1, 65535));
+        }
+        for (int n = 0; n < 108; n++) W16((int)Math.Clamp(ComposerSong.Frequency(n) * 16777216 / 985248, 1, 65535)); // the SID's (PAL)
+        for (int r = 0; r < rows; r++)
+            for (int c = 0; c < channels; c++)
+            {
+                var cell = r < song.Channels[c].Cells.Count ? song.Channels[c].Cells[r] : null;
+                if (cell is null || cell.Note == ComposerSong.Empty) { W8(0); W8(0); continue; }
+                if (cell.Note == ComposerSong.NoteOff || cell.Effect == ComposerEffect.Cut) { W8(0xFF); W8(0); continue; }
+                int inst = Math.Clamp(cell.Instrument >= 0 ? cell.Instrument : 0, 0, insts.Count - 1);
+                W8(Math.Clamp(cell.Note + insts[inst].Transpose, 0, 107) + 1); W8(inst);
+            }
+        foreach (var (d, _) in samples) ms.Write(d);
+        return ms.ToArray();
     }
 
     // ---------------- PS2 SPU2 ADPCM (VAG) ----------------

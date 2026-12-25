@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1070** (2026-12-21) - MEGA65 music driver: Sound Composer songs play note by note - two audio DMA channels with instrument samples and envelopes, three SID voices - resident at $2400, a frame at a time.
 - **b1069** (2026-12-21) - The players play composed songs natively: a ProTracker / PAMELA module replayer and the PS2's VAG in the C player; the Amiga and Vampire songs carry stereo / mono, separation and the power-LED filter, set by the game as the song starts.
 - **b1068** (2026-12-21) - Sound Composer: one composer with a tab per Build platform, each song for one platform only and saved in its own format (ProTracker MOD for Paula, 8-channel MOD for the Vampire V4's PAMELA, SPU2 VAG for the PS2...); left out of other platforms' builds; C64 / IIgs / MEGA65 get their own single composer.
 - **b1067** (2026-12-21) - Sound Composer: songs saved on the Apple IIgs and MEGA65 tabs are 8-bit mono, the format those builds take.

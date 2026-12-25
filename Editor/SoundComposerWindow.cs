@@ -240,7 +240,7 @@ public sealed class SoundComposerWindow : Window
                 K("Sound RAM KB", 16, 64, () => s().Iigs.SoundRamKb, v => s().Iigs.SoundRamKb = (int)v, "The samples' room");
                 break;
             case ComposerPlatform.Mega65:
-                Note("The MEGA65: 4 audio DMA channels (8 or 16-bit samples from attic RAM) plus its SIDs (2, or 4 on the R3+); the mixer's per-source volume and pan.");
+                Note("The MEGA65: the song plays note by note (the player's music driver): channels 1-2 on the audio DMA (8-bit samples of each instrument, its envelope stepped each frame), channels 3-5 on SID 1's three voices (their own envelopes). The game's sounds keep the DMA's other two channels.");
                 C("Use the 4 audio DMA channels", () => s().Mega65.UseDmaChannels, v => s().Mega65.UseDmaChannels = v, "$D720-$D75F");
                 C("16-bit DMA samples", () => s().Mega65.Use16Bit, v => s().Mega65.Use16Bit = v, "8-bit saves room");
                 C("The SIDs play the channels past the DMA's four", () => s().Mega65.SidsForExtraChannels, v => s().Mega65.SidsForExtraChannels = v, "SID voices as extra channels");

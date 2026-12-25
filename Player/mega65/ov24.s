@@ -35,9 +35,12 @@ musvolset:
         jsr pctof
         lsr a
         lsr a
+        sta MDRV+9              ; (a song: its driver's volume)
+        ldx MDRV+11
+        bne .sq
         sta $d739
         sta $d759
-        rts
+.sq:    rts
 
 playreq:
         lda SREQ
@@ -237,7 +240,8 @@ t_resume:
         lda #1
         jsr tpcadd
         jmp runtalk
-musoff: lda #0
+musoff: jsr MDRV+6              ; a song's driver stopped too
+        lda #0
         sta $d730
         sta $d750
         rts
@@ -356,8 +360,18 @@ playany:
         sta DTRANS
         jsr dmago
         lda SKIND
-        bne .nn
-        lda SNDN
+        beq .sn
+        lda SLOOP               ; music: a Sound Composer song ("SQ") - the driver plays it note by note (overlay 58, b1070)
+        sta MDRV+10
+        lda SNDV
+        lsr a
+        lsr a
+        sta MDRV+9
+        jsr MDRV+3
+        lda MDRV+11
+        beq .nn                 ; (not a song: the recording, as before)
+        rts
+.sn:    lda SNDN
         sta SNDNOW
         lda SNDN+1
         sta SNDNOW+1

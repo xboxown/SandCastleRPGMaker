@@ -16,7 +16,8 @@ while os.path.exists(os.path.join(here, f'ov{n}.s')):
         return t + ''.join(src_of(inc, seen) for inc in re.findall(r'^\s*\.include\s+"([^"]+)"', t, re.M))
     own = set(re.findall(r'^([A-Za-z_][A-Za-z0-9_]*)\s*[:=]', src_of(f'ov{n}.s', set()), re.M))
     with open(os.path.join(here, f'_ov{n}.s'), 'w', encoding='utf8') as f:
-        f.write('* = $a000\n')
+        org = re.search(r'^;@org (\$[0-9a-fA-F]+)', open(os.path.join(here, f'ov{n}.s'), encoding='utf8').read())
+        f.write(f'* = {org.group(1) if org else "$a000"}\n')  # (b1070: overlay 58 is the music driver - it runs at $2400)
         for k, v in syms.items():
             if k not in own: f.write(f'{k} = ${v:X}\n')
         f.write(f'        .include "ov{n}.s"\n')

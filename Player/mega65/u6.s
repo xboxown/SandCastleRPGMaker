@@ -31,7 +31,9 @@ tkeys:  .fill 32                ; $3034: test keys (a test disk only)
 dmore:  .byte 0                 ; $3054: how many more disks the data goes on to (the disk builder; b934)
 dtab2:  .fill 7*6               ; $3055: each one's sectors (2) and its first 4 data bytes (to know it is in)
 
-main:   lda COREKEPT            ; the first start: the core as loaded kept in the attic ($87A0000) - a new game after one was
+main:   lda #$60                ; the music driver's place ($2400): a lone RTS until it is copied in (b1070)
+        sta MDRV
+        lda COREKEPT            ; the first start: the core as loaded kept in the attic ($87A0000) - a new game after one was
         bne .kept               ; played copies it back and starts here again, as fresh (b1056: the reset vector crashed it)
         inc COREKEPT
         lda #0
@@ -57,6 +59,29 @@ main:   lda COREKEPT            ; the first start: the core as loaded kept in th
 .kept:  lda #0
         sta $d020
         jsr loaddata
+        lda #58                 ; the music driver (overlay 58) to $2400 - it stays (b1070)
+        jsr ovaddr
+        lda OVAL
+        sta DSRC+1
+        lda OVAH
+        sta DSRC+2
+        lda OVAM
+        sta DMBS
+        lda #0
+        sta DSRC
+        sta DDST
+        sta DDST+2
+        sta DMBD
+        sta DCMD
+        lda #>MDRV
+        sta DDST+1
+        lda #0
+        sta DCNT
+        lda #$08
+        sta DCNT+1
+        lda #6
+        sta DTRANS
+        jsr dmago
         jsr video
         jsr palette
         jsr screen
@@ -1794,7 +1819,7 @@ idle:   lda $d011               ; a frame: the raster's top bit falling
         inc FRAMES              ; (vehicles' speed - overlay 26)
         bne .fr
         inc FRAMES+1
-.fr:    lda DSKERR              ; a disk error: the drive's LED flashes ($D080 bit 6, every 16 frames)
+.fr:    jsr MDRV                ; the music a frame on (overlay 58 - b1070)    lda DSKERR              ; a disk error: the drive's LED flashes ($D080 bit 6, every 16 frames)
         beq .nde
         lda FRAMES
         and #15
@@ -2137,12 +2162,14 @@ people: clc
         lda #12
         jmp ovcall
 
+MDRV   = $2400                  ; the music driver (overlay 58 +0 a frame, +3 start, +6 stop)
+
 ; a tick (a frame: the raster at the screen's bottom once more - the VIC's own register, $D012 / $D011 bit 7)
 tick:   lda $d011
         bpl tick
 .w:     lda $d011
         bmi .w
-        rts
+        jmp MDRV                ; the music a frame on (overlay 58 - b1070)
 
 ; the map cell (MX, MY): X = its low byte, A = its high byte (bits 13-15 marks)
 cellat: lda MY                  ; CELLS + (MY x width + MX) x 2

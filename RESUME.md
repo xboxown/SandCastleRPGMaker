@@ -53,6 +53,12 @@ on a real Amiga / Vampire the game sets the power-LED filter (CIA-A $BFE001 bit 
 tab: stereo / mono + separation added (the user). PlayerPack.SoundFileFor: the Amiga 68k / Vampire / PS2 builds pack the native
 file (Ps2Sounds too). Tested in Ubuntu: the editor's .mod / .vag played by mod.c - length, pitch (zero crossings within 4%), pans,
 LED wish right. NOT on real hardware yet. NEXT: the IIgs DOC and MEGA65 DMA sequencers; the Windows build's platform filter.
+b1070 MEGA65 MUSIC DRIVER: Player/mega65/ov58.s (";@org $2400" - mkov.py honours it; main copies it to $2400 after loaddata,
+$2400 = RTS before; tick and idle call it each frame): "SQ" songs (ComposerExport.Mega65Seq - 2 DMA channels 1 / 3 with 8-cycle
+looped samples at 16744 Hz + software envelope, 3 SID-1 voices; DMA steps / SID frequencies tables, rows of note+1 / $FF off,
+instrument) - overlay 24's musplay hands it over (MDRV+3), musoff / musvolset too; the build passes the .m65sq through
+(MainWindow.AppleIIgs.cs pack). TRIED in xemu (harness M65SONG=<.m65sq>: the song as the map's ambient music): playing, row 56/128,
+envelopes moving - not listened to. NEXT: the IIgs DOC sequencer; the Windows build's platform filter.
 
 ## Last before the final build - C
 Random border colours while loading; error codes as border colours (Amiga Kickstart style) - the MEGA65 already flashes its
