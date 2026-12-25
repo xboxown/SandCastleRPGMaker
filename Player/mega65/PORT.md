@@ -850,6 +850,12 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   the END that closes the load page (offset $95) into the Always page's SETV 0 ($A9) with CURTRIG still 15 - though the TRIG
   check at $96 itself compares correctly when reached. Next: log TPC at the END op / endtalk, and who queues the second 15
   (toolonthing from specuse at the first "Use" AND from useoncell?).
+- b1059: queueown skips an own event already waiting (same trigger and code) - the cannon still resets (not the cause). THE OPEN
+  BAG out of the grid again; the grid's cursor steps up / left from the first row onto the Character Sprite (INVSEL $FF - overlay
+  57 +18 cscursor: the crosshairs on it) and Return there shuts the bag (Escape still does too) - built, NOT yet tried (the test
+  keys went out of step). FOUND: the Character Sprite draws AVFIRST (240) - the Avatar's still copy (first frame only): the idle
+  pose can't animate till the editor gives the Idle pose's own sprite with its frames. FOUND: $D60F bits 0 / 1 read the real
+  cursor left / up keys - the fix for left+up held turning into down steps; the core has 9 bytes free: something to move out first.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

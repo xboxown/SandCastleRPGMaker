@@ -1618,7 +1618,13 @@ invkey: cmp #27
         beq .sub
         rts
 .add:   stx T3
-        clc
+        lda INVSEL              ; from the Character Sprite (the open bag - charspr.s): back to the first cell
+        cmp #$ff
+        bne .ad2
+        lda #0
+        sta INVSEL
+        bra .draw
+.ad2:   clc
         lda INVSEL
         adc T3
         cmp ALLMAX
@@ -1626,15 +1632,32 @@ invkey: cmp #27
         sta INVSEL
         bra .draw
 .sub:   stx T3
+        lda INVSEL              ; (on the Character Sprite already: nothing)
+        cmp #$ff
+        beq .o
         sec
-        lda INVSEL
         sbc T3
-        bcc .o
+        bcs .sb2
+        lda OPENBAG+1           ; up / left from the first row with a bag open: onto the Character Sprite - the bag (charspr.s:
+        cmp #$ff                ; Return there shuts it; b1059)
+        beq .o
+        lda #$ff
+.sb2:
         sta INVSEL
 .draw:  jsr invdraw
         jmp invcursor
 .o:     rts
-.pick:  lda INVSEL              ; a body slot: its worn thing
+.pick:  lda INVSEL              ; the Character Sprite (the open bag): shut, the member's things again (charspr.s)
+        cmp #$ff
+        bne .pk2
+        lda #$ff
+        sta OPENBAG
+        sta OPENBAG+1
+        lda #0
+        sta INVSEL
+        jsr invdraw
+        jmp invcursor
+.pk2:   lda INVSEL              ; a body slot: its worn thing
         cmp IGMAX
         bcc .cell
         sec
@@ -1710,14 +1733,7 @@ listed: ldz #6
         lda OPENBAG+1
         cmp #$ff
         beq .pack
-        jsr qtyidx              ; the open bag itself: listed too - picked, Use shuts it (inventory.s: its cell 0; b1054)
-        cpx OPENBAG
-        bne .in
-        cmp OPENBAG+1
-        bne .in
-        sec
-        rts
-.in:    ldz #6
+        ldz #6
         lda [Q32],z
         and #32
         bne .no
@@ -1860,7 +1876,16 @@ nthcarried:
 
 ; a frame round the picked cell in the keyword colour
 invcursor:
-        lda INVSEL              ; a body slot: its place
+        lda INVSEL              ; on the Character Sprite: its crosshairs there (overlay 57 +18 - b1059)
+        cmp #$ff
+        bne .ic
+        lda #<(OV+18)
+        sta OVTGT
+        lda #>(OV+18)
+        sta OVTGT+1
+        lda #57
+        jmp ovcall
+.ic:    lda INVSEL              ; a body slot: its place
         cmp IGMAX
         bcc .cell
         sec

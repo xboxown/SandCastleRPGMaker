@@ -6,6 +6,7 @@
         jmp deathblood          ; +9 a death's blood at MX, MY (floor.s DeathBlood - b1050)
         jmp drawblood           ; +12 drawview, before the objects: the blood in view (floor.s DrawBlood)
         jmp charspr             ; +15 the HUD's Character Sprite: the open bag's icon, else the Avatar's look (charspr.s DrawCharSpr)
+        jmp cscursor            ; +18 the grid's cursor on the Character Sprite: the crosshairs in its middle (charspr.s)
 LV_N   = 24
 LV_SIZE = 50
 hudclock:
@@ -1462,3 +1463,55 @@ CSX:    .word 0
 CSY:    .word 0
 CSW:    .word 0
 CSH:    .word 0
+
+; the grid's cursor on the Character Sprite: the crosshairs in its middle (none: nothing more - the sprite itself is shown)
+cscursor:
+        jsr charspr             ; (drawn afresh: the last crosshairs gone)
+        lda CROSSSPR+1
+        cmp #$ff
+        beq .o
+        lda CSW
+        ora CSW+1
+        beq .o
+        lda CROSSSPR
+        sta SPR
+        lda CROSSSPR+1
+        sta SPR+1
+        jsr sprsetup
+        lda CSW                 ; x = CSX + (w - SW) / 2
+        sec
+        sbc SW
+        lsr a
+        clc
+        adc CSX
+        sta X0
+        lda CSX+1
+        adc #0
+        sta X0+1
+        lda CSH
+        sec
+        sbc SH
+        lsr a
+        clc
+        adc CSY
+        sta Y0
+        lda #0
+        sta Y0+1
+        lda CSX
+        sta XBEG
+        lda CSX+1
+        sta XBEG+1
+        clc
+        lda CSX
+        adc CSW
+        sta XEND
+        lda CSX+1
+        adc CSW+1
+        sta XEND+1
+        lda CSY
+        sta YBEG
+        clc
+        adc CSH
+        sta YEND
+        jmp blit
+.o:     rts

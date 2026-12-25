@@ -11,7 +11,20 @@ queueown:
         sta OQT
         stx OQX
         sty OQY
-        ldx QN
+        ldx QN                  ; already waiting (the same trigger and code): not twice (b1059 - the cannon's load ran twice)
+.dup:   dex
+        bmi .new
+        lda QT,x
+        cmp OQT
+        bne .dup
+        lda QX,x
+        cmp OQX
+        bne .dup
+        lda QY,x
+        cmp OQY
+        bne .dup
+        rts
+.new:   ldx QN
         cpx #8
         bcs .o
         lda OQT
