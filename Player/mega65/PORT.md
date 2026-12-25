@@ -882,3 +882,7 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
 35 RESUME, 36 WEATHER, 37 VEHICLE, 38 SAYF, 39 RISE, 40 PICK, 41 INPUT, 42 LIST, 43 GRID, 44-47 (CTL, ACTS, FAC, MONEY),
 EXT 0-65 but 52; formula ops 24 (stat), 28-36 (vehicle, texts, arrays, grids, functions, game conditions); texts.s.
 Memory: bank 0 RAM $2000-$BFFF (ROM / I/O from $C000) - the player has room to $BFFF.
+
+## b1065 - the item used on it, every platform
+Advanced If: "The item used on it is carried" / "lies on the map"; every Thing field: "The item used on it" (the very copy used,
+never a fixed square). IIgs + MEGA65: op 36 sub-codes 9 / 10 and thing name $FFFB (UseRec / USEREC); C player: conditions 41 / 42.

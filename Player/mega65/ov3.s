@@ -385,7 +385,46 @@ xtthing:
         sta AONAME+1
         sec
         rts
-.nv:    cmp #$fc                ; a kit's piece: the body whose event runs (overlay 46 +15)
+.nv:    cmp #$fb                ; $FFFB: the item used on it - the very copy, carried or on this map (USEREC - ext.s ThingOfUsed;
+        bne .nv2                ; b1065)
+        ldx #3
+.uc:    lda USEREC,x
+        sta Q32,x
+        dex
+        bpl .uc
+        lda Q32+2
+        ora Q32+3
+        lbeq .no
+        ldz #6
+        lda [Q32],z
+        and #32
+        lbne .no
+        lda [Q32],z
+        and #64
+        bne .uk
+        jsr onmap
+        lbcc .no
+.uk:    ldz #0
+        lda [Q32],z
+        sta AOX
+        inz
+        lda [Q32],z
+        sta AOX+1
+        inz
+        lda [Q32],z
+        sta AOY
+        inz
+        lda [Q32],z
+        sta AOY+1
+        ldz #8
+        lda [Q32],z
+        sta AONAME
+        inz
+        lda [Q32],z
+        sta AONAME+1
+        sec
+        rts
+.nv2:   cmp #$fc                ; a kit's piece: the body whose event runs (overlay 46 +15)
         bne .nk
         lda KITN
         lbeq .no

@@ -874,7 +874,10 @@ static void tool_target(void *context, const GumpsPick *pick)
     at_work(600);
     if (num(obj, "Type", -1) == OT_PLANT && str(get(obj, "Plant"), "HarvestToolKind")[0]) { use_plant(pick->uid, obj, kind); return; }
     if (num(obj, "Type", -1) == OT_STATION) { use_station(pick->uid, obj, kind); return; }
-    if (!events_object_event(pick->uid, TR_TRADE, -1)) /* By Tool Used On It */
+    events_set_used(u->uid, u->item); /* the item used on it, for its pages (b1065) */
+    int fired = events_object_event(pick->uid, TR_TRADE, -1);
+    events_set_used(0, NULL);
+    if (!fired) /* By Tool Used On It */
     {
         char line[200];
         snprintf(line, sizeof line, "Using \"%s\" on \"%s\" does nothing.", str(u->def, "Name"), str(obj, "Name"));

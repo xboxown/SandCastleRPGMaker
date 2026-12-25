@@ -21,8 +21,10 @@ Each finished platform: a build, PORT.md / this note, commit, push, install when
 **Progress:** b1064 WINDOWS DONE - GameConditionKind.UsedItemCarried / UsedItemOnMap (labels, the editor's notes), evaluated in
 the U6/U5, U7 and U8 engines from _combinedOrigin (the tool's use sets it too, as combining did); Thing "UsedItem" (the editor's
 Thing field: "The item used on it") - ThingOf gives the map copy; Delete Object takes a carried one from its things.
-NEXT: the Apple IIgs (AppleIIgsTalk: the conditions as formula op 36 sub-codes, the Thing as a code like Self's $FFFD; the player:
-the used item = UseRec), then the MEGA65, the C64, the C player.
+b1065 ALL PLATFORMS DONE - the IIgs (compile: op 36 sub-codes 9 / 10, Thing name $FFFB; hist.s GcUsedCarried / GcUsedOnMap,
+ext.s ThingOfUsed from UseRec), the MEGA65 (ov4 gcusedcar / gcusedmap, ov3 xtthing $FFFB from USEREC), the C player (conditions
+41 / 42, Thing "UsedItem", Delete Object takes a carried one; set by tool_target and both combine drops). The C64 (Ultima 5) has no
+Advanced If conditions - the user keeps it simple, nothing to add. A IS DONE; the user to try it (the cannon: see "Now").
 
 ## Then - B: Task E, the per-platform sound composer with AI
 One song format in the editor; a tab per platform (Amiga Paula with stereo/mono + the power-LED filter, Vampire SAGA, MorphOS,

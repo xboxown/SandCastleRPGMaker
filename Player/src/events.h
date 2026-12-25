@@ -61,6 +61,11 @@ long events_total_minutes(void);
 int events_day(void);
 double events_variable(const char *name);
 int events_last_result(void);
+/* The item used on it (b1065): set while a thing's By Tool Used On It / By Combine Item pages run - a placed copy (uid > 0) or a
+   carried item; events_used_where: 0 none, 1 carried, 2 on the map. */
+struct Item;
+void events_set_used(int uid, struct Item *item);
+int events_used_where(void);
 
 void events_knocked_out(int characterId);
 /* Paperdolls: a part's own pages; the paperdoll an object's events act on; an answer heard. */

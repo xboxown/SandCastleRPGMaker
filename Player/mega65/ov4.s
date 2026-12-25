@@ -1349,7 +1349,7 @@ exgamecond:
         jsr exbyte
         sec
         sbc #1
-        cmp #8
+        cmp #10
         bcc .k
         jmp gcfalse
 .k:     asl a
@@ -1359,7 +1359,48 @@ exgamecond:
         lda GCJUMP+1,x
         sta .j+2
 .j:     jmp $ffff
-GCJUMP: .word gchappened, gcworn, gcgender, gcsees, gckilled, gclever, gcopen, gclastok
+GCJUMP: .word gchappened, gcworn, gcgender, gcsees, gckilled, gclever, gcopen, gclastok, gcusedcar, gcusedmap
+; 9 / 10: the item used on it (USEREC) is carried / lies on the map (hist.s GcUsedCarried / GcUsedOnMap - b1065)
+gcusedcar:
+        jsr gcusedfl
+        bcc .f
+        and #64
+        beq .f
+        jmp gctrue
+.f:     jmp gcfalse
+gcusedmap:
+        jsr gcusedfl
+        bcc .f
+        and #64
+        bne .f
+        lda T5
+        and #1                  ; (inside something: not on the map)
+        bne .f
+        jmp gctrue
+.f:     jmp gcfalse
+; A = USEREC's flags (low byte; T5 the high), carry set - none or gone: carry clear
+gcusedfl:
+        ldx #3
+.c:     lda USEREC,x
+        sta GU32,x
+        dex
+        bpl .c
+        lda GU32+2
+        ora GU32+3
+        beq .no
+        ldz #7
+        lda [GU32],z
+        sta T5
+        dez
+        lda [GU32],z
+        and #32
+        bne .no
+        lda [GU32],z
+        sec
+        rts
+.no:    clc
+        rts
+GU32 = $bc
 gcfalse:
         lda #0
         jsr setnum

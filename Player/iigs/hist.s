@@ -364,13 +364,13 @@ ExGameCond:
         and #$00FF
         iny
         dec a
-        cmp #8
+        cmp #10
         bcc .k
         jmp False
 .k:     asl a
         tax
         jmp (GcJump,x)
-GcJump:   .dw GcHappened,GcWorn,GcGender,GcSees,GcKilled,GcLever,GcOpen,GcLastOk
+GcJump:   .dw GcHappened,GcWorn,GcGender,GcSees,GcKilled,GcLever,GcOpen,GcLastOk,GcUsedCarried,GcUsedOnMap
 
 ; Reads a word at [TalkPtr],y (Y past it).
 GcWord: lda [TalkPtr],y
@@ -758,6 +758,39 @@ GcLastOk:
         bne .t
         jmp False
 .t:     jmp True
+
+; 9 / 10: the item used on it (ownev.s UseRec - a thing used on the one whose page runs) is carried / lies on the map (b1065)
+GcUsedCarried:
+        jsr GcUsedFlags
+        bcc .f
+        and #64
+        beq .f
+        jmp True
+.f:     jmp False
+GcUsedOnMap:
+        jsr GcUsedFlags
+        bcc .f
+        and #64+256
+        bne .f
+        jmp True
+.f:     jmp False
+; A = UseRec's flags, carry set (none, or gone: carry clear)
+GcUsedFlags:
+        lda UseRec+2
+        beq .no
+        sta Dst+2
+        lda UseRec
+        sta Dst
+        phy
+        ldy #6
+        lda [Dst],y
+        ply
+        bit #32
+        bne .no
+        sec
+        rts
+.no:    clc
+        rts
 
 HsK:      .dw 0
 HsA:      .dw 0

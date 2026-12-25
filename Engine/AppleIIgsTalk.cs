@@ -697,6 +697,12 @@ public sealed class AppleIIgsTalk
             case GameConditionKind.LastCommandSucceeded:
                 B(36); B(8);
                 break;
+            case GameConditionKind.UsedItemCarried: // the item used on it (b1065 - hist.s GcUsedCarried / GcUsedOnMap)
+                B(36); B(9);
+                break;
+            case GameConditionKind.UsedItemOnMap:
+                B(36); B(10);
+                break;
             case GameConditionKind.TimeDate:
                 B(25); B(1); W(c.Number); B(14); B(25); B(1); W(c.Number2 >= c.Number ? c.Number2 : 23); B(13); B(15);
                 break;
@@ -1083,7 +1089,7 @@ public sealed class AppleIIgsTalk
                     // EXT 2 ATKOBJ who x y name (ext.s, break.s): the thing - the object (or container) of that name nearest x, y.
                     var thing = cmd.Get("Thing").Split(':');
                     bool thingVar = cmd.Get("Thing").StartsWith("Var:");
-                    int? thingName = cmd.Get("Thing") == "Self" ? 0xFFFD : thingVar ? 0xFFFE : thing.Length == 3 && thing[0] is "Object" or "Item" ? Extra?.Item?.Invoke(thing[0] == "Object" ? "Object" : thing[1], thing[2])?.Name : null;
+                    int? thingName = cmd.Get("Thing") == "Self" ? 0xFFFD : cmd.Get("Thing") == "UsedItem" ? 0xFFFB : thingVar ? 0xFFFE : thing.Length == 3 && thing[0] is "Object" or "Item" ? Extra?.Item?.Invoke(thing[0] == "Object" ? "Object" : thing[1], thing[2])?.Name : null;
                     if (!WhoCode(cmd.Get("Who"), out int m, out int x) || thingName is null) { Unsupported.Add("Attack Object (someone not on a map, or a thing not on the IIgs)"); break; }
                     B(Ext); B((int)ExtOp.AttackObject); W(m); W(x); W(thingVar ? _variable(cmd.Get("Thing")[4..]) : Number(cmd.Get("X"))); W(thingVar ? 0 : Number(cmd.Get("Y"))); W(thingName.Value);
                     break;
@@ -1141,7 +1147,7 @@ public sealed class AppleIIgsTalk
                     var tp = cmd.Get("Thing").Split(':');
                     bool fromVar = cmd.Get("Thing").StartsWith("Var:");
                     int? kitPiece = cmd.Get("Thing").StartsWith("KitPiece:") ? Extra?.KitPiece?.Invoke(cmd.Get("Thing")) : null;
-                    int? tn = kitPiece is not null ? 0xFFFC : cmd.Get("Thing").StartsWith("KitPiece:") ? null : cmd.Get("Thing") == "Self" ? 0xFFFD : fromVar ? 0xFFFE : tp.Length == 3 && tp[0] is "Object" or "Item" ? Extra?.Item?.Invoke(tp[0] == "Object" ? "Object" : tp[1], tp[2])?.Name : null;
+                    int? tn = kitPiece is not null ? 0xFFFC : cmd.Get("Thing").StartsWith("KitPiece:") ? null : cmd.Get("Thing") == "Self" ? 0xFFFD : cmd.Get("Thing") == "UsedItem" ? 0xFFFB : fromVar ? 0xFFFE : tp.Length == 3 && tp[0] is "Object" or "Item" ? Extra?.Item?.Invoke(tp[0] == "Object" ? "Object" : tp[1], tp[2])?.Name : null;
                     if (tn is null) { Unsupported.Add($"{ScriptCommands.Of(cmd.Type)?.Name ?? cmd.Type.ToString()} (a thing not on the IIgs)"); break; }
                     int tx = kitPiece ?? (fromVar ? _variable(cmd.Get("Thing")[4..]) : Number(cmd.Get("X"))), ty = fromVar || kitPiece is not null ? 0 : Number(cmd.Get("Y"));
                     if (cmd.Type == EventCommandType.DeleteObject) { B(Ext); B((int)ExtOp.DeleteObject); W(tx); W(ty); W(tn.Value); }
@@ -1211,7 +1217,7 @@ public sealed class AppleIIgsTalk
                     // EXT 27 SETBOX x y boxname empty name sprite icon flags other count (ext.s): at most 8 put in.
                     var bp = cmd.Get("Thing").Split(':');
                     bool boxVar = cmd.Get("Thing").StartsWith("Var:");
-                    int? boxName = cmd.Get("Thing") == "Self" ? 0xFFFD : boxVar ? 0xFFFE : bp.Length == 3 && bp[0] is "Object" or "Item" ? Extra?.Item?.Invoke(bp[0] == "Object" ? "Object" : bp[1], bp[2])?.Name : null;
+                    int? boxName = cmd.Get("Thing") == "Self" ? 0xFFFD : cmd.Get("Thing") == "UsedItem" ? 0xFFFB : boxVar ? 0xFFFE : bp.Length == 3 && bp[0] is "Object" or "Item" ? Extra?.Item?.Invoke(bp[0] == "Object" ? "Object" : bp[1], bp[2])?.Name : null;
                     bool put = cmd.Get("Category").Length > 0 && int.TryParse(cmd.Get("ItemId"), out int pid) && pid >= 0;
                     var pi = put ? Extra?.Item?.Invoke(cmd.Get("Category"), cmd.Get("ItemId")) : null;
                     if (boxName is null || put && pi is null) { Unsupported.Add("Set Container Contents (a container from a variable, or a thing not on the IIgs)"); break; }

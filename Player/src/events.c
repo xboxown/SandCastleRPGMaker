@@ -1792,11 +1792,13 @@ static int thing_is_self(const Cmd *c) { return strcmp(param(c, "Thing"), "Self"
 static int thing_self(void) { return execRun && execRun->ownerUid > 0 && world_thing_there(execRun->ownerUid) ? execRun->ownerUid : -1; }
 int events_self_thing(void) { return thing_self(); } /* this object: the one whose own event runs (Fire Missile from This object) */
 
+static int usedUid; static Item *usedItem;
 static int thing_of(const Cmd *c)
 {
     char kind[16], cat[16];
     int a1, a2, x = atoi(param(c, "X")), y = atoi(param(c, "Y"));
     if (thing_is_self(c)) return thing_self();
+    if (!strcmp(param(c, "Thing"), "UsedItem")) return usedUid > 0 && world_thing_there(usedUid) ? usedUid : -1; /* the item used on it (b1065) */
     if (thing_is_var(c)) return thing_from_var(c);
     if (!strncmp(param(c, "Thing"), "KitPiece:", 9)) /* a piece of the Object Kit copy whose event runs (b905) - wherever the copy is */
     {
@@ -2544,7 +2546,19 @@ static int execute(Run *r, const Cmd *c)
             }
             return 1;
         }
-        case C_DeleteObject: { int uid = thing_of(c); if (uid >= 0) { items_free(items_unpark(uid, -1, -1, 1)); world_thing_remove(uid); } else lastResult = 0; return 1; }
+        case C_DeleteObject:
+        {
+            int uid = thing_of(c);
+            if (uid >= 0) { items_free(items_unpark(uid, -1, -1, 1)); world_thing_remove(uid); return 1; }
+            if (!strcmp(param(c, "Thing"), "UsedItem") && events_used_where() == 1) /* the item used on it, carried: out of its things */
+            {
+                ItemPlace from;
+                int category = items_category(usedItem), itemId = items_item_id(usedItem);
+                if (items_detach(usedItem, &from)) { items_detach_done(&from, category, itemId); items_free(usedItem); usedItem = NULL; return 1; }
+            }
+            lastResult = 0;
+            return 1;
+        }
         case C_DeleteObjectSelf: /* the placed copy whose event this is */
             if (r->ownerUid > 0 && world_thing_there(r->ownerUid)) { items_free(items_unpark(r->ownerUid, -1, -1, 1)); world_thing_remove(r->ownerUid); }
             else lastResult = 0;
@@ -4523,6 +4537,13 @@ long events_total_minutes(void) { return total_minutes(); }
 int events_day(void) { return clockDay; }
 double events_variable(const char *name) { return get_var(name); }
 int events_last_result(void) { return lastResult; }
+
+void events_set_used(int uid, Item *item) { usedUid = uid; usedItem = item; }
+int events_used_where(void)
+{
+    if (usedUid > 0) return world_thing_there(usedUid) ? 2 : 0;
+    return usedItem && items_carrier_of(usedItem) >= 0 ? 1 : 0;
+}
 
 /* Knocked out: whoever was attacking it looks for someone else (combat). */
 void events_knocked_out(int characterId) { (void)characterId; }

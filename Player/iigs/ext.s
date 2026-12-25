@@ -447,8 +447,11 @@ AoFind:
         jmp KitPieceThing
 .self:  lda AoName              ; $FFFD: this object - the one whose own event this is (ownev.s SelfRec; b845)
         cmp #$FFFD
-        bne .any
+        bne .used
         jmp ThingOfSelf
+.used:  cmp #$FFFB              ; $FFFB: the item used on it - the very copy, carried or on this map (ownev.s UseRec; b1065)
+        bne .any
+        jmp ThingOfUsed
 .any:   lda ObjPtr
         sta ItemPtr
         lda ObjPtr+2
@@ -1900,6 +1903,36 @@ XtThing:
         cmp #$FFFE
         beq ThingOfVar
         jmp AoFind
+
+; The item used on it (Thing "UsedItem", name $FFFB - b1065): ItemPtr = UseRec, carry set if it is carried or on this map (not
+; gone); AoX, AoY, AoName its own.
+ThingOfUsed:
+        lda UseRec+2
+        beq .no
+        sta ItemPtr+2
+        lda UseRec
+        sta ItemPtr
+        ldy #6
+        lda [ItemPtr],y
+        bit #32
+        bne .no
+        bit #64
+        bne .ok
+        and #$F000+256
+        cmp CurBits
+        bne .no
+.ok:    lda [ItemPtr]
+        sta AoX
+        ldy #2
+        lda [ItemPtr],y
+        sta AoY
+        ldy #8
+        lda [ItemPtr],y
+        sta AoName
+        sec
+        rts
+.no:    clc
+        rts
 
 ; This object (the editor's "This object" - Thing "Self", name $FFFD): ItemPtr = SelfRec, carry set if it is on this map
 ; (not gone, carried or inside); AoX, AoY, AoName then its own.

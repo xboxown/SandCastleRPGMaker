@@ -1377,7 +1377,9 @@ static void drop(void)
         && events_has_combine(items_category(under.item), items_item_id(under.item)))
     {
         dropping = 1;
+        events_set_used(drag.fromMap ? drag.uid : 0, drag.fromMap ? NULL : drag.item); /* the item used on it (b1065) */
         int ran = events_combine(0, items_category(under.item), items_item_id(under.item), drag.category, drag.itemId);
+        events_set_used(0, NULL);
         dropping = 0;
         if (ran) return;
     }
@@ -1407,7 +1409,9 @@ static void drop(void)
         {
             if (!world_reachable_thing(under.uid)) { gumps_refuse(P_BLOCKED, "You can't reach that from here."); return; }
             dropping = 1;
+            events_set_used(drag.fromMap ? drag.uid : 0, drag.fromMap ? NULL : drag.item); /* the item used on it (b1065) */
             int ran = events_combine(under.uid, c, i, drag.category, drag.itemId); /* its pages run; "Use up the item just combined" works while they do */
+            events_set_used(0, NULL);
             dropping = 0;
             if (ran) return;
         }
