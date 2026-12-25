@@ -844,6 +844,12 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   and overlay 31 copies it back and jumps to start: loaded again from the disk (the loading border shows - the user loves it,
   keep), the note starts the new game at once. TRIED: killed by the slimes (scenario, 1 hit point), a key, Create New Character
   - a fresh game, killed again, no crash.
+- b1058: THE QUEUE's count can't go below 0 and the slot it frees is emptied (a count past 8 is reset) - a guard. THE CANNON (the
+  user's: Use cannonballs on it - its By Tool Used On It sets SetCannonBalls = var 11 to 9; Always page sets 0; Use page fires):
+  FOUND, NOT FIXED - a load runs the cannon's trigger-15 event TWICE (logged at runown), and in one run execution went on past
+  the END that closes the load page (offset $95) into the Always page's SETV 0 ($A9) with CURTRIG still 15 - though the TRIG
+  check at $96 itself compares correctly when reached. Next: log TPC at the END op / endtalk, and who queues the second 15
+  (toolonthing from specuse at the first "Use" AND from useoncell?).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

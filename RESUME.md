@@ -15,6 +15,10 @@ The detailed history of every build is in `Player/mega65/PORT.md` (one entry per
   spell page's end, 246-253 - pages are 254 bytes, one sector; magic1 keeps MR across the page load) joins the party beside the
   Avatar, fights with it (partyfight), and leaves with the fight (main.s backout: nparty back to sumbase - kept after the party
   block). The builder puts summonable creatures' looks first. Proven in VICE. NEXT in the queue: Task E (the sound composer).
+- **b1058:** queue count guard. CANNON STILL OPEN (see PORT.md b1058: load event queued twice + END fall-through into the Always
+  page). Also from the user: cannonballs lying on the map used on the cannon are not used up (refill forever). Remaining issues.odt
+  16:22 items: bag close at the Character Sprite (not a grid cell), qty digits pulsing live, idle pose animating, left+up held ->
+  extra down steps (+check IIgs/Windows), mirror Change Pose, slime split. Builds 1056-1058 not installed yet (editor was open).
 - **b1057:** new game after death no longer crashes (core restored from the attic; the loading border on restart is wanted).
 - **b1056:** animated tile table stride bug (shore over grass, water rocking) fixed. STILL from issues.odt 16:22: crash on New
   Game after death, cannon still empty after loading?, bag close at the Character Sprite (not a grid cell), qty digits pulsing

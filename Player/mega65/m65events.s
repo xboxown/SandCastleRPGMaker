@@ -110,6 +110,11 @@ runqueue:
         lda MODE
         bne .out
 .next:  lda QN
+        cmp #9                  ; (a count past the queue's 8: none)
+        bcc .qok
+        lda #0
+        sta QN
+.qok:   lda QN
         bne .scan
 .out:   rts
 .scan:  lda QALL                ; a character's or thing's own event: its code at once (m65own.s)
@@ -193,7 +198,13 @@ runqueue:
         inx
         cpx #7
         bne .sh
+        lda #0                  ; (the last slot emptied; the count never below 0 - b1057: it wrapped to 255 and stale
+        sta QALL+7              ; entries ran again - the cannon's Use page after it was loaded: "empty")
+        sta QT+7
+        lda QN
+        beq .qz
         dec QN
+.qz:
         lda #0
         sta EVSCAN
         sta EVSCAN+1

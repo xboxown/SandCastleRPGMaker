@@ -622,7 +622,8 @@ t_setv: jsr varaddr
         lda [VP32],z
         sbc T4
         sta T4
-.set:   ldz #0
+.set:
+        ldz #0
         lda T3
         sta [VP32],z
         inz

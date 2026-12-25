@@ -156,6 +156,8 @@ charevqueue:
 ; the queue's first entry is an own event: its code runs (the entry gone)
 runown: lda QT
         sta CURTRIG
+
+
         lda QX
         sta T3
         lda QY
@@ -172,7 +174,13 @@ runown: lda QT
         inx
         cpx #7
         bne .sh
+        lda #0                  ; (the last slot emptied; the count never below 0 - b1057: it wrapped to 255 and stale
+        sta QALL+7              ; entries ran again - the cannon's Use page after it was loaded: "empty")
+        sta QT+7
+        lda QN
+        beq .qz
         dec QN
+.qz:
         jsr codeat
         lda #0
         sta EVHIT
@@ -238,3 +246,4 @@ OQX:    .byte 0
 OQY:    .byte 0
 OENAME: .word 0
 OEOBJ:  .fill 4
+

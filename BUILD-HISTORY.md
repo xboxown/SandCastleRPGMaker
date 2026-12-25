@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1058** (2026-12-21) - MEGA65: the event queue can no longer count below zero (a guard); the cannon's reset to empty is traced to its load event running twice.
 - **b1057** (2026-12-21) - MEGA65: starting a new game after the main character dies no longer crashes - the game loads afresh from the disk (with its loading border).
 - **b1056** (2026-12-21) - MEGA65: the shore and water draw and animate as on Windows and the Apple IIgs - the animated tiles' table was laid out short, so every fourth frame pasted a different tile.
 - **b1055** (2026-12-21) - Ultima 6 walking goes square by square with a beat between steps (no sliding on Windows), and in combat the beat is twice as long - turn by turn - on Windows, the Apple IIgs and the MEGA65.
