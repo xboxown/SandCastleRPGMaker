@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1068** (2026-12-21) - Sound Composer: one composer with a tab per Build platform, each song for one platform only and saved in its own format (ProTracker MOD for Paula, 8-channel MOD for the Vampire V4's PAMELA, SPU2 VAG for the PS2...); left out of other platforms' builds; C64 / IIgs / MEGA65 get their own single composer.
 - **b1067** (2026-12-21) - Sound Composer: songs saved on the Apple IIgs and MEGA65 tabs are 8-bit mono, the format those builds take.
 - **b1066** (2026-12-21) - Tools > Sound Composer: one song format for every platform - a tracker, a mixing desk, instruments and samples, a tab per machine with its own sound chip's controls, played as that machine plays it, and the AI composer.
 - **b1065** (2026-12-21) - The item used on it on every platform: Apple IIgs, MEGA65 and the C player (Linux, Mac, Amiga, MorphOS, PS2, PS3) - Advanced If's two new conditions and the Thing choice.

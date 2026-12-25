@@ -39,6 +39,13 @@ platform plays it now) + ComposerSong JSON. NEXT: native drivers - the IIgs (Ens
 (ProTracker-style) for the Amiga 68k / Vampire in the C player. b1067: the IIgs / MEGA65 tabs save 8-bit mono (11025 Hz on the
 IIgs - its 60 KB = ~5.5 s; the MEGA65's rate knob) so their builds take them now - effects whole, songs cut: the native
 sequencer drivers (note data + small instrument samples on the DOC / audio DMA) are the next step.
+b1068 (the user's rules): Ultima 5-8 = ONE composer, a tab per Build platform, each song for one platform only - saved in that
+machine's own format (ComposerExport: Paula = ProTracker M.K. .mod; Vampire V4 PAMELA = 8CHN .mod - PAMELA is 8 channels at
+$DFF400+n*$10, PTR/LEN/VOL(8.8 L|R)/CTL(16-bit, one-shot, stereo)/PER, per flype44/Vampire AUDIO saga_audio.h; PS2 = SPU2 ADPCM
+.vag; PS3 48 kHz; AHI / desktop WAV), and left out of every other platform's Build (PlayerPack.ComposerTarget). C64 = its SID
+Composer; IIgs / MEGA65 = one composer, no tabs. NOT YET: the Windows build doesn't filter by platform; the players still play the
+preview WAV - NEXT the players' native drivers (Paula / PAMELA .mod replayer in the C player's Amiga audio, SPU2 .vag on the PS2,
+then the IIgs DOC and MEGA65 DMA sequencers).
 
 ## Last before the final build - C
 Random border colours while loading; error codes as border colours (Amiga Kickstart style) - the MEGA65 already flashes its

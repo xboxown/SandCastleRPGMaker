@@ -69,6 +69,10 @@ public class ResourceEntry
     /// <summary>A song or effect made in the Sound Composer (Task E): the song itself (ComposerSong JSON) - its WAV (FilePath) is what
     /// Windows / Linux / Mac play; each retro player plays the song with its own music driver.</summary>
     public string? ComposerSong { get; set; }
+    /// <summary>The machine the Sound Composer's song is for (ComposerPlatform) - only that platform's Build takes it.</summary>
+    public string? ComposerPlatform { get; set; }
+    /// <summary>The song in that machine's own format (a .mod for Paula / PAMELA, a .vag for the PS2...).</summary>
+    public string? ComposerNativePath { get; set; }
 
     public string DisplayLocation => SidSong is not null ? "\U0001F3B9 Composed in the SID Composer (Commodore 64)" + (IsProjectIntegrated ? " (in the project)" : " (goes into the project at the next Save)")
         : IsMix && ConversionMode == "Apple IIgs SND" ? "\U0001F34E Converted for the Apple IIgs (SND)" + (IsProjectIntegrated ? " (in the project)" : " (goes into the project at the next Save)")

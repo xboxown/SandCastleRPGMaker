@@ -25,7 +25,7 @@ public class ComposerSong
     public string Notes { get; set; } = "";
 
     public PaulaSettings Paula { get; set; } = new();
-    public SagaSettings Saga { get; set; } = new();
+    public PamelaSettings Pamela { get; set; } = new();
     public MorphOsSettings MorphOs { get; set; } = new();
     public AmigaOs4Settings AmigaOs4 { get; set; } = new();
     public IigsSettings Iigs { get; set; } = new();
@@ -139,13 +139,19 @@ public class ComposerInstrument
 /// <summary>The tabs (and the machines the song is played as).</summary>
 public static class ComposerPlatform
 {
-    public const string Amiga68k = "Amiga 68k (Paula)", Vampire = "Vampire (SAGA)", MorphOs = "MorphOS", AmigaOs4 = "AmigaOS 4", Iigs = "Apple IIgs (Ensoniq)",
+    public const string Amiga68k = "Amiga 68k (Paula)", Vampire = "Vampire V4 (PAMELA)", MorphOs = "MorphOS", AmigaOs4 = "AmigaOS 4", Iigs = "Apple IIgs (Ensoniq)",
         Mega65 = "MEGA65", Ps2 = "PlayStation 2 (SPU2)", Ps3 = "PlayStation 3", Windows = "Windows", Linux = "Linux", Mac = "Mac";
-    public static readonly string[] All = { Windows, Linux, Mac, Amiga68k, Vampire, MorphOs, AmigaOs4, Iigs, Mega65, Ps2, Ps3 };
+    /// <summary>The tabs of the one large composer (Ultima 5 - 8 projects): every Build platform. (The IIgs, MEGA65 and C64 have their own.)</summary>
+    public static readonly string[] All = { Windows, Linux, Mac, Amiga68k, Vampire, MorphOs, AmigaOs4, Ps2, Ps3 };
+    /// <summary>The file each machine's song is saved as.</summary>
+    public static string Extension(string p) => p switch
+    {
+        Amiga68k => ".mod", Vampire => ".p16.mod", Ps2 => ".vag", Ps3 => ".at3.wav", Iigs => ".iigs.wav", Mega65 => ".m65.wav", MorphOs or AmigaOs4 => ".ahi.wav", _ => ".wav"
+    };
     /// <summary>The channels the machine plays at once.</summary>
     public static int MaxChannels(string p) => p switch
     {
-        Amiga68k => 4, Vampire => 16, Iigs => 15, Mega65 => 4, Ps2 => 48, Ps3 => 32, MorphOs or AmigaOs4 => 16, _ => 64
+        Amiga68k => 4, Vampire => 8, Iigs => 15, Mega65 => 4, Ps2 => 48, Ps3 => 32, MorphOs or AmigaOs4 => 16, _ => 64
     };
 }
 
@@ -165,14 +171,24 @@ public class PaulaSettings
     public bool ChannelVolumeRamp { get; set; }
 }
 
-/// <summary>The Vampire's SAGA: 16 channels, 16-bit, its own panning.</summary>
-public class SagaSettings
+/// <summary>The Vampire V4's PAMELA (SAGA audio - flype44/Vampire AUDIO, saga_audio.h): 8 channels at $DFF400 + n * $10 (0-3 also
+/// Paula's old registers): SAUDnPTR (32-bit, Chip or Fast RAM), LEN (words), VOL (8.8 left | right, 0-128 each - its own pan),
+/// CTL (bit 0 16-bit, bit 1 one-shot, bit 2 stereo sample), PER (Paula's clock / rate, at least 2); DMA AUD4-7 in DMACON2 $DFF296,
+/// "block finished" in INTENA2 $DFF29A. No master register: MasterVolume scales every channel's VOL. The LED filter is Paula's
+/// (CIA-A). Only the Vampire V4 build plays it.</summary>
+public class PamelaSettings
 {
-    public int Channels { get; set; } = 16;
+    public int Channels { get; set; } = 8;
     public bool Bits16 { get; set; } = true;
+    public bool OneShotEffects { get; set; } = true;
+    public bool StereoSamples { get; set; }
     public int SampleRate { get; set; } = 44100;
-    public bool PaulaCompatible { get; set; }
-    public int MasterVolume { get; set; } = 64;
+    /// <summary>Channels 0-3 hard left / right as Paula's; off: PAMELA's own left / right volumes for every channel.</summary>
+    public bool PaulaVoicesFirst { get; set; }
+    public bool LedFilter { get; set; }
+    public bool Pal { get; set; } = true;
+    /// <summary>0..128: scales each channel's VOL (PAMELA has no master register).</summary>
+    public int MasterVolume { get; set; } = 128;
 }
 
 public class MorphOsSettings

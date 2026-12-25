@@ -1,0 +1,213 @@
+using System.Text;
+
+namespace SandcastleRpgMaker.Engine;
+
+/// <summary>
+/// Each machine's own song file (the user, 2026-12-24: "save it to the correct format for that platform" - a song made for one
+/// platform plays only there):
+///  - Amiga 68k (Paula): a ProTracker module ("M.K.", 4 channels, 8-bit samples, Amiga periods) - what Paula's players play.
+///  - Vampire V4 (PAMELA): the same module with PAMELA's voices ("8CHN" / "16CH" - up to 16 channels).
+///  - PlayStation 2: a VAG (the SPU2's 4-bit ADPCM, "VAGp", big-endian header) - what the SPU2 plays from its own RAM.
+///  - PS3 (48 kHz), MorphOS / AmigaOS 4 (AHI 16-bit), Windows / Linux / Mac: WAV at the machine's rate.
+/// </summary>
+public static class ComposerExport
+{
+    /// <summary>Writes the song for its platform; returns the file's path.</summary>
+    public static string Write(ComposerSong song, string platform, string pathWithoutExtension)
+    {
+        string path = pathWithoutExtension + ComposerPlatform.Extension(platform);
+        switch (platform)
+        {
+            case ComposerPlatform.Amiga68k: File.WriteAllBytes(path, Mod(song, 4)); break;
+            case ComposerPlatform.Vampire: File.WriteAllBytes(path, Mod(song, 8)); break;
+            case ComposerPlatform.Ps2: File.WriteAllBytes(path, Vag(ComposerSynth.Render(song, platform, 600), 48000, song.Name)); break;
+            case ComposerPlatform.Ps3: WriteWavAt(path, ComposerSynth.Render(song, platform, 600), song.Ps3.SampleRate); break;
+            default: ComposerSynth.WriteWav(path, ComposerSynth.Render(song, platform, 600)); break;
+        }
+        return path;
+    }
+
+    // ---------------- ProTracker / multi-channel MOD ----------------
+
+    // Amiga periods, octaves 1-3 (C-1 .. B-3) - finetune 0
+    private static readonly int[] Periods =
+    {
+        856, 808, 762, 720, 678, 640, 604, 570, 538, 508, 480, 453,
+        428, 404, 381, 360, 339, 320, 302, 285, 269, 254, 240, 226,
+        214, 202, 190, 180, 170, 160, 151, 143, 135, 127, 120, 113
+    };
+
+    public static byte[] Mod(ComposerSong song, int channels)
+    {
+        channels = channels switch { <= 4 => 4, <= 6 => 6, <= 8 => 8, _ => 16 };
+        var ms = new MemoryStream();
+        void Str(string s, int len) { var b = new byte[len]; Encoding.ASCII.GetBytes(s.Length > len ? s[..len] : s).CopyTo(b, 0); ms.Write(b); }
+        void Be16(int v) { ms.WriteByte((byte)(v >> 8)); ms.WriteByte((byte)v); }
+        Str(song.Name, 20);
+        // the samples: each instrument played at C-3 (8287 Hz: ProTracker's C-3) for a second, its end looped while it sustains
+        var samples = new List<(sbyte[] Data, int LoopStart, int LoopLen, int Volume)>();
+        foreach (var inst in song.Instruments.Take(31)) samples.Add(InstrumentSample(song, inst));
+        for (int i = 0; i < 31; i++)
+        {
+            if (i < samples.Count)
+            {
+                var (d, ls, ll, vol) = samples[i];
+                Str(song.Instruments[i].Name, 22);
+                Be16(d.Length / 2); ms.WriteByte(0); ms.WriteByte((byte)vol); Be16(ls / 2); Be16(Math.Max(1, ll / 2));
+            }
+            else { Str("", 22); Be16(0); ms.WriteByte(0); ms.WriteByte(0); Be16(0); Be16(1); }
+        }
+        int patterns = Math.Max(1, (song.Rows + 63) / 64);
+        patterns = Math.Min(patterns, 128);
+        ms.WriteByte((byte)patterns);
+        ms.WriteByte(127);
+        for (int i = 0; i < 128; i++) ms.WriteByte((byte)(i < patterns ? i : 0));
+        Str(channels switch { 4 => "M.K.", 6 => "6CHN", 8 => "8CHN", _ => "16CH" }, 4);
+        // speed / tempo at row 0: Fxx (speed 6, tempo = BPM * rowsPerBeat / 4)
+        int tempo = Math.Clamp(song.Bpm * song.RowsPerBeat / 4, 32, 255);
+        for (int p = 0; p < patterns; p++)
+            for (int r = 0; r < 64; r++)
+                for (int c = 0; c < channels; c++)
+                {
+                    int row = p * 64 + r;
+                    var cell = c < song.Channels.Count && row < song.Channels[c].Cells.Count && row < song.Rows ? song.Channels[c].Cells[row] : null;
+                    int period = 0, sample = 0, fx = 0, fxv = 0;
+                    if (cell is not null)
+                    {
+                        int inst = cell.Instrument >= 0 ? cell.Instrument : -1;
+                        if (cell.Note >= 0)
+                        {
+                            int transpose = inst >= 0 && inst < song.Instruments.Count ? song.Instruments[inst].Transpose : 0;
+                            int idx = cell.Note + transpose - 24; // our C-4 (the sample at 16574 Hz) = ProTracker C-3 (period 214)
+                            while (idx < 0) idx += 12;
+                            while (idx >= Periods.Length) idx -= 12;
+                            period = Periods[idx];
+                            if (inst < 0) inst = 0;
+                        }
+                        if (inst >= 0 && inst < 31) sample = inst + 1;
+                        if (cell.Note == ComposerSong.NoteOff) { fx = 0xC; fxv = 0; }
+                        if (cell.Volume >= 0) { fx = 0xC; fxv = Math.Clamp(cell.Volume, 0, 64); }
+                        switch (cell.Effect)
+                        {
+                            case ComposerEffect.Slide: fx = cell.EffectValue >= 0 ? 1 : 2; fxv = Math.Clamp(Math.Abs(cell.EffectValue) / 4, 1, 255); break;
+                            case ComposerEffect.Vibrato: fx = 4; fxv = Math.Clamp(cell.EffectValue, 0, 255); break;
+                            case ComposerEffect.Arpeggio: fx = 0; fxv = cell.EffectValue & 0xFF; break;
+                            case ComposerEffect.VolumeSlide: fx = 0xA; fxv = cell.EffectValue >= 0 ? Math.Clamp(cell.EffectValue, 0, 15) << 4 : Math.Clamp(-cell.EffectValue, 0, 15); break;
+                            case ComposerEffect.Cut: fx = 0xC; fxv = 0; break;
+                        }
+                    }
+                    if (row == 0 && c == 0 && fx == 0 && fxv == 0) { fx = 0xF; fxv = tempo; }
+                    if (row == 0 && c == 1 && fx == 0 && fxv == 0) { fx = 0xF; fxv = 6; }
+                    if (!song.Loop && row == Math.Min(song.Rows, patterns * 64) - 1 && c == channels - 1 && fx == 0 && fxv == 0) { fx = 0xF; fxv = 0; } // stop at the end
+                    ms.WriteByte((byte)((sample & 0xF0) | (period >> 8 & 0x0F)));
+                    ms.WriteByte((byte)period);
+                    ms.WriteByte((byte)((sample & 0x0F) << 4 | fx & 0x0F));
+                    ms.WriteByte((byte)fxv);
+                }
+        foreach (var (d, _, _, _) in samples) foreach (var b in d) ms.WriteByte((byte)b);
+        return ms.ToArray();
+    }
+
+    private static (sbyte[] Data, int LoopStart, int LoopLen, int Volume) InstrumentSample(ComposerSong song, ComposerInstrument inst)
+    {
+        // one note held: C-3 here sounds at ProTracker's C-1 x 4 = 8287 Hz playback of a sample recorded at that rate
+        var copy = new ComposerInstrument
+        {
+            Name = inst.Name, Wave = inst.Wave, SamplePath = inst.SamplePath, PulseWidth = inst.PulseWidth, AttackMs = inst.AttackMs, DecayMs = inst.DecayMs,
+            Sustain = inst.Sustain, ReleaseMs = inst.ReleaseMs, Volume = 1, VibratoDepth = 0
+        };
+        var one = new ComposerSong { Rows = 8, Bpm = 60, RowsPerBeat = 4, IsEffect = true, Loop = false, Platform = ComposerPlatform.Windows, Instruments = new() { copy }, Mixer = new MixerSettings { ReverbMix = 0, CompressorRatio = 1, Master = 1 },
+            Channels = new() { new ComposerChannel { Volume = 1, ReverbSend = 0, Cells = { new ComposerCell { Note = 48, Instrument = 0 } } } } };
+        var pcm = ComposerSynth.Render(one, ComposerPlatform.Windows, 1.2);
+        const int rate = 8287 * 2; // C-3 of ours played at ProTracker's C-2's rate (16574 Hz)
+        double step = ComposerSynth.Rate / (double)rate;
+        var data = new List<sbyte>();
+        double peak = 1;
+        for (int i = 0; i + 1 < pcm.Length; i += 2) peak = Math.Max(peak, Math.Abs(pcm[i] + pcm[i + 1]) / 2.0);
+        for (double pos = 0; (int)pos * 2 + 1 < pcm.Length && data.Count < 65000; pos += step)
+        {
+            int i = (int)pos * 2;
+            data.Add((sbyte)Math.Clamp((pcm[i] + pcm[i + 1]) / 2.0 / peak * 127, -127, 127));
+        }
+        if (data.Count % 2 == 1) data.Add(0);
+        bool sustains = inst.Sustain > 0.05 && inst.Wave != ComposerWave.Noise && inst.Wave != ComposerWave.Sample;
+        int loopLen = 0, loopStart = 0;
+        if (sustains)
+        {
+            // loop one whole cycle late in the note (the sustain)
+            int cycle = (int)Math.Round(rate / ComposerSong.Frequency(48));
+            loopLen = Math.Max(2, cycle * 4 & ~1);
+            loopStart = Math.Max(0, (data.Count * 3 / 4 - loopLen) & ~1);
+            data = data.Take(loopStart + loopLen).ToList();
+        }
+        if (data.Count < 2) data.AddRange(new sbyte[] { 0, 0 });
+        return (data.ToArray(), loopStart, loopLen, (int)Math.Clamp(inst.Volume * 64, 0, 64));
+    }
+
+    // ---------------- PS2 SPU2 ADPCM (VAG) ----------------
+
+    private static readonly double[,] VagFilters = { { 0, 0 }, { 60 / 64.0, 0 }, { 115 / 64.0, -52 / 64.0 }, { 98 / 64.0, -55 / 64.0 }, { 122 / 64.0, -60 / 64.0 } };
+
+    /// <summary>Mono 16-bit (from the stereo render) at the SPU2's rate, as VAG: 48-byte header, 16-byte blocks of 28 samples.</summary>
+    public static byte[] Vag(short[] stereo, int rate, string name)
+    {
+        double step = ComposerSynth.Rate / (double)rate;
+        var mono = new List<short>();
+        for (double pos = 0; (int)pos * 2 + 1 < stereo.Length; pos += step) { int i = (int)pos * 2; mono.Add((short)((stereo[i] + stereo[i + 1]) / 2)); }
+        while (mono.Count % 28 != 0) mono.Add(0);
+        var body = new MemoryStream();
+        body.Write(new byte[16]); // the SPU2's leading silent block
+        double s1 = 0, s2 = 0;
+        for (int b = 0; b < mono.Count; b += 28)
+        {
+            // the best filter and shift for these 28
+            int bestF = 0, bestShift = 0; double bestErr = double.MaxValue; byte[]? best = null; double bs1 = 0, bs2 = 0;
+            for (int f = 0; f < 5; f++)
+            {
+                double maxRes = 0, t1 = s1, t2 = s2;
+                for (int i = 0; i < 28; i++) { double res = mono[b + i] - (VagFilters[f, 0] * t1 + VagFilters[f, 1] * t2); maxRes = Math.Max(maxRes, Math.Abs(res)); t2 = t1; t1 = mono[b + i]; }
+                int shift = 12;
+                while (shift > 0 && maxRes > (7 << (12 - shift))) shift--;
+                var nib = new byte[28]; double err = 0; t1 = s1; t2 = s2;
+                for (int i = 0; i < 28; i++)
+                {
+                    double pred = VagFilters[f, 0] * t1 + VagFilters[f, 1] * t2;
+                    int q = (int)Math.Round((mono[b + i] - pred) / (1 << (12 - shift)));
+                    q = Math.Clamp(q, -8, 7);
+                    double outv = Math.Clamp(q * (1 << (12 - shift)) + pred, -32768, 32767);
+                    err += Math.Abs(outv - mono[b + i]);
+                    nib[i] = (byte)(q & 0xF);
+                    t2 = t1; t1 = outv;
+                }
+                if (err < bestErr) { bestErr = err; bestF = f; bestShift = shift; best = nib; bs1 = t1; bs2 = t2; }
+            }
+            s1 = bs1; s2 = bs2;
+            bool last = b + 28 >= mono.Count;
+            body.WriteByte((byte)(bestF << 4 | bestShift));
+            body.WriteByte((byte)(last ? 1 : 0)); // 1 = the end
+            for (int i = 0; i < 28; i += 2) body.WriteByte((byte)(best![i] | best[i + 1] << 4));
+        }
+        var data = body.ToArray();
+        var ms = new MemoryStream();
+        void Be32(int v) { ms.WriteByte((byte)(v >> 24)); ms.WriteByte((byte)(v >> 16)); ms.WriteByte((byte)(v >> 8)); ms.WriteByte((byte)v); }
+        ms.Write("VAGp"u8);
+        Be32(0x20); Be32(0); Be32(data.Length); Be32(rate);
+        ms.Write(new byte[12]);
+        var n = new byte[16]; Encoding.ASCII.GetBytes(name.Length > 16 ? name[..16] : name).CopyTo(n, 0); ms.Write(n);
+        ms.Write(data);
+        return ms.ToArray();
+    }
+
+    private static void WriteWavAt(string path, short[] stereo, int rate)
+    {
+        double step = ComposerSynth.Rate / (double)rate;
+        var data = new List<short>();
+        for (double pos = 0; (int)pos * 2 + 1 < stereo.Length; pos += step) { int i = (int)pos * 2; data.Add(stereo[i]); data.Add(stereo[i + 1]); }
+        using var w = new BinaryWriter(File.Create(path));
+        int bytes = data.Count * 2;
+        w.Write("RIFF"u8); w.Write(36 + bytes); w.Write("WAVE"u8);
+        w.Write("fmt "u8); w.Write(16); w.Write((short)1); w.Write((short)2); w.Write(rate); w.Write(rate * 4); w.Write((short)4); w.Write((short)16);
+        w.Write("data"u8); w.Write(bytes);
+        foreach (short s in data) w.Write(s);
+    }
+}

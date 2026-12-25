@@ -63,7 +63,7 @@ public sealed class SoundComposerWindow : Window
         else _song.Platform = startPlatform;
         if (!_platforms.Contains(_song.Platform)) _song.Platform = _platforms[0];
         ComposerSynth.SampleLoader ??= LoadSample;
-        Title = "Sound Composer - music and sound effects for every platform";
+        Title = _platforms.Length == 1 ? $"{_platforms[0]} Sound Composer - music and sound effects" : "Sound Composer - music and sound effects for every platform";
         Width = 1400; Height = 900;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         _tracker = new TrackerGrid(this);
@@ -90,7 +90,8 @@ public sealed class SoundComposerWindow : Window
         var right = new StackPanel { Width = 470, Margin = new Thickness(8, 0, 0, 0) };
         foreach (var p in _platforms) _tabs.Items.Add(new TabItem { Header = p, Tag = p, Content = new ScrollViewer { Content = PlatformPanel(p), MaxHeight = 330, VerticalScrollBarVisibility = ScrollBarVisibility.Auto } });
         _tabs.SelectionChanged += (_, e) => { if (e.Source == _tabs && !_loading) { _song.Platform = Platform; ShowLimits(); } };
-        right.Children.Add(Header("The machine (how it sounds)"));
+        right.Children.Add(Header(_platforms.Length == 1 ? $"{_platforms[0]} - its sound chip" : "The platform (each song is for one - saved in its own format, played only there)"));
+        if (_platforms.Length == 1) _tabs.ItemContainerStyle = new Style(typeof(TabItem)) { Setters = { new Setter(UIElement.VisibilityProperty, Visibility.Collapsed) } }; // one machine: no tabs (as the C64's)
         right.Children.Add(_tabs);
         right.Children.Add(_limits);
         right.Children.Add(Header("Instruments"));
@@ -202,12 +203,16 @@ public sealed class SoundComposerWindow : Window
                 K("Sample kHz", 4, 28, () => s().Paula.SampleRate / 1000.0, v => s().Paula.SampleRate = (int)(v * 1000), "The rate the samples are stored at (Paula's period)");
                 break;
             case ComposerPlatform.Vampire:
-                Note("The Vampire's SAGA: 16 channels, 16-bit samples, its own pan and volume per channel (Paula's 4 still there).");
-                C("16-bit samples (off: 8-bit)", () => s().Saga.Bits16, v => s().Saga.Bits16 = v, "SAGA plays 16-bit; 8-bit saves memory");
-                C("Paula compatible (only 4 channels)", () => s().Saga.PaulaCompatible, v => s().Saga.PaulaCompatible = v, "Play on Paula's 4 channels - for a plain A500 too");
-                K("Channels", 4, 16, () => s().Saga.Channels, v => s().Saga.Channels = (int)v, "How many SAGA channels the music uses");
-                K("Sample kHz", 8, 48, () => s().Saga.SampleRate / 1000.0, v => s().Saga.SampleRate = (int)(v * 1000), "SAGA's rate");
-                K("Master", 0, 64, () => s().Saga.MasterVolume, v => s().Saga.MasterVolume = (int)v, "SAGA's master volume");
+                Note("The Vampire V4's PAMELA (SAGA audio): 8 channels ($DFF400 + n x $10; channels 1-4 are also Paula's), 8 or 16-bit samples from Chip or Fast RAM, each channel its own left and right volume (0-128), one-shot or looping, stereo samples, the period on Paula's clock. Only the Vampire V4 build plays this song (saved as an 8-channel module).");
+                C("16-bit samples (off: 8-bit, as Paula's) - CTL bit 0", () => s().Pamela.Bits16, v => s().Pamela.Bits16 = v, "SAUDnCTL bit 0");
+                C("Sound effects one-shot (music loops) - CTL bit 1", () => s().Pamela.OneShotEffects, v => s().Pamela.OneShotEffects = v, "SAUDnCTL bit 1");
+                C("Stereo samples - CTL bit 2", () => s().Pamela.StereoSamples, v => s().Pamela.StereoSamples = v, "SAUDnCTL bit 2: left / right in one sample");
+                C("Channels 1-4 hard left / right as Paula's", () => s().Pamela.PaulaVoicesFirst, v => s().Pamela.PaulaVoicesFirst = v, "Off: PAMELA's own left / right volumes (SAUDnVOL) for every channel - the mixer's pan");
+                C("The LED filter on (the power LED bright)", () => s().Pamela.LedFilter, v => s().Pamela.LedFilter = v, "Paula's 3.3 kHz filter (CIA-A)");
+                C("PAL clock (off: NTSC)", () => s().Pamela.Pal, v => s().Pamela.Pal = v, "3546895 / 3579545 Hz: the period = clock / rate");
+                K("Channels", 4, 8, () => s().Pamela.Channels, v => s().Pamela.Channels = (int)v, "PAMELA's 8 (DMACON AUD0-3 + DMACON2 AUD4-7)");
+                K("Sample kHz", 8, 56, () => s().Pamela.SampleRate / 1000.0, v => s().Pamela.SampleRate = (int)(v * 1000), "The rate the samples are stored at");
+                K("Master", 0, 128, () => s().Pamela.MasterVolume, v => s().Pamela.MasterVolume = (int)v, "Scales every channel's left / right volume (no master register)");
                 break;
             case ComposerPlatform.MorphOs:
                 Note("MorphOS: AHI - any sound card, 16 channels or more, mixed in software.");
@@ -566,9 +571,11 @@ public sealed class SoundComposerWindow : Window
         entry.IsMix = true;
         entry.IsProjectIntegrated = false;
         entry.ComposerSong = _song.ToJson();
+        entry.ComposerPlatform = Platform;
+        entry.ComposerNativePath = ComposerExport.Write(_song, Platform, Path.Combine(Folder, $"{Guid.NewGuid():N}"));
         _entry = entry;
         Saved?.Invoke(entry);
-        MessageBox.Show(this, $"\"{entry.Name}\" is in the Sound Editor's list ({(entry.Kind == ResourceKind.Music ? "music" : "a sound")}) - use it as any sound: a map's music, Play Music, Play Sound.", Title);
+        MessageBox.Show(this, $"\"{entry.Name}\" is in the Sound Editor's list ({(entry.Kind == ResourceKind.Music ? "music" : "a sound")}) - for {Platform} only, saved as {Path.GetFileName(entry.ComposerNativePath)} (that machine's own format); the other platforms' builds leave it out. Use it as any sound: a map's music, Play Music, Play Sound.", Title);
     }
 
     // ---------------- the tracker ----------------

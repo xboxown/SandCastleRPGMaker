@@ -83,7 +83,8 @@ public static class ComposerSynth
                 if (!song.Mega65.Use16Bit) { Crush(left, 8); Crush(right, 8); }
                 break;
             case ComposerPlatform.Vampire:
-                if (!song.Saga.Bits16) { Crush(left, 8); Crush(right, 8); }
+                if (song.Pamela.LedFilter) { LowPass(left, 3300); LowPass(left, 3300); LowPass(right, 3300); LowPass(right, 3300); }
+                if (!song.Pamela.Bits16) { Crush(left, 8); Crush(right, 8); }
                 break;
             case ComposerPlatform.Ps2:
                 Reverb(left, right, reverbL, reverbR, Ps2Room(song.Ps2.Reverb), song.Ps2.ReverbDepth / 100.0);
@@ -103,7 +104,7 @@ public static class ComposerSynth
         double master = p switch
         {
             ComposerPlatform.Windows or ComposerPlatform.Linux or ComposerPlatform.Mac => song.Mixer.Master,
-            ComposerPlatform.Vampire => song.Saga.MasterVolume / 64.0,
+            ComposerPlatform.Vampire => song.Pamela.MasterVolume / 128.0,
             ComposerPlatform.MorphOs => song.MorphOs.MasterVolume / 100.0,
             ComposerPlatform.AmigaOs4 => song.AmigaOs4.MasterVolume / 100.0,
             ComposerPlatform.Iigs => song.Iigs.MasterVolume / 15.0,
@@ -132,6 +133,7 @@ public static class ComposerSynth
             double hard = (c % 4) is 0 or 3 ? -1 : 1; // Paula: 0 and 3 left, 1 and 2 right
             return hard * song.Paula.StereoSeparation / 100.0;
         }
+        if (p == ComposerPlatform.Vampire && song.Pamela.PaulaVoicesFirst && c < 4) return (c % 4) is 0 or 3 ? -1 : 1;
         return Math.Clamp(pan, -1, 1);
     }
 

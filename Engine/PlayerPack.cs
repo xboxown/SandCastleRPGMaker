@@ -20,6 +20,10 @@ namespace SandcastleRpgMaker.Engine;
 /// </summary>
 public static class PlayerPack
 {
+    /// <summary>The Build's platform as the Sound Composer names it: a Sound Composer song made for another platform is left out
+    /// (the user, 2026-12-24: a PAMELA song plays only in the Vampire V4 build, a PS2 song only on the PS2...). Null: keep all.</summary>
+    public static string? ComposerTarget { get; set; }
+
     public const int FormatVersion = 1;
 
     /// <summary>The Object Kits' picture sizes for a map (the editor sets it: Editor/ObjectKitPicture.cs) - each Custom object is built into its body as the pack is made.</summary>
@@ -83,6 +87,7 @@ public static class PlayerPack
         foreach (var entry in resources?.Entries.Where(e => e.Kind is ResourceKind.Sound or ResourceKind.Music) ?? Enumerable.Empty<ResourceEntry>())
         {
             if (string.IsNullOrEmpty(entry.FilePath) || !File.Exists(entry.FilePath)) continue;
+            if (ComposerTarget is not null && entry.ComposerPlatform is { } made && made != ComposerTarget) continue; // another platform's song
             string name = $"{nextSound++}{Path.GetExtension(entry.FilePath).ToLowerInvariant()}";
             soundFiles.Add((name, File.ReadAllBytes(entry.FilePath)));
             soundIndex.Add(new { entry.Id, entry.Name, File = name, entry.Volume, Music = entry.Kind == ResourceKind.Music });
