@@ -300,6 +300,24 @@ public static class ComposerSynth
         }
     }
 
+    /// <summary>8-bit unsigned mono at a lower rate - the Apple IIgs's and the MEGA65's sound files (their builds take these).</summary>
+    public static void WriteWav8Mono(string path, short[] stereo, int rate)
+    {
+        double step = Rate / (double)rate;
+        var data = new List<byte>();
+        for (double pos = 0; (int)pos * 2 + 1 < stereo.Length; pos += step)
+        {
+            int i = (int)pos * 2;
+            int m = (stereo[i] + stereo[i + 1]) / 2;
+            data.Add((byte)Math.Clamp(128 + m / 256, 1, 255)); // (0 ends a sound on the IIgs's chip)
+        }
+        using var w = new BinaryWriter(File.Create(path));
+        w.Write("RIFF"u8); w.Write(36 + data.Count); w.Write("WAVE"u8);
+        w.Write("fmt "u8); w.Write(16); w.Write((short)1); w.Write((short)1); w.Write(rate); w.Write(rate); w.Write((short)1); w.Write((short)8);
+        w.Write("data"u8); w.Write(data.Count);
+        w.Write(data.ToArray());
+    }
+
     public static void WriteWav(string path, short[] stereo)
     {
         using var w = new BinaryWriter(File.Create(path));

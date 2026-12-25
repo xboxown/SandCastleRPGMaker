@@ -550,15 +550,18 @@ public sealed class SoundComposerWindow : Window
         Directory.CreateDirectory(Folder);
         string path = Path.Combine(Folder, $"{Guid.NewGuid():N}.wav");
         _song.Platform = Platform;
-        ComposerSynth.WriteWav(path, ComposerSynth.Render(_song, Platform, 600));
+        bool eightBit = Platform is ComposerPlatform.Iigs or ComposerPlatform.Mega65; // their builds take 8-bit mono (60 KB on the IIgs)
+        int rate8 = Platform == ComposerPlatform.Iigs ? 11025 : Math.Clamp(_song.Mega65.SampleRate, 8000, 22050);
+        var pcm = ComposerSynth.Render(_song, Platform, eightBit ? 5.5 * 11025 / rate8 * 2 : 600);
+        if (eightBit) ComposerSynth.WriteWav8Mono(path, pcm, rate8); else ComposerSynth.WriteWav(path, pcm);
         var entry = _entry ?? _resources.CreateNew(_song.IsEffect ? ResourceKind.Sound : ResourceKind.Music);
         entry.Kind = _song.IsEffect ? ResourceKind.Sound : ResourceKind.Music;
         entry.Name = _song.Name.Trim();
         entry.FilePath = path;
         entry.Volume = 1.0;
-        entry.ChannelFormat = SoundChannelFormat.Stereo;
-        entry.SampleRate = ComposerSynth.Rate;
-        entry.BitDepth = 16;
+        entry.ChannelFormat = eightBit ? SoundChannelFormat.Mono : SoundChannelFormat.Stereo;
+        entry.SampleRate = eightBit ? rate8 : ComposerSynth.Rate;
+        entry.BitDepth = eightBit ? 8 : 16;
         entry.ConversionMode = "Sound Composer (" + Platform + ")";
         entry.IsMix = true;
         entry.IsProjectIntegrated = false;

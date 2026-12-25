@@ -36,7 +36,9 @@ compressor), ComposerAi.cs (SidComposerAi's music dressed for the machine); Edit
 Composer: tracker, mixing desk, instruments + samples, a tab per machine; IIgs / MEGA65 projects: their own tab only; opens on
 the last Build's platform - MainWindow.SoundComposer.cs). Saved = a WAV in the Sound Editor (so Windows and every C-player
 platform plays it now) + ComposerSong JSON. NEXT: native drivers - the IIgs (Ensoniq), the MEGA65 (DMA audio), then Paula
-(ProTracker-style) for the Amiga 68k / Vampire in the C player.
+(ProTracker-style) for the Amiga 68k / Vampire in the C player. b1067: the IIgs / MEGA65 tabs save 8-bit mono (11025 Hz on the
+IIgs - its 60 KB = ~5.5 s; the MEGA65's rate knob) so their builds take them now - effects whole, songs cut: the native
+sequencer drivers (note data + small instrument samples on the DOC / audio DMA) are the next step.
 
 ## Last before the final build - C
 Random border colours while loading; error codes as border colours (Amiga Kickstart style) - the MEGA65 already flashes its
