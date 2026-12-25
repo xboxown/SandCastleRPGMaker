@@ -439,9 +439,8 @@ toolonthing:
         lda #<CRNOTHING
         ldx #>CRNOTHING
         jmp sayend
-.ran:   jsr runqueue
-        sec
-        rts
+.ran:   sec                     ; (run by the core's loop once the command is over - b1063: run from here, deep in the cursor's
+        rts                     ; pick, the event's code went on past its END into the next page - the cannon set back to empty)
 .no:    clc
         rts
 

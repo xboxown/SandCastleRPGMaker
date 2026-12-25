@@ -871,6 +871,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   right), then END@AF with EVRUN 0 and no TRIG before it: code run as a TALK (not an event) ending at $AF - the cannon's Always
   page ends there (its SETV 0 at $A9 - var 11 is 0 after), but it may be another code whose END is at $AF. Next: log TALKP's
   address at that END (which code), and who calls runtalk with EVRUN 0 after an event (talkat callers / t_more / a book).
+- b1063: THE CANNON WORKS. The END logged with the stack: the load's END ($95) was inside toolonthing's "jsr runqueue" (overlay 41,
+  called from useoncell, called by overlay 6's pickcell), and the next END ($AF, EVRUN 0 - the Always page's SETV 0 run) in
+  useoncell's own frame: running an event from deep inside the cursor's pick left the talk half-done and the code went on past
+  its END into the next page. toolonthing now only queues it (carry set) - the core's loop runs it once the command is over
+  (b1053). TRIED: the user's project - loaded (9), fired (8 - the shot's target worked out); the user saw it work.
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,

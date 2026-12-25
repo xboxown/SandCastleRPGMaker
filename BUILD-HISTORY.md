@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1063** (2026-12-21) - MEGA65: the cannon loads and fires - a tool used on something no longer runs its event from inside the cursor's pick, which let the event run on into its next page.
 - **b1062** (2026-12-21) - MEGA65: the text cursor's wait no longer disturbs the words being written.
 - **b1061** (2026-12-21) - MEGA65: the main character's sprite in the inventory plays its idle pose.
 - **b1060** (2026-12-21) - MEGA65: stack numbers pulse live; holding left and up together no longer walks extra steps down.
