@@ -27,6 +27,9 @@ internal sealed class MapThingField
     /// <summary>This object (Object Kit): the very copy whose own event page this is - it goes where the object goes, every copy its own.</summary>
     private readonly CheckBox _self = new() { Content = "This object (the one whose own event this is)", Margin = new Thickness(0, 3, 0, 0),
         ToolTip = "On an object's own event page (Object Editor > Events): the very copy whose event is running - wherever it is placed, however many copies there are. No map pick needed, nothing to change when it is moved." };
+    /// <summary>The item used on it (b1064): on a page fired by something used on / combined with this thing, that very item's copy.</summary>
+    private readonly CheckBox _used = new() { Content = "The item used on it (the very copy used - carried or on the map)", Margin = new Thickness(0, 3, 0, 0),
+        ToolTip = "On the page of a thing something was used on (By Tool Used On It, By Combine Item...): the very copy of that item - one of several alike lying side by side, or the one carried. No fixed square. Delete Object removes it from wherever it is." };
 
     /// <summary>A piece of the Object Kit whose events these are (b905): found in the copy whose event runs - wherever it is placed.</summary>
     private readonly ComboBox _piece = new() { Width = 300, Margin = new Thickness(6, 0, 0, 0), ToolTip = "One of this Object Kit's own pieces: in play, that piece of the very copy whose event is running - wherever the copy is placed, however many copies there are. No map pick needed." };
@@ -51,6 +54,9 @@ internal sealed class MapThingField
         fromVariable.Children.Add(_variable);
         rows.Children.Add(fromVariable);
         rows.Children.Add(_self);
+        rows.Children.Add(_used);
+        _self.Checked += (_, _) => _used.IsChecked = false;
+        _used.Checked += (_, _) => _self.IsChecked = false;
         string saved = existing?.Get("Thing") ?? "";
         if (ProjectSession.EditingKit is { } kit && ProjectSession.ObjectsProvider?.Invoke() is { } db)
         {
@@ -77,6 +83,7 @@ internal sealed class MapThingField
             if (saved.StartsWith("KitPiece:")) saved = "";
         }
         if (saved == "Self") { _self.IsChecked = true; saved = ""; }
+        if (saved == "UsedItem") { _used.IsChecked = true; saved = ""; }
         if (saved.StartsWith("Var:")) { _variable.Text = saved[4..]; saved = ""; }
         Fill(saved, existing?.Get("ThingName"));
     }
@@ -109,7 +116,7 @@ internal sealed class MapThingField
 
     public bool Validate()
     {
-        if (_self.IsChecked == true || _variable.Text.Trim().Length > 0 || _piece.SelectedItem is PieceChoice { Key.Length: > 0 }) return true;
+        if (_self.IsChecked == true || _used.IsChecked == true || _variable.Text.Trim().Length > 0 || _piece.SelectedItem is PieceChoice { Key.Length: > 0 }) return true;
         if (_cell is not null && _things.SelectedItem is ThingChoice) return true;
         MessageBox.Show(_owner, $"Pick the {_what} on the map.", _owner.Title, MessageBoxButton.OK, MessageBoxImage.Information);
         return false;
@@ -121,6 +128,14 @@ internal sealed class MapThingField
         {
             command.Parameters["Thing"] = piece.Key;
             command.Parameters["ThingName"] = piece.Name.Split("  >  ").Last() + " (this kit)";
+            command.Parameters["X"] = "";
+            command.Parameters["Y"] = "";
+            return;
+        }
+        if (_used.IsChecked == true)
+        {
+            command.Parameters["Thing"] = "UsedItem";
+            command.Parameters["ThingName"] = "the item used on it";
             command.Parameters["X"] = "";
             command.Parameters["Y"] = "";
             return;
@@ -163,6 +178,7 @@ internal sealed class MapThingField
 
     public static string Describe(EventCommand command) =>
         command.Get("Thing") == "Self" ? "this object"
+        : command.Get("Thing") == "UsedItem" ? "the item used on it"
         : command.Get("Thing").StartsWith("KitPiece:") ? command.Get("ThingName")
         : command.Get("Thing").StartsWith("Var:") ? $"the thing in {command.Get("Thing")[4..]}"
             : $"{(command.Get("ThingName") is { Length: > 0 } n ? n : "?")} at ({command.Get("X")}, {command.Get("Y")})";

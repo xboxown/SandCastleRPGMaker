@@ -90,8 +90,12 @@ public partial class U8GameWindow
                     UseStation(hit.Instance, hit.Obj, kind);
                     return;
             }
-            if (!FireObjectEvent(hit.Instance, hit.Obj, BookTriggerConditionBased.ByTradeItem)) // By Tool Used On It
-                StatusText.Text = $"Using \"{u.Obj.Name}\" on \"{hit.Obj.Name}\" does nothing.";
+            var previousUsed = _combinedOrigin; // the item used on it, for its page's conditions and Thing (b1064)
+            _combinedOrigin = u.Source;
+            bool fired;
+            try { fired = FireObjectEvent(hit.Instance, hit.Obj, BookTriggerConditionBased.ByTradeItem); } // By Tool Used On It
+            finally { _combinedOrigin = previousUsed; }
+            if (!fired) StatusText.Text = $"Using \"{u.Obj.Name}\" on \"{hit.Obj.Name}\" does nothing.";
         });
     }
 

@@ -333,6 +333,7 @@ public partial class GameTestWindow
             };
             return ObjectKitBuilder.FindPiece(_map, body, command.Get("Thing"));
         }
+        if (command.Get("Thing") == "UsedItem") return _combinedOrigin switch { MapObjectOrigin m => m.Obj, MapItemOrigin mi => mi.Item, _ => null }; // the item used on it - the very copy (b1064)
         if (command.Get("Thing") == "Self") return _firingOwner is ObjectInstance or PlacedItemInstance ? _firingOwner : null; // this object: the very copy whose own event this is (Object Kit)
         var parts = command.Get("Thing").Split(':');
         int.TryParse(command.Get("X"), out int x);

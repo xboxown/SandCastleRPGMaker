@@ -178,6 +178,12 @@ internal static class GameConditionFields
             case GameConditionKind.LightBurnedOut: Item("Light", filter: ItemPickFilter.Lights); Happened("Burnt out"); break;
             case GameConditionKind.LightPutOut: Item("Light", filter: ItemPickFilter.Lights); Happened("Put out"); break;
             case GameConditionKind.LightLit: Item("Light", filter: ItemPickFilter.Lights); Happened("Lit"); break;
+            case GameConditionKind.UsedItemCarried:
+                panel.Children.Add(Note("On the page of a thing something was used on (By Tool Used On It, By Combine Item...): true when that item came from someone's things. With Delete Object > The item used on it, the very copy used is the one taken."));
+                break;
+            case GameConditionKind.UsedItemOnMap:
+                panel.Children.Add(Note("On the page of a thing something was used on (By Tool Used On It, By Combine Item...): true when that item lies on the map - the very copy used, wherever it lies (no fixed square). Delete Object > The item used on it removes it."));
+                break;
             case GameConditionKind.LastCommandSucceeded:
                 panel.Children.Add(Note("True when the last command that can fail worked: Walk To Location got there, Pickup Item picked it up, Open Door opened it, Give Item gave it, Train trained... False when it was cancelled (no way there, too heavy, locked, not enough money). Put it straight after that command."));
                 break;

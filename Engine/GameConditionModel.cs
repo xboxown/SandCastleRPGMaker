@@ -60,7 +60,12 @@ public enum GameConditionKind
     /// <summary>The charges of an item Who carries.</summary>
     ItemCharges,
     /// <summary>The weight on any placed copy of an object (a pressure plate).</summary>
-    WeightOnObject
+    WeightOnObject,
+    // ---- The item used on it (the user, 2026-12-24): on the page of a thing something was used on / combined with ----
+    /// <summary>The item used on it came from someone's things (carried).</summary>
+    UsedItemCarried,
+    /// <summary>The item used on it lies on the map (one of its placed copies - the very one).</summary>
+    UsedItemOnMap
 }
 
 /// <summary>One test, with whichever of its settings its kind uses.</summary>
@@ -140,6 +145,8 @@ public static class GameConditions
         GameConditionKind.ObjectsInArea => "Objects in an area",
         GameConditionKind.ItemCharges => "Charges of a carried item",
         GameConditionKind.WeightOnObject => "Weight on an object (a pressure plate)",
+        GameConditionKind.UsedItemCarried => "The item used on it is carried",
+        GameConditionKind.UsedItemOnMap => "The item used on it lies on the map",
         _ => kind.ToString()
     };
 

@@ -448,6 +448,13 @@ public partial class U8GameWindow
                 if (_itemVisuals.Remove(i, out var visual)) { GameCanvas.Children.Remove(visual); UnregisterWorldAnimator(visual); }
                 break;
             default:
+                // The item used on it, carried: taken from the things it was in (b1064)
+                if (command.Get("Thing") == "UsedItem" && _combinedOrigin is { } usedOrigin and not (MapObjectOrigin or MapItemOrigin))
+                {
+                    RemoveFromSource(usedOrigin);
+                    RefreshAfterMove();
+                    return true;
+                }
                 return false;
         }
         SettleWorld();

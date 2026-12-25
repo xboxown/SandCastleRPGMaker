@@ -183,6 +183,8 @@ public partial class GameTestWindow
             case GameConditionKind.LightPutOut: return HappenedTo("putout", c.Item, c);
             case GameConditionKind.LightLit: return HappenedTo("lit", c.Item, c);
             case GameConditionKind.LastCommandSucceeded: return _execContext.LastResult;
+            case GameConditionKind.UsedItemCarried: return _combinedOrigin is not null and not (MapObjectOrigin or MapItemOrigin); // the item used on it (b1064)
+            case GameConditionKind.UsedItemOnMap: return _combinedOrigin is MapObjectOrigin or MapItemOrigin;
             case GameConditionKind.SeesCharacter:
             {
                 if (who is null || _player is null || IsDead(who)) return false;

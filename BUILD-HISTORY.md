@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1064** (2026-12-21) - Advanced If: two new conditions - the item used on it is carried / lies on the map; every Thing field: The item used on it (the very copy used). Windows (Ultima 5/6, 7, 8) and the editor.
 - **b1063** (2026-12-21) - MEGA65: the cannon loads and fires - a tool used on something no longer runs its event from inside the cursor's pick, which let the event run on into its next page.
 - **b1062** (2026-12-21) - MEGA65: the text cursor's wait no longer disturbs the words being written.
 - **b1061** (2026-12-21) - MEGA65: the main character's sprite in the inventory plays its idle pose.
