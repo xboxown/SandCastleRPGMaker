@@ -304,6 +304,7 @@ TimeGoesOn:
         jsr ShakeRun
         jsr DsRun
         jsr MusicRun            ; (music.s)
+        jsr SeqRun              ; a song's notes (seq.s)
 .o:     rts
 
 ; Nothing pressed: out of combat mode, a turn every half second.

@@ -26,7 +26,7 @@ ext.s ThingOfUsed from UseRec), the MEGA65 (ov4 gcusedcar / gcusedmap, ov3 xtthi
 41 / 42, Thing "UsedItem", Delete Object takes a carried one; set by tool_target and both combine drops). The C64 (Ultima 5) has no
 Advanced If conditions - the user keeps it simple, nothing to add. A IS DONE; the user to try it (the cannon: see "Now").
 
-## Then - B: Task E, the per-platform sound composer with AI
+## B: Task E, the per-platform sound composer with AI - DONE (b1066-b1071); now: issues.odt
 One song format in the editor; a tab per platform (Amiga Paula with stereo/mono + the power-LED filter, Vampire SAGA, MorphOS,
 PS2, PS3, MEGA65, a pro mixer for Windows / Linux / Mac); a music driver in every player; the C64 composer's AI as the start.
 Weeks - one platform at a time (the editor + song format first, then Windows/Linux/Mac, then the retro players).
@@ -59,6 +59,13 @@ looped samples at 16744 Hz + software envelope, 3 SID-1 voices; DMA steps / SID 
 instrument) - overlay 24's musplay hands it over (MDRV+3), musoff / musvolset too; the build passes the .m65sq through
 (MainWindow.AppleIIgs.cs pack). TRIED in xemu (harness M65SONG=<.m65sq>: the song as the map's ambient music): playing, row 56/128,
 envelopes moving - not listened to. NEXT: the IIgs DOC sequencer; the Windows build's platform filter.
+b1071 B IS DONE: the IIgs music driver Player/iigs/seq.s (second code segment): "SQ" v2 songs (ComposerExport.IigsSeq - 256-byte
+cycles on DOC pages $60-$6F, 4 KB one-shots at $40 / $50, oscillators 20-24, frequencies for 32 oscillators) - waves written into
+the DOC's RAM through the GLU (long addresses $E0C03C-F, interrupts off), PlaySound hands a music generator's "SQ" sound to
+SeqStart, StopGen stops it, TimeGoesOn runs SeqRun (GetTick, caught up); the IIgs pack passes .iigssq through. TRIED in headless
+KEGS (real ROM + GS/OS; harness IIGSSONG=<.iigssq> writes the .2mg): SqOn 1 on generator 4, rows 123 -> 39 (wrapping 128), 4
+channels' envelopes live, header right - not listened to. Windows: SoundPlayback.InGame - the game windows don't play another
+platform's song. (The IIgs's frequencies assume GS/OS's 32 oscillators.) Then: issues.odt.
 
 ## Last before the final build - C
 Random border colours while loading; error codes as border colours (Amiga Kickstart style) - the MEGA65 already flashes its

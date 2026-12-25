@@ -472,7 +472,10 @@ PlaySound:
         sta SndBlock+16         ; volSetting
         lda PlayGen             ; music: a generator of its own, maybe looping (music.s)
         bmi .rot
-        jmp MusStart
+        jsr SeqStart            ; a Sound Composer song: its notes on the DOC (seq.s - b1071)
+        bcc .ms
+        rts
+.ms:    jmp MusStart
 .rot:   lda #1                  ; stop what this generator plays
         ldx Gen
         beq .m

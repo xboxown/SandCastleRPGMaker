@@ -146,12 +146,12 @@ public static class ComposerPlatform
     /// <summary>The file each machine's song is saved as.</summary>
     public static string Extension(string p) => p switch
     {
-        Amiga68k => ".mod", Vampire => ".p16.mod", Ps2 => ".vag", Ps3 => ".at3.wav", Iigs => ".iigs.wav", Mega65 => ".m65sq", MorphOs or AmigaOs4 => ".ahi.wav", _ => ".wav"
+        Amiga68k => ".mod", Vampire => ".p16.mod", Ps2 => ".vag", Ps3 => ".at3.wav", Iigs => ".iigssq", Mega65 => ".m65sq", MorphOs or AmigaOs4 => ".ahi.wav", _ => ".wav"
     };
     /// <summary>The channels the machine plays at once.</summary>
     public static int MaxChannels(string p) => p switch
     {
-        Amiga68k => 4, Vampire => 8, Iigs => 15, Mega65 => 5, Ps2 => 48, Ps3 => 32, MorphOs or AmigaOs4 => 16, _ => 64
+        Amiga68k => 4, Vampire => 8, Iigs => 5, Mega65 => 5, Ps2 => 48, Ps3 => 32, MorphOs or AmigaOs4 => 16, _ => 64
     };
 }
 

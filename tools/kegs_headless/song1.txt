@@ -1,0 +1,15 @@
+wait 1800
+move 280 138
+dbl 285 140
+wait 600
+move 40 48
+dbl 40 50
+wait 1200
+shot /mnt/h/_sandcastle_test_temp/gs_title.raw
+click 163 145
+wait 2400
+mem /mnt/h/_sandcastle_test_temp/gs_sq1.bin 0C7380 160
+wait 300
+mem /mnt/h/_sandcastle_test_temp/gs_sq2.bin 0C7380 160
+shot /mnt/h/_sandcastle_test_temp/gs_song.raw
+quit

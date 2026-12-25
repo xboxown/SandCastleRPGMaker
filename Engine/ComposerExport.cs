@@ -23,6 +23,7 @@ public static class ComposerExport
             case ComposerPlatform.Ps2: File.WriteAllBytes(path, Vag(ComposerSynth.Render(song, platform, 600), 48000, song.Name)); break;
             case ComposerPlatform.Ps3: WriteWavAt(path, ComposerSynth.Render(song, platform, 600), song.Ps3.SampleRate); break;
             case ComposerPlatform.Mega65: File.WriteAllBytes(path, Mega65Seq(song)); break;
+            case ComposerPlatform.Iigs: File.WriteAllBytes(path, IigsSeq(song)); break;
             default: ComposerSynth.WriteWav(path, ComposerSynth.Render(song, platform, 600)); break;
         }
         return path;
@@ -246,6 +247,85 @@ public static class ComposerExport
                 W8(Math.Clamp(cell.Note + insts[inst].Transpose, 0, 107) + 1); W8(inst);
             }
         foreach (var (d, _) in samples) ms.Write(d);
+        return ms.ToArray();
+    }
+
+    // ---------------- Apple IIgs (Player/iigs/seq.s - the music driver on the Ensoniq DOC) ----------------
+
+    /// <summary>The IIgs's song ("SQ" version 2 - seq.s's header): up to 5 channels on the DOC's oscillators 20-24; each sustaining
+    /// instrument one 256-byte cycle on its own DOC page ($6000-$6FFF, 16 at most), a drum or recorded sound a 4 KB one-shot ($4000,
+    /// $5000 - 2 at most; more: a cycle); frequencies for the DOC with 32 oscillators (26320 a second); no zero bytes (one stops the DOC).</summary>
+    public static byte[] IigsSeq(ComposerSong song)
+    {
+        const double sr = 894886.0 / 34, shotRate = 16744;
+        int channels = Math.Clamp(song.Channels.Count, 1, 5), rows = Math.Clamp(song.Rows, 1, 4096);
+        var insts = song.Instruments.Take(16).ToList();
+        if (insts.Count == 0) insts.Add(ComposerInstrument.Lead());
+        int rowTicks = Math.Clamp((int)Math.Round(song.SecondsPerRow * 60), 1, 255);
+        var waves = new List<(byte[] Data, int Page, int Size, bool Shot)>();
+        int shots = 0, cyclePage = 0x60;
+        var rnd = new Random(1);
+        foreach (var i in insts)
+        {
+            bool shot = (i.Wave == ComposerWave.Noise || i.Wave == ComposerWave.Sample) && shots < 2;
+            if (shot)
+            {
+                var d = new byte[4096];
+                float[]? rec = i.Wave == ComposerWave.Sample && i.SamplePath is { Length: > 0 } ? ComposerSynth.SampleLoader?.Invoke(i.SamplePath) : null;
+                double step = ComposerSynth.Rate / shotRate;
+                for (int k = 0; k < d.Length; k++)
+                {
+                    double v = rec is not null ? (k * step < rec.Length ? rec[(int)(k * step)] : 0) : (rnd.NextDouble() * 2 - 1) * Math.Max(0, 1 - k / 4096.0);
+                    d[k] = (byte)Math.Clamp(128 + v * 120, 1, 255);
+                }
+                waves.Add((d, 0x40 + shots * 0x10, 4 << 3, true));
+                shots++;
+            }
+            else
+            {
+                var d = new byte[256];
+                for (int k = 0; k < 256; k++)
+                {
+                    double ph = k / 256.0;
+                    double v = i.Wave switch
+                    {
+                        ComposerWave.Saw => 2 * ph - 1,
+                        ComposerWave.Triangle => ph < 0.5 ? 4 * ph - 1 : 3 - 4 * ph,
+                        ComposerWave.Sine => Math.Sin(2 * Math.PI * ph),
+                        ComposerWave.Noise or ComposerWave.Sample => rnd.NextDouble() * 2 - 1,
+                        _ => ph < i.PulseWidth ? 0.8 : -0.8
+                    };
+                    d[k] = (byte)Math.Clamp(128 + v * 120, 1, 255);
+                }
+                waves.Add((d, Math.Min(cyclePage++, 0x6F), 0, false));
+            }
+        }
+        var ms = new MemoryStream();
+        void W8(int v) => ms.WriteByte((byte)v);
+        void W16(int v) { ms.WriteByte((byte)v); ms.WriteByte((byte)(v >> 8)); }
+        ms.Write("SQ"u8); W8(2); W8(channels); W8(rowTicks); W16(rows); W8(song.Loop && !song.IsEffect ? 1 : 0); W8(insts.Count);
+        int at = 9 + insts.Count * 16 + 432 + rows * channels * 2;
+        static int Steps(double ms) => Math.Clamp((int)Math.Round(255.0 / Math.Max(1, ms / (1000.0 / 60))), 1, 255);
+        for (int k = 0; k < insts.Count; k++)
+        {
+            var i = insts[k]; var w = waves[k];
+            W8(w.Page); W8(w.Size); W8(w.Shot ? 2 : 0); W8(Math.Clamp((int)(i.Volume * 255), 0, 255));
+            W8(Steps(i.AttackMs)); W8(Steps(i.DecayMs)); W8(Steps(i.ReleaseMs)); W8(w.Shot ? 255 : Math.Clamp((int)(i.Sustain * 255), 0, 255));
+            W8(w.Shot ? 1 : 0); W16(at); W16(w.Data.Length); W8(0); W8(0); W8(0);
+            at += w.Data.Length;
+        }
+        for (int n = 0; n < 108; n++) W16((int)Math.Clamp(256 * ComposerSong.Frequency(n) * 512 / sr, 1, 65535)); // a 256-byte cycle
+        for (int n = 0; n < 108; n++) W16((int)Math.Clamp(shotRate * Math.Pow(2, (n - 48) / 12.0) * 512 / sr, 1, 65535)); // a one-shot recorded at 16744
+        for (int r = 0; r < rows; r++)
+            for (int c = 0; c < channels; c++)
+            {
+                var cell = r < song.Channels[c].Cells.Count ? song.Channels[c].Cells[r] : null;
+                if (cell is null || cell.Note == ComposerSong.Empty) { W8(0); W8(0); continue; }
+                if (cell.Note == ComposerSong.NoteOff || cell.Effect == ComposerEffect.Cut) { W8(0xFF); W8(0); continue; }
+                int inst = Math.Clamp(cell.Instrument >= 0 ? cell.Instrument : 0, 0, insts.Count - 1);
+                W8(Math.Clamp(cell.Note + insts[inst].Transpose, 0, 107) + 1); W8(inst);
+            }
+        foreach (var w in waves) ms.Write(w.Data);
         return ms.ToArray();
     }
 

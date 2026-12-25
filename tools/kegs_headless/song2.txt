@@ -1,0 +1,56 @@
+wait 1800
+move 280 138
+dbl 285 140
+wait 600
+move 40 48
+dbl 40 50
+wait 1200
+click 163 145
+wait 2400
+key 31
+wait 200
+key 31
+wait 200
+key 31
+wait 1800
+mem /mnt/h/_sandcastle_test_temp/gsb_02.bin 0273C0 96
+mem /mnt/h/_sandcastle_test_temp/gsb_03.bin 0373C0 96
+mem /mnt/h/_sandcastle_test_temp/gsb_04.bin 0473C0 96
+mem /mnt/h/_sandcastle_test_temp/gsb_05.bin 0573C0 96
+mem /mnt/h/_sandcastle_test_temp/gsb_06.bin 0673C0 96
+mem /mnt/h/_sandcastle_test_temp/gsb_07.bin 0773C0 96
+mem /mnt/h/_sandcastle_test_temp/gsb_08.bin 0873C0 96
+mem /mnt/h/_sandcastle_test_temp/gsb_09.bin 0973C0 96
+mem /mnt/h/_sandcastle_test_temp/gsb_0A.bin 0A73C0 96
+mem /mnt/h/_sandcastle_test_temp/gsb_0B.bin 0B73C0 96
+mem /mnt/h/_sandcastle_test_temp/gsb_0C.bin 0C73C0 96
+mem /mnt/h/_sandcastle_test_temp/gsb_0D.bin 0D73C0 96
+mem /mnt/h/_sandcastle_test_temp/gsb_0E.bin 0E73C0 96
+mem /mnt/h/_sandcastle_test_temp/gsb_0F.bin 0F73C0 96
+mem /mnt/h/_sandcastle_test_temp/gsb_10.bin 1073C0 96
+mem /mnt/h/_sandcastle_test_temp/gsb_11.bin 1173C0 96
+mem /mnt/h/_sandcastle_test_temp/gsb_12.bin 1273C0 96
+mem /mnt/h/_sandcastle_test_temp/gsb_13.bin 1373C0 96
+mem /mnt/h/_sandcastle_test_temp/gsb_14.bin 1473C0 96
+wait 300
+mem /mnt/h/_sandcastle_test_temp/gsc_02.bin 0273C0 96
+mem /mnt/h/_sandcastle_test_temp/gsc_03.bin 0373C0 96
+mem /mnt/h/_sandcastle_test_temp/gsc_04.bin 0473C0 96
+mem /mnt/h/_sandcastle_test_temp/gsc_05.bin 0573C0 96
+mem /mnt/h/_sandcastle_test_temp/gsc_06.bin 0673C0 96
+mem /mnt/h/_sandcastle_test_temp/gsc_07.bin 0773C0 96
+mem /mnt/h/_sandcastle_test_temp/gsc_08.bin 0873C0 96
+mem /mnt/h/_sandcastle_test_temp/gsc_09.bin 0973C0 96
+mem /mnt/h/_sandcastle_test_temp/gsc_0A.bin 0A73C0 96
+mem /mnt/h/_sandcastle_test_temp/gsc_0B.bin 0B73C0 96
+mem /mnt/h/_sandcastle_test_temp/gsc_0C.bin 0C73C0 96
+mem /mnt/h/_sandcastle_test_temp/gsc_0D.bin 0D73C0 96
+mem /mnt/h/_sandcastle_test_temp/gsc_0E.bin 0E73C0 96
+mem /mnt/h/_sandcastle_test_temp/gsc_0F.bin 0F73C0 96
+mem /mnt/h/_sandcastle_test_temp/gsc_10.bin 1073C0 96
+mem /mnt/h/_sandcastle_test_temp/gsc_11.bin 1173C0 96
+mem /mnt/h/_sandcastle_test_temp/gsc_12.bin 1273C0 96
+mem /mnt/h/_sandcastle_test_temp/gsc_13.bin 1373C0 96
+mem /mnt/h/_sandcastle_test_temp/gsc_14.bin 1473C0 96
+shot /mnt/h/_sandcastle_test_temp/gs_song.raw
+quit

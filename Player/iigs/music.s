@@ -143,6 +143,14 @@ MusStart:
 
 ; Stops generator X.
 StopGen:
+        cpx SqGen               ; (its song too - seq.s)
+        bne .nsq
+        phx
+        jsr SeqStop
+        lda #$FFFF
+        sta SqGen
+        plx
+.nsq:
         lda #1
         cpx #0
         beq .m

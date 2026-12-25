@@ -18,6 +18,9 @@ internal static class SoundPlayback
 {
     /// <summary>Why the most recent TryPlay failed (the real exception message), so a failure can be reported instead of silently swallowed.</summary>
     public static string? LastError { get; private set; }
+    /// <summary>A Windows game is being played (the U5/U6, U7 and U8 game windows set it): a Sound Composer song made for another
+    /// platform doesn't play - it goes only into that platform's Build (the user, 2026-12-24). The Sound Editor still previews all.</summary>
+    public static bool InGame { get; set; }
 
     /// <summary>Everything playing right now, so it can all be stopped at once (closing Game Test stops its music and sounds).</summary>
     private static readonly HashSet<WaveOutEvent> Playing = new();
@@ -186,6 +189,8 @@ internal static class SoundPlayback
 
     private static bool Play(ResourceEntry entry, double volume, object? owner, bool loop, double startFade = 1, double balance = 0)
     {
+        if (InGame && entry.ComposerPlatform is { } made && made != SandcastleRpgMaker.Engine.ComposerPlatform.Windows)
+        { LastError = $"\"{entry.Name}\" was composed for {made} - it plays only in that platform's game"; return false; }
         try
         {
             string playbackPath = entry.FilePath;

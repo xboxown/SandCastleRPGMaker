@@ -780,7 +780,7 @@ public partial class MainWindow
         }
         foreach (var r in _resourceDatabase.Entries.Where(r => r.Kind is ResourceKind.Sound or ResourceKind.Music).Take(AppleIIgsLimits.MaxSounds))
         {
-            if (r.ComposerPlatform == ComposerPlatform.Mega65 && r.ComposerNativePath is { } seq && File.Exists(seq))
+            if (r.ComposerPlatform is ComposerPlatform.Mega65 or ComposerPlatform.Iigs && r.ComposerNativePath is { } seq && File.Exists(seq))
             {
                 // a Sound Composer song: its notes ("SQ" - Player/mega65/ov58.s plays it), as it is (b1070)
                 soundIndex[r.Id] = pack.Sounds.Count;

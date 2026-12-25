@@ -155,6 +155,8 @@ public partial class U8GameWindow : Window
         VariableDatabase variables, StatDatabase stats, ContainerDatabase containers, SystemSettings systemSettings, FactionDatabase factions)
     {
         InitializeComponent();
+        SoundPlayback.InGame = true; // (Sound Composer songs for other platforms stay quiet - b1071)
+        Closed += (_, _) => SoundPlayback.InGame = false;
         Title += $" [{BuildInfo.CurrentBuild}]";
         // CRITICAL data-safety fix: _map must be an independent deep clone, never the same MapData instance the Map Editor itself holds. MapData is a reference type, so without this, any runtime change here (drag-and-drop repositioning today; deletion or anything else added later) would silently mutate the SAME object the editor shows and eventually saves - exactly the bug reported. Same proven JSON round-trip technique already used elsewhere in this project (CloneEventPages) for exactly this reason: safer than hand-cloning a type with this many nested fields, where missing just one would quietly leave a shared reference behind.
         _map = CloneMapData(map);
