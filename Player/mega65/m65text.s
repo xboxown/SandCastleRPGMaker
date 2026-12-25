@@ -353,12 +353,18 @@ printword:
 
 ; a key (the test keys too): waits till there is one
 waitkey:
-        lda #<(OV+3)            ; (the text area's cursor sprite blinking while it waits - overlay 57, b1049)
+        phz                     ; (Z kept: the words being written index with it - b1062: the cursor's wait changed it, a long
+        phx                     ; text then ended in the wrong place and its event went on into the next page - the cannon
+        phy                     ; loaded, then set back to empty)
+        lda #<(OV+3)            ; (the text area's cursor sprite while it waits - overlay 57, b1049)
         sta OVTGT
         lda #>(OV+3)
         sta OVTGT+1
         lda #57
         jsr ovcall
+        ply
+        plx
+        plz
         cmp #0
         rts
 

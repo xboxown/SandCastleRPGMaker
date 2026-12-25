@@ -15,6 +15,7 @@ The detailed history of every build is in `Player/mega65/PORT.md` (one entry per
   spell page's end, 246-253 - pages are 254 bytes, one sector; magic1 keeps MR across the page load) joins the party beside the
   Avatar, fights with it (partyfight), and leaves with the fight (main.s backout: nparty back to sumbase - kept after the party
   block). The builder puts summonable creatures' looks first. Proven in VICE. NEXT in the queue: Task E (the sound composer).
+- **b1062:** waitkey keeps Z/X/Y. CANNON: see PORT.md b1062 (a talk-run ends at $AF after the load - find which code and caller).
 - **b1061:** idle pose animates in the Character Sprite. Mirror = the user's kit event on the mirror's own square (tell them).
   STILL: cannon (PORT.md b1058/1059), bag cursor test, cannonballs on the map not used up.
 - **b1060:** stack numbers pulse live (grid redrawn every 16 frames), left+up held fix ($D60F), histrec moved to overlay 57.

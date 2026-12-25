@@ -866,6 +866,11 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   THE MIRROR (the user's question): its kit event's square is the mirror's own (event -8,1 against the piece's -9,-10, in pixels)
   - the reflection comes on stepping on the mirror, not in front: the user to move the E down a square. SLIMES split (b1034) only
   on a blow survived, 1 in 2, if set to split.
+- b1062: waitkey keeps Z, X, Y across the cursor's wait (overlay 57 uses Z - the words being written index with it). THE CANNON,
+  latest log (END and TRIG logged): Event 1 (TRIG@00 read 5, END@69 EVRUN 1), the load (TRIG@00 read 15, END@95 EVRUN 1 -
+  right), then END@AF with EVRUN 0 and no TRIG before it: code run as a TALK (not an event) ending at $AF - the cannon's Always
+  page ends there (its SETV 0 at $A9 - var 11 is 0 after), but it may be another code whose END is at $AF. Next: log TALKP's
+  address at that END (which code), and who calls runtalk with EVRUN 0 after an event (talkat callers / t_more / a book).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
