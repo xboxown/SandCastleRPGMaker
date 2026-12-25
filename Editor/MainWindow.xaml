@@ -58,6 +58,7 @@
             </MenuItem>
             <MenuItem x:Name="ToolsMenu" Header="_Tools" IsEnabled="False">
                 <MenuItem Header="Object Editor..." Click="ObjectDatabaseButton_Click"/>
+                <MenuItem Header="Sound Composer..." Click="SoundComposerMenuItem_Click" ToolTip="Music and sound effects for every platform: a tracker, a mixing desk, each machine's own sound chip on knobs (Paula, SAGA, the IIgs's Ensoniq, the MEGA65, PS2, PS3...), and a composer you ask in your own words"/>
                 <MenuItem Header="Staircase Designer..." Click="StaircaseDesignerMenuItem_Click"/>
                 <MenuItem Header="Wall Designer..." Click="WallDesignerMenuItem_Click" ToolTip="Walls with windows and doorways: pieces glued once, placed as one wall, each its own in play"/>
                 <MenuItem Header="Tile Kits..." Click="TileKitsMenuItem_Click" ToolTip="Which tile goes on each edge, corner, bend and junction, so water and its shore, roads and cliffs are painted with the mouse (Mode &gt; Tile Plot)"/>

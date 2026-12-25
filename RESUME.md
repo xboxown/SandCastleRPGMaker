@@ -30,6 +30,13 @@ Advanced If conditions - the user keeps it simple, nothing to add. A IS DONE; th
 One song format in the editor; a tab per platform (Amiga Paula with stereo/mono + the power-LED filter, Vampire SAGA, MorphOS,
 PS2, PS3, MEGA65, a pro mixer for Windows / Linux / Mac); a music driver in every player; the C64 composer's AI as the start.
 Weeks - one platform at a time (the editor + song format first, then Windows/Linux/Mac, then the retro players).
+**Progress:** b1066 STEP 1 DONE - Engine/ComposerSong.cs (the one format + every machine's settings), ComposerSynth.cs (played
+as each machine plays it: channels, 8-bit DACs, Paula's panning / LED + A500 filters, SPU2 rooms, the desk's EQ / reverb /
+compressor), ComposerAi.cs (SidComposerAi's music dressed for the machine); Editor/SoundComposerWindow.cs (Tools > Sound
+Composer: tracker, mixing desk, instruments + samples, a tab per machine; IIgs / MEGA65 projects: their own tab only; opens on
+the last Build's platform - MainWindow.SoundComposer.cs). Saved = a WAV in the Sound Editor (so Windows and every C-player
+platform plays it now) + ComposerSong JSON. NEXT: native drivers - the IIgs (Ensoniq), the MEGA65 (DMA audio), then Paula
+(ProTracker-style) for the Amiga 68k / Vampire in the C player.
 
 ## Last before the final build - C
 Random border colours while loading; error codes as border colours (Amiga Kickstart style) - the MEGA65 already flashes its

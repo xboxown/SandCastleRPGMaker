@@ -66,6 +66,9 @@ public class ResourceEntry
     /// <summary>A SID song or effect made in the SID Composer (Commodore 64 mode): the song itself (SidSong JSON) - its WAV (FilePath)
     /// is what Windows plays; the C64 plays the song.</summary>
     public string? SidSong { get; set; }
+    /// <summary>A song or effect made in the Sound Composer (Task E): the song itself (ComposerSong JSON) - its WAV (FilePath) is what
+    /// Windows / Linux / Mac play; each retro player plays the song with its own music driver.</summary>
+    public string? ComposerSong { get; set; }
 
     public string DisplayLocation => SidSong is not null ? "\U0001F3B9 Composed in the SID Composer (Commodore 64)" + (IsProjectIntegrated ? " (in the project)" : " (goes into the project at the next Save)")
         : IsMix && ConversionMode == "Apple IIgs SND" ? "\U0001F34E Converted for the Apple IIgs (SND)" + (IsProjectIntegrated ? " (in the project)" : " (goes into the project at the next Save)")

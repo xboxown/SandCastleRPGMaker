@@ -1423,6 +1423,7 @@ public partial class MainWindow : Window
         if (IsAppleIIgs) { BuildAppleIIgsGame(); return; } // Ultima 6 Apple IIgs mode: a .2mg hard disk (MainWindow.AppleIIgs.cs)
         var platform = new BuildPlatformWindow(ultima8: IsUltima8, ultima6: IsUltima6) { Owner = this }; // which platform (BuildPlatformWindow.cs)
         if (platform.ShowDialog() != true) return;
+        _lastBuildPlatform = platform.Picked; // the Sound Composer's first tab
         if (platform.Picked != BuildPlatform.Windows) { BuildForPlayer(platform.Picked); return; } // the Sandcastle player's platforms (MainWindow.PlayerBuild.cs)
         if (MessageBox.Show("Building saves the project first, so the game is exactly what you have now. Continue?", "Build", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;
         if (!SaveProject()) return;

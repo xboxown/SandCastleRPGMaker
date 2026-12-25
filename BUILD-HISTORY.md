@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1066** (2026-12-21) - Tools > Sound Composer: one song format for every platform - a tracker, a mixing desk, instruments and samples, a tab per machine with its own sound chip's controls, played as that machine plays it, and the AI composer.
 - **b1065** (2026-12-21) - The item used on it on every platform: Apple IIgs, MEGA65 and the C player (Linux, Mac, Amiga, MorphOS, PS2, PS3) - Advanced If's two new conditions and the Thing choice.
 - **b1064** (2026-12-21) - Advanced If: two new conditions - the item used on it is carried / lies on the map; every Thing field: The item used on it (the very copy used). Windows (Ultima 5/6, 7, 8) and the editor.
 - **b1063** (2026-12-21) - MEGA65: the cannon loads and fires - a tool used on something no longer runs its event from inside the cursor's pick, which let the event run on into its next page.
