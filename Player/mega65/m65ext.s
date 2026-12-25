@@ -48,108 +48,13 @@ xthist: ldz #2
 
 ; the history: kind HSK, a HSA, b HSB once more (a new entry - full: the oldest's place - with how many and the game minute)
 ; entries of 12 bytes: kind (2), a, b, how many, the minute (4)
-histrec:
-        lda #<HIST32            ; (bank 5: m65data.s)
-        sta HISTW
-        lda #>HIST32
-        sta HISTW+1
-        lda #(HIST32 >> 16)
-        sta HISTW+2
-        lda #0
-        sta HISTW+3
-        ldx #0
-.f:     cpx HISTN
-        beq .new
-        ldz #0
-        lda [HISTW],z
-        cmp HSK
-        bne .n
-        ldz #2
-        lda [HISTW],z
-        cmp HSA
-        bne .n
-        inz
-        lda [HISTW],z
-        cmp HSA+1
-        bne .n
-        inz
-        lda [HISTW],z
-        cmp HSB
-        bne .n
-        inz
-        lda [HISTW],z
-        cmp HSB+1
-        bne .n
-        jmp .have
-.n:     clc
-        lda HISTW
-        adc #12
-        sta HISTW
-        bcc .n1
-        inc HISTW+1             ; (HIST32's 3 KB never crosses a bank)
-.n1:    inx
-        jmp .f
-.new:   cpx #HIST_MAX-1         ; full: the first place again
-        bcc .add
-        ldx #0
-        stx HISTN
-        lda #<HIST32            ; (bank 5: m65data.s)
-        sta HISTW
-        lda #>HIST32
-        sta HISTW+1
-        lda #(HIST32 >> 16)
-        sta HISTW+2
-        lda #0
-        sta HISTW+3
-.add:   ldz #0
-        lda HSK
-        sta [HISTW],z
-        inz
-        lda #0
-        sta [HISTW],z
-        inz
-        lda HSA
-        sta [HISTW],z
-        inz
-        lda HSA+1
-        sta [HISTW],z
-        inz
-        lda HSB
-        sta [HISTW],z
-        inz
-        lda HSB+1
-        sta [HISTW],z
-        inz
-        lda #0
-        sta [HISTW],z
-        inz
-        sta [HISTW],z
-        inc HISTN
-.have:  ldz #6                  ; once more (at most 65535)
-        lda [HISTW],z
-        clc
-        adc #1
-        sta [HISTW],z
-        inz
-        lda [HISTW],z
-        adc #0
-        bcs .c
-        sta [HISTW],z
-.c:     jsr gamenow             ; the game minute (day x 1440 + hour x 60 + minute)
-        ldz #8
-        lda GNOW
-        sta [HISTW],z
-        inz
-        lda GNOW+1
-        sta [HISTW],z
-        inz
-        lda GNOW+2
-        sta [HISTW],z
-        inz
-        lda GNOW+3
-        sta [HISTW],z
-        rts
-
+histrec:                        ; (b1060: in overlay 57 +21 - the core's room)
+        lda #<(OV+21)
+        sta OVTGT
+        lda #>(OV+21)
+        sta OVTGT+1
+        lda #57
+        jmp ovcall
 HSK:    .byte 0
 HSA:    .word 0
 HSB:    .word 0

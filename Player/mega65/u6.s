@@ -386,9 +386,9 @@ loop:   lda QN                  ; events left queued by a command (a thing broke
         jmp loop
 .walk2:
         sta WKKEY               ; an arrow (the IIgs's StepPace - b1049/1050): the keys piled up behind it taken now - the latest
-.wd:    lda $d610               ; arrow is the one walked; any other key kept for after the step (PENDKEY) - then the world's
+.wd:    jsr realkey             ; arrow is the one walked; any other key kept for after the step (PENDKEY) - then the world's
         beq .wp                 ; time goes on (the idle loop: the clock, the looks' frames, the people) till 10 frames since
-        sta $d610               ; the last step
+                                ; the last step
         cmp #17
         beq .wa
         cmp #145
@@ -584,10 +584,29 @@ getkey: lda PENDKEY             ; Do Verb's key (overlay 13), once the event is 
         bne .tk
         lda #0
 .tk:    rts
-.k:     lda $d610               ; the MEGA65's own key queue (the keys pressed - the KERNAL's buffer also holds the boot's own
+.k:     jmp realkey
+; a key from the MEGA65's own queue (0 none) - down / right turned back into up / left while those are held
+realkey: lda $d610               ; the MEGA65's own key queue (the keys pressed - the KERNAL's buffer also holds the boot's own
         beq .kn                 ; typing, HELP and RUN "*"): 0 none; the key taken by writing to it
         sta $d610
-        cmp #0
+        cmp #17                 ; down / right while the real cursor up / left key is held ($D60F bits 1 / 0): up / left - the
+        bne .kr                 ; MEGA65 makes up and left from down and right with a shift, and two held together came out as
+        lda $d60f               ; down or right (the user: left and up held walked 3-4 steps down; b1060)
+        and #2
+        beq .kd
+        lda #145
+        bra .kx
+.kd:    lda #17
+        bra .kx
+.kr:    cmp #29
+        bne .kx
+        lda $d60f
+        and #1
+        beq .kt
+        lda #157
+        bra .kx
+.kt:    lda #29
+.kx:    cmp #0
 .kn:    rts
 
 ; ---- the game's data: the sections, each to its address ----
@@ -1905,11 +1924,11 @@ idle:   lda $d011               ; a frame: the raster's top bit falling
         bne .ics
         lda MODE
         bne .ics
-        lda #<(OV+15)
+        lda #<(OV+6)            ; (b1060: the whole grid - its stacks' numbers pulse too; it draws the Character Sprite)
         sta OVTGT
-        lda #>(OV+15)
+        lda #>(OV+6)
         sta OVTGT+1
-        lda #57
+        lda #8
         jsr ovcall
 .ics:   lda SPTIMERS            ; every half second: Time Stop, summoned members', fields' times (overlay 47)
         beq .isp

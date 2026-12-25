@@ -856,6 +856,10 @@ $8190000, GAME.DAT $8300000, maps $8480000 + n x $30000 - each part's room check
   keys went out of step). FOUND: the Character Sprite draws AVFIRST (240) - the Avatar's still copy (first frame only): the idle
   pose can't animate till the editor gives the Idle pose's own sprite with its frames. FOUND: $D60F bits 0 / 1 read the real
   cursor left / up keys - the fix for left+up held turning into down steps; the core has 9 bytes free: something to move out first.
+- b1060: histrec moved to overlay 57 +21 (the core: 217 bytes back). Every 16 frames the whole grid is drawn again (overlay 8
+  +6 - the stacks' numbers pulse live; it draws the Character Sprite). realkey (getkey's and the held-arrow drain's): a down / right
+  while the real cursor up / left key is held ($D60F bit 1 / 0) is up / left - two held together came out as down (the user: left
+  and up held walked 3-4 steps down). TRIED: walking down twice and left (49,26 -> 48,28).
 
 ## Ops still to port (AppleIIgsTalk.cs): 7 MAP other maps, 8 PARTY,
 19 SCHED, (38 SAYF and 39 RISE done b921) 23 ERASE, 24 GAME, 25 PAY, 26 SELL, 28 AIL, 31 HAGGLE, 32 PAYV, 33 MUSIC, 34 VOLUME,
