@@ -17,6 +17,27 @@ LV_SIZE = 50                    ; kind, panel, x, y, w, h, sprite, key, colour (
         jmp hudclock8           ; +30 (moved to overlay 57 - b1049)
         jmp bagtoggle           ; +33 Use on a carried bag (DROPREC): open in the grid, or shut (verbs.s); carry set - done
         jmp liftok              ; +36 carry set: DROPREC can be carried by owner ACTGX / ACTGY (moves.s WeightCheck - b1045)
+        jmp invpulse            ; +39 the stacks' numbers a beat on: only their cells drawn again, each on its own (b1073)
+
+; (issues.odt 2026-12-25: the whole grid wiped and drawn again every 16 frames made the carried items flicker)
+invpulse:
+        lda #1
+        sta IGPULSE
+        jsr ownerrec
+        jsr invgrid
+        lda #0
+        sta IGPULSE
+        lda OPENBAG             ; the HUD's Character Sprite (its animated look)
+        sta CSBAG
+        lda OPENBAG+1
+        sta CSBAG+1
+        lda #<(OV+15)
+        sta OVTGT
+        lda #>(OV+15)
+        sta OVTGT+1
+        lda #57
+        jmp ovcall
+IGPULSE: .byte 0
 
 ; LVE = piece A's record (GAME.DAT's "live": panels (count, 12 bytes each), pieces (count, 50 bytes each))
 lvload: sta LVI2
@@ -1360,6 +1381,8 @@ invgrid:
         sta IGH
         dex
         bne .h
+        lda IGPULSE             ; a pulse: the background stays (each stack's cell put back on its own - cellthing)
+        bne .things
         lda HASHUD              ; its cells as the HUD has them
         beq .things
         lda #0
@@ -1415,7 +1438,10 @@ invgrid:
 .l:     lda ICNT
         ora ICNT+1
         bne .one
+        lda IGPULSE
+        bne .px
         jmp showworn
+.px:    rts
 .one:   jsr listed              ; in the grid: carried loose by the shown member, or in the open bag
         bcc .n
         jsr cellthing
@@ -1457,7 +1483,10 @@ invgrid:
         dec ICNT+1
 .d:     dec ICNT
         lbra .l
-.x:     jmp showworn
+.x:     lda IGPULSE
+        bne .px2
+        jmp showworn
+.px2:   rts
 
 ; Q32's icon in the cell at CX, CY (centred, clipped to the grid)
 cellthing:
@@ -1471,7 +1500,41 @@ cellthing:
         cmp #$ff
         bne .go
         rts
-.go:    ldx #3                  ; (Q32 kept: sprsetup's pointers are others)
+.go:    lda IGPULSE             ; a pulse: only a stack's cell (2 or more), its background put back first
+        beq .dr
+        jsr qtyof
+        cpx #0
+        bne .st
+        cmp #2
+        bcs .st
+        rts
+.st:    lda HASHUD
+        beq .dr
+        lda #0
+        sta IY
+.cy:    lda #0
+        sta IX
+.cx:    clc
+        lda CX
+        adc IX
+        sta XX
+        lda CX+1
+        adc #0
+        sta XX+1
+        clc
+        lda CY
+        adc IY
+        sta YY
+        jsr hudpix
+        inc IX
+        lda IX
+        cmp IGCELL
+        bne .cx
+        inc IY
+        lda IY
+        cmp IGCELL
+        bne .cy
+.dr:    ldx #3                  ; (Q32 kept: sprsetup's pointers are others)
 .k:     lda Q32,x
         sta IQ,x
         dex

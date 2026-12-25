@@ -699,7 +699,13 @@ killwp: jsr wpisav
         sta QN
         lda #7
         sta MODE
-        rts
+        lda #<(OV+18)           ; lying in his Body look, the death music (overlay 7 - b1073)
+        sta OVTGT
+        lda #>(OV+18)
+        sta OVTGT+1
+        lda #7
+        jsr ovcall
+        jmp drawview            ; (b1073: the Avatar's death pose, at once)
 .other: ldz #C_FLAGS
         lda [WP],z
         ora #4

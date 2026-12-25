@@ -1949,9 +1949,9 @@ idle:   lda $d011               ; a frame: the raster's top bit falling
         bne .ics
         lda MODE
         bne .ics
-        lda #<(OV+6)            ; (b1060: the whole grid - its stacks' numbers pulse too; it draws the Character Sprite)
+        lda #<(OV+39)           ; (b1073: only the stacks' cells - their numbers pulse; and the Character Sprite)
         sta OVTGT
-        lda #>(OV+6)
+        lda #>(OV+39)
         sta OVTGT+1
         lda #8
         jsr ovcall
@@ -3234,7 +3234,16 @@ chairat:
 .no:    clc
         rts
 ; the Avatar's look (SPR): walking a moment after a step; else on a chair, sitting
-avlook: lda WKAV+1
+avlook: lda AVDOWN              ; down (knocked out, dead): his Body look (overlay 7 avdies - b1073)
+        beq .up
+        lda AVBODYS+1
+        cmp #$ff
+        beq .up
+        sta SPR+1
+        lda AVBODYS
+        sta SPR
+        rts
+.up:    lda WKAV+1
         cmp #$ff
         beq .sit
         sec
@@ -3272,6 +3281,7 @@ avlook: lda WKAV+1
 .o:     rts
 WKAV:   .word $ffff
 STAV:   .word $ffff
+AVBODYS: .word $ffff
 AVWT:   .word 0
 AVWALK: .byte 0
 COREKEPT: .byte 0               ; (the core kept in the attic - main; not in the header at $3003: the disk builder fills that)

@@ -12,6 +12,30 @@ H_KILLED = 11
         jmp mendrun             ; +9 every half minute: the knocked out may mend a point (bodies.s MendRun)
         jmp shootfrom           ; +12 a shot from SHX, SHY a step SHDX, SHDY at a time, SHK steps (SHSPR flies; SHMIN..SHMAX)
         jmp upcheck             ; +15 WP back on its feet (Heal Fully - b1046)
+        jmp avdies              ; +18 the Avatar (WP) has died: lying in his Body look, the death music (b1073)
+
+; (issues.odt 2026-12-25: killed by the cannon he stood there - the IIgs's combat.s: AvDown, his body look, DeathMus)
+avdies: lda #1
+        sta AVDOWN
+        lda #M_BODIES           ; the bodies part's first word: the Avatar's Body sprite ($FFFF none)
+        jsr part
+        ldz #1
+        lda [P32],z
+        tax
+        dez
+        lda [P32],z
+        cpx #$ff
+        bne .b
+        cmp #$ff
+        beq .m
+.b:     sta AVBODYS             ; (the core draws it while he is down - avlook)
+        stx AVBODYS+1
+.m:     lda #<(OV+12)           ; the death music (overlay 55)
+        sta OVTGT
+        lda #>(OV+12)
+        sta OVTGT+1
+        lda #55
+        jmp ovcall
 
 shootfrom:
         lda SHSPR
@@ -884,7 +908,8 @@ dies:   jsr wpisav
         lda #30
         jsr ovcall
         bra .npc
-.av:    lda #1
+.av:    jsr avdies
+        lda #1
         sta AVDEAD
         jsr drawview
         lda #W_PRESSKEY

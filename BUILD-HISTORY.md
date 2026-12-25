@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1073** (2026-12-21) - issues.odt: the broken mirror is solid on the MEGA65; carried stacks pulse without the grid flickering; killed by the cannon, the Avatar lies in his body look and a key goes to the title; a cannonball lying on the map can be used on the cannon on the IIgs.
 - **b1072** (2026-12-21) - Editor speed: closing a project, undo and building a big map no longer freeze for minutes (animated squares only drawn while on the screen); Sound Composer previews play whole.
 - **b1071** (2026-12-21) - Apple IIgs music driver: Sound Composer songs play note by note on the Ensoniq DOC (wavetables in its RAM, five oscillators, envelopes); the Windows game skips songs made for other platforms. The Sound Composer plan is complete.
 - **b1070** (2026-12-21) - MEGA65 music driver: Sound Composer songs play note by note - two audio DMA channels with instrument samples and envelopes, three SID voices - resident at $2400, a frame at a time.

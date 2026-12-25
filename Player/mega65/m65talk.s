@@ -351,6 +351,11 @@ endtalk:
         jmp endevent
 .talk:  lda #0
         sta MODE
+        lda AVDEAD              ; (dead stays dead - b1073)
+        beq .tk2
+        lda #7
+        sta MODE
+.tk2:
         lda TSTALK              ; a talk's end: its box, its portrait gone (overlay 27)
         ora BOXON
         ora PORTDRAWN

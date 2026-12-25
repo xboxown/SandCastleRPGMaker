@@ -241,6 +241,12 @@ endevent:
         lda #0
         sta EVRUN
         sta MODE
+        lda AVDEAD              ; (b1073: the Avatar died in it - the cannon: dead stays dead, a key -> the title)
+        beq .alive
+        lda #7
+        sta MODE
+        rts
+.alive:
         sta CINON               ; (Cinema Mode: till the event's code ends)
         lda INTROON             ; the title's event over: what Title Menu Action asked for (overlay 31)
         beq .ni

@@ -140,8 +140,17 @@ SpecUse:
 .w:     cmp #SP_USEABLE         ; a wand, a scroll, a potion (items.s)
         beq .it
         cmp #SP_POTION
-        bne .tr
+        bne .tl
 .it:    jmp UseItem
+.tl:    cmp #SP_TOOL            ; a tool lying on the map (the cannonballs by the cannon): On what? - as the MEGA65's (issues.odt
+        bne .tr                 ; 2026-12-25 - the event decides what happens to it: The item used on it, b1073)
+        lda ItemPtr
+        sta GridRec
+        lda ItemPtr+2
+        sta GridRec+2
+        jsr StartUseOn
+        sec
+        rts
 .tr:    jmp TravelUse           ; a sextant, clock, map, keychain (travel.s)
 .no:    clc
         rts

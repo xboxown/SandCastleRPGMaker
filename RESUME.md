@@ -71,6 +71,12 @@ songs saved as Music are in Play Music / the map's ambient, not Play Sound - tel
 Undo 97 s -> 0.4 s, map build 102 s -> 0.4 s (animated squares: a picture + animator only while on the screen - TileChunks.cs
 _animatedCells; harness "x timing"). STILL: 4 mirror break on the MEGA65, 5 inventory flicker on the pulsing count, 6 death by
 the cannon (body pose, key -> title), 7 IIgs + Windows: a cannonball lying on the map usable on the cannon (as the MEGA65).
+b1073 ALL 7 DONE: 4 the broken mirror is solid now (Give / Create Object's flags carry the object's Solid - MainWindow.AppleIIgs.cs
+Item delegate; it was walkable on the MEGA65: xemu PX 44,26 -> 44,27); 5 the pulse redraws only stacks' cells, each its background
+first (ov8 +39 invpulse, the core's 16-frame call) - no whole-grid wipe; 6 death by an event (the cannon): endevent / the talk's end
+keep MODE 7 when AVDEAD, killwp + dies call ov7 +18 avdies (AVDOWN, AVBODYS = the bodies part's first word - the core's avlook draws
+it, the death music) - xemu: "Andrew killed!", lying, a key -> the title; 7 IIgs: SpecUse sends a tool on the map to StartUseOn
+(Windows already did - UseThing). Next: the user's word.
 
 ## Last before the final build - C
 Random border colours while loading; error codes as border colours (Amiga Kickstart style) - the MEGA65 already flashes its
