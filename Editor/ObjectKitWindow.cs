@@ -115,8 +115,9 @@ public class ObjectKitWindow : Window
         tabs.Items.Add(new TabItem { Header = "Objects", Content = objectsTab });
         _bookList.ItemsSource = _books.Books.Select(b => new Entry(b.Id, b.Name)).ToList();
         _containerList.ItemsSource = _containers.Containers.Select(c => new Entry(c.Id, c.Name)).ToList();
-        tabs.Items.Add(new TabItem { Header = "Books", Content = _bookList });
-        tabs.Items.Add(new TabItem { Header = "Containers", Content = _containerList });
+        // (the final edition: books and containers are objects - the Objects tab has them; their old tabs only while a project still has some)
+        if (_books.Books.Count > 0) tabs.Items.Add(new TabItem { Header = "Books", Content = _bookList });
+        if (_containers.Containers.Count > 0) tabs.Items.Add(new TabItem { Header = "Containers", Content = _containerList });
         tabs.Items.Add(new TabItem { Header = "Tiles", Content = BuildTilePicker() });
         _objectList.SelectionChanged += (_, _) => { if (_objectList.SelectedItem is Entry o) StartPlacing(KitPieceKind.Object, o.Id); };
         _bookList.SelectionChanged += (_, _) => { if (_bookList.SelectedItem is Entry o) StartPlacing(KitPieceKind.Book, o.Id); };

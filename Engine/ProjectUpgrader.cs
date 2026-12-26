@@ -159,7 +159,10 @@ public static class ProjectUpgrader
                     OffsetX = inst.OffsetX, OffsetY = inst.OffsetY, LiesUnder = inst.LiesUnder, HangsOnWall = inst.HangsOnWall, StaysPut = inst.StaysPut,
                     KitBodyId = inst.KitBodyId, KitIndex = inst.KitIndex, FineX = inst.FineX, FineY = inst.FineY,
                     IsLockedRuntime = inst.IsLockedRuntime, IsOpenRuntime = inst.IsOpenRuntime, IsMagicLockedRuntime = inst.IsMagicLockedRuntime,
-                    BelongsToId = inst.BelongsToId, Contents = inst.Contents ?? new List<InventoryItemInstance>(), OwnContents = inst.OwnContents
+                    BelongsToId = inst.BelongsToId, OwnContents = inst.OwnContents,
+                    // (one placed since the upgrade from the Objects palette: what its kind starts with, as placing a container did)
+                    Contents = inst.Contents ?? (back[inst.ObjectId] == ReferencedItemCategory.Container && containers.Containers.FirstOrDefault(c => c.Id == inst.ObjectId) is { } kind
+                        ? JsonSerializer.Deserialize<List<InventoryItemInstance>>(JsonSerializer.Serialize(kind.StartingContents)) ?? new() : new List<InventoryItemInstance>())
                 };
                 m.Items.Add(placed);
                 m.Objects.Remove(inst);
@@ -176,6 +179,8 @@ public static class ProjectUpgrader
     {
         if (node is null || node is string || node.GetType().IsPrimitive || node.GetType().IsEnum || !seen.Add(node)) return;
         if (node is EventCommand cmd) FixBack(cmd.Parameters, back);
+        if (node is KitPiece kp && kp.Kind == KitPieceKind.Object && back.TryGetValue(kp.Id, out var kpto))
+            kp.Kind = kpto == ReferencedItemCategory.Book ? KitPieceKind.Book : KitPieceKind.Container;
         if (node is Dictionary<string, string> dict) { FixBack(dict, back); return; }
         var type = node.GetType();
         var cat = type.GetProperty("Category", BindingFlags.Public | BindingFlags.Instance);
@@ -263,6 +268,9 @@ public static class ProjectUpgrader
     {
         if (node is null || node is string || node.GetType().IsPrimitive || node.GetType().IsEnum || !seen.Add(node)) return;
         if (node is EventCommand cmd) { FixCommand(cmd.Parameters, map, report); }
+        if (node is KitPiece kp && kp.Kind != KitPieceKind.Object // an Object Kit's piece that was a book or a container
+            && map.TryGetValue((kp.Kind == KitPieceKind.Book ? ReferencedItemCategory.Book : ReferencedItemCategory.Container, kp.Id), out int kpid))
+        { kp.Kind = KitPieceKind.Object; kp.Id = kpid; report.References++; }
         if (node is Dictionary<string, string> dict) { FixCommand(dict, map, report); return; }
         var type = node.GetType();
         var cat = type.GetProperty("Category", BindingFlags.Public | BindingFlags.Instance);
@@ -355,6 +363,7 @@ public static class ProjectUpgrader
     private static void Check(object? node, List<string> left, HashSet<object> seen, string where)
     {
         if (node is null || node is string || node.GetType().IsPrimitive || node.GetType().IsEnum || !seen.Add(node)) return;
+        if (node is KitPiece kp && kp.Kind != KitPieceKind.Object) left.Add($"{where}: a kit piece ({kp.Kind} #{kp.Id})");
         if (node is EventCommand cmd)
             foreach (var (k, v) in cmd.Parameters)
                 if (k.StartsWith("Category") && Enum.TryParse<ReferencedItemCategory>(v, out var c) && OldKind(c) && cmd.Get("ItemId" + k["Category".Length..]) is { Length: > 0 } id && id != "-1") left.Add($"{where}: {cmd.Type} ({v} #{id})");

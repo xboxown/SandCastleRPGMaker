@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1078** (2026-12-21) - Final edition stage 5: Dr. Sandcastle, the migration helper - opening an older project backs it up and moves its containers and books into objects with the cartoon ambulance and a progress bar; the old Container and Book editors and tabs are gone.
 - **b1077** (2026-12-21) - Final edition stages 3 and 4: the games and every platform build read upgraded projects through a bridge (a copy in the old shape) - tested: round trip identical, an upgraded MEGA65 project plays the same.
 - **b1076** (2026-12-21) - Final edition stage 2: Container and Book are object kinds in the Object Editor, each opening its full editor on the object's own settings.
 - **b1075** (2026-12-21) - Final edition stage 1: the project upgrader - containers and books become objects, every reference re-pointed, checked; tried on copies of the five projects (not used by the editor yet).

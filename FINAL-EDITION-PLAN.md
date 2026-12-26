@@ -62,5 +62,16 @@ version and need to migrate."
   objects: untouched. TRIED: harness "x upgrade roundtrip" on copies of U6Demo, U6 IIgs, U6 MEGA65 - upgrade then downgrade
   IDENTICAL (names, contents, events, placed spots, owners, locks); a copy of I:\Ultima6Mega65 upgraded + saved, its MEGA65
   disk built through the bridge and played in xemu - the map pixel-identical to the original's.
-  NEXT: stage 5 - opening an old project upgrades it (the helper window: the cartoon ambulance + progress bar, the backup, the
-  report); then the old Containers / Books windows, menu items and picker tabs go.
+- b1078 STAGE 5 DONE: Editor/MigrationHelperWindow.cs ("Dr. Sandcastle": the cartoon ambulance - red cross, PROJECT ER,
+  flashing blue / red siren, spinning wheels, the road running, bobbing - a progress bar, the doctor's step-by-step log, "Thanks,
+  Doc!"); Editor/MainWindow.Migration.cs MigrateIfNeeded (called at the end of LoadProjectFromPath; not in built games; once):
+  the project folder copied to "<folder> (before the final edition)", ProjectUpgrader.Upgrade with the doctor saying each step,
+  saved only if the check is clean (else the project reopened as it was). The switch-over: Tools' Book Editor / Container Editor
+  items gone; the Item mode's Books / Containers kinds hidden (Items the default); the item picker's Books / Containers tabs
+  hidden (Objects chosen); the Object Kit's Books / Containers tabs only while a project still has old ones. Also: kit pieces
+  (KitPiece Kind Book / Container) in the upgrade, the downgrade and the check; Ctrl + double-click a placed Container object
+  edits its own contents; a Container object placed after the upgrade starts with its kind's contents in the games (bridge).
+  TRIED (harness "x migrate", pumped): copies of U6 IIgs, U6 MEGA65, U6Demo - the doctor's whole log, the backup there, the
+  project saved upgraded and reopened so; a second opening does nothing. (A picture of the window crashed the harness's
+  RenderTargetBitmap - not seen yet; the user sees it when stage 6 opens their projects.)
+  NEXT: stage 6 - the user's five projects upgraded for real (each backed up), built and checked.

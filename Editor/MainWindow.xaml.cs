@@ -970,6 +970,7 @@ public partial class MainWindow : Window
             if (IsUltima8) _poseDatabase.EnsureUltima8Poses(); // an Ultima 8 project: its poses (an earlier one may be missing some)
             SetActiveProject(msrpPath, manifest.ProjectId, manifest.ProjectName, manifest.Platform, manifest.CreatedAtUtc);
             CompactAfterLoad();
+            MigrateIfNeeded(); // an older editor's project: Dr. Sandcastle moves its containers and books into objects (MainWindow.Migration.cs)
             // Ultima 6's tiles are 16 x 16: the map's grid is its tileset's frame size (Sprite Editor > Tileset).
             if (IsUltima6 && _tileset is { } u6Tiles && (u6Tiles.TileWidth != 16 || u6Tiles.TileHeight != 16))
                 StatusText.Text = $"Ultima 6 note: this map's tiles are {u6Tiles.TileWidth} x {u6Tiles.TileHeight} (its tileset's frame size). Ultima 6's are 16 x 16 - the HUD's 160 x 160 view then shows 10 x 10 tiles. Draw the tileset's frames at 16 x 16 (Sprite Editor > Tileset).";
@@ -1198,7 +1199,7 @@ public partial class MainWindow : Window
 
     // ---------- Menu: Mode ----------
 
-    private ReferencedItemCategory _selectedItemCategory = ReferencedItemCategory.Book;
+    private ReferencedItemCategory _selectedItemCategory = ReferencedItemCategory.Item; // (the final edition: books are objects now)
 
     /// <summary>Clears every top-level mode checkmark (Map/Event/Start Position/each Item type) before a new one is set - one shared place instead of four near-duplicate lists, so adding a future mode only means editing here once.</summary>
     private void ClearModeChecks()
@@ -1837,6 +1838,12 @@ public partial class MainWindow : Window
         {
             // The first click of the double-click does nothing (it would otherwise put the picked thing on the chest); drag something onto a container to put it on top.
             if (e.ClickCount >= 2) EditPlacedContainerContents(clickedContainer);
+            else StatusText.Text = "Ctrl + double-click a container to fill it. (To put something on top of it, drag it there.)";
+            return;
+        }
+        if (ctrl && ContainerObjectAtPoint(e.GetPosition(MapCanvas)) is { } clickedChest) // (the final edition: a Container object)
+        {
+            if (e.ClickCount >= 2) EditPlacedContainerContents(clickedChest);
             else StatusText.Text = "Ctrl + double-click a container to fill it. (To put something on top of it, drag it there.)";
             return;
         }

@@ -530,6 +530,24 @@ public partial class MainWindow
     private PlacedItemInstance? ContainerAtPoint(Point p) =>
         ThingAtPoint(p, t => t is PlacedItemInstance { Category: ReferencedItemCategory.Container }) as PlacedItemInstance;
 
+    /// <summary>The final edition: a placed Container object under the point.</summary>
+    private ObjectInstance? ContainerObjectAtPoint(Point p) =>
+        ThingAtPoint(p, t => t is ObjectInstance oi && _objectDatabase.Objects.FirstOrDefault(o => o.Id == oi.ObjectId)?.Type == ObjectType.Container) as ObjectInstance;
+
+    /// <summary>Ctrl + double-click a Container object on the map: what THIS one holds (its own copy of the kind's starting contents).</summary>
+    private void EditPlacedContainerContents(ObjectInstance chest)
+    {
+        if (_objectDatabase.Objects.FirstOrDefault(o => o.Id == chest.ObjectId) is not { } obj) return;
+        obj.Container ??= new ContainerData { Id = obj.Id, Name = obj.Name };
+        var working = new ContainerDatabase { Containers = { obj.Container } };
+        var result = ContainerEditorWindow.EditPlacementContents(this, working, obj.Container, chest.OwnContents ?? obj.Container.StartingContents,
+            _spriteDatabase, _bookDatabase, _objectDatabase, _resourceDatabase, _variableDatabase, _statDatabase, _characterDatabase);
+        if (result is null) return;
+        chest.OwnContents = result;
+        chest.Contents = null; // (its own: the game starts it with these)
+        StatusText.Text = $"This \"{obj.Name}\" now starts with its own {result.Count} thing(s) - its kind's starting contents are unchanged.";
+    }
+
     // ================= Mouse =================
 
     private void FreeMode_MouseLeftButtonDown(Point p, bool ctrl)

@@ -45,9 +45,9 @@
                 <MenuItem x:Name="ItemModeMenuItem" Header="Item">
                     <MenuItem x:Name="ItemTypeWeaponMenuItem" Header="Weapons" IsCheckable="True" Click="ItemTypeMenuItem_Click"/>
                     <MenuItem x:Name="ItemTypeArmorMenuItem" Header="Armors" IsCheckable="True" Click="ItemTypeMenuItem_Click"/>
-                    <MenuItem x:Name="ItemTypeItemMenuItem" Header="Items" IsCheckable="True" Click="ItemTypeMenuItem_Click"/>
-                    <MenuItem x:Name="ItemTypeBookMenuItem" Header="Books" IsCheckable="True" IsChecked="True" Click="ItemTypeMenuItem_Click"/>
-                    <MenuItem x:Name="ItemTypeContainerMenuItem" Header="Containers" IsCheckable="True" Click="ItemTypeMenuItem_Click"/>
+                    <MenuItem x:Name="ItemTypeItemMenuItem" Header="Items" IsCheckable="True" IsChecked="True" Click="ItemTypeMenuItem_Click"/>
+                    <MenuItem x:Name="ItemTypeBookMenuItem" Header="Books" IsCheckable="True" Visibility="Collapsed" Click="ItemTypeMenuItem_Click"/>
+                    <MenuItem x:Name="ItemTypeContainerMenuItem" Header="Containers" IsCheckable="True" Visibility="Collapsed" Click="ItemTypeMenuItem_Click"/>
                 </MenuItem>
             </MenuItem>
             <MenuItem x:Name="DrawMenu" Header="_Draw" IsEnabled="False">
@@ -75,8 +75,6 @@
                 <MenuItem Header="Resources..." Click="ResourcesMenuItem_Click"/>
                 <MenuItem Header="Faction Editor..." Click="FactionEditorMenuItem_Click"/>
                 <MenuItem Header="Sprite Editor..." Click="SpriteEditorMenuItem_Click"/>
-                <MenuItem Header="Book Editor..." Click="BookEditorMenuItem_Click"/>
-                <MenuItem Header="Container Editor..." Click="ContainerEditorMenuItem_Click"/>
                 <MenuItem Header="Sound Editor..." Click="SoundEditorMenuItem_Click"/>
                 <MenuItem x:Name="SoundMixerMenuItem" Header="Sound Mixer..." Click="SoundMixerMenuItem_Click"/>
                 <MenuItem x:Name="VideoLibraryMenuItem" Header="Video Library..." Click="VideoLibraryMenuItem_Click"/>
