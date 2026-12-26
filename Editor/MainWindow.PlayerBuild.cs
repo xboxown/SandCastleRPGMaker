@@ -28,7 +28,14 @@ public partial class MainWindow
         _ => null
     };
 
+    /// <summary>(The final edition's bridge: the build reads the project in the old shape - MainWindow.LegacyView.cs.)</summary>
     private void BuildForPlayer(BuildPlatform platform)
+    {
+        using var view = BeginLegacyView();
+        BuildForPlayerCore(platform);
+    }
+
+    private void BuildForPlayerCore(BuildPlatform platform)
     {
         if (platform == BuildPlatform.PlayStation2) { BuildForPs2(); return; } // a disc image (MainWindow.Ps2Build.cs)
         if (platform == BuildPlatform.PlayStation3) { BuildForPs3(); return; } // an installer, never a disc image (MainWindow.Ps3Build.cs)

@@ -88,7 +88,8 @@ copies of I:\test, I:\Ultima6Mega65, I:\Ultima6Demo(Apple2gs), I:\Ultima5C64 fir
 THE USER CHOSE THE TRUE MERGE (2026-12-25): see FINAL-EDITION-PLAN.md (repo top) - stages 1-6, the five projects
 (I:\Ultima5C64, I:\Ultima5demo, I:\Ultima6Demo, I:\Ultima6Demo(Apple2gs), I:\Ultima6Mega65), the migration helper with the
 cartoon ambulance + progress bar. NEXT: stage 1 (the model + Engine/ProjectUpgrader.cs, tried on copies). b1075: STAGE 1 DONE (see FINAL-EDITION-PLAN.md
-Progress). b1076: stage 2's first part (Object Editor kinds). NEXT: stage 3 (the Windows engines).
+Progress). b1076: stage 2's first part (Object Editor kinds). b1077: stages 3 + 4 by the bridge
+(LegacyView). NEXT: stage 5 (the migration helper + the switch-over).
 
 ## Last before the final build - C
 Random border colours while loading; error codes as border colours (Amiga Kickstart style) - the MEGA65 already flashes its

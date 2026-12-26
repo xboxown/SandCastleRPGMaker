@@ -3125,7 +3125,14 @@ public partial class MainWindow
         return twoMg ? ProDosVolume.Wrap2mg(blocks) : blocks;
     }
 
+    /// <summary>(The final edition's bridge: the build reads the project in the old shape - MainWindow.LegacyView.cs.)</summary>
     private void BuildAppleIIgsGame()
+    {
+        using var view = BeginLegacyView();
+        BuildAppleIIgsGameCore();
+    }
+
+    private void BuildAppleIIgsGameCore()
     {
         if (!ShowAppleIIgsCheck(onlyIfProblems: true)) return;
         if (MessageBox.Show(this, "Building saves the project first, so the game is exactly what you have now. Continue?", "Build", MessageBoxButton.OKCancel, MessageBoxImage.Question) != MessageBoxResult.OK) return;

@@ -120,6 +120,127 @@ public static class ProjectUpgrader
         return report;
     }
 
+    // ---------------- The bridge (stages 3-4): the old shape, for the engines and players, on a COPY ----------------
+
+    /// <summary>True when the project has Container / Book objects (the engines and players then get the old shape - Downgrade).</summary>
+    public static bool HasNewKinds(ObjectDatabase objects) => objects.Objects.Any(o => o.Type is ObjectType.Container or ObjectType.Book);
+
+    /// <summary>
+    /// The reverse, on a COPY of the project made for a game test or a build: every Container / Book object becomes a container /
+    /// book again (its id kept: container n / book n = object n), placed ones placed items, references pointed back - so every
+    /// engine and player reads what it always did. Never on the editor's own data.
+    /// </summary>
+    public static void Downgrade(ObjectDatabase objects, ContainerDatabase containers, BookDatabase books, IEnumerable<MapData> maps, IEnumerable<object> roots)
+    {
+        var back = new Dictionary<int, ReferencedItemCategory>();
+        foreach (var o in objects.Objects.Where(o => o.Type == ObjectType.Container).ToList())
+        {
+            var c = o.Container ?? new ContainerData();
+            c.Id = o.Id; c.Name = o.Name; c.SpriteGroup = o.SpriteGroup; c.SpriteName = o.SpriteName; c.EventPages = o.EventPages;
+            if (containers.Containers.All(x => x.Id != c.Id)) containers.Containers.Add(c);
+            back[o.Id] = ReferencedItemCategory.Container;
+        }
+        foreach (var o in objects.Objects.Where(o => o.Type == ObjectType.Book).ToList())
+        {
+            var b = o.Book ?? new BookData();
+            b.Id = o.Id; b.Name = o.Name; b.SpriteGroup = o.SpriteGroup; b.SpriteName = o.SpriteName; b.EventPages = o.EventPages;
+            if (books.Books.All(x => x.Id != b.Id)) books.Books.Add(b);
+            back[o.Id] = ReferencedItemCategory.Book;
+        }
+        if (back.Count == 0) return;
+        objects.Objects.RemoveAll(o => back.ContainsKey(o.Id));
+        var mapList = maps.ToList();
+        foreach (var m in mapList)
+            foreach (var inst in m.Objects.Where(i => back.ContainsKey(i.ObjectId)).ToList())
+            {
+                var placed = new PlacedItemInstance
+                {
+                    Category = back[inst.ObjectId], ItemId = inst.ObjectId, X = inst.X, Y = inst.Y, InstanceId = inst.InstanceId, Z = inst.Z,
+                    OffsetX = inst.OffsetX, OffsetY = inst.OffsetY, LiesUnder = inst.LiesUnder, HangsOnWall = inst.HangsOnWall, StaysPut = inst.StaysPut,
+                    KitBodyId = inst.KitBodyId, KitIndex = inst.KitIndex, FineX = inst.FineX, FineY = inst.FineY,
+                    IsLockedRuntime = inst.IsLockedRuntime, IsOpenRuntime = inst.IsOpenRuntime, IsMagicLockedRuntime = inst.IsMagicLockedRuntime,
+                    BelongsToId = inst.BelongsToId, Contents = inst.Contents ?? new List<InventoryItemInstance>(), OwnContents = inst.OwnContents
+                };
+                m.Items.Add(placed);
+                m.Objects.Remove(inst);
+            }
+        var seen = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        foreach (var m in mapList) WalkBack(m, back, seen);
+        foreach (var r in roots) WalkBack(r, back, seen);
+        foreach (var o in objects.Objects) WalkBack(o, back, seen);
+        foreach (var c in containers.Containers) WalkBack(c, back, seen);
+        foreach (var b in books.Books) WalkBack(b, back, seen);
+    }
+
+    private static void WalkBack(object? node, Dictionary<int, ReferencedItemCategory> back, HashSet<object> seen)
+    {
+        if (node is null || node is string || node.GetType().IsPrimitive || node.GetType().IsEnum || !seen.Add(node)) return;
+        if (node is EventCommand cmd) FixBack(cmd.Parameters, back);
+        if (node is Dictionary<string, string> dict) { FixBack(dict, back); return; }
+        var type = node.GetType();
+        var cat = type.GetProperty("Category", BindingFlags.Public | BindingFlags.Instance);
+        var id = type.GetProperty("ItemId", BindingFlags.Public | BindingFlags.Instance);
+        if (cat?.PropertyType == typeof(ReferencedItemCategory) && id?.PropertyType == typeof(int) && cat.CanWrite
+            && cat.GetValue(node) is ReferencedItemCategory.Object && id.GetValue(node) is int iid && back.TryGetValue(iid, out var to))
+            cat.SetValue(node, to);
+        if (node is IEnumerable list && node is not IDictionary) { foreach (var item in list) WalkBack(item, back, seen); return; }
+        if (node is IDictionary d) { foreach (var v in d.Values) WalkBack(v, back, seen); return; }
+        if (type.Namespace is null || !type.Namespace.StartsWith("SandcastleRpgMaker")) return;
+        foreach (var p in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))
+        {
+            if (p.GetIndexParameters().Length > 0 || !p.CanRead || p.PropertyType.IsPrimitive || p.PropertyType == typeof(string) || p.PropertyType.IsEnum) continue;
+            object? v;
+            try { v = p.GetValue(node); } catch { continue; }
+            WalkBack(v, back, seen);
+        }
+    }
+
+    private static void FixBack(Dictionary<string, string> p, Dictionary<int, ReferencedItemCategory> back)
+    {
+        foreach (var key in p.Keys.ToList())
+        {
+            if (key.StartsWith("Category"))
+            {
+                string idKey = "ItemId" + key["Category".Length..];
+                if (p[key] == nameof(ReferencedItemCategory.Object) && p.TryGetValue(idKey, out var sid) && int.TryParse(sid, out int iid) && back.TryGetValue(iid, out var to))
+                    p[key] = to.ToString();
+                continue;
+            }
+            string v = p[key];
+            if (v.StartsWith("Object:"))
+            {
+                var parts = v.Split(':');
+                if (parts.Length == 3 && int.TryParse(parts[2], out int oid) && back.TryGetValue(oid, out var to)) p[key] = $"Item:{to}:{oid}";
+                continue;
+            }
+            if (v.Contains("\"Category\"") && (v.StartsWith("{") || v.StartsWith("[")))
+            {
+                try
+                {
+                    var node = JsonNode.Parse(v);
+                    if (node is not null && FixJsonBack(node, back)) p[key] = node.ToJsonString();
+                }
+                catch { }
+            }
+        }
+    }
+
+    private static bool FixJsonBack(JsonNode node, Dictionary<int, ReferencedItemCategory> back)
+    {
+        bool changed = false;
+        if (node is JsonObject o)
+        {
+            if (o["Category"] is JsonValue cv && o["ItemId"] is JsonValue iv && iv.TryGetValue(out int iid) && back.TryGetValue(iid, out var to))
+            {
+                bool isObject = cv.TryGetValue(out int ci) ? ci == (int)ReferencedItemCategory.Object : cv.TryGetValue(out string? cs) && cs == nameof(ReferencedItemCategory.Object);
+                if (isObject) { o["Category"] = cv.TryGetValue(out int _) ? (int)to : to.ToString(); changed = true; }
+            }
+            foreach (var kv in o.ToList()) if (kv.Value is not null && FixJsonBack(kv.Value, back)) changed = true;
+        }
+        else if (node is JsonArray a) foreach (var item in a) if (item is not null && FixJsonBack(item, back)) changed = true;
+        return changed;
+    }
+
     private static WorldObject FromPlaceable(PlaceableItemBase p, int id, ObjectType type, int folderId) => new()
     {
         Id = id, Name = p.Name, Type = type, FolderId = folderId,

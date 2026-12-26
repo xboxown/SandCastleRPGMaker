@@ -17,7 +17,14 @@ public partial class MainWindow
 
     private U8GameWindow NewU8GameWindow(bool atTitle, bool shipped) => NewU8GameWindow(_worlds.FirstOrDefault() ?? _map!, atTitle, shipped);
 
-    private U8GameWindow NewU8GameWindow(MapData start, bool atTitle, bool shipped, CharacterDatabase? characters = null, List<MapData>? worlds = null) =>
+    /// <summary>(The final edition's bridge: the window gets the project in the old shape - MainWindow.LegacyView.cs.)</summary>
+    private U8GameWindow NewU8GameWindow(MapData start, bool atTitle, bool shipped, CharacterDatabase? characters = null, List<MapData>? worlds = null)
+    {
+        using var view = BeginLegacyView(characters, worlds);
+        return NewU8GameWindowCore(view.Map(start), atTitle, shipped, view.ExtraCharacters, view.ExtraWorlds);
+    }
+
+    private U8GameWindow NewU8GameWindowCore(MapData start, bool atTitle, bool shipped, CharacterDatabase? characters = null, List<MapData>? worlds = null) =>
         new(start, Sheet(start.Tileset.TilesetSpriteName)?.Bitmap ?? PrimarySheet()?.Bitmap ?? _tilesetBitmap!, start.Tileset.TileWidth, start.Tileset.TileHeight,
             Sheet(start.Tileset.TilesetSpriteName)?.Columns ?? PrimarySheet()?.Columns ?? _paletteColumns,
             start.Tileset.TilesetSpriteName, _resourceDatabase, _spriteDatabase, _bookDatabase, _objectDatabase,

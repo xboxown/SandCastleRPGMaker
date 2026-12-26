@@ -54,4 +54,13 @@ version and need to migrate."
   back to the object (ObjectEditorWindow.Types.cs BuildContainerKind / BuildBookKind). DELIBERATELY LEFT FOR THE SWITCH-OVER
   (stage 5, when opening a project upgrades it): removing the Containers / Books windows and menu items and the picker's
   Books / Containers tabs (SelectItemPickerWindow.xaml) - before that, a not-yet-upgraded project still needs them.
-  NEXT: stage 3 - the Windows engines (U6/U5, U7, U8): Container / Book objects behave as containers and books.
+- b1077 STAGES 3 + 4 BY A BRIDGE (instead of rewriting ~400 places in 3 engines + 4 players): ProjectUpgrader.Downgrade (on a
+  COPY: Container / Book objects -> containers / books again with the same ids, placed instances -> placed items, references back;
+  HasNewKinds) + Editor/MainWindow.LegacyView.cs BeginLegacyView: the editor's databases swapped for a JSON deep copy in the old
+  shape while a game window is made (NewGameWindow / NewU6GameWindow / NewU8GameWindow -> *Core) or a build runs
+  (BuildAppleIIgsGame, BuildCommodore64Game, BuildMega65Disk, BuildForPlayer -> *Core), then given back; no Container / Book
+  objects: untouched. TRIED: harness "x upgrade roundtrip" on copies of U6Demo, U6 IIgs, U6 MEGA65 - upgrade then downgrade
+  IDENTICAL (names, contents, events, placed spots, owners, locks); a copy of I:\Ultima6Mega65 upgraded + saved, its MEGA65
+  disk built through the bridge and played in xemu - the map pixel-identical to the original's.
+  NEXT: stage 5 - opening an old project upgrades it (the helper window: the cartoon ambulance + progress bar, the backup, the
+  report); then the old Containers / Books windows, menu items and picker tabs go.

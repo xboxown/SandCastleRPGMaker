@@ -122,7 +122,14 @@ public partial class MainWindow
 
     private U6GameWindow NewU6GameWindow(bool atTitle, bool shipped) => NewU6GameWindow(_worlds.FirstOrDefault() ?? _map!, atTitle, shipped);
 
-    private U6GameWindow NewU6GameWindow(MapData start, bool atTitle, bool shipped, CharacterDatabase? characters = null, List<MapData>? worlds = null) =>
+    /// <summary>(The final edition's bridge: the window gets the project in the old shape - MainWindow.LegacyView.cs.)</summary>
+    private U6GameWindow NewU6GameWindow(MapData start, bool atTitle, bool shipped, CharacterDatabase? characters = null, List<MapData>? worlds = null)
+    {
+        using var view = BeginLegacyView(characters, worlds);
+        return NewU6GameWindowCore(view.Map(start), atTitle, shipped, view.ExtraCharacters, view.ExtraWorlds);
+    }
+
+    private U6GameWindow NewU6GameWindowCore(MapData start, bool atTitle, bool shipped, CharacterDatabase? characters = null, List<MapData>? worlds = null) =>
         new(start, Sheet(start.Tileset.TilesetSpriteName)?.Bitmap ?? PrimarySheet()?.Bitmap ?? _tilesetBitmap!, start.Tileset.TileWidth, start.Tileset.TileHeight,
             Sheet(start.Tileset.TilesetSpriteName)?.Columns ?? PrimarySheet()?.Columns ?? _paletteColumns,
             start.Tileset.TilesetSpriteName, _resourceDatabase, _spriteDatabase, _bookDatabase, _objectDatabase,

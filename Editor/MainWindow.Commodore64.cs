@@ -166,7 +166,14 @@ public partial class MainWindow
     }
 
     /// <summary>Build: the D81 in the project's Build folder.</summary>
+    /// <summary>(The final edition's bridge: the build reads the project in the old shape - MainWindow.LegacyView.cs.)</summary>
     private void BuildCommodore64Game()
+    {
+        using var view = BeginLegacyView();
+        BuildCommodore64GameCore();
+    }
+
+    private void BuildCommodore64GameCore()
     {
         if (!ShowCommodore64Check(onlyIfProblems: true)) return;
         string path = Path.Combine(_currentProjectFolder!, "Build", "Commodore64", Commodore64Build.DiskFileName(_currentProjectName ?? "GAME").Replace(' ', '_') + ".d81");

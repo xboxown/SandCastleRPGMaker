@@ -50,7 +50,14 @@ public partial class MainWindow
     }
 
     /// <summary>The D81 written (asked where, or to path); null: not made.</summary>
+    /// <summary>(The final edition's bridge: the build reads the project in the old shape - MainWindow.LegacyView.cs.)</summary>
     private string? BuildMega65Disk(string? path)
+    {
+        using var view = BeginLegacyView();
+        return BuildMega65DiskCore(path);
+    }
+
+    private string? BuildMega65DiskCore(string? path)
     {
         string loaderFile = Path.Combine(Mega65RuntimeFolder, "loader.prg"), playerFile = Path.Combine(Mega65RuntimeFolder, "player.bin");
         if (!File.Exists(loaderFile) || !File.Exists(playerFile))

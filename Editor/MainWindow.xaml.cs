@@ -1535,7 +1535,14 @@ public partial class MainWindow : Window
     /// <summary>A fresh game from the project as it is (never a game already played): at its Title Screen or straight in; a built game's or Game Test's.</summary>
     private GameTestWindow NewGameWindow(bool atTitle, bool shipped) => NewGameWindow(_worlds.FirstOrDefault() ?? _map!, atTitle, shipped);
 
-    private GameTestWindow NewGameWindow(MapData start, bool atTitle, bool shipped, CharacterDatabase? characters = null, List<MapData>? worlds = null) =>
+    /// <summary>(The final edition's bridge: the window gets the project in the old shape - MainWindow.LegacyView.cs.)</summary>
+    private GameTestWindow NewGameWindow(MapData start, bool atTitle, bool shipped, CharacterDatabase? characters = null, List<MapData>? worlds = null)
+    {
+        using var view = BeginLegacyView(characters, worlds);
+        return NewGameWindowCore(view.Map(start), atTitle, shipped, view.ExtraCharacters, view.ExtraWorlds);
+    }
+
+    private GameTestWindow NewGameWindowCore(MapData start, bool atTitle, bool shipped, CharacterDatabase? characters = null, List<MapData>? worlds = null) =>
         new(start, Sheet(start.Tileset.TilesetSpriteName)?.Bitmap ?? PrimarySheet()?.Bitmap ?? _tilesetBitmap!, start.Tileset.TileWidth, start.Tileset.TileHeight,
             Sheet(start.Tileset.TilesetSpriteName)?.Columns ?? PrimarySheet()?.Columns ?? _paletteColumns,
             start.Tileset.TilesetSpriteName, _resourceDatabase, _spriteDatabase, _bookDatabase, _objectDatabase,
