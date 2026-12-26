@@ -102,6 +102,9 @@ MakeAllIndependent at project load converts older projects' shared pieces - stat
 glues the kit's own copy; Object Editor Paste of a kit copies its pieces too (shares nothing). TRIED on a copy of I:\Ultima6Mega65:
 the mirror kit 106's piece became 112 (its own copy of 71 - 71 stays for the standalone mirror), both events re-pointed; in xemu the
 kit's mirror shows its reflection, is solid, and breaks apart into the broken mirror.
+b1081: Tools > Object Kits list: Copy / Paste beside New / Open / Delete (Editor/ObjectClipboard.cs - one clipboard + paste for it and
+the Object Editor; a pasted kit's pieces copied - its own prefab); the list shows only top kits (not kits' own pieces). TRIED
+(harness "x kitpaste"): Mirror 106 (piece 112, events -> 112) pasted as "Mirror (copy)" 113 (piece 114 owned by 113, events -> 114).
 
 ## Last before the final build - C
 Random border colours while loading; error codes as border colours (Amiga Kickstart style) - the MEGA65 already flashes its

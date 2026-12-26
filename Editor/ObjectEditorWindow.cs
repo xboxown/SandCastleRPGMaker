@@ -93,7 +93,7 @@ public partial class ObjectEditorWindow : Window
         copyButton.Click += (_, _) =>
         {
             if (_current is null) return;
-            _copiedObjectJson = System.Text.Json.JsonSerializer.Serialize(_current);
+            ObjectClipboard.Copy(_current);
             Title = Title.Split(" - copied")[0] + $" - copied \"{_current.Name}\"";
         };
         var pasteButton = new Button { Content = "Paste", Padding = new Thickness(6, 2, 6, 2), Margin = new Thickness(2),
@@ -148,21 +148,9 @@ public partial class ObjectEditorWindow : Window
 
     // ================= The list =================
 
-    /// <summary>The object Copy took (JSON - the editor's whole run, so another Object Editor window can paste it too).</summary>
-    private static string? _copiedObjectJson;
-
     private void PasteObject()
     {
-        if (_copiedObjectJson is null || System.Text.Json.JsonSerializer.Deserialize<WorldObject>(_copiedObjectJson) is not { } copy) return;
-        copy.Id = _db.Objects.Count == 0 ? 1 : _db.Objects.Max(o => o.Id) + 1;
-        copy.Name += " (copy)";
-        copy.UpgradedFrom = null;
-        if (copy.Container is { } c) c.Id = copy.Id;
-        if (copy.Book is { } b) b.Id = copy.Id;
-        if (_db.Folders.All(f => f.Id != copy.FolderId)) copy.FolderId = -1;
-        copy.OwnerKitId = 0; // (a kit's piece pasted: a free object of its own)
-        _db.Objects.Add(copy);
-        if (copy.Type == ObjectType.Custom && copy.Kit is not null) KitOwnership.MakeIndependent(_db, copy); // its pieces copied too - shares nothing
+        if (ObjectClipboard.Paste(_db) is not { } copy) return;
         _current = copy;
         RefreshList(copy);
         ShowCurrent();

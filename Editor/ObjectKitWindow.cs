@@ -885,7 +885,7 @@ public class ObjectKitsListWindow : Window
         var name = new TextBox { Width = 220, Margin = new Thickness(0, 0, 6, 0) };
         void Fill(WorldObject? pick = null)
         {
-            list.ItemsSource = objects.Objects.Where(o => o.Type == ObjectType.Custom).OrderBy(o => o.Name).ToList();
+            list.ItemsSource = objects.Objects.Where(o => o.Type == ObjectType.Custom && o.OwnerKitId == 0).OrderBy(o => o.Name).ToList(); // (a kit's own pieces are under it)
             if (pick is not null) list.SelectedItem = pick;
         }
         list.SelectionChanged += (_, _) => name.Text = (list.SelectedItem as WorldObject)?.Name ?? "";
@@ -918,8 +918,15 @@ public class ObjectKitsListWindow : Window
             objects.Objects.Remove(kit);
             Fill();
         };
+        // Copy / Paste (the user, 2026-12-26): the pasted kit is a new one with its own pieces - its own prefab, apart from the original
+        var copyButton = new Button { Content = "Copy", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 6, 0),
+            ToolTip = "Copy this Object Kit - Paste then makes a new one from it with its own pieces (its own prefab, apart from this one)." };
+        copyButton.Click += (_, _) => { if (list.SelectedItem is WorldObject kit) { ObjectClipboard.Copy(kit); Title = $"Object Kits - copied \"{kit.Name}\""; } };
+        var pasteButton = new Button { Content = "Paste", Padding = new Thickness(8, 2, 8, 2), Margin = new Thickness(0, 0, 6, 0),
+            ToolTip = "A new Object Kit made from the one copied: \"<name> (copy)\" - its own pieces; change it freely, the original stays as it is." };
+        pasteButton.Click += (_, _) => { if (ObjectClipboard.Paste(objects) is { } pasted) Fill(pasted); };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };
-        buttons.Children.Add(newButton); buttons.Children.Add(openButton); buttons.Children.Add(delete);
+        buttons.Children.Add(newButton); buttons.Children.Add(openButton); buttons.Children.Add(copyButton); buttons.Children.Add(pasteButton); buttons.Children.Add(delete);
         var naming = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 6) };
         naming.Children.Add(name); naming.Children.Add(rename);
         var panel = new DockPanel { Margin = new Thickness(10) };
