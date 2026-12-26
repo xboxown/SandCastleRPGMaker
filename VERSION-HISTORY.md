@@ -1,6 +1,6 @@
 # Sand Castle RPG Maker - version history
 
-Latest build: **1081** (2026-12-21). 660 builds listed, newest first.
+Latest build: **1081** (2026-12-25). 660 builds listed, newest first.
 
 Sand Castle RPG Maker is a game maker for classic top-down RPGs. You build the world in the editor and make the game work with event commands, no programming needed, then build it for Windows and a long list of other computers and consoles.
 
@@ -23,182 +23,182 @@ Sand Castle RPG Maker is a game maker for classic top-down RPGs. You build the w
 
 ## December 2026
 
-- **Build 1081** (2026-12-21) - Object Kits Copy/Paste
-- **Build 1080** (2026-12-21) - Kits own their pieces
-- **Build 1079** (2026-12-21) - Object Copy/Paste, Settings popup
-- **Build 1078** (2026-12-21) - Final edition 5: Dr. Sandcastle
-- **Build 1077** (2026-12-21) - Final edition 3-4: the bridge
-- **Build 1076** (2026-12-21) - Final edition 2: object kinds
-- **Build 1075** (2026-12-21) - Final edition 1: the upgrader
-- **Build 1074** (2026-12-21) - Loading colours, error screens, swap test
-- **Build 1073** (2026-12-21) - Mirror solid, smooth pulse, cannon death, map tools
-- **Build 1072** (2026-12-21) - Editor freezes fixed, whole previews
-- **Build 1071** (2026-12-21) - IIgs music driver - plan B done
-- **Build 1070** (2026-12-21) - MEGA65 music driver
-- **Build 1069** (2026-12-21) - Native MOD / VAG players, LED filter
-- **Build 1068** (2026-12-21) - Composer: per-platform formats, PAMELA
-- **Build 1067** (2026-12-21) - Composer: IIgs / MEGA65 8-bit saves
-- **Build 1066** (2026-12-21) - Sound Composer (step 1)
-- **Build 1065** (2026-12-21) - Item used on it: every platform
-- **Build 1064** (2026-12-21) - Item used on it: conditions + Thing (Windows)
-- **Build 1063** (2026-12-21) - MEGA65: the cannon works
-- **Build 1062** (2026-12-21) - MEGA65: text wait keeps registers
-- **Build 1061** (2026-12-21) - MEGA65: idle pose animates
-- **Build 1060** (2026-12-21) - MEGA65: live stack numbers, left+up fix
-- **Build 1059** (2026-12-21) - MEGA65: bag closes from the Character Sprite
-- **Build 1058** (2026-12-21) - MEGA65: event queue guard; cannon traced
-- **Build 1057** (2026-12-21) - MEGA65: new game after death fixed
-- **Build 1056** (2026-12-21) - MEGA65: shore and water animation fixed
-- **Build 1055** (2026-12-21) - Step-by-step walking, turn-by-turn beat in combat
-- **Build 1054** (2026-12-21) - MEGA65: cannon, grid refresh, backpack, Character Sprite, rocks
-- **Build 1053** (2026-12-21) - MEGA65: destroy events run at once (broken mirror in place)
-- **Build 1052** (2026-12-21) - Object Kit with its piece's name can be broken
-- **Build 1051** (2026-12-21) - MEGA65: tile corruption, blood, bodies, deed words, key queue, cursor
-- **Build 1050** (2026-12-21) - Line of sight, MEGA65 fixes, Scenario Developer on IIgs/C64/MEGA65
-- **Build 1049** (2026-12-21) - MEGA65: no flicker, crosshairs cursors, blinking text cursor, F5
-- **Build 1048** (2026-12-21) - Ultima 5 Summon: combat only, leaves after the fight (Windows, C64)
-- **Build 1047** (2026-12-21) - MEGA65: EXT check done
-- **Build 1046** (2026-12-21) - MEGA65: EXT fixes - party count, bodies, shake sound, cave riding, carry limit
-- **Build 1045** (2026-12-21) - MEGA65: save fix, line of sight without flicker, mouse fix
-- **Build 1044** (2026-12-21) - MEGA65: the mouse
-- **Build 1043** (2026-12-21) - MEGA65: work schedules, a sixth overlay room
-- **Build 1042** (2026-12-21) - MEGA65: clouds, overcast, lightning, thunder, rain sound
-- **Build 1041** (2026-12-21) - MEGA65: ambient, combat and talk music, fades
-- **Build 1040** (2026-12-21) - MEGA65: walking up first
-- **Build 1039** (2026-12-21) - MEGA65: the open bag
-- **Build 1038** (2026-12-21) - MEGA65: pets' Sniff And Lead
-- **Build 1037** (2026-12-21) - MEGA65: Move's How many?
-- **Build 1036** (2026-12-21) - MEGA65: stacks split and join
-- **Build 1035** (2026-12-21) - MEGA65: line of sight, knocked out body look
-- **Build 1034** (2026-12-21) - MEGA65: monsters that join
-- **Build 1033** (2026-12-21) - MEGA65: cold and hot zones
-- **Build 1032** (2026-12-21) - MEGA65: the live clock
-- **Build 1031** (2026-12-21) - MEGA65: weapons in hand, hit spark; a fix
-- **Build 1030** (2026-12-21) - MEGA65: doors
-- **Build 1029** (2026-12-21) - MEGA65: walking looks, chairs
-- **Build 1028** (2026-12-21) - MEGA65: animated tiles and sprites
-- **Build 1027** (2026-12-21) - MEGA65: the rest of the spells
-- **Build 1026** (2026-12-21) - MEGA65: Object Kits
-- **Build 1025** (2026-12-21) - MEGA65: spawn points
-- **Build 1024** (2026-12-21) - MEGA65: traps, floor tiles, fires
-- **Build 1023** (2026-12-21) - MEGA65: members' own belongings
-- **Build 1022** (2026-12-21) - MEGA65: Dexterity turns
-- **Build 1021** (2026-12-21) - MEGA65: worn magic
-- **Build 1020** (2026-12-21) - MEGA65: damage types; getting back up
-- **Build 1019** (2026-12-21) - MEGA65: knocked out
-- **Build 1018** (2026-12-21) - MEGA65: ranged weapons
-- **Build 1017** (2026-12-21) - MEGA65: a thing from a variable
-- **Build 1016** (2026-12-21) - MEGA65: making a character
-- **Build 1015** (2026-12-21) - MEGA65: four game conditions
-- **Build 1014** (2026-12-21) - MEGA65: roofs; idle-loop fix
-- **Build 1013** (2026-12-21) - MEGA65: pets
-- **Build 1012** (2026-12-21) - MEGA65: weights
-- **Build 1011** (2026-12-21) - MEGA65: stacks' counts
-- **Build 1010** (2026-12-21) - MEGA65: crafting; Use On
-- **Build 1009** (2026-12-21) - MEGA65: liquids
-- **Build 1008** (2026-12-21) - MEGA65: riding; room for 8 more overlays
-- **Build 1007** (2026-12-21) - MEGA65: levers, switches, buttons
-- **Build 1006** (2026-12-21) - MEGA65: powder kegs, windows, glass
-- **Build 1005** (2026-12-21) - MEGA65: wands, potions, sextant, clock, map, keychain
-- **Build 1004** (2026-12-21) - MEGA65: path finding
-- **Build 1003** (2026-12-21) - MEGA65: variable's light, Peer and Wizard Eye spells
-- **Build 1002** (2026-12-21) - MEGA65: last command succeeded
-- **Build 1001** (2026-12-21) - MEGA65: saving and loading
-- **Build 1000** (2026-12-21) - MEGA65: map view, Wizard Eye
-- **Build 999** (2026-12-21) - MEGA65: animation scenes
-- **Build 998** (2026-12-21) - MEGA65: title menu
-- **Build 997** (2026-12-21) - MEGA65: Set Combat Mode, members' records
-- **Build 996** (2026-12-21) - MEGA65: combat mode
-- **Build 995** (2026-12-21) - MEGA65: solo mode
-- **Build 994** (2026-12-21) - MEGA65: portrait-and-stats view
-- **Build 993** (2026-12-21) - MEGA65: custom HUD panels
-- **Build 992** (2026-12-21) - MEGA65: talk box, portrait, talk fix
-- **Build 991** (2026-12-21) - MEGA65: Conversation Style (list, colours)
-- **Build 990** (2026-12-21) - MEGA65: changeable keys
-- **Build 989** (2026-12-21) - MEGA65: Change HUD Frame
-- **Build 988** (2026-12-21) - MEGA65: factions at war
-- **Build 987** (2026-12-21) - MEGA65: vehicles
-- **Build 986** (2026-12-21) - MEGA65: weather
-- **Build 985** (2026-12-21) - MEGA65: music
-- **Build 984** (2026-12-21) - MEGA65: sounds (Play Sound, Stop Sound)
-- **Build 983** (2026-12-21) - MEGA65: Cinema Mode, Forbid / Allow Controls
-- **Build 982** (2026-12-21) - MEGA65: haggling, Exchange Currency
-- **Build 981** (2026-12-21) - MEGA65: Picklock (variable), Enter Cave, Set Wind
-- **Build 980** (2026-12-21) - MEGA65: beds, Sleep On Bed
-- **Build 979** (2026-12-21) - MEGA65: eating food
-- **Build 978** (2026-12-21) - MEGA65: Rest
-- **Build 977** (2026-12-21) - MEGA65: the party in fights
-- **Build 976** (2026-12-21) - MEGA65: the party (join, leave, following)
-- **Build 975** (2026-12-21) - MEGA65: factions
-- **Build 974** (2026-12-21) - MEGA65: ailments
-- **Build 973** (2026-12-21) - MEGA65: character actions (walk, face, pick up, drop, door, sit, stand, attack, sleep)
-- **Build 972** (2026-12-21) - MEGA65: Change Schedule
-- **Build 971** (2026-12-21) - MEGA65: books and signs read; given books readable
-- **Build 970** (2026-12-21) - MEGA65: Reset Stat; Give To fixed
-- **Build 969** (2026-12-21) - MEGA65: Hurt In Area
-- **Build 968** (2026-12-21) - MEGA65: Combine Items, Move Thing To
-- **Build 967** (2026-12-21) - MEGA65: Select Item
-- **Build 966** (2026-12-21) - MEGA65: Ask Direction
-- **Build 965** (2026-12-21) - MEGA65: Cast Spell
-- **Build 964** (2026-12-21) - MEGA65: magic (Cast), Learn Spell
-- **Build 963** (2026-12-21) - MEGA65: lights, Light Source
-- **Build 962** (2026-12-21) - MEGA65: night and light, Change Day/Night
-- **Build 961** (2026-12-21) - MEGA65: keys, lockpicks, Picklock Door
-- **Build 960** (2026-12-21) - MEGA65: breaking things, Attack Object
-- **Build 959** (2026-12-21) - MEGA65: Item Charges
-- **Build 958** (2026-12-21) - MEGA65: Follow Character, Take From Container
-- **Build 957** (2026-12-21) - MEGA65: characters fight each other; Give To
-- **Build 956** (2026-12-21) - MEGA65: Run Event Here, Do Verb
-- **Build 955** (2026-12-21) - MEGA65: Change Tile / Behavior / Portrait
-- **Build 954** (2026-12-21) - MEGA65: Move Camera, Camera Follows
-- **Build 953** (2026-12-21) - MEGA65: Get Equipped Item
-- **Build 952** (2026-12-21) - MEGA65: Equip / Unequip Item
-- **Build 951** (2026-12-21) - MEGA65: weapons and armour worn
-- **Build 950** (2026-12-21) - MEGA65: containers searched
-- **Build 949** (2026-12-21) - MEGA65: Tab into the grid (Look, Use, Move)
-- **Build 948** (2026-12-21) - MEGA65: Drop
-- **Build 947** (2026-12-21) - MEGA65: the Carried Items grid
-- **Build 946** (2026-12-21) - MEGA65: the Move verb
-- **Build 945** (2026-12-21) - MEGA65: bodies after a kill
-- **Build 944** (2026-12-21) - MEGA65: experience from kills, levelling events
-- **Build 943** (2026-12-21) - MEGA65: combat (Attack, hostile ones)
-- **Build 942** (2026-12-21) - MEGA65: the clock, the people's schedules
-- **Build 941** (2026-12-21) - MEGA65: Play Animation, Play Pose
-- **Build 940** (2026-12-21) - MEGA65: Fade, Flash, Shake
-- **Build 939** (2026-12-21) - MEGA65: Set Container Contents, area commands, Find Thing, Thing Info
-- **Build 938** (2026-12-21) - MEGA65: Count Items, Items Inside
-- **Build 937** (2026-12-21) - MEGA65: Change Look, Change Name, Resurrect
-- **Build 936** (2026-12-21) - MEGA65: HUD live pieces; overlay 8+ fix
-- **Build 935** (2026-12-21) - MEGA65: Fire Missile, hurt and death
-- **Build 934** (2026-12-21) - MEGA65: more disks, the Disk Swap screen
-- **Build 933** (2026-12-21) - MEGA65: Change Map to other maps
-- **Build 932** (2026-12-21) - MEGA65: commands not ported yet stepped over
-- **Build 931** (2026-12-21) - MEGA65: own events (Use, Pick Up)
-- **Build 930** (2026-12-21) - MEGA65: Look, Get, Use, Talk
-- **Build 929** (2026-12-21) - MEGA65: game values and history conditions in formulas
-- **Build 928** (2026-12-21) - MEGA65: grids
-- **Build 927** (2026-12-21) - MEGA65: arrays, Input Text / Number
-- **Build 926** (2026-12-21) - MEGA65: formula functions, arrays and grids in formulas
-- **Build 925** (2026-12-21) - MEGA65: text values
-- **Build 924** (2026-12-21) - MEGA65: state moved to bank 5, formula kinds
-- **Build 923** (2026-12-21) - MEGA65: Scene Choice, Create / Delete / Move Object, Change Object Look
-- **Build 922** (2026-12-21) - MEGA65: scenes
-- **Build 921** (2026-12-21) - MEGA65: Say Text with numbers, Rise A Level
-- **Build 920** (2026-12-21) - MEGA65: overlays for the event commands
-- **Build 919** (2026-12-21) - MEGA65: Show / Erase Picture, Game Over / Quit, shop gold
-- **Build 918** (2026-12-21) - MEGA65: Change HP / Stat, Kill, Place Character
-- **Build 917** (2026-12-21) - MEGA65: Set Time, Set Door State, Give / Remove Item
-- **Build 916** (2026-12-21) - MEGA65: formulas, Calculate, While / Repeat / Select, Wait
-- **Build 915** (2026-12-21) - MEGA65: the event engine begins - the demo's opening event runs
-- **Build 914** (2026-12-21) - MEGA65: the text area (Ultima 6 font, wrapping, keywords, scrolling)
-- **Build 913** (2026-12-21) - MEGA65: the Ultima 6 IIgs HUD and map on the IIgs's own data, in 256 colours
-- **Build 912** (2026-12-21) - MEGA65: loading ~5x shorter (packed data)
-- **Build 911** (2026-12-21) - MEGA65: panel + message scroll in Ultima 6's font, 252 colours
-- **Build 910** (2026-12-21) - MEGA65: the Ultima6Demo's map, objects and Avatar on screen; walking works
-- **Build 909** (2026-12-21) - MEGA65: the machine in the editor - new project, copies, Check, Build Disk, Test
-- **Build 908** (2026-12-21) - MEGA65: encrypted disk + loader proven in the emulator
-- **Build 907** (2026-12-21) - MEGA65 port begins: 45GS02 assembler, BASIC65 autoboot disk proven in the emulator
-- **Build 906** (2026-12-21) - C64 Ultima 5: the new triggers not offered
+- **Build 1081** (2026-12-25) - Object Kits Copy/Paste
+- **Build 1080** (2026-12-25) - Kits own their pieces
+- **Build 1079** (2026-12-25) - Object Copy/Paste, Settings popup
+- **Build 1078** (2026-12-25) - Final edition 5: Dr. Sandcastle
+- **Build 1077** (2026-12-25) - Final edition 3-4: the bridge
+- **Build 1076** (2026-12-25) - Final edition 2: object kinds
+- **Build 1075** (2026-12-25) - Final edition 1: the upgrader
+- **Build 1074** (2026-12-25) - Loading colours, error screens, swap test
+- **Build 1073** (2026-12-25) - Mirror solid, smooth pulse, cannon death, map tools
+- **Build 1072** (2026-12-25) - Editor freezes fixed, whole previews
+- **Build 1071** (2026-12-25) - IIgs music driver - plan B done
+- **Build 1070** (2026-12-25) - MEGA65 music driver
+- **Build 1069** (2026-12-24) - Native MOD / VAG players, LED filter
+- **Build 1068** (2026-12-24) - Composer: per-platform formats, PAMELA
+- **Build 1067** (2026-12-24) - Composer: IIgs / MEGA65 8-bit saves
+- **Build 1066** (2026-12-24) - Sound Composer (step 1)
+- **Build 1065** (2026-12-24) - Item used on it: every platform
+- **Build 1064** (2026-12-24) - Item used on it: conditions + Thing (Windows)
+- **Build 1063** (2026-12-24) - MEGA65: the cannon works
+- **Build 1062** (2026-12-24) - MEGA65: text wait keeps registers
+- **Build 1061** (2026-12-24) - MEGA65: idle pose animates
+- **Build 1060** (2026-12-24) - MEGA65: live stack numbers, left+up fix
+- **Build 1059** (2026-12-24) - MEGA65: bag closes from the Character Sprite
+- **Build 1058** (2026-12-24) - MEGA65: event queue guard; cannon traced
+- **Build 1057** (2026-12-24) - MEGA65: new game after death fixed
+- **Build 1056** (2026-12-24) - MEGA65: shore and water animation fixed
+- **Build 1055** (2026-12-24) - Step-by-step walking, turn-by-turn beat in combat
+- **Build 1054** (2026-12-24) - MEGA65: cannon, grid refresh, backpack, Character Sprite, rocks
+- **Build 1053** (2026-12-24) - MEGA65: destroy events run at once (broken mirror in place)
+- **Build 1052** (2026-12-24) - Object Kit with its piece's name can be broken
+- **Build 1051** (2026-12-24) - MEGA65: tile corruption, blood, bodies, deed words, key queue, cursor
+- **Build 1050** (2026-12-24) - Line of sight, MEGA65 fixes, Scenario Developer on IIgs/C64/MEGA65
+- **Build 1049** (2026-12-24) - MEGA65: no flicker, crosshairs cursors, blinking text cursor, F5
+- **Build 1048** (2026-12-24) - Ultima 5 Summon: combat only, leaves after the fight (Windows, C64)
+- **Build 1047** (2026-12-23) - MEGA65: EXT check done
+- **Build 1046** (2026-12-23) - MEGA65: EXT fixes - party count, bodies, shake sound, cave riding, carry limit
+- **Build 1045** (2026-12-23) - MEGA65: save fix, line of sight without flicker, mouse fix
+- **Build 1044** (2026-12-23) - MEGA65: the mouse
+- **Build 1043** (2026-12-23) - MEGA65: work schedules, a sixth overlay room
+- **Build 1042** (2026-12-23) - MEGA65: clouds, overcast, lightning, thunder, rain sound
+- **Build 1041** (2026-12-23) - MEGA65: ambient, combat and talk music, fades
+- **Build 1040** (2026-12-23) - MEGA65: walking up first
+- **Build 1039** (2026-12-23) - MEGA65: the open bag
+- **Build 1038** (2026-12-23) - MEGA65: pets' Sniff And Lead
+- **Build 1037** (2026-12-23) - MEGA65: Move's How many?
+- **Build 1036** (2026-12-23) - MEGA65: stacks split and join
+- **Build 1035** (2026-12-23) - MEGA65: line of sight, knocked out body look
+- **Build 1034** (2026-12-23) - MEGA65: monsters that join
+- **Build 1033** (2026-12-23) - MEGA65: cold and hot zones
+- **Build 1032** (2026-12-23) - MEGA65: the live clock
+- **Build 1031** (2026-12-23) - MEGA65: weapons in hand, hit spark; a fix
+- **Build 1030** (2026-12-23) - MEGA65: doors
+- **Build 1029** (2026-12-23) - MEGA65: walking looks, chairs
+- **Build 1028** (2026-12-23) - MEGA65: animated tiles and sprites
+- **Build 1027** (2026-12-23) - MEGA65: the rest of the spells
+- **Build 1026** (2026-12-23) - MEGA65: Object Kits
+- **Build 1025** (2026-12-23) - MEGA65: spawn points
+- **Build 1024** (2026-12-23) - MEGA65: traps, floor tiles, fires
+- **Build 1023** (2026-12-23) - MEGA65: members' own belongings
+- **Build 1022** (2026-12-23) - MEGA65: Dexterity turns
+- **Build 1021** (2026-12-23) - MEGA65: worn magic
+- **Build 1020** (2026-12-23) - MEGA65: damage types; getting back up
+- **Build 1019** (2026-12-23) - MEGA65: knocked out
+- **Build 1018** (2026-12-23) - MEGA65: ranged weapons
+- **Build 1017** (2026-12-23) - MEGA65: a thing from a variable
+- **Build 1016** (2026-12-23) - MEGA65: making a character
+- **Build 1015** (2026-12-23) - MEGA65: four game conditions
+- **Build 1014** (2026-12-23) - MEGA65: roofs; idle-loop fix
+- **Build 1013** (2026-12-23) - MEGA65: pets
+- **Build 1012** (2026-12-23) - MEGA65: weights
+- **Build 1011** (2026-12-23) - MEGA65: stacks' counts
+- **Build 1010** (2026-12-23) - MEGA65: crafting; Use On
+- **Build 1009** (2026-12-23) - MEGA65: liquids
+- **Build 1008** (2026-12-23) - MEGA65: riding; room for 8 more overlays
+- **Build 1007** (2026-12-23) - MEGA65: levers, switches, buttons
+- **Build 1006** (2026-12-23) - MEGA65: powder kegs, windows, glass
+- **Build 1005** (2026-12-23) - MEGA65: wands, potions, sextant, clock, map, keychain
+- **Build 1004** (2026-12-23) - MEGA65: path finding
+- **Build 1003** (2026-12-23) - MEGA65: variable's light, Peer and Wizard Eye spells
+- **Build 1002** (2026-12-23) - MEGA65: last command succeeded
+- **Build 1001** (2026-12-23) - MEGA65: saving and loading
+- **Build 1000** (2026-12-23) - MEGA65: map view, Wizard Eye
+- **Build 999** (2026-12-23) - MEGA65: animation scenes
+- **Build 998** (2026-12-23) - MEGA65: title menu
+- **Build 997** (2026-12-23) - MEGA65: Set Combat Mode, members' records
+- **Build 996** (2026-12-23) - MEGA65: combat mode
+- **Build 995** (2026-12-23) - MEGA65: solo mode
+- **Build 994** (2026-12-23) - MEGA65: portrait-and-stats view
+- **Build 993** (2026-12-23) - MEGA65: custom HUD panels
+- **Build 992** (2026-12-23) - MEGA65: talk box, portrait, talk fix
+- **Build 991** (2026-12-23) - MEGA65: Conversation Style (list, colours)
+- **Build 990** (2026-12-23) - MEGA65: changeable keys
+- **Build 989** (2026-12-23) - MEGA65: Change HUD Frame
+- **Build 988** (2026-12-23) - MEGA65: factions at war
+- **Build 987** (2026-12-23) - MEGA65: vehicles
+- **Build 986** (2026-12-23) - MEGA65: weather
+- **Build 985** (2026-12-23) - MEGA65: music
+- **Build 984** (2026-12-23) - MEGA65: sounds (Play Sound, Stop Sound)
+- **Build 983** (2026-12-23) - MEGA65: Cinema Mode, Forbid / Allow Controls
+- **Build 982** (2026-12-23) - MEGA65: haggling, Exchange Currency
+- **Build 981** (2026-12-23) - MEGA65: Picklock (variable), Enter Cave, Set Wind
+- **Build 980** (2026-12-23) - MEGA65: beds, Sleep On Bed
+- **Build 979** (2026-12-23) - MEGA65: eating food
+- **Build 978** (2026-12-23) - MEGA65: Rest
+- **Build 977** (2026-12-23) - MEGA65: the party in fights
+- **Build 976** (2026-12-23) - MEGA65: the party (join, leave, following)
+- **Build 975** (2026-12-23) - MEGA65: factions
+- **Build 974** (2026-12-23) - MEGA65: ailments
+- **Build 973** (2026-12-23) - MEGA65: character actions (walk, face, pick up, drop, door, sit, stand, attack, sleep)
+- **Build 972** (2026-12-23) - MEGA65: Change Schedule
+- **Build 971** (2026-12-23) - MEGA65: books and signs read; given books readable
+- **Build 970** (2026-12-23) - MEGA65: Reset Stat; Give To fixed
+- **Build 969** (2026-12-23) - MEGA65: Hurt In Area
+- **Build 968** (2026-12-23) - MEGA65: Combine Items, Move Thing To
+- **Build 967** (2026-12-23) - MEGA65: Select Item
+- **Build 966** (2026-12-23) - MEGA65: Ask Direction
+- **Build 965** (2026-12-23) - MEGA65: Cast Spell
+- **Build 964** (2026-12-23) - MEGA65: magic (Cast), Learn Spell
+- **Build 963** (2026-12-23) - MEGA65: lights, Light Source
+- **Build 962** (2026-12-23) - MEGA65: night and light, Change Day/Night
+- **Build 961** (2026-12-23) - MEGA65: keys, lockpicks, Picklock Door
+- **Build 960** (2026-12-23) - MEGA65: breaking things, Attack Object
+- **Build 959** (2026-12-23) - MEGA65: Item Charges
+- **Build 958** (2026-12-23) - MEGA65: Follow Character, Take From Container
+- **Build 957** (2026-12-23) - MEGA65: characters fight each other; Give To
+- **Build 956** (2026-12-23) - MEGA65: Run Event Here, Do Verb
+- **Build 955** (2026-12-23) - MEGA65: Change Tile / Behavior / Portrait
+- **Build 954** (2026-12-23) - MEGA65: Move Camera, Camera Follows
+- **Build 953** (2026-12-23) - MEGA65: Get Equipped Item
+- **Build 952** (2026-12-23) - MEGA65: Equip / Unequip Item
+- **Build 951** (2026-12-23) - MEGA65: weapons and armour worn
+- **Build 950** (2026-12-23) - MEGA65: containers searched
+- **Build 949** (2026-12-23) - MEGA65: Tab into the grid (Look, Use, Move)
+- **Build 948** (2026-12-23) - MEGA65: Drop
+- **Build 947** (2026-12-23) - MEGA65: the Carried Items grid
+- **Build 946** (2026-12-23) - MEGA65: the Move verb
+- **Build 945** (2026-12-23) - MEGA65: bodies after a kill
+- **Build 944** (2026-12-23) - MEGA65: experience from kills, levelling events
+- **Build 943** (2026-12-23) - MEGA65: combat (Attack, hostile ones)
+- **Build 942** (2026-12-23) - MEGA65: the clock, the people's schedules
+- **Build 941** (2026-12-23) - MEGA65: Play Animation, Play Pose
+- **Build 940** (2026-12-23) - MEGA65: Fade, Flash, Shake
+- **Build 939** (2026-12-23) - MEGA65: Set Container Contents, area commands, Find Thing, Thing Info
+- **Build 938** (2026-12-23) - MEGA65: Count Items, Items Inside
+- **Build 937** (2026-12-23) - MEGA65: Change Look, Change Name, Resurrect
+- **Build 936** (2026-12-23) - MEGA65: HUD live pieces; overlay 8+ fix
+- **Build 935** (2026-12-23) - MEGA65: Fire Missile, hurt and death
+- **Build 934** (2026-12-23) - MEGA65: more disks, the Disk Swap screen
+- **Build 933** (2026-12-23) - MEGA65: Change Map to other maps
+- **Build 932** (2026-12-23) - MEGA65: commands not ported yet stepped over
+- **Build 931** (2026-12-23) - MEGA65: own events (Use, Pick Up)
+- **Build 930** (2026-12-23) - MEGA65: Look, Get, Use, Talk
+- **Build 929** (2026-12-23) - MEGA65: game values and history conditions in formulas
+- **Build 928** (2026-12-23) - MEGA65: grids
+- **Build 927** (2026-12-23) - MEGA65: arrays, Input Text / Number
+- **Build 926** (2026-12-23) - MEGA65: formula functions, arrays and grids in formulas
+- **Build 925** (2026-12-23) - MEGA65: text values
+- **Build 924** (2026-12-22) - MEGA65: state moved to bank 5, formula kinds
+- **Build 923** (2026-12-22) - MEGA65: Scene Choice, Create / Delete / Move Object, Change Object Look
+- **Build 922** (2026-12-22) - MEGA65: scenes
+- **Build 921** (2026-12-22) - MEGA65: Say Text with numbers, Rise A Level
+- **Build 920** (2026-12-22) - MEGA65: overlays for the event commands
+- **Build 919** (2026-12-22) - MEGA65: Show / Erase Picture, Game Over / Quit, shop gold
+- **Build 918** (2026-12-22) - MEGA65: Change HP / Stat, Kill, Place Character
+- **Build 917** (2026-12-22) - MEGA65: Set Time, Set Door State, Give / Remove Item
+- **Build 916** (2026-12-22) - MEGA65: formulas, Calculate, While / Repeat / Select, Wait
+- **Build 915** (2026-12-22) - MEGA65: the event engine begins - the demo's opening event runs
+- **Build 914** (2026-12-22) - MEGA65: the text area (Ultima 6 font, wrapping, keywords, scrolling)
+- **Build 913** (2026-12-22) - MEGA65: the Ultima 6 IIgs HUD and map on the IIgs's own data, in 256 colours
+- **Build 912** (2026-12-22) - MEGA65: loading ~5x shorter (packed data)
+- **Build 911** (2026-12-22) - MEGA65: panel + message scroll in Ultima 6's font, 252 colours
+- **Build 910** (2026-12-22) - MEGA65: the Ultima6Demo's map, objects and Avatar on screen; walking works
+- **Build 909** (2026-12-22) - MEGA65: the machine in the editor - new project, copies, Check, Build Disk, Test
+- **Build 908** (2026-12-22) - MEGA65: encrypted disk + loader proven in the emulator
+- **Build 907** (2026-12-22) - MEGA65 port begins: 45GS02 assembler, BASIC65 autoboot disk proven in the emulator
+- **Build 906** (2026-12-22) - C64 Ultima 5: the new triggers not offered
 - **Build 905** (2026-12-21) - Object Kits: 'a piece of this kit' as a command's thing; IIgs kit named like its piece fixed
 - **Build 904** (2026-12-21) - Object Kits: By Destroyed offered again
 - **Build 903** (2026-12-21) - Boats: IIgs deed check boarded you at the wrong place; the Water preset is water
