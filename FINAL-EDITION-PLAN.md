@@ -1,0 +1,43 @@
+# THE FINAL EDITION - Containers and Books become Objects (the user, 2026-12-25)
+
+The user's words: "Option 2.. a real true merge and do an upgrade to all my games.. to work with it, and the window that shows
+objects only have an object tab now.. the window that previews the object.. is only object tab." Their projects to upgrade:
+I:\Ultima5C64, I:\Ultima5demo, I:\Ultima6Demo, I:\Ultima6Demo(Apple2gs), I:\Ultima6Mega65.
+"For people who used my editor, made projects and never met you, please implement a mini AI version of you ... who will fix their
+projects to make it work with the new system. A funny cartoon of an ambulance animating as it is driving, with a progress bar as it
+slowly repairs it bit by bit ... Future people who use the new editor will never experience it - it is for people who used the old
+version and need to migrate."
+
+## Today's model (what has to change)
+- `ReferencedItemCategory { Weapon, Armor, Item, Book, Object, Container }` - ~400 uses of `.Container` / `.Book` in ~100 files.
+- `ContainerData` (43 settings: contents, locks, body container, worn, ...) in `ContainerDatabase`; `BookData` (22: pages / words)
+  in `BookDatabase`; both `PlaceableItemBase` (look, weight, price, destructible ...). `WorldObject` (148 settings) in `ObjectDatabase`.
+- On maps: objects are `MapData.Objects` (`ObjectInstance`); containers and books are `MapData.Items` (`PlacedItemInstance`,
+  Category + ItemId, its own contents / lock state).
+- Players: the C player (events.c, items.c, gumps.c, combat.c, mechanisms.c ...), the IIgs pack (flags 128 container,
+  0xC000 book words), the MEGA65 (same pack), the C64 pack.
+
+## The target
+- `ObjectType.Container` and `ObjectType.Book`; `WorldObject.Container` (the container's settings) and `WorldObject.Book` (the
+  book's pages) - one Object Editor, one Object tab in every picker / preview window.
+- References: Category Object + the new object id. Placed containers / books: `ObjectInstance`s keeping their contents, lock
+  state, position, floor, events, kit body.
+- Old category values stay readable (an old project opens), never written.
+
+## Stages (each: build, PORT/RESUME note, commit, push; the five projects upgraded on COPIES and built + played)
+1. **The model + the upgrader (Engine/ProjectUpgrader.cs)** - one id map (old container n / book n -> new object id), a JSON
+   walk over every saved part of the project (maps, events' commands and their JSON conditions, characters, shops, kits,
+   starting gear, schedules, HUD, system settings, variables' defaults, the old Thing strings "Item:Container:n"), placed items
+   -> object instances; a backup first; a before/after check (every old reference resolved to the same name / look) - any
+   mismatch keeps the original. Harness: upgrade copies of the five projects, report.
+2. **The editor** - the Object Editor gains the Container and Book kinds (their full editors); the Containers / Books windows go;
+   every picker / preview shows only the Object tab.
+3. **The Windows engines** (U6/U5, U7, U8) - containers and books as objects of those types.
+4. **The players' packs** - IIgs, MEGA65, C64, the C player (PlayerPack) read the new model (the players themselves keep their
+   data formats where possible: the pack writes what they read today).
+5. **The migration helper ("mini AI")** - opening an old project: a window with an animated cartoon ambulance driving, a progress
+   bar, and the helper telling, step by step, what it repairs; the backup kept; a report at the end. New projects never see it.
+6. **The user's five projects upgraded for real** (after the copies pass), installed.
+
+## Progress
+- (none yet)

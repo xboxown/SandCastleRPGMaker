@@ -85,6 +85,9 @@ disk menu (the user). 1 loading: random border colours (RNDB 8-bit LFSR in loadd
 jsr MDRV line's comment. NEXT: THE FINAL EDITION - Containers + Books into the Object Editor with the project upgrader (memory
 note future-cleanup-plan): backup, every container / book an object, every reference re-pointed, before/after check; run on
 copies of I:\test, I:\Ultima6Mega65, I:\Ultima6Demo(Apple2gs), I:\Ultima5C64 first.
+THE USER CHOSE THE TRUE MERGE (2026-12-25): see FINAL-EDITION-PLAN.md (repo top) - stages 1-6, the five projects
+(I:\Ultima5C64, I:\Ultima5demo, I:\Ultima6Demo, I:\Ultima6Demo(Apple2gs), I:\Ultima6Mega65), the migration helper with the
+cartoon ambulance + progress bar. NEXT: stage 1 (the model + Engine/ProjectUpgrader.cs, tried on copies).
 
 ## Last before the final build - C
 Random border colours while loading; error codes as border colours (Amiga Kickstart style) - the MEGA65 already flashes its
