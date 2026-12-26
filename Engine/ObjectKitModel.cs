@@ -1,3 +1,4 @@
+using System.Text.Json;
 namespace SandcastleRpgMaker.Engine;
 
 /// <summary>
@@ -92,4 +93,92 @@ public class KitSpawn
     public int X { get; set; }
     public int Y { get; set; }
     public SpawnPoint Spawn { get; set; } = new();
+}
+
+/// <summary>
+/// Object Kits own their pieces (the user, 2026-12-26): an object glued into a kit is the kit's own copy (WorldObject.OwnerKitId),
+/// never shared with another kit; a kit copied (Object Editor > Copy / Paste) gets copies of its pieces too. The only sharing left is
+/// the prefab's: every placed copy of a kit is built from that kit (change the kit, they all change). A kit's events name their
+/// pieces "KitPiece:Object:<id>:<n>" - re-pointed when a piece becomes the kit's own.
+/// </summary>
+public static class KitOwnership
+{
+    private static int NextId(ObjectDatabase db) => db.Objects.Count == 0 ? 1 : db.Objects.Max(o => o.Id) + 1;
+
+    private static int PiecesFolder(ObjectDatabase db, WorldObject kit)
+    {
+        string name = $"{kit.Name} - its pieces";
+        var folder = db.Folders.FirstOrDefault(f => f.Name == name);
+        if (folder is null) { folder = new ObjectFolder { Id = db.NextFolderId(), Name = name }; db.Folders.Add(folder); }
+        return folder.Id;
+    }
+
+    /// <summary>The kit's own copy of object objectId (made if it isn't the kit's already); its id.</summary>
+    public static int OwnPiece(ObjectDatabase db, WorldObject kit, int objectId, int depth = 0)
+    {
+        if (db.Objects.FirstOrDefault(o => o.Id == objectId) is not { } source) return objectId;
+        if (source.OwnerKitId == kit.Id) return objectId;
+        var copy = JsonSerializer.Deserialize<WorldObject>(JsonSerializer.Serialize(source))!;
+        copy.Id = NextId(db);
+        copy.OwnerKitId = kit.Id;
+        copy.UpgradedFrom = null;
+        copy.FolderId = PiecesFolder(db, kit);
+        if (copy.Container is { } c) c.Id = copy.Id;
+        if (copy.Book is { } b) b.Id = copy.Id;
+        db.Objects.Add(copy);
+        if (copy.Type == ObjectType.Custom && copy.Kit is not null && depth < 8) MakeIndependent(db, copy, depth + 1); // a kit inside: its pieces its own too
+        return copy.Id;
+    }
+
+    /// <summary>Every piece of the kit made its own, its events re-pointed. How many pieces were copied.</summary>
+    public static int MakeIndependent(ObjectDatabase db, WorldObject kit, int depth = 0)
+    {
+        if (kit.Kit is null) return 0;
+        var moved = new Dictionary<int, int>();
+        int made = 0;
+        foreach (var look in kit.Kit.Looks.Values)
+            foreach (var piece in look.Pieces.Where(p => p.Kind == KitPieceKind.Object))
+            {
+                if (!moved.TryGetValue(piece.Id, out int mine))
+                {
+                    mine = OwnPiece(db, kit, piece.Id, depth);
+                    moved[piece.Id] = mine;
+                    if (mine != piece.Id) made++;
+                }
+                piece.Id = mine;
+            }
+        var changed = moved.Where(kv => kv.Key != kv.Value).ToDictionary(kv => kv.Key, kv => kv.Value);
+        if (changed.Count > 0)
+        {
+            foreach (var look in kit.Kit.Looks.Values)
+                foreach (var ev in look.Events) Repoint(ev.Event.EventPages, changed);
+            Repoint(kit.EventPages, changed);
+        }
+        return made;
+    }
+
+    /// <summary>A copy of the kit that shares nothing with it (its pieces copied too); added to the database.</summary>
+    public static void IndependentCopy(ObjectDatabase db, WorldObject pastedKit) => MakeIndependent(db, pastedKit);
+
+    /// <summary>Every kit in the project made independent (an older project's shared pieces). How many pieces were copied.</summary>
+    public static int MakeAllIndependent(ObjectDatabase db)
+    {
+        int made = 0;
+        foreach (var kit in db.Objects.Where(o => o.Type == ObjectType.Custom && o.Kit is not null && o.OwnerKitId == 0).ToList())
+            made += MakeIndependent(db, kit);
+        return made;
+    }
+
+    private static void Repoint(List<BookEventPage> pages, Dictionary<int, int> moved)
+    {
+        foreach (var page in pages)
+            foreach (var cmd in page.Commands)
+                foreach (var key in cmd.Parameters.Keys.ToList())
+                {
+                    string v = cmd.Parameters[key];
+                    if (!v.Contains("KitPiece:Object:")) continue;
+                    foreach (var (from, to) in moved) v = v.Replace($"KitPiece:Object:{from}:", $"KitPiece:Object:{to}:");
+                    cmd.Parameters[key] = v;
+                }
+    }
 }

@@ -95,6 +95,13 @@ b1079 (the user, 2026-12-26): the Object Editor's Copy / Paste (Paste = a new ob
 events, every setting; "<name> (copy)"; the original untouched - one mirror kit made into a second, different one); the
 Container / Book kinds' button renamed "Settings..." - it opens the Container / Book editor on just that object: no list box on
 the left, no toolbar, titled "<name> - Settings" (Editor/ObjectSettingsMode.cs).
+b1080 (the user: "sharing need to be eliminated ... the only sharing is changing the main object from the object kit"): kits OWN
+their pieces - WorldObject.OwnerKitId; Engine/ObjectKitModel.cs KitOwnership (OwnPiece: the kit's own JSON copy of an object, in
+the folder "<kit> - its pieces", kits inside kits too; MakeIndependent re-points the kit's events' "KitPiece:Object:<id>:<n>";
+MakeAllIndependent at project load converts older projects' shared pieces - status line, kept when saved). The Object Kit window
+glues the kit's own copy; Object Editor Paste of a kit copies its pieces too (shares nothing). TRIED on a copy of I:\Ultima6Mega65:
+the mirror kit 106's piece became 112 (its own copy of 71 - 71 stays for the standalone mirror), both events re-pointed; in xemu the
+kit's mirror shows its reflection, is solid, and breaks apart into the broken mirror.
 
 ## Last before the final build - C
 Random border colours while loading; error codes as border colours (Amiga Kickstart style) - the MEGA65 already flashes its

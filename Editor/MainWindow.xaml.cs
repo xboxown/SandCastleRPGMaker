@@ -970,6 +970,8 @@ public partial class MainWindow : Window
             if (IsUltima8) _poseDatabase.EnsureUltima8Poses(); // an Ultima 8 project: its poses (an earlier one may be missing some)
             SetActiveProject(msrpPath, manifest.ProjectId, manifest.ProjectName, manifest.Platform, manifest.CreatedAtUtc);
             CompactAfterLoad();
+            if (!IsGameHost && KitOwnership.MakeAllIndependent(_objectDatabase) is int ownPieces and > 0) // (b1080: kits own their pieces - an older project's shared ones copied; saved with the project)
+                Dispatcher.BeginInvoke(() => StatusText.Text = $"Object Kits now own their pieces: {ownPieces} shared piece(s) were given to their kits as copies of their own (Object Editor: \"<kit> - its pieces\" folders). Save the project to keep it.");
             MigrateIfNeeded(); // an older editor's project: Dr. Sandcastle moves its containers and books into objects (MainWindow.Migration.cs)
             // Ultima 6's tiles are 16 x 16: the map's grid is its tileset's frame size (Sprite Editor > Tileset).
             if (IsUltima6 && _tileset is { } u6Tiles && (u6Tiles.TileWidth != 16 || u6Tiles.TileHeight != 16))

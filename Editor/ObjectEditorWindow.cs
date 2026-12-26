@@ -160,7 +160,9 @@ public partial class ObjectEditorWindow : Window
         if (copy.Container is { } c) c.Id = copy.Id;
         if (copy.Book is { } b) b.Id = copy.Id;
         if (_db.Folders.All(f => f.Id != copy.FolderId)) copy.FolderId = -1;
+        copy.OwnerKitId = 0; // (a kit's piece pasted: a free object of its own)
         _db.Objects.Add(copy);
+        if (copy.Type == ObjectType.Custom && copy.Kit is not null) KitOwnership.MakeIndependent(_db, copy); // its pieces copied too - shares nothing
         _current = copy;
         RefreshList(copy);
         ShowCurrent();

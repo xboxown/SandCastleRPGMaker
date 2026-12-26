@@ -289,8 +289,10 @@ public class ObjectKitWindow : Window
             case Tool.Place when _placing is { } p:
             {
                 Snap();
-                var size = SizeOf(new KitPiece { Kind = p.Kind, Id = p.Id });
-                var piece = new KitPiece { Kind = p.Kind, Id = p.Id, X = x - (int)size.Width / 2, Y = y - (int)size.Height / 2 };
+                // (b1080: the kit's own copy of the object - shared with no other kit; the user, 2026-12-26)
+                int ownId = p.Kind == KitPieceKind.Object ? KitOwnership.OwnPiece(_objects, _kit, p.Id) : p.Id;
+                var size = SizeOf(new KitPiece { Kind = p.Kind, Id = ownId });
+                var piece = new KitPiece { Kind = p.Kind, Id = ownId, X = x - (int)size.Width / 2, Y = y - (int)size.Height / 2 };
                 Look.Pieces.Add(piece);
                 Select(piece);
                 return;

@@ -19,6 +19,9 @@ public class WorldObject
     public BookData? Book { get; set; }
     /// <summary>The final edition: where an upgraded project's object came from ("Container:12", "Book:3") - for the upgrade's report and checks.</summary>
     public string? UpgradedFrom { get; set; }
+    /// <summary>A piece that belongs to one Object Kit (that kit's id; 0: a free object) - the kit's own copy, shared with no other
+    /// kit (the user, 2026-12-26: "they all need to be independent of each other" - Engine/ObjectKitModel.cs KitOwnership).</summary>
+    public int OwnerKitId { get; set; }
 
     public string Name { get; set; } = "New Object";
     public string Description { get; set; } = string.Empty;

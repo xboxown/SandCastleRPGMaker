@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1080** (2026-12-21) - Object Kits own their pieces: an object glued into a kit becomes that kit's own copy, a copied kit copies its pieces, older projects' shared pieces are separated on opening - only placed copies of one kit follow that kit.
 - **b1079** (2026-12-21) - Object Editor: Copy and Paste (a pasted object is a new one of its own - a second mirror kit that behaves differently); a container's or book's Settings... popup opens on just that one, without the list.
 - **b1078** (2026-12-21) - Final edition stage 5: Dr. Sandcastle, the migration helper - opening an older project backs it up and moves its containers and books into objects with the cartoon ambulance and a progress bar; the old Container and Book editors and tabs are gone.
 - **b1077** (2026-12-21) - Final edition stages 3 and 4: the games and every platform build read upgraded projects through a bridge (a copy in the old shape) - tested: round trip identical, an upgraded MEGA65 project plays the same.
