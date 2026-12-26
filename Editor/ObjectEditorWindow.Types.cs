@@ -40,6 +40,8 @@ public partial class ObjectEditorWindow
             case ObjectType.MusicalInstrument: BuildInstrument(obj); return true;
             case ObjectType.Kite: BuildKite(obj); return true;
             case ObjectType.Custom: BuildObjectKit(obj); return true;
+            case ObjectType.Container: BuildContainerKind(obj); return true;
+            case ObjectType.Book: BuildBookKind(obj); return true;
             case ObjectType.Vehicle: BuildRide(obj); return true;
             case ObjectType.Explosive: BuildExplosive(obj); return true;
             case ObjectType.Bedroll: BuildBedroll(obj); return true;
@@ -77,6 +79,8 @@ public partial class ObjectEditorWindow
         ObjectType.CraftingStation => "An anvil, a millstone, a spinning wheel, an oven. Double-click it (or use a tool on it) and it makes the first recipe the party has the ingredients for: they're used up, the work plays out, and what it makes appears on the station (Exult's millstone).",
         ObjectType.MusicalInstrument => "Double-click to play: one of its tunes plays and notes float up. Carried ones (a lute) can be played from the backpack. Or tick Music box: it opens and plays until it's closed.",
         ObjectType.Custom => "Ultima 6, 7 and 8: build it in its Object Kit from other objects glued together freely - with floor tiles, books, containers, other Object Kits, events and spawn points. One body: its pieces keep their own nature (a door opens, a chest is filled) but never come apart; its hit points, defense and weight are its own plus every piece's, its own Too Heavy rules them all; picked up it is one thing in the pack.",
+        ObjectType.Container => "A chest, a bag, a barrel, a body: it holds things (what it starts with, its lock and key, its look open and shut) - Edit this container.",
+        ObjectType.Book => "A book, a scroll, a sign, a note: it is read (its pages, words and pictures) - Edit this book.",
         ObjectType.Kite => "Double-click it outdoors: it really goes up, floors above the ground and out of reach from there, stays up for its time and comes back down.",
         ObjectType.Projectile => "A fireball, a lightning bolt, a dart: shot by a trap, it flies across the map as a real object and hurts the first one it meets (it can explode). Too heavy to pick up.",
         ObjectType.Weapon => "A sword, a bow, a magic staff: wielded in its slot (or a hand) to fight, as Exult's weapons - hand to hand, thrown or ranged; firing ammo, using up charges, or thrown itself; with a damage type, powers (sleep, poison...) and the way its wielder strikes.",
@@ -750,6 +754,56 @@ public partial class ObjectEditorWindow
     }
 
     /// <summary>Custom: the Object Kit (ObjectKitWindow) - its pieces glued freely, its events and spawn points.</summary>
+    // ---- The final edition (FINAL-EDITION-PLAN.md stage 2): a Container / Book is an object - its own settings edited here, in
+    // the Container / Book editor opened on just this object's (what were the separate Containers / Books windows). ----
+
+    private void BuildContainerKind(WorldObject obj)
+    {
+        obj.Container ??= new ContainerData { Id = obj.Id, Name = obj.Name, SpriteGroup = obj.SpriteGroup, SpriteName = obj.SpriteName };
+        var body = Group("Container");
+        var c = obj.Container;
+        body.Children.Add(new TextBlock { Text = $"What it holds when the game starts: {c.StartingContents.Count} thing(s). Locked: {(c.IsLocked ? "yes" : "no")}. Everything a container has - its contents, its lock and key, its body kind, its look open and shut - is in its Container editor.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
+        var open = new Button { Content = "Edit this container...", Padding = new Thickness(10, 3, 10, 3), HorizontalAlignment = HorizontalAlignment.Left };
+        open.Click += (_, _) =>
+        {
+            var working = new ContainerDatabase { Containers = { obj.Container! } };
+            var window = new ContainerEditorWindow(working, _sprites, _books, _db, _resources, _variables, _stats, KitCharacters ?? new CharacterDatabase()) { Owner = this };
+            window.ShowDialog();
+            if ((window.Database.Containers.FirstOrDefault(x => x.Id == obj.Container!.Id) ?? window.Database.Containers.FirstOrDefault()) is { } edited)
+            {
+                obj.Container = edited;
+                obj.Name = edited.Name; obj.SpriteGroup = edited.SpriteGroup; obj.SpriteName = edited.SpriteName;
+                obj.Weight = edited.Weight; obj.Price = edited.Price; obj.IsSolid = edited.IsSolid; obj.IsPortable = edited.CanBePicked;
+                obj.EventPages = edited.EventPages;
+            }
+            ShowCurrent();
+        };
+        body.Children.Add(open);
+    }
+
+    private void BuildBookKind(WorldObject obj)
+    {
+        obj.Book ??= new BookData { Id = obj.Id, Name = obj.Name, SpriteGroup = obj.SpriteGroup, SpriteName = obj.SpriteName };
+        var body = Group("Book");
+        body.Children.Add(new TextBlock { Text = "Its pages, words and pictures - and how it reads - are in its Book editor.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
+        var open = new Button { Content = "Edit this book...", Padding = new Thickness(10, 3, 10, 3), HorizontalAlignment = HorizontalAlignment.Left };
+        open.Click += (_, _) =>
+        {
+            var working = new BookDatabase { Books = { obj.Book! } };
+            var window = new BookEditorWindow(working, _sprites, new FactionDatabase(), _resources, _db, _variables, _stats, _containers) { Owner = this };
+            window.ShowDialog();
+            if ((window.Database.Books.FirstOrDefault(x => x.Id == obj.Book!.Id) ?? window.Database.Books.FirstOrDefault()) is { } edited)
+            {
+                obj.Book = edited;
+                obj.Name = edited.Name; obj.SpriteGroup = edited.SpriteGroup; obj.SpriteName = edited.SpriteName;
+                obj.Weight = edited.Weight; obj.Price = edited.Price; obj.IsSolid = edited.IsSolid; obj.IsPortable = edited.CanBePicked;
+                obj.EventPages = edited.EventPages;
+            }
+            ShowCurrent();
+        };
+        body.Children.Add(open);
+    }
+
     private void BuildObjectKit(WorldObject obj)
     {
         var body = Group("Object Kit");

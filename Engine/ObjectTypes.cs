@@ -119,7 +119,8 @@ public static class ObjectTypes
         ObjectType.Potion, ObjectType.BreakableGlass, ObjectType.Spellbook, ObjectType.UseableObject, ObjectType.Lever,
         ObjectType.Stairs, ObjectType.Clock, ObjectType.Tool, ObjectType.CraftingStation,
         ObjectType.MusicalInstrument, ObjectType.Explosive, ObjectType.Bedroll, ObjectType.Reagent, ObjectType.Table,
-        ObjectType.LiquidContainer, ObjectType.Projectile, ObjectType.Weapon, ObjectType.Armor, ObjectType.Kite, ObjectType.Vehicle, ObjectType.Custom
+        ObjectType.LiquidContainer, ObjectType.Projectile, ObjectType.Weapon, ObjectType.Armor, ObjectType.Kite, ObjectType.Vehicle, ObjectType.Custom,
+        ObjectType.Container, ObjectType.Book
     };
 
     public static string Name(ObjectType type) => type switch

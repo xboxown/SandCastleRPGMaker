@@ -48,5 +48,10 @@ version and need to migrate."
   (roots = every Engine-typed field of MainWindow). TRIED on copies (H:\_sandcastle_test_temp\fe_<time>): U5C64 0/0, U5demo
   0/0, U6Demo 3 containers + 1 book (3 placed), U6 IIgs 4 + 1 (10 placed), U6 MEGA65 4 + 1 (10 placed) - no problems; saved +
   reopened: the objects and their settings there, no old containers. NOT YET USED by the editor or engines (stage 2+).
-  NEXT: stage 2 - the editor (Object Editor kinds Container / Book with their editors; picker / preview windows: the Object tab
-  only; the old windows gone).
+- b1076 STAGE 2 (the part that can go in now): the Object Editor's types list has Container and Book (ObjectTypes.All, their
+  descriptions); a Container / Book object's panel ("Edit this container..." / "Edit this book...") opens the Container / Book
+  editor on just its own settings (WorldObject.Container / Book) and copies name, look, weight, price, solid, portable and events
+  back to the object (ObjectEditorWindow.Types.cs BuildContainerKind / BuildBookKind). DELIBERATELY LEFT FOR THE SWITCH-OVER
+  (stage 5, when opening a project upgrades it): removing the Containers / Books windows and menu items and the picker's
+  Books / Containers tabs (SelectItemPickerWindow.xaml) - before that, a not-yet-upgraded project still needs them.
+  NEXT: stage 3 - the Windows engines (U6/U5, U7, U8): Container / Book objects behave as containers and books.

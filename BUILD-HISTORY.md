@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1076** (2026-12-21) - Final edition stage 2: Container and Book are object kinds in the Object Editor, each opening its full editor on the object's own settings.
 - **b1075** (2026-12-21) - Final edition stage 1: the project upgrader - containers and books become objects, every reference re-pointed, checked; tried on copies of the five projects (not used by the editor yet).
 - **b1074** (2026-12-21) - MEGA65: random border colours while the game loads; load errors shown Kickstart style (red: the drive, purple: damaged data); the disk-swap screen tested; a disk-error light check fixed.
 - **b1073** (2026-12-21) - issues.odt: the broken mirror is solid on the MEGA65; carried stacks pulse without the grid flickering; killed by the cannon, the Avatar lies in his body look and a key goes to the title; a cannonball lying on the map can be used on the cannon on the IIgs.
