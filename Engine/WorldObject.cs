@@ -13,6 +13,13 @@ public class WorldObject
     /// <summary>Stable unique ID. Referenced by ObjectInstance and, later, by events/dialogue.</summary>
     public int Id { get; set; }
 
+    /// <summary>The final edition: a Container object's settings (contents, locks, its kind of body...) - what the Container Editor held.</summary>
+    public ContainerData? Container { get; set; }
+    /// <summary>The final edition: a Book object's pages and words - what the Book Editor held.</summary>
+    public BookData? Book { get; set; }
+    /// <summary>The final edition: where an upgraded project's object came from ("Container:12", "Book:3") - for the upgrade's report and checks.</summary>
+    public string? UpgradedFrom { get; set; }
+
     public string Name { get; set; } = "New Object";
     public string Description { get; set; } = string.Empty;
 
@@ -328,6 +335,14 @@ public class ObjectInstance : IHasDollState
     public bool IsSpentRuntime { get; set; }
     /// <summary>Hit points left once struck (-1 = untouched).</summary>
     public int HitPointsRuntime { get; set; } = -1;
+
+    // ---- The final edition: what a placed container or book kept on the map (PlacedItemInstance's) ----
+    /// <summary>A placed Container's things (null: not a container, or none placed in it).</summary>
+    public List<InventoryItemInstance>? Contents { get; set; }
+
+    public bool? IsMagicLockedRuntime { get; set; }
+    /// <summary>A placed container's own things kept apart (PlacedItemInstance.OwnContents).</summary>
+    public List<InventoryItemInstance>? OwnContents { get; set; }
     /// <summary>Frame shown, for objects whose frames are states (a bed cover).</summary>
     public int FrameRuntime { get; set; }
     /// <summary>A trap that has gone off (one-shot), or is revealed.</summary>

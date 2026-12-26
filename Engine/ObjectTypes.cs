@@ -98,7 +98,14 @@ public enum ObjectType
     // ---- Added in build 887 ----
 
     /// <summary>Ultima 6, 7 and 8: an object built in its Object Kit from other objects glued together freely - one body with its own name, price, weight, look and events (Engine/ObjectKitModel.cs).</summary>
-    Custom
+    Custom,
+
+    // ---- The final edition (2026-12-25): Containers and Books are objects - FINAL-EDITION-PLAN.md ----
+
+    /// <summary>A container (a chest, a bag, a barrel, a body): its settings in WorldObject.Container (what was the Container Editor's).</summary>
+    Container,
+    /// <summary>A book (a scroll, a sign, a note): its pages in WorldObject.Book (what was the Book Editor's).</summary>
+    Book
 }
 
 public static class ObjectTypes

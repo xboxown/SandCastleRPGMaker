@@ -40,4 +40,13 @@ version and need to migrate."
 6. **The user's five projects upgraded for real** (after the copies pass), installed.
 
 ## Progress
-- (none yet)
+- b1075 STAGE 1 DONE: ObjectType.Container / Book (appended - old numbers kept); WorldObject.Container (ContainerData) / Book
+  (BookData) / UpgradedFrom; ObjectInstance.Contents / OwnContents / IsMagicLockedRuntime (BelongsToId was there);
+  Engine/ProjectUpgrader.cs (Needed, Upgrade(objects, containers, books, maps, roots, progress) -> Report; the walker re-points
+  any Category + ItemId pair, EventCommand Category/ItemId(+n) pairs, "Item:Container:n" Things -> "Object:-1:<id>", JSON
+  conditions; placed items -> object instances; a check; clears the old databases only if clean). Harness "x upgrade [save]"
+  (roots = every Engine-typed field of MainWindow). TRIED on copies (H:\_sandcastle_test_temp\fe_<time>): U5C64 0/0, U5demo
+  0/0, U6Demo 3 containers + 1 book (3 placed), U6 IIgs 4 + 1 (10 placed), U6 MEGA65 4 + 1 (10 placed) - no problems; saved +
+  reopened: the objects and their settings there, no old containers. NOT YET USED by the editor or engines (stage 2+).
+  NEXT: stage 2 - the editor (Object Editor kinds Container / Book with their editors; picker / preview windows: the Object tab
+  only; the old windows gone).
