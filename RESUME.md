@@ -91,6 +91,10 @@ cartoon ambulance + progress bar. NEXT: stage 1 (the model + Engine/ProjectUpgra
 Progress). b1076: stage 2's first part (Object Editor kinds). b1077: stages 3 + 4 by the bridge
 (LegacyView). b1078: stage 5 (Dr. Sandcastle + the switch-over). STAGE 6 DONE: the five real projects
 upgraded (backups "I:\<name> (before the final edition)"). THE FINAL EDITION IS COMPLETE - waiting for the user's word.
+b1079 (the user, 2026-12-26): the Object Editor's Copy / Paste (Paste = a new object of its own from the copied one - its kit,
+events, every setting; "<name> (copy)"; the original untouched - one mirror kit made into a second, different one); the
+Container / Book kinds' button renamed "Settings..." - it opens the Container / Book editor on just that object: no list box on
+the left, no toolbar, titled "<name> - Settings" (Editor/ObjectSettingsMode.cs).
 
 ## Last before the final build - C
 Random border colours while loading; error codes as border colours (Amiga Kickstart style) - the MEGA65 already flashes its

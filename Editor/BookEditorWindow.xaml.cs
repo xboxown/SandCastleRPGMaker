@@ -98,6 +98,9 @@ public partial class BookEditorWindow : Window
     /// <summary>Live sprite animators currently attached to the main canvas overlay - stopped and rebuilt fresh every RefreshFrameTextsForCurrentPage, and stopped for good when this window closes.</summary>
     private readonly List<SpriteAnimator> _overlaySpriteAnimators = new();
 
+    /// <summary>The Object Editor's "Settings..." popup: this one book, no list, no toolbar.</summary>
+    public void ShowAsSettings(string name) => ObjectSettingsMode.Apply(this, BookListBox, name);
+
     public BookEditorWindow(BookDatabase? existing, SpriteDatabase sprites, FactionDatabase factions, ResourceDatabase resources, ObjectDatabase objects, VariableDatabase variables, StatDatabase stats, ContainerDatabase containers)
     {
         InitializeComponent();

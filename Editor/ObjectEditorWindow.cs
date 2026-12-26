@@ -86,8 +86,23 @@ public partial class ObjectEditorWindow : Window
                     groupOf: o => ObjectTypes.Name(o.Type)))
                 ShowCurrent();
         };
+        // Copy / Paste (the user, 2026-12-26): a new object of its own, the copied one's every setting, kit and events - not tied to it
+        // (one mirror changed, the other kept)
+        var copyButton = new Button { Content = "Copy", Padding = new Thickness(6, 2, 6, 2), Margin = new Thickness(2),
+            ToolTip = "Copy this object - Paste then makes a new object of its own from it (its kit, events and every setting), not tied to this one." };
+        copyButton.Click += (_, _) =>
+        {
+            if (_current is null) return;
+            _copiedObjectJson = System.Text.Json.JsonSerializer.Serialize(_current);
+            Title = Title.Split(" - copied")[0] + $" - copied \"{_current.Name}\"";
+        };
+        var pasteButton = new Button { Content = "Paste", Padding = new Thickness(6, 2, 6, 2), Margin = new Thickness(2),
+            ToolTip = "A new object made from the one copied: \"<name> (copy)\" - change it freely; the original stays as it is." };
+        pasteButton.Click += (_, _) => PasteObject();
         toolbar.Items.Add(newButton);
         toolbar.Items.Add(deleteButton);
+        toolbar.Items.Add(copyButton);
+        toolbar.Items.Add(pasteButton);
         toolbar.Items.Add(painterButton);
         toolbar.Items.Add(new Separator());
         toolbar.Items.Add(new TextBlock { Text = "Show:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(6, 0, 0, 0) });
@@ -132,6 +147,24 @@ public partial class ObjectEditorWindow : Window
     }
 
     // ================= The list =================
+
+    /// <summary>The object Copy took (JSON - the editor's whole run, so another Object Editor window can paste it too).</summary>
+    private static string? _copiedObjectJson;
+
+    private void PasteObject()
+    {
+        if (_copiedObjectJson is null || System.Text.Json.JsonSerializer.Deserialize<WorldObject>(_copiedObjectJson) is not { } copy) return;
+        copy.Id = _db.Objects.Count == 0 ? 1 : _db.Objects.Max(o => o.Id) + 1;
+        copy.Name += " (copy)";
+        copy.UpgradedFrom = null;
+        if (copy.Container is { } c) c.Id = copy.Id;
+        if (copy.Book is { } b) b.Id = copy.Id;
+        if (_db.Folders.All(f => f.Id != copy.FolderId)) copy.FolderId = -1;
+        _db.Objects.Add(copy);
+        _current = copy;
+        RefreshList(copy);
+        ShowCurrent();
+    }
 
     private void NewObject()
     {

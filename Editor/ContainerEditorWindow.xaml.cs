@@ -97,6 +97,9 @@ public partial class ContainerEditorWindow : Window
         return window.ShowDialog() == true ? copy.StartingContents : null;
     }
 
+    /// <summary>The Object Editor's "Settings..." popup: this one container, no list, no toolbar.</summary>
+    public void ShowAsSettings(string name) => ObjectSettingsMode.Apply(this, ContainerListBox, name);
+
     /// <summary>Just the Starting Contents tab of this one container, with OK / Cancel.</summary>
     private void ShowPlacementContentsOnly(ContainerData copy)
     {

@@ -79,8 +79,8 @@ public partial class ObjectEditorWindow
         ObjectType.CraftingStation => "An anvil, a millstone, a spinning wheel, an oven. Double-click it (or use a tool on it) and it makes the first recipe the party has the ingredients for: they're used up, the work plays out, and what it makes appears on the station (Exult's millstone).",
         ObjectType.MusicalInstrument => "Double-click to play: one of its tunes plays and notes float up. Carried ones (a lute) can be played from the backpack. Or tick Music box: it opens and plays until it's closed.",
         ObjectType.Custom => "Ultima 6, 7 and 8: build it in its Object Kit from other objects glued together freely - with floor tiles, books, containers, other Object Kits, events and spawn points. One body: its pieces keep their own nature (a door opens, a chest is filled) but never come apart; its hit points, defense and weight are its own plus every piece's, its own Too Heavy rules them all; picked up it is one thing in the pack.",
-        ObjectType.Container => "A chest, a bag, a barrel, a body: it holds things (what it starts with, its lock and key, its look open and shut) - Edit this container.",
-        ObjectType.Book => "A book, a scroll, a sign, a note: it is read (its pages, words and pictures) - Edit this book.",
+        ObjectType.Container => "A chest, a bag, a barrel, a body: it holds things (what it starts with, its lock and key, its look open and shut) - its Settings.",
+        ObjectType.Book => "A book, a scroll, a sign, a note: it is read (its pages, words and pictures) - its Settings.",
         ObjectType.Kite => "Double-click it outdoors: it really goes up, floors above the ground and out of reach from there, stays up for its time and comes back down.",
         ObjectType.Projectile => "A fireball, a lightning bolt, a dart: shot by a trap, it flies across the map as a real object and hurts the first one it meets (it can explode). Too heavy to pick up.",
         ObjectType.Weapon => "A sword, a bow, a magic staff: wielded in its slot (or a hand) to fight, as Exult's weapons - hand to hand, thrown or ranged; firing ammo, using up charges, or thrown itself; with a damage type, powers (sleep, poison...) and the way its wielder strikes.",
@@ -762,12 +762,13 @@ public partial class ObjectEditorWindow
         obj.Container ??= new ContainerData { Id = obj.Id, Name = obj.Name, SpriteGroup = obj.SpriteGroup, SpriteName = obj.SpriteName };
         var body = Group("Container");
         var c = obj.Container;
-        body.Children.Add(new TextBlock { Text = $"What it holds when the game starts: {c.StartingContents.Count} thing(s). Locked: {(c.IsLocked ? "yes" : "no")}. Everything a container has - its contents, its lock and key, its body kind, its look open and shut - is in its Container editor.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
-        var open = new Button { Content = "Edit this container...", Padding = new Thickness(10, 3, 10, 3), HorizontalAlignment = HorizontalAlignment.Left };
+        body.Children.Add(new TextBlock { Text = $"What it holds when the game starts: {c.StartingContents.Count} thing(s). Locked: {(c.IsLocked ? "yes" : "no")}. Everything a container has - its contents, its lock and key, its body kind, its look open and shut - is in its Settings.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
+        var open = new Button { Content = "Settings...", Padding = new Thickness(10, 3, 10, 3), HorizontalAlignment = HorizontalAlignment.Left };
         open.Click += (_, _) =>
         {
             var working = new ContainerDatabase { Containers = { obj.Container! } };
             var window = new ContainerEditorWindow(working, _sprites, _books, _db, _resources, _variables, _stats, KitCharacters ?? new CharacterDatabase()) { Owner = this };
+            window.Loaded += (_, _) => window.ShowAsSettings(obj.Name); // (just this one - the user, 2026-12-26)
             window.ShowDialog();
             if ((window.Database.Containers.FirstOrDefault(x => x.Id == obj.Container!.Id) ?? window.Database.Containers.FirstOrDefault()) is { } edited)
             {
@@ -785,12 +786,13 @@ public partial class ObjectEditorWindow
     {
         obj.Book ??= new BookData { Id = obj.Id, Name = obj.Name, SpriteGroup = obj.SpriteGroup, SpriteName = obj.SpriteName };
         var body = Group("Book");
-        body.Children.Add(new TextBlock { Text = "Its pages, words and pictures - and how it reads - are in its Book editor.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
-        var open = new Button { Content = "Edit this book...", Padding = new Thickness(10, 3, 10, 3), HorizontalAlignment = HorizontalAlignment.Left };
+        body.Children.Add(new TextBlock { Text = "Its pages, words and pictures - and how it reads - are in its Settings.", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 6) });
+        var open = new Button { Content = "Settings...", Padding = new Thickness(10, 3, 10, 3), HorizontalAlignment = HorizontalAlignment.Left };
         open.Click += (_, _) =>
         {
             var working = new BookDatabase { Books = { obj.Book! } };
             var window = new BookEditorWindow(working, _sprites, new FactionDatabase(), _resources, _db, _variables, _stats, _containers) { Owner = this };
+            window.Loaded += (_, _) => window.ShowAsSettings(obj.Name);
             window.ShowDialog();
             if ((window.Database.Books.FirstOrDefault(x => x.Id == obj.Book!.Id) ?? window.Database.Books.FirstOrDefault()) is { } edited)
             {
