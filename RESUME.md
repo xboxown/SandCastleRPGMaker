@@ -89,8 +89,8 @@ THE USER CHOSE THE TRUE MERGE (2026-12-25): see FINAL-EDITION-PLAN.md (repo top)
 (I:\Ultima5C64, I:\Ultima5demo, I:\Ultima6Demo, I:\Ultima6Demo(Apple2gs), I:\Ultima6Mega65), the migration helper with the
 cartoon ambulance + progress bar. NEXT: stage 1 (the model + Engine/ProjectUpgrader.cs, tried on copies). b1075: STAGE 1 DONE (see FINAL-EDITION-PLAN.md
 Progress). b1076: stage 2's first part (Object Editor kinds). b1077: stages 3 + 4 by the bridge
-(LegacyView). b1078: stage 5 (Dr. Sandcastle + the switch-over). NEXT: stage 6 (the five real
-projects).
+(LegacyView). b1078: stage 5 (Dr. Sandcastle + the switch-over). STAGE 6 DONE: the five real projects
+upgraded (backups "I:\<name> (before the final edition)"). THE FINAL EDITION IS COMPLETE - waiting for the user's word.
 
 ## Last before the final build - C
 Random border colours while loading; error codes as border colours (Amiga Kickstart style) - the MEGA65 already flashes its

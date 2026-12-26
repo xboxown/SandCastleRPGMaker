@@ -74,4 +74,9 @@ version and need to migrate."
   TRIED (harness "x migrate", pumped): copies of U6 IIgs, U6 MEGA65, U6Demo - the doctor's whole log, the backup there, the
   project saved upgraded and reopened so; a second opening does nothing. (A picture of the window crashed the harness's
   RenderTargetBitmap - not seen yet; the user sees it when stage 6 opens their projects.)
-  NEXT: stage 6 - the user's five projects upgraded for real (each backed up), built and checked.
+- STAGE 6 DONE (2026-12-25, with b1078 installed; the editor closed): the user's projects upgraded by Dr. Sandcastle (harness
+  "x migrate" on the real paths): I:\Ultima6Demo (3 containers + 1 book), I:\Ultima6Demo(Apple2gs) (4 + 1),
+  I:\Ultima6Mega65 (4 + 1) - each checked clean, saved, reopened from disk with its Container / Book objects; backups beside them:
+  "I:\<name> (before the final edition)". I:\Ultima5C64 and I:\Ultima5demo had no containers or books - untouched. The
+  upgraded MEGA65 project's disk built (from a copy) and played in xemu: the map area pixel-identical to the original's (0 px).
+THE FINAL EDITION IS DONE (all six stages).
