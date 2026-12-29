@@ -955,6 +955,10 @@ public partial class U6GameWindow
         var (category, itemId) = PayloadIdentity(origin);
         if (obj is not null && origin is MapObjectOrigin && DefinitionOf(obj) is { } movedDef) FireObjectEvent(obj, movedDef, BookTriggerConditionBased.ByPushed); // moved on the map: By Pushed / Moved (b899)
         else FireDragTrigger(category, itemId, BookTriggerConditionBased.ByDropItem);
+        // By Throw Away (b1098): a container that landed more than a square from the player was thrown.
+        if (category == ReferencedItemCategory.Container && origin is not (MapItemOrigin or MapObjectOrigin)
+            && Math.Max(Math.Abs(newCellX - _playerX), Math.Abs(newCellY - _playerY)) > 1 && ContainerDef(itemId) is { } thrownBox)
+            TryFireEventPages(thrownBox, thrownBox.EventPages, BookTriggerConditionBased.ByThrowAway, thrownBox.Id, $"\"{thrownBox.Name}\" thrown.");
         // Only something that genuinely left a character's own inventory is a "no longer having it" transition - a map-to-map move never was "had".
         if (origin is SlotOrigin or BackpackOrigin) FireGlobalInventoryStateTrigger(BookTriggerConditionBased.ByNotHavingAnItem);
         RefreshAfterMove();

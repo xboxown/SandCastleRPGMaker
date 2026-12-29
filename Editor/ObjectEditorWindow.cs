@@ -1153,6 +1153,7 @@ public partial class ObjectEditorWindow : Window
         foreach (var own in BaseTriggerLabels(type).Keys) Add(own, OwnerTriggers.Words(own)); // its type's own (a door's After Open...)
         if (type is not (ObjectType.Door or ObjectType.Wall or ObjectType.Window or ObjectType.Roof or ObjectType.Tile))
             Add(BookTriggerConditionBased.ByUseSelf, "Execute On Use Self (used by itself - no \"On what?\")");
+        if (type == ObjectType.Container) Add(BookTriggerConditionBased.ByThrowAway, "By Throw Away (thrown - dropped more than a square away)");
         Add(BookTriggerConditionBased.ByCombineItem, "By Item Combined To It");
         Add(BookTriggerConditionBased.ByDropItem, "By Item Dropped On It (put on top)");
         if (obj.IsPortable && type is not (ObjectType.Door or ObjectType.Wall or ObjectType.Window or ObjectType.Roof))

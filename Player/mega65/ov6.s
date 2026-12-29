@@ -1948,7 +1948,12 @@ drophere:
         jsr ownthing
         lda #T_DROP
         jsr objevqueue
-        jsr dropsaid
+        jsr nextto              ; more than a square away: thrown - its own By Throw Away (27 - b1098)
+        bcs .nthr
+        jsr ownthing
+        lda #27
+        jsr objevqueue
+.nthr:  jsr dropsaid
         jsr drawview
         jsr invagain
         jsr promptline

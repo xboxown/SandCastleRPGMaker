@@ -1334,6 +1334,12 @@ static int drop_on_map(void)
     }
     sound_play(num(get(get(project(), "Settings"), "Sounds"), "DropOnMapSoundId", -1));
     events_fire_item(drag.category, drag.itemId, drag.category == 4 ? (drag.fromMap ? 31 : 30) : TR_DROP); /* an object: By Pushed / Moved, By Put Down (b899) */
+    if (!drag.fromMap && drag.category == CAT_CONTAINER) /* By Throw Away (b1098): a container landed more than a square from the player */
+    {
+        int px, py, pf; world_player_cell(&px, &py, &pf);
+        int ddx = abs(x - px), ddy = abs(y - py);
+        if ((ddx > ddy ? ddx : ddy) > 1) events_fire_item(drag.category, drag.itemId, 33);
+    }
     if (put && world_thing_there(put)) traps_dropped(put, drag.category, drag.itemId); /* By Item Dropped On It: tiles under it, what it rests on, the cell's event */
     return 1;
 }

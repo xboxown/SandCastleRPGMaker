@@ -72,7 +72,10 @@ public enum BookTriggerConditionBased
     ByPushed,
     /// <summary>Execute On Use Self (the user, 2026-12-29): Used by itself - its page runs at once, no "On what?" (a crystal, a radio).
     /// Ultima 5 to 8.</summary>
-    ByUseSelf
+    ByUseSelf,
+    /// <summary>By Throw Away (the user, 2026-12-29): a container thrown - dropped more than one square from whoever threw it (a vase, a
+    /// glass: break it, or not). Ultima 5 to 8.</summary>
+    ByThrowAway
 }
 
 /// <summary>
@@ -123,6 +126,7 @@ public static class OwnerTriggers
         T(BookTriggerConditionBased.ByItemTakenOut, "By Item Taken Out"),
         T(BookTriggerConditionBased.ByPickupItem, "By Picked Up"),
         T(BookTriggerConditionBased.ByDropItem, "By Put Down"),
+        T(BookTriggerConditionBased.ByThrowAway, "By Throw Away (thrown - dropped more than a square away)"),
         T(BookTriggerConditionBased.ByDestroyItem, "By Container Broken"),
     };
 

@@ -968,7 +968,13 @@ DropHere:
         pha
         ldx #7                  ; its own By Drop event (ownev.s)
         jsr ObjEvQueue
+        jsr NextToCursor        ; more than a square away: thrown - its own By Throw Away (27 - b1098)
+        bcs .nthr
         pla
+        pha
+        ldx #27
+        jsr ObjEvQueue
+.nthr:  pla
         jsr NameNumber
         lda #17                 ; {1} drops {0}.
         jsr Format
