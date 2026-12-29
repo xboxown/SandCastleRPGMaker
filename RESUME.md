@@ -155,3 +155,7 @@ b1095: item 15 - WorldObject.NoiseTiles, CharacterDefinition.Blind; U6/U7/U8 Can
 b1096: item 16 - MainWindow.Free.cs right-click "What's inside this one" for ObjectInstance containers. NEXT: item 17 (condition Execute On Use Self).
 b1097: item 17 - BookTriggerConditionBased.ByUseSelf (enum 32); IIgs pack trigger 26 (verbs.s map + carried), mega65 ov6 (26), src use.c / gumps.c (32); U6 / U7 / U8 Objects.cs. IIgs segment 1 FULL - near.s moved to .code2 (boots). NEXT: item 18 (container trigger By Throw Away).
 b1098: item 18 - BookTriggerConditionBased.ByThrowAway (33); U6 / U7 / U8 Interaction.cs drop; iigs inventory.s (27), mega65 ov6 (27), src gumps.c (33). NEXT: item 19 (all platforms + green Complete marks in issues.odt - REPAIR its 13 lost picture links first).
+b1099: item 19 - issues.odt: 13 lost picture links repaired (empty xlink:href in order = the unused media), a green "Complete" list
+for items 1-19 at its end (backup _sandcastle_test_temp/issues_backup_b1098.odt). ISSUES-2026-12-29.md ALL DONE.
+Open follow-ups: MEGA65 hearing / noise / Blind (item 15); MEGA65 sleeping characters' lying look (item 8: the Avatar only);
+the IIgs window rule for sight was not added (Windows only, b1084 reverted anyway). The user tests next.
