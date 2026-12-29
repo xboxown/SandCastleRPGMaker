@@ -48,6 +48,7 @@ public static class ComposerAi
             }
         }
         while (song.Channels.Count > max) song.Channels.RemoveAt(song.Channels.Count - 1);
+        answer = answer.Replace(" On the C64 it plays on voice 3 over the music.", ""); // (b1092: not on a C64 here)
         return (song, answer + $" Dressed for {platform}: {song.Channels.Count} channel(s).");
     }
 }

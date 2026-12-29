@@ -148,3 +148,4 @@ b1088: item 8 - Sleep: effect Seconds (U6 Effects.cs _sleepSeconds, iigs ailment
 b1089: item 9 - U6Keys Poisoned / PoisonGone; IIgs pack words 141-142 (before "Avatar", the last); iigs ailments.s SayWP, mega65 ov20 saywp, src vitals.c. NEXT: item 10 (65532 instead of negative HP).
 b1090: item 10 - iigs stats.s Decimal: $FC00-$FFFF as negative. (MEGA65 core is FULL at $9FFF - a 24-byte add overflowed; put new code in overlays.) NEXT: item 11 (kit door hinge / destroyable).
 b1091: item 11 - KitOwnership.CarryCannotBeDestroyed on load (MainWindow.xaml.cs). Hinge = user edited 138 not the kit's own 142. Harness "x objjson ids". NEXT: item 12 (composer AI).
+b1092: item 12 - SidComposerAi: negated music words stripped, random key/tempo; ComposerAi answer. Harness "x compose words". NEXT: item 13 (U6-only chairs).

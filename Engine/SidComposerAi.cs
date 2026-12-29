@@ -19,6 +19,8 @@ public static class SidComposerAi
     public static (SidSong Song, string Answer) Compose(string words, int? seed = null)
     {
         string t = " " + words.ToLowerInvariant() + " ";
+        // "no music", "without music", "not a song": not asking for music (issues.odt 2026-12-29 - "sound effect, no music" made music, b1092)
+        t = Regex.Replace(t, @"\b(no|not|without|never|don't want|dont want|not a|not any)\s+(any\s+|a\s+)?(music|song|theme|tune|melody)\b", " ");
         var rnd = new Random(seed ?? Environment.TickCount);
         bool Any(params string[] ws) => ws.Any(w => t.Contains(w));
         bool effect = Any("effect", "sfx", "sound for", "explosion", "explode", "laser", "zap", "coin", "pickup", "pick up", "jump", "punch", "sword", "door", "footstep",
@@ -43,12 +45,14 @@ public static class SidComposerAi
         int root = mood switch { "battle" => 2, "dark" => 4, "sad" => 9, "calm" => 5, "happy" => 0, _ => 7 };
         var km = Regex.Match(t, @"\bin ([a-g])(#|b)?\b");
         if (km.Success) { string k = km.Groups[1].Value + km.Groups[2].Value; root = KeyAlias.TryGetValue(k, out int a) ? a : Array.IndexOf(Keys, k); if (root < 0) root = 0; }
+        else root = (root + new[] { 0, 0, 2, 5, 7, -3, 3 }[rnd.Next(7)] + 12) % 12; // no key asked: a different one each time, near the mood's (b1092 - "always the same tune")
         // the speed
         int bpm = mood switch { "battle" => 150, "heroic" => 120, "happy" => 126, "dark" => 84, "sad" => 72, _ => 76 };
         if (Any("very slow")) bpm = 56; else if (Any("slow")) bpm = Math.Min(bpm, 80);
         if (Any("very fast")) bpm = 176; else if (Any("fast", "quick", "upbeat")) bpm = Math.Max(bpm, 144);
         var bm = Regex.Match(t, @"(\d{2,3})\s*bpm");
         if (bm.Success) bpm = Math.Clamp(int.Parse(bm.Groups[1].Value), 40, 220);
+        else bpm = Math.Clamp(bpm + rnd.Next(-10, 11), 40, 220); // (b1092: a little faster or slower each time)
         int fpr = Math.Clamp((int)Math.Round(750.0 / bpm), 2, 14); // frames per sixteenth
         bool waltz = Any("waltz", "3/4");
         int rowsPerBar = waltz ? 12 : 16;
