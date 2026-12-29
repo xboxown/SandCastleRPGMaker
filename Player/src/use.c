@@ -8,6 +8,7 @@
  *    anything else: nothing happens.
  */
 #include "use.h"
+#include "u6.h"
 #include "u8.h"
 #include "books.h"
 #include "vehicles.h"
@@ -148,7 +149,8 @@ void use_thing(int uid)
         case OT_DOOR: use_door(uid, def); return;
         case 29: if (!events_object_event(uid, TR_USE, -1)) combat_light_fuse(uid); return; /* an explosive: its fuse */
         case OT_LIGHT: use_light(uid, def); return;
-        case OT_CHAIR: case OT_BED: if (!events_object_event(uid, TR_USE, -1)) world_player_sit(uid); return;
+        case OT_CHAIR: case OT_BED: /* Ultima 6: a chair is sat on by stepping onto it, never by Use (issues.odt 2026-12-29, b1093) */
+            if (!events_object_event(uid, TR_USE, -1) && !(u6_on() && world_thing_type(uid) == OT_CHAIR)) world_player_sit(uid); return;
     }
     events_object_event(uid, TR_USE, -1); /* no usecode: nothing happens */
 }

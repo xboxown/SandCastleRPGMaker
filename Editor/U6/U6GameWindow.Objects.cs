@@ -247,7 +247,8 @@ public partial class U6GameWindow
         {
             case ObjectType.Door: UseDoor(instance, obj); return;
             case ObjectType.LightSource: UseLight(instance, obj); return;
-            case ObjectType.Chair: if (!FireObjectEvent(instance, obj, BookTriggerConditionBased.ByUseItem)) SitOn(instance, obj); return;
+            case ObjectType.Chair: // Ultima 6: sat on by stepping onto it, never by Use / double-click (issues.odt 2026-12-29, b1093)
+                if (!FireObjectEvent(instance, obj, BookTriggerConditionBased.ByUseItem) && !ProjectSession.IsUltima6) SitOn(instance, obj); return;
             case ObjectType.Bed: if (!FireObjectEvent(instance, obj, BookTriggerConditionBased.ByUseItem)) LieOn(instance, obj); return;
         }
         if (UseNewTypeOnMap(instance, obj)) return; // windows, plants, levers, food, potions... (U6GameWindow.Types.cs)

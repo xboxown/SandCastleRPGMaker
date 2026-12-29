@@ -790,11 +790,14 @@ public partial class ObjectEditorWindow : Window
             Padding = new Thickness(8), Child = poseBox, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 0, 14, 0)
         };
         var detail = new StackPanel();
+        // Ultima 6 only (the user, 2026-12-29 - "do not touch Ultima 7 and Ultima 8"): four facings, no chair back, no seats.
+        bool u6Chair = ProjectSession.IsUltima6 && !bed;
         void ShowFacing()
         {
             AnimationPreviewButton.StopAll();
             poseBox.Children.Clear();
             detail.Children.Clear();
+            if (u6Chair && (int)_furnitureFacing % 2 == 1) _furnitureFacing = SpriteDirection.North; // (four facings only)
             if (!f.Facings.TryGetValue(_furnitureFacing, out var facing)) f.Facings[_furnitureFacing] = facing = new FurnitureFacing();
             poseBox.Children.Add(new TextBlock { Text = bed ? "Bed pose" : "Chair pose", FontWeight = FontWeights.Bold, FontSize = 14, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 0, 0, 4) });
             var picture = new Image { Stretch = Stretch.Uniform };
@@ -807,11 +810,16 @@ public partial class ObjectEditorWindow : Window
             else
                 square.Child = new TextBlock { Text = "📷", FontSize = 40, Opacity = 0.25, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
             poseBox.Children.Add(new TextBlock { Text = $"Direction: {_furnitureFacing}", FontSize = 11, Margin = new Thickness(0, 8, 0, 4), HorizontalAlignment = HorizontalAlignment.Center });
-            poseBox.Children.Add(BuildDirectionDial(f, d => { _furnitureFacing = d; ShowFacing(); }));
+            poseBox.Children.Add(BuildDirectionDial(f, d => { _furnitureFacing = d; ShowFacing(); }, u6Chair));
             poseBox.Children.Add(BuildVolumeRow(f, ShowFacing));
 
             detail.Children.Add(SpritePicker($"{_furnitureFacing} sprite", () => (facing.Sprite.SpriteGroup, facing.Sprite.SpriteName),
                 (g, n) => { facing.Sprite.SpriteGroup = g; facing.Sprite.SpriteName = n; ShowFacing(); }));
+            if (u6Chair)
+            {
+                detail.Children.Add(Note("Ultima 6: step onto the chair and you sit, facing the way the chair faces (its Sit pose for that facing); step off and you stand up. No double-click, no Use."));
+                return; // (no chair back, no seats - Ultima 6's sitter sits on the chair's own square; issues.odt 2026-12-29, b1093)
+            }
             if (!bed)
             {
                 detail.Children.Add(SpritePicker($"{_furnitureFacing} chair back (drawn over the sitter - optional)", () => (facing.BackSprite.SpriteGroup, facing.BackSprite.SpriteName),
@@ -867,13 +875,14 @@ public partial class ObjectEditorWindow : Window
     }
 
     /// <summary>The Character Editor's direction wheel: eight dots round a circle (green: has a sprite), the chosen one blue with a line to it. Click a dot to pick that facing.</summary>
-    private FrameworkElement BuildDirectionDial(FurnitureSettings f, Action<SpriteDirection> chosen)
+    private FrameworkElement BuildDirectionDial(FurnitureSettings f, Action<SpriteDirection> chosen, bool fourOnly = false)
     {
         const double size = 70, centre = size / 2, radius = 26, dot = 11;
         var canvas = new Canvas { Width = size, Height = size, HorizontalAlignment = HorizontalAlignment.Center };
         canvas.Children.Add(new Ellipse { Width = radius * 2, Height = radius * 2, Stroke = Brushes.Gray, StrokeThickness = 1, Margin = new Thickness(centre - radius, centre - radius, 0, 0) });
         foreach (var direction in Enum.GetValues<SpriteDirection>())
         {
+            if (fourOnly && (int)direction % 2 == 1) continue; // (an Ultima 6 chair: north, east, south, west)
             double angle = ((int)direction * 45 - 90) * Math.PI / 180; // North at the top, clockwise
             double x = centre + radius * Math.Cos(angle), y = centre + radius * Math.Sin(angle);
             bool selected = direction == _furnitureFacing;

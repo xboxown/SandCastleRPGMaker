@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1093** (2026-12-29) - Ultima 6 chairs: four facings in the Object Editor (no chair back, no seats); you sit by stepping onto a chair and stand by stepping off - Use no longer sits. Ultima 7 and 8 unchanged.
 - **b1092** (2026-12-29) - Sound Composer AI: asking for a sound effect with no music makes a sound effect, and each new song is different (its key and speed change unless you ask for them).
 - **b1091** (2026-12-29) - An Object Kit with a piece that can't be destroyed (a door, a wall) can't be destroyed either - every platform.
 - **b1090** (2026-12-29) - Apple IIgs: hit points below zero show as a negative number (-4), not 65532.
