@@ -2776,6 +2776,8 @@ public partial class MainWindow
         pack.Words[134] = U6Words.Of(_systemSettings.Ultima6, "NoFreeHand"); // a light lit in a hand (look.s ToggleLight)
         pack.Words[135] = U6Words.Of(_systemSettings.Ultima6, "HowMany"); // Drop's stack question (inventory.s DropCntKey)
         pack.Words[140] = U6Words.Of(_systemSettings.Ultima6, "OutOfAmmo"); // (missile.s)
+        pack.Words[141] = U6Words.Of(_systemSettings.Ultima6, "Poisoned"); // (ailments.s - b1089)
+        pack.Words[142] = U6Words.Of(_systemSettings.Ultima6, "PoisonGone");
         if (PlayerCharacter() is { } fullWho) pack.Words[133] = fullWho.Verbose.Get(VerboseKind.CarryFull) is { Count: > 0 } fullLines ? fullLines[0] : ""; // Character Editor > Verbose: Can't carry any more
         pack.Words[^1] = PlayerCharacter()?.Name ?? "Avatar";
         int Colour(string text, int fallback)

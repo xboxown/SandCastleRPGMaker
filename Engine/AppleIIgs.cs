@@ -557,6 +557,7 @@ public sealed class AppleIIgsGamePack
         "No free hand to hold it.", "How many? ", // 134: look.s ToggleLight; 135: Drop's stack question (inventory.s)
         "You are poisoned.", "You are cursed.", "You are protected.", "You are invisible.", // 136-139: an ailment on the Avatar (ailments.s AilSaid - Windows Inflict)
         "Out of ammo.", // 140: a sling with no stones (missile.s)
+        "{0} is poisoned!", "{0} feels the poison wear off.", // 141-142: poisoned / over (ailments.s - b1089)
         "Avatar" }; // the last: the Avatar's name
     public static readonly string[] WordIds = { "YouSay", "Bye", "NoHelp", "FunnyNoResponse", "Talk", "Nothing", "TalkSelf", "YouSee", "Gets", "NotPossible", "OutOfRange", "Look", "Get", "Use", "Locked", "Drop", "WhatPlace", "Drops",
         "Move", "Searching", "SearchNothing", "QuitAsk", "Saved", "Loaded", "NoSave",

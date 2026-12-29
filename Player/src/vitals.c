@@ -538,6 +538,7 @@ int vitals_inflict(int characterId, int ailment)
             if (hi < lo) hi = lo;
             v->poisonLeft = (lo + rnd(hi - lo + 1)) * 1000.0;
             v->poisonNext = 5000;
+            { const char *nm = cJSON_GetStringValue(get(character_json(characterId), "Name")); u6_say(u6_wordf("Poisoned", nm ? nm : "", "")); } /* (issues.odt 2026-12-29, b1089) */
             break;
         }
         case ASLEEP: v->sleepLeft = vitalsSleepSeconds > 0 ? vitalsSleepSeconds * 1000.0 : 5000 + rnd(5000); break; /* a sleep potion of 60 s: 60 s (issues.odt 2026-12-29, b1088) */
@@ -561,6 +562,8 @@ int vitals_inflict(int characterId, int ailment)
 void vitals_cure(int characterId, int ailment)
 {
     Vital *v = vital_of(characterId);
+    if (v && ailment == POISONED && (v->ailments & POISONED) && !v->dead)
+    { const char *nm = cJSON_GetStringValue(get(character_json(characterId), "Name")); u6_say(u6_wordf("PoisonGone", nm ? nm : "", "")); } /* (b1089) */
     if (!v || !(v->ailments & ailment)) return;
     v->ailments &= ~ailment;
     if ((ailment == ASLEEP || ailment == PARALYZED) && !vitals_incapacitated(characterId)) resume_acting(characterId);

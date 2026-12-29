@@ -85,6 +85,9 @@ AilOn:
         lda ABit                ; its time
         cmp #A_POISON
         bne .s
+        lda #W_POISONED         ; "Rat is poisoned!" (issues.odt 2026-12-29, b1089)
+        jsr SayWP
+        ldy AY
         lda #240                ; 120..360 half seconds, the first hurt in 10
         ldx #240
         jsr Between
@@ -213,6 +216,12 @@ Undo:
         sta WP
         lda AilTab+2,y
         sta WP+2
+        lda ABit                ; the poison over: "Rat feels the poison wear off." (b1089)
+        cmp #A_POISON
+        bne .np
+        lda #W_POISONGONE
+        jsr SayWP
+.np:    ldy AY
         lda ABit
         and #A_SLEEP+A_PARA
         beq .ch
@@ -411,9 +420,7 @@ AilEffect:
         cmp #3                  ; Poison
         bne .k2
         lda #A_POISON
-        jsr AilOn
-        lda #W_YOUPOISONED             ; "You are ..." (the Avatar - Windows Inflict)
-        jsr AilSaid
+        jsr AilOn                       ; (says "... is poisoned!" itself - b1089)
         sec
         rts
 .k2:    cmp #2                  ; Cure Poison
@@ -728,3 +735,23 @@ AFhi:     .dw 0
 ABit:     .dw 0
 AY:       .dw 0
 TimeOf:   .dw 0,6,10,12,14,16,18,20,0,22
+
+; A word told about WP (its name for {0}): DefP kept (b1089).
+SayWP:  tax
+        lda DefP+2
+        pha
+        lda DefP
+        pha
+        lda WP
+        sta DefP
+        lda WP+2
+        sta DefP+2
+        txa
+        jsr Tell
+        pla
+        sta DefP
+        pla
+        sta DefP+2
+        rts
+W_POISONED = 141
+W_POISONGONE = 142

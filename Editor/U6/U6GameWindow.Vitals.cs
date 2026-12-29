@@ -316,6 +316,7 @@ public partial class U6GameWindow
         switch (ailment)
         {
             case Ailment.Poisoned:
+                U6Say(W("Poisoned", character.Name)); // (issues.odt 2026-12-29, b1089)
                 int min = Math.Max(1, s.PoisonCureMinSeconds), max = Math.Max(min, s.PoisonCureMaxSeconds);
                 vitals.PoisonRemainingMs = (min + Rng.Next(max - min + 1)) * 1000.0;
                 vitals.PoisonNextTickMs = 5000; // Npc_poison_timer starts 5 s later
@@ -351,6 +352,7 @@ public partial class U6GameWindow
         var vitals = VitalsOf(character);
         if (!vitals.Ailments.HasFlag(ailment)) return;
         vitals.Ailments &= ~ailment;
+        if (ailment == Ailment.Poisoned && !IsDead(character)) U6Say(W("PoisonGone", character.Name)); // (b1089)
         if (ailment is Ailment.Asleep or Ailment.Paralyzed && !IsIncapacitated(character)) ResumeActing(character);
         if (character == _player) StatusText.Text = $"You are no longer {Ailments.Describe(ailment).ToLowerInvariant()}.";
     }

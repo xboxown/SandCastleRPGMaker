@@ -930,7 +930,7 @@ static void hud_compose(uint32_t ms)
 static const char *WORDS[][2] = {
     { "Attack", "Attack" }, { "Cast", "Cast" }, { "Talk", "Talk" }, { "Look", "Look" }, { "Get", "Get" }, { "Drop", "Drop" },
     { "Move", "Move" }, { "Use", "Use" }, { "Rest", "Rest" }, { "Combat", "Combat" }, { "YouSee", "You see {0}." }, { "Nothing", "nothing" }, { "Blood", "blood" },
-    { "OnWhat", "On what?" }, { "NoEffect", "No effect." }, { "NoDamage", "No damage." }, { "BreaksApart", "{0} breaks apart." }, { "OutOfAmmo", "Out of ammo." },
+    { "OnWhat", "On what?" }, { "NoEffect", "No effect." }, { "NoDamage", "No damage." }, { "BreaksApart", "{0} breaks apart." }, { "Poisoned", "{0} is poisoned!" }, { "PoisonGone", "{0} feels the poison wear off." }, { "OutOfAmmo", "Out of ammo." },
     { "OutOfRange", "Out of range!" }, { "NotPossible", "Not possible." }, { "WhatPlace", "Where?" }, { "ToWhom", "To whom?" },
     { "Gives", "{1} gets {0}." }, { "Readies", "{1} readies {0}." }, { "Unreadies", "{1} puts away {0}." }, { "Gets", "{1} gets {0}." },
     { "Drops", "{1} drops {0}." }, { "Solo", "Solo mode: {1}." }, { "PartyMode", "Party mode." }, { "NotInSolo", "Not in solo mode." },

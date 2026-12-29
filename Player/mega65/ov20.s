@@ -114,6 +114,9 @@ ailon:  sta ABIT
         lda ABIT                ; its time
         cmp #A_POISON
         bne .s
+        lda #W_POISONED         ; "Rat is poisoned!" (issues.odt 2026-12-29, b1089)
+        jsr saywp
+        ldy AY
         lda #120                ; 120..359 half seconds (stored 0..255: capped), the first hurt in 10
         ldx #135
         jsr between
@@ -246,6 +249,12 @@ undo:   ldy AY
         inx
         cpx #4
         bne .w
+        lda ABIT                ; the poison over: "Rat feels the poison wear off." (b1089)
+        cmp #A_POISON
+        bne .unp
+        lda #W_POISONGONE
+        jsr saywp
+.unp:
         ldy AY
         lda ABIT                ; the Avatar awake again: up (AVSLP - b1088)
         and #A_SLEEP
@@ -397,9 +406,9 @@ ailspell:
         cmp #3
         bne .k2
         lda #A_POISON
-        jsr ailon
-        lda #W_YOUPOISONED
-        jmp said
+        jsr ailon               ; (says "... is poisoned!" itself - b1089)
+        sec
+        rts
 .k2:    cmp #2
         bne .k8
         lda #A_POISON
@@ -458,6 +467,36 @@ offy:   jsr ailoff
         sec
         rts
 ; "You are ..." - the Avatar's only (a line of its own)
+; word A told about WP, its name for {0} (b1089)
+saywp:  pha
+        ldz #14
+        lda [WP],z
+        pha
+        inz
+        lda [WP],z
+        tax
+        pla
+        cmp #$ff
+        bne .n
+        cpx #$ff
+        beq .x
+.n:     ldy #1
+        jsr strof
+        ldx #3
+.c:     lda TP32,x
+        sta FMTNAME,x
+        dex
+        bpl .c
+        jsr newline
+        pla
+        ldx #0
+        jsr format
+        jmp newline
+.x:     pla
+        rts
+W_POISONED = 141
+W_POISONGONE = 142
+
 said:   sta ASAID
         jsr wpisav
         bcc .o

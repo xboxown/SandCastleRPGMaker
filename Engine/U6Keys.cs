@@ -150,6 +150,8 @@ public static class U6Words
         ("NoEffect", "No effect.", "A blow at a thing that can't be broken"),
         ("NoDamage", "No damage.", "A blow its defense took"),
         ("BreaksApart", "{0} breaks apart.", "A thing broken by a blow"),
+        ("Poisoned", "{0} is poisoned!", "Someone poisoned (a potion, a trap, a bite)"),
+        ("PoisonGone", "{0} feels the poison wear off.", "Someone's poison over (cured or worn off)"),
         ("WhatPlace", "Where?", "Asking for the place (Drop, Move)"),
         ("ToWhom", "To whom?", "Moving a thing: which member gets it"),
         ("Gives", "{1} gets {0}.", "A thing moved to another member"),
