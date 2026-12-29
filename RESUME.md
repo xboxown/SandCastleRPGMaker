@@ -142,3 +142,4 @@ b1084: item 4 - the black unseen area: Nuvie's boundaryFill on all four (U6Sight
 b1084 note: item 5 answered in ISSUES-2026-12-29.md.
 b1085: item 6 - use-on reach: Locks.cs BeginChoosingTarget wraps Use/eat/drink/lockpick picks; iigs ownev.s UseOnCell + liquid.s PourOn;
 mega65 ov6.s before the ov41 call; src gumps.c pick_target. NEXT: item 7 (the spittoon's Play Sound).
+b1086: b1084's sight reverted on all four (the user: could see inside a house from afar; "revert back to the old way"). NEXT: item 7.

@@ -262,63 +262,9 @@ DrawSight:
         clc
         adc #SG_W
         jsr SgVisit
-.qq:    lda GQX                 ; the diagonals too - Ultima 6's own fill goes all eight ways (Nuvie boundaryFill; issues.odt
-        beq .dr                 ; 2026-12-29 - b1084)
-        lda GQY
-        beq .dl
-        lda GQX                 ; up-left
-        dec a
-        sta GNX
-        lda GQY
-        dec a
-        sta GNY
-        lda GI
-        sec
-        sbc #SG_W+1
-        jsr SgVisit
-.dl:    lda GQY                 ; down-left
-        inc a
-        cmp SGH
-        bcs .dr
-        sta GNY
-        lda GQX
-        dec a
-        sta GNX
-        lda GI
-        clc
-        adc #SG_W-1
-        jsr SgVisit
-.dr:    lda GQX
-        inc a
-        cmp SGW
-        bcs .qz
-        lda GQY
-        beq .drd
-        lda GQX                 ; up-right
-        inc a
-        sta GNX
-        lda GQY
-        dec a
-        sta GNY
-        lda GI
-        sec
-        sbc #SG_W-1
-        jsr SgVisit
-.drd:   lda GQY                 ; down-right
-        inc a
-        cmp SGH
-        bcs .qz
-        sta GNY
-        lda GQX
-        inc a
-        sta GNX
-        lda GI
-        clc
-        adc #SG_W+1
-        jsr SgVisit
-.qz:    brl .q
+.qq:    brl .q
 .corners:
-                                ; (b1084: no straight-line filter - Ultima 6 has none; it left ragged patches)
+        jsr RayFilter           ; reached, but not on a straight line from the eye: not seen (b1050)
                                 ; walls at the corners of what is seen show too: an unseen square that stops sight, next to
         stz GQY                 ; (8 ways) a seen one that doesn't
         stz GI

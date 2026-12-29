@@ -3093,13 +3093,12 @@ static void sight_update(uint32_t ms)
     int head = 0, tail = 0;
     if (!in_sight_window(px, py)) return;
     sightSeen[py - t][px - l] = 1; queue[tail][0] = (short)px; queue[tail][1] = (short)py; tail++;
-    /* all eight ways - Ultima 6's own fill (Nuvie boundaryFill; issues.odt 2026-12-29, b1084) */
-    static const int D4[8][2] = { { 1, 0 }, { 0, 1 }, { 1, 1 }, { -1, -1 }, { -1, 0 }, { 0, -1 }, { 1, -1 }, { -1, 1 } };
+    static const int D4[4][2] = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } };
     while (head < tail)
     {
         int x = queue[head][0], y = queue[head][1]; head++;
         if ((x != px || y != py) && blocks_sight(x, y)) continue;
-        for (int k = 0; k < 8; k++)
+        for (int k = 0; k < 4; k++)
         {
             int nx = x + D4[k][0], ny = y + D4[k][1];
             if (!in_sight_window(nx, ny) || sightSeen[ny - t][nx - l]) continue;
@@ -3109,7 +3108,9 @@ static void sight_update(uint32_t ms)
     }
     /* true line of sight (U6GameWindow.U6Sight.cs SightRayReaches - b1050): reached is not enough, a straight line from the eye
        must get there too - else a gap anywhere in the view showed everything behind it */
-    (void)sight_ray_reaches; /* b1084: no straight-line filter - Ultima 6 has none */
+    for (int y = t; y <= b; y++)
+        for (int x = l; x <= r; x++)
+            if (sightSeen[y - t][x - l] && (x != px || y != py) && !sight_ray_reaches(px, py, x, y)) sightSeen[y - t][x - l] = 0;
     /* walls at a corner of what is seen show too (a room's corners) */
     static const int DD[4][2] = { { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } };
     for (int y = t; y <= b; y++)
