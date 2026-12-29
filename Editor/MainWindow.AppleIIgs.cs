@@ -3143,7 +3143,7 @@ public partial class MainWindow
     {
         var volume = new ProDosVolume(_currentProjectName ?? "GAME");
         volumeName = volume.VolumeName;
-        foreach (var f in pack.Files().Prepend(IIgsPlayerFile())) volume.Add(f.Name, f.FileType, f.AuxType, f.Data);
+        foreach (var f in pack.IigsFiles(diskMode: false).Prepend(IIgsPlayerFile())) volume.Add(f.Name, f.FileType, f.AuxType, f.Data); // hard drive mode: one scrambled GAME.DAT (b1101)
         var blocks = volume.Build();
         return twoMg ? ProDosVolume.Wrap2mg(blocks) : blocks;
     }
@@ -3169,13 +3169,13 @@ public partial class MainWindow
             Mouse.OverrideCursor = Cursors.Wait;
             pack = MakeAppleIIgsPack();
             player = IIgsPlayerFile();
-            var files = pack.Files();
+            var files = pack.IigsFiles(diskMode: true); // disk mode: the pictures in GFX.n pieces, so GAME.DAT fits disk 1 (b1101)
             try { floppies = AppleIIgsFloppies.Spread(new() { player, files[0], ("DISKS.DAT", 0x06, 0x0000, new byte[4096]) }, files.Skip(1).ToList()); } // DISKS.DAT: room kept, written once the disks are named
             catch { floppies = new(); }
         }
         catch (Exception ex) { MessageBox.Show(this, $"The game could not be made: {ex.Message}", "Build", MessageBoxButton.OK, MessageBoxImage.Error); return; }
         finally { Mouse.OverrideCursor = null; }
-        long bytes = pack.Files().Sum(f => (long)f.Data.Length) + player.Data.Length;
+        long bytes = pack.IigsFiles(diskMode: false).Sum(f => (long)f.Data.Length) + player.Data.Length;
         var swap = _systemSettings.Ultima6.Hud.DiskSwap;
         var ask = new AppleIIgsBuildWindow(bytes, floppies.Count, swap.DiskNames, game) { Owner = this };
         if (ask.ShowDialog() != true) return;
@@ -3230,7 +3230,7 @@ public partial class MainWindow
             if (hfs)
             {
                 var volume = new HfsVolume(game);
-                foreach (var f in pack.Files().Prepend(player)) volume.Add(f.Name, f.FileType, f.AuxType, f.Data);
+                foreach (var f in pack.IigsFiles(diskMode: false).Prepend(player)) volume.Add(f.Name, f.FileType, f.AuxType, f.Data);
                 var blocks = volume.Build();
                 disk = twoMg ? ProDosVolume.Wrap2mg(blocks) : blocks;
                 shownName = volume.VolumeName;
@@ -3242,6 +3242,38 @@ public partial class MainWindow
         }
         catch (Exception ex) { MessageBox.Show(this, $"The disk could not be built: {ex.Message}", "Build", MessageBoxButton.OK, MessageBoxImage.Error); }
         finally { Mouse.OverrideCursor = null; }
+    }
+
+    /// <summary>Disk mode's floppies (b1101) into a folder: the game's files spread as Build spreads them, DISKS.DAT saying which is
+    /// where; the disks' names from the HUD Editor's Disk Swap screen. Each disk's file and volume name.</summary>
+    private List<(string File, string Volume)> MakeAppleIIgsFloppySet(string folder)
+    {
+        string game = _currentProjectName is { Length: > 0 } n ? n : "Game";
+        var pack = MakeAppleIIgsPack();
+        var player = IIgsPlayerFile();
+        var files = pack.IigsFiles(diskMode: true);
+        var floppies = AppleIIgsFloppies.Spread(new() { player, files[0], ("DISKS.DAT", 0x06, 0x0000, new byte[4096]) }, files.Skip(1).ToList());
+        var swap = _systemSettings.Ultima6.Hud.DiskSwap;
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var diskList = new List<(string Volume, string Shown)>();
+        for (int d = 0; d < floppies.Count; d++)
+        {
+            string name = swap.NameOf(d + 1, game), vol = ProDosVolume.CleanName(name, $"DISK{d + 1}");
+            for (int k = 2; !names.Add(vol); k++) vol = ProDosVolume.CleanName(name, "DISK")[..Math.Min(13, ProDosVolume.CleanName(name, "DISK").Length)] + k;
+            diskList.Add((vol, name));
+        }
+        var where = floppies.SelectMany((fs, d) => fs.Select(f => (File: f.Name, Disk: d + 1))).Where(f => f.File != "DISKS.DAT").ToList();
+        var disksDat = AppleIIgsDisks.Write(diskList, where);
+        var result = new List<(string, string)>();
+        for (int d = 0; d < floppies.Count; d++)
+        {
+            var volume = new ProDosVolume(diskList[d].Volume);
+            foreach (var f in floppies[d]) volume.Add(f.Name, f.FileType, f.AuxType, f.Name == "DISKS.DAT" ? disksDat : f.Data);
+            string file = Path.Combine(folder, $"testdisk{d + 1}.2mg");
+            File.WriteAllBytes(file, ProDosVolume.Wrap2mg(volume.Build(AppleIIgsFloppies.Blocks)));
+            result.Add((file, diskList[d].Volume));
+        }
+        return result;
     }
 
     // ---- Test the Engine: the emulator -----------------------------------------------------------------------------
@@ -3263,9 +3295,25 @@ public partial class MainWindow
             return;
         }
         if (!ShowAppleIIgsCheck(onlyIfProblems: true)) return;
+        // (b1101, the user 2026-12-29) F5 always asks: the game as a hard drive, or on floppies (disk mode - its pictures in GFX.n).
+        var mode = MessageBox.Show(this, "Test the game in which mode?\n\nYes - Hard drive mode: one disk, one GAME.DAT.\nNo - Disk mode: the game on as many floppies as it needs (disks 1 and 2 in the emulator's two 3.5\" drives; more: swap them in with KEGS's F4 menu).",
+            "Test the Engine", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+        if (mode == MessageBoxResult.Cancel) return;
         string folder = Path.Combine(Path.GetTempPath(), "SandcastleRpgMaker", "AppleIIgsTest");
         Directory.CreateDirectory(folder);
         string disk = Path.Combine(folder, "test.2mg"), volumeName;
+        if (mode == MessageBoxResult.No)
+        {
+            List<(string File, string Volume)> set;
+            try { Mouse.OverrideCursor = Cursors.Wait; set = WithDiskScenario(() => MakeAppleIIgsFloppySet(folder)); }
+            catch (Exception ex) { MessageBox.Show(this, $"The test floppies could not be made: {ex.Message}", "Test the Engine", MessageBoxButton.OK, MessageBoxImage.Error); return; }
+            finally { Mouse.OverrideCursor = null; }
+            System.Diagnostics.Process fp;
+            try { fp = AppleIIgsEmulatorSettings.Start(settings, "", folder, set.Select(d => d.File).ToList()); }
+            catch (Exception ex) { MessageBox.Show(this, $"The emulator could not be started: {ex.Message}", "Test the Engine", MessageBoxButton.OK, MessageBoxImage.Error); return; }
+            new AppleIIgsRunningWindow(fp, emulatorName, set[0].Volume, IIgsPlayerName) { Owner = this }.ShowDialog();
+            return;
+        }
         try
         {
             Mouse.OverrideCursor = Cursors.Wait;
@@ -3356,7 +3404,7 @@ public sealed class AppleIIgsEmulatorSettings
     /// accelerator on. KEGS gets its own config.kegs in the test folder (a copy of the one beside it, if any, so its ROM and
     /// settings stay), started with -cfg.
     /// </summary>
-    public static System.Diagnostics.Process Start(AppleIIgsEmulatorSettings s, string gameDisk, string folder)
+    public static System.Diagnostics.Process Start(AppleIIgsEmulatorSettings s, string gameDisk, string folder, List<string>? floppies = null)
     {
         string emuFolder = Path.GetDirectoryName(Path.GetFullPath(s.EmulatorPath))!;
         string cfg = Path.Combine(folder, "config.kegs");
@@ -3371,7 +3419,13 @@ public sealed class AppleIIgsEmulatorSettings
             if (at >= 0) lines[at] = line; else lines.Add(line);
         }
         Set("s7d1", Path.GetFullPath(s.BootImagePath));
-        Set("s7d2", Path.GetFullPath(gameDisk));
+        if (floppies is { Count: > 0 }) // disk mode (b1101): disks 1 and 2 in the 3.5" drives, no second hard disk
+        {
+            Set("s7d2", "");
+            Set("s5d1", Path.GetFullPath(floppies[0]));
+            Set("s5d2", floppies.Count > 1 ? Path.GetFullPath(floppies[1]) : "");
+        }
+        else Set("s7d2", Path.GetFullPath(gameDisk));
         Set("g_limit_speed", "3"); // 8.0MHz (Zip) - the ZipGS on
         Set("g_zip_speed_mhz", (s.AcceleratorMHz is 8 or 16 or 32 or 64 or 128 ? s.AcceleratorMHz : 8).ToString());
         if (File.Exists(s.RomPath)) Set("g_cfg_rom_path", Path.GetFullPath(s.RomPath));

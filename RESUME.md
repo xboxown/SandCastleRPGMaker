@@ -160,3 +160,10 @@ for items 1-19 at its end (backup _sandcastle_test_temp/issues_backup_b1098.odt)
 Open follow-ups: MEGA65 hearing / noise / Blind (item 15); MEGA65 sleeping characters' lying look (item 8: the Avatar only);
 the IIgs window rule for sight was not added (Windows only, b1084 reverted anyway). The user tests next.
 b1100: Ultima 6 book Settings window - BookEditorWindow.ShowAsSettings hides Identity + Behavior (incl. SolidSize); words notepad + Event stay. NEXT: IIgs DISK MODE (memory iigs-disk-mode.md): GAME.DAT cut into GAME.DAT + GFX.n (encrypted), loader in main.s LoadData + sound.s FindFile/SwapFor; F5 asks hard drive / disk mode.
+b1101: IIGS DISK MODE done. Engine/AppleIIgs.cs IigsFiles(diskMode) + Scramble (GAME.DAT: 18-byte "SCX1" header, scrambled per
+512-byte block; disk mode: the pictures' bytes (Marks pix0..pix1) cut into GFX.n, 768 KB each). Player: main.s LoadData (header,
+reads around the gap, keeps the handle on Restart), gfxload.s GfxLoad (local / DISKS.DAT disk / Alert Try Again-Quit) + Unscr;
+LoadDisks now before LoadData. Editor: Build's floppies use disk mode, hard disks one scrambled GAME.DAT; F5 asks Yes = hard
+drive / No = disk mode (MakeAppleIIgsFloppySet, KEGS s5d1/s5d2). Tested in headless KEGS: hard drive, disk-mode files on one
+volume, and two floppies (GFX.1 found on disk 2). NOT tested: the "put in the disk" Alert, Restart after death, 3+ disks.
+Harness: copy Editor/Runtimes/AppleIIgs/SANDCASTLE into iigsreal/run/Runtimes (it had a stale player).

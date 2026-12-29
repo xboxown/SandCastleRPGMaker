@@ -8,6 +8,6 @@ click 163 145
 wait 1500
 key 24
 wait 300
-mem /mnt/h/_sandcastle_test_temp/bxmem.bin 0C7DA0 40
-shot box1.raw
+mem /mnt/h/_sandcastle_test_temp/hdmem.bin 0C7DA0 40
+shot hd1101.raw
 quit

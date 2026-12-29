@@ -1,0 +1,7 @@
+wait 1800
+click 199 119
+wait 300
+dbl 236 36
+wait 600
+shot fs1101b.raw
+quit

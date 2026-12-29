@@ -321,12 +321,7 @@ GameScreen:
         jmp DrawView
 
 ; A fresh game: GAME.DAT again, everything as it starts.
-Restart:
-        lda Handle+2
-        pha
-        lda Handle
-        pha
-        tool $1002              ; DisposeHandle
+Restart:                        ; (b1101: GAME.DAT's memory kept - LoadData reads it again around the pictures)
         lda OccHandle+2
         pha
         lda OccHandle

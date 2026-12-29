@@ -939,7 +939,9 @@ public sealed class AppleIIgsGamePack
             w.Write((uint)offset | top); offset += 4 + Sprites[i].Data.Length;
         }
         w.Write(offset);
+        Marks["pix0"] = (int)ms.Position; // (b1101: the pictures' bytes - disk mode puts them in GFX.n)
         foreach (var sp in Sprites) { w.Write((ushort)sp.Width); w.Write((ushort)sp.Height); w.Write(sp.Data); }
+        Marks["pix1"] = (int)ms.Position;
         w.Write((ushort)animOf.Count);
         foreach (var a in SpriteAnims.Where(a => animOf.ContainsKey(a.Sprite)).GroupBy(a => a.Sprite).Select(g => g.First()).Take(254))
         { w.Write((ushort)a.First); w.Write((ushort)((a.Frames & 0x7FFF) | (a.Once ? 0x8000 : 0))); w.Write((ushort)a.Ticks); w.Write((ushort)0); w.Write((ushort)0); }
@@ -1358,6 +1360,58 @@ public sealed class AppleIIgsGamePack
         for (int i = 0; i < PanelPictures.Count && i < 8; i++) files.Add(($"HUDP.{i + 1}", 0x06, 0x0000, PanelPictures[i])); // a custom panel's picture (hudlive.s)
         for (int i = 0; i < AnimScenes.Count; i++) files.Add(($"ANIM.{i + 1}", 0x06, 0x0000, AnimFile(AnimScenes[i]))); // Play Animation Scene (ext.s XtAnim)
         return files;
+    }
+
+    /// <summary>
+    /// The Apple IIgs game's files (b1101, the user 2026-12-29): GAME.DAT scrambled, with an 18-byte header - "SCX1", the whole
+    /// size, where the gap starts, its length, how many GFX pieces. Hard drive mode (diskRoom 0): no gap, everything in GAME.DAT.
+    /// Disk mode: the pictures' bytes cut out (the gap) into GFX.1, GFX.2... (768 KB at most each, scrambled too), so GAME.DAT
+    /// fits disk 1 with the player; the player reads them into the gap (main.s LoadData). Scrambling: each 512-byte block of the
+    /// whole its own 16-bit stream (seed = the block number with its bytes swapped, xor block, xor $A5C3; then per word
+    /// k = k << 1, xor $1021 when a bit fell off; the word xor k).
+    /// </summary>
+    public List<(string Name, byte FileType, ushort AuxType, byte[] Data)> IigsFiles(bool diskMode)
+    {
+        var files = Files();
+        byte[] plain = files[0].Item4;
+        if ((plain.Length & 1) != 0) Array.Resize(ref plain, plain.Length + 1);
+        int total = plain.Length;
+        int g0 = diskMode ? (Marks["pix0"] + 1) & ~1 : total, g1 = diskMode ? Marks["pix1"] & ~1 : total;
+        if (g1 < g0) g1 = g0;
+        byte[] enc = Scramble(plain);
+        const int piece = 768 * 1024;
+        int gap = g1 - g0, pieces = gap == 0 ? 0 : (gap + piece - 1) / piece;
+        using var ms = new MemoryStream();
+        var w = new BinaryWriter(ms);
+        w.Write(new[] { (byte)'S', (byte)'C', (byte)'X', (byte)'1' });
+        w.Write(total); w.Write(g0); w.Write(gap); w.Write((ushort)pieces);
+        w.Write(enc, 0, g0);
+        w.Write(enc, g1, total - g1);
+        var result = new List<(string, byte, ushort, byte[])> { ("GAME.DAT", 0x06, 0x0000, ms.ToArray()) };
+        for (int k = 0; k < pieces; k++)
+        {
+            int at = g0 + k * piece, n = Math.Min(piece, g1 - at);
+            result.Add(($"GFX.{k + 1}", 0x06, 0x0000, enc[at..(at + n)]));
+        }
+        result.AddRange(files.Skip(1));
+        return result;
+    }
+
+    /// <summary>The scrambling (and unscrambling - it is its own inverse): see IigsFiles.</summary>
+    public static byte[] Scramble(byte[] data)
+    {
+        var o = (byte[])data.Clone();
+        for (int b = 0; b * 512 < o.Length; b++)
+        {
+            int k = ((b & 0xFF) << 8 | (b >> 8 & 0xFF)) ^ b ^ 0xA5C3;
+            k &= 0xFFFF; if (k == 0) k = 1;
+            for (int i = b * 512; i < Math.Min(o.Length - 1, b * 512 + 512); i += 2)
+            {
+                bool c = (k & 0x8000) != 0; k = (k << 1) & 0xFFFF; if (c) k ^= 0x1021;
+                o[i] ^= (byte)k; o[i + 1] ^= (byte)(k >> 8);
+            }
+        }
+        return o;
     }
 
     /// <summary>8-bit unsigned samples for the Ensoniq DOC: a 0 byte ends a sound there, so none may be 0.</summary>

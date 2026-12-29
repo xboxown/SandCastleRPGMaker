@@ -1,0 +1,13 @@
+wait 1800
+dbl 285 140
+wait 600
+move 36 50
+dbl 38 50
+wait 3600
+shot dm1101a.raw
+click 163 145
+wait 1500
+key 24
+wait 300
+shot dm1101.raw
+quit

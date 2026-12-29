@@ -281,6 +281,9 @@ start:
         pea 4                   ; words drawn letters only (modeForeCopy), no box of the background colour round them -
         tool $9C04              ; SetTextMode: as on Windows, on the HUD's picture (seen in KEGS, b759)
         jsr ViewBuffer          ; bank $01's screen-sized memory for the view, shadowing off
+        stz Handle              ; (b1101: LoadData makes GAME.DAT's memory the first time)
+        stz Handle+2
+        jsr LoadDisks           ; a game on floppies: which file is on which disk - before GAME.DAT (its GFX pieces)
         jsr LoadData
         bcc .loaded
         lda #AlertNoData
@@ -305,7 +308,6 @@ start:
         jmp Quit
 .occ:
         jsr ApplySchedules      ; everyone to their period's activity (schedule.s)
-        jsr LoadDisks           ; a game on floppies: which file is on which disk
         jsr PreloadSwapSound
         tool $9004              ; HideCursor
         jsr ShowTitle           ; the title menu first (title.s)
@@ -725,22 +727,48 @@ Alert:
         rts
 
 ; ---- GAME.DAT ----
+; (b1101, the user 2026-12-29) GAME.DAT: an 18-byte header - "SCX1", the whole size, where the gap starts, its length, how many
+; GFX pieces - then the game scrambled. Disk mode: the gap (the pictures' bytes) is in GFX.1, GFX.2... on other floppies, read into
+; it the first time (a restart keeps them: they never change). Then unscrambled (Unscr). Carry set: no GAME.DAT, or not this kind.
 LoadData:
+        lda #DataName           ; (DISKS.DAT, read first, left its own path here)
+        sta OpenPath
+        lda MyBank
+        sta OpenPath+2
         gsos $2010,OpenParms
         bcc .open
         rts
 .open:
         lda OpenRef
-        sta EofRef
         sta ReadRef
         sta CloseRef
-        gsos $2019,EofParms
-        bcs .close
+        lda #HdrBuf             ; the header
+        sta ReadBuf
+        lda MyBank
+        sta ReadBuf+2
+        lda #18
+        sta ReadReq
+        stz ReadReq+2
+        gsos $2012,ReadParms
+        bcc .hok
+        brl .close
+.hok:   lda HdrBuf
+        cmp #$4353              ; "SC"
+        bne .bad
+        lda HdrBuf+2
+        cmp #$3158              ; "X1"
+        beq .kind
+.bad:   sec
+        brl .close
+.kind:  stz GfxWant
+        lda Handle              ; a restart: the same memory, the pictures already in it
+        ora Handle+2
+        bne .have
         pha
         pha
-        lda EofLen+2
+        lda HdrBuf+6
         pha
-        lda EofLen
+        lda HdrBuf+4
         pha
         lda UserId
         pha
@@ -752,24 +780,91 @@ LoadData:
         sta Handle
         pla
         sta Handle+2
-        bcs .close
-        ldy #2
+        bcc .new
+        brl .close
+.new:   lda #1
+        sta GfxWant
+.have:  ldy #2
         lda [Handle],y
         sta DataPtr+2
-        sta ReadBuf+2
         lda [Handle]
         sta DataPtr
+        lda DataPtr             ; before the gap
         sta ReadBuf
-        lda EofLen
+        lda DataPtr+2
+        sta ReadBuf+2
+        lda HdrBuf+8
         sta ReadReq
-        lda EofLen+2
+        lda HdrBuf+10
         sta ReadReq+2
         gsos $2012,ReadParms
+        bcs .close
+        lda HdrBuf+8            ; after it: at the gap's start + its length
+        clc
+        adc HdrBuf+12
+        sta GapEnd
+        lda HdrBuf+10
+        adc HdrBuf+14
+        sta GapEnd+2
+        lda DataPtr
+        clc
+        adc GapEnd
+        sta ReadBuf
+        lda DataPtr+2
+        adc GapEnd+2
+        sta ReadBuf+2
+        lda HdrBuf+4            ; the whole - the gap's end
+        sec
+        sbc GapEnd
+        sta ReadReq
+        lda HdrBuf+6
+        sbc GapEnd+2
+        sta ReadReq+2
+        ora ReadReq             ; nothing after the gap (hard drive mode): no read (GS/OS: end of file)
+        bne .rd
+        clc
+        bra .close
+.rd:    gsos $2012,ReadParms
 .close:
         php
         gsos $2014,CloseParms
         plp
+        bcc .read
         rts
+.read:  lda GfxWant             ; the first time: the pictures from their GFX files
+        beq .un
+        lda HdrBuf+16
+        beq .un
+        jsr GfxLoad
+        lda HdrBuf+8            ; and the gap unscrambled
+        sta UsS
+        lda HdrBuf+10
+        sta UsS+2
+        lda GapEnd
+        sta UsE
+        lda GapEnd+2
+        sta UsE+2
+        jsr Unscr
+.un:    stz UsS                 ; before the gap
+        stz UsS+2
+        lda HdrBuf+8
+        sta UsE
+        lda HdrBuf+10
+        sta UsE+2
+        jsr Unscr
+        lda GapEnd              ; after it
+        sta UsS
+        lda GapEnd+2
+        sta UsS+2
+        lda HdrBuf+4
+        sta UsE
+        lda HdrBuf+6
+        sta UsE+2
+        jsr Unscr
+        clc
+        rts
+
+
 
 ; Finds every part of GAME.DAT. Carry set: it isn't a Sandcastle game file of a version this player knows.
 ParseData:
@@ -2697,6 +2792,7 @@ TryMove:
         .include "pets.s"       ; (ACT 9-12)
         .include "ext.s"        ; (op 48: EXT and its subs)
         .code2                  ; the second code segment (its own bank - asm816 makes the calls between them)
+        .include "gfxload.s"    ; GAME.DAT's GFX pieces and its unscrambling (b1101)
         .include "near.s"       ; the objects near the view (b769) (b1097: moved to the second segment - the first was full)
         .include "seq.s"        ; the music driver (b1071)
         .include "haggle.s"
@@ -2822,6 +2918,19 @@ QuitParms:
 
 DataName:
         .gsstr "9:GAME.DAT"
+HdrBuf:   .ds 18                ; GAME.DAT's header (b1101)
+GapEnd:   .dd 0
+GfxWant:  .dw 0
+GfxK:     .dw 0
+GfxAt:    .dd 0
+UsS:      .dd 0
+UsE:      .dd 0
+UsB:      .dw 0
+UsK:      .dw 0
+UsBS:     .dw 0
+UsEnd:    .dw 0
+UsY:      .dw 0
+AlertGfx: .cstr "42/Put in the game disk with the pictures (GFX), then Try Again./^Try Again/Quit"
 
 ViewRect:                       ; top, left, bottom, right
         .dw VIEW_Y-2, VIEW_X-2, VIEW_Y+162, VIEW_X+162
