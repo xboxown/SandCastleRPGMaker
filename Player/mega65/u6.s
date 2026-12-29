@@ -3261,6 +3261,7 @@ chairat:
         rts
 ; the Avatar's look (SPR): walking a moment after a step; else on a chair, sitting
 avlook: lda AVDOWN              ; down (knocked out, dead): his Body look (overlay 7 avdies - b1073)
+        ora AVSLP               ; asleep too (b1088)
         beq .up
         lda AVBODYS+1
         cmp #$ff

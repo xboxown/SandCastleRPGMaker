@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1088** (2026-12-29) - A sleep potion (or spell) now lasts the seconds you set and the sleeper lies in the Unconscious (knocked-out) look - Windows, Apple IIgs, MEGA65 and the C player.
 - **b1087** (2026-12-29) - A Play Sound of a sound made in the Sound Composer now plays on the Apple IIgs and MEGA65 (it was silent - the spittoon).
 - **b1086** (2026-12-29) - The Ultima 6 view is back to the way it was before build 1084 (you could see inside houses from afar) - Windows, Apple IIgs, MEGA65 and the C player.
 - **b1085** (2026-12-29) - Using a thing on someone or something now needs them within reach, as in Ultima 6 (Out of range! otherwise) - keys, tools, food, potions. Windows, Apple IIgs, MEGA65 and the C player.

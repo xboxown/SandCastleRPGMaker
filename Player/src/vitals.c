@@ -237,11 +237,14 @@ int vitals_has(int characterId, int ailment) { Vital *v = vital_of(characterId);
 
 /* ---------------- Being hurt, knocked out, dying ---------------- */
 
+int vitalsSleepSeconds;
 static void stop_acting(int characterId, int asleep)
 {
     int actor = actor_of_character(characterId);
     if (actor < 0) return;
     world_walk_cancel(actor);
+    /* asleep: lying in the Unconscious pose, else Sleeping (issues.odt 2026-12-29, b1088) */
+    if (asleep && world_set_pose(actor, "Unconscious", -1)) return;
     if (!world_set_pose(actor, asleep ? "Sleeping" : "Idle", -1)) world_set_pose(actor, "Idle", -1);
 }
 
@@ -537,7 +540,7 @@ int vitals_inflict(int characterId, int ailment)
             v->poisonNext = 5000;
             break;
         }
-        case ASLEEP: v->sleepLeft = 5000 + rnd(5000); break;
+        case ASLEEP: v->sleepLeft = vitalsSleepSeconds > 0 ? vitalsSleepSeconds * 1000.0 : 5000 + rnd(5000); break; /* a sleep potion of 60 s: 60 s (issues.odt 2026-12-29, b1088) */
         case PARALYZED: v->paralyzeLeft = 60000 + rnd(60000); break;
         case CHARMED: v->charmLeft = 60000 + rnd(60000); break;
         case CURSED: v->curseLeft = 60000 + rnd(60000); break;

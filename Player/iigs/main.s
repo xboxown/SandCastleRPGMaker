@@ -1793,11 +1793,18 @@ DrawCharacters:
         lda ItemPtr             ; Play Pose showing it (ext.s)
         ldx ItemPtr+2
         jsr PosedLook
-        bcs .bs
-        ldy #6                  ; knocked out: its body look (bodies.s)
+        bcc .npl
+        brl .bs
+.npl:   ldy #6                  ; knocked out: its body look (bodies.s)
         lda [ItemPtr],y
         and #32
+        bne .ko
+        lda ItemPtr             ; asleep (a sleep potion, a spell): the same lying look (issues.odt 2026-12-29, b1088)
+        ldx ItemPtr+2
+        jsr AilsOf
+        and #A_SLEEP
         beq .up
+.ko:
         ldy #C_NAME
         lda [ItemPtr],y
         jsr BodySprite
@@ -2469,6 +2476,11 @@ DrawAvatar:
         jmp DrawSprite
 .av2:   lda AvDown              ; the Avatar drawn where it stands, as a sprite (b761: always - its looks' frames play)
         bne .av1
+        lda #AvRec              ; asleep (a sleep potion, a spell): lying in the knocked-out look (issues.odt 2026-12-29, b1088)
+        ldx MyBank
+        jsr AilsOf
+        and #A_SLEEP
+        bne .av1s
         ldx PX
         ldy PY
         jsr CellOnScreen
@@ -2489,7 +2501,7 @@ DrawAvatar:
         jmp DrawSprite
 .av1:   lda AvDown              ; knocked out: its body look (bodies.s)
         beq .norm
-        lda AvBody
+.av1s:  lda AvBody
         cmp #$FFFF
         beq .norm
         sta SprId

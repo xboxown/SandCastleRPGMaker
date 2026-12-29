@@ -339,6 +339,7 @@ CASTX:  .byte 0
 CASTY:  .byte 0
 TIMESTOP: .byte 0               ; Time Stop's half seconds left: only the party moves (overlay 47 - 12)
 SPTIMERS: .byte 0               ; fields / summoned members with a time (overlay 47 every half second)
+AVSLP:  .byte 0                 ; the Avatar asleep (overlay 20 - b1088): drawn in his Body look
 FARUSE: .byte 0                 ; Telekinesis: Use from afar (overlay 6)
 KITN:   .byte 0                 ; Object Kits' bodies (overlay 46)
 EGGN:   .byte 0                 ; spawn points (overlay 45): how many; a thing put down (EGDROP at EGDX, EGDY); a new map; minutes

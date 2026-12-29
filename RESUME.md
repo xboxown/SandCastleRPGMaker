@@ -144,3 +144,4 @@ b1085: item 6 - use-on reach: Locks.cs BeginChoosingTarget wraps Use/eat/drink/l
 mega65 ov6.s before the ov41 call; src gumps.c pick_target. NEXT: item 7 (the spittoon's Play Sound).
 b1086: b1084's sight reverted on all four (the user: could see inside a house from afar; "revert back to the old way"). NEXT: item 7.
 b1087: item 7 - Composer-made sound effects ("SQ") play through the song driver: iigs/sound.s (GEN_EVT, once), mega65/ov24.s (.sn: restart as SKIND 1). Harness mode "x sounds". NEXT: item 8 (sleep potion, potion kinds).
+b1088: item 8 - Sleep: effect Seconds (U6 Effects.cs _sleepSeconds, iigs ailments.s ESecs, mega65 ov20 ESECS, src vitalsSleepSeconds); lying look: U6 AsleepPoseName (Unconscious), iigs main.s (Avatar + characters by AilsOf), mega65 AVSLP (Avatar only - characters still to do), src stop_acting. Harness "x potions". NEXT: item 9.

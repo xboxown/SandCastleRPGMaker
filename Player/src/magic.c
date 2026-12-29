@@ -57,6 +57,7 @@ enum
     E_REVEAL_TRAPS, E_DESTROY_TRAPS, E_TELEKINESIS, E_CHARM, E_FEAR, E_DANCE, E_RESURRECT, E_CLONE, E_REVEAL_INVISIBLE, E_TIME_STOP, E_TREMOR, E_LOCATE,
     E_DESTROY_FIELD, E_COMMON_EVENT, E_LEVITATE, E_TRANSLATE, E_FEIGN_DEATH, E_WITHSTAND_DEATH, E_PEER, E_WIZARD_EYE
 };
+extern int vitalsSleepSeconds; /* vitals.c: a Sleep effect's own seconds (0: 5-10) */
 enum { A_POISONED = 1, A_ASLEEP = 2, A_PARALYZED = 4, A_CHARMED = 8, A_CURSED = 16, A_INVISIBLE = 32, A_PROTECTED = 64 };
 enum { K_STRENGTH = 1, K_MAGIC = 5, K_HITS = 6, K_MANA = 7, K_LEVEL = 8, K_EXP = 9 };
 enum { OT_DOOR = 3, OT_LIGHT = 4, OT_TRAP = 9, OT_FOOD = 17, OT_POTION = 18, OT_SPELLBOOK = 20, OT_USEABLE = 21 };
@@ -243,7 +244,7 @@ void magic_apply_effects(cJSON *effects, int target, const char *cause, int by)
             }
             case E_CURE_POISON: vitals_cure(id, A_POISONED); break;
             case E_POISON: vitals_inflict(id, A_POISONED); break;
-            case E_SLEEP: vitals_inflict(id, A_ASLEEP); break;
+            case E_SLEEP: vitalsSleepSeconds = num(e, "Seconds", 0); vitals_inflict(id, A_ASLEEP); vitalsSleepSeconds = 0; break; /* its own seconds (b1088) */
             case E_AWAKEN: vitals_cure(id, A_ASLEEP); break;
             case E_PARALYZE: vitals_inflict(id, A_PARALYZED); break;
             case E_CURE_PARALYSIS: vitals_cure(id, A_PARALYZED); break;

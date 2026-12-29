@@ -124,10 +124,20 @@ ailon:  sta ABIT
         bra .eff
 .s:     cmp #A_SLEEP
         bne .p
-        lda #10
+        lda ESECS+1             ; its own seconds (a sleep potion of 60 s - issues.odt 2026-12-29, b1088), half seconds, at most 255
+        bne .sm
+        lda ESECS
+        beq .sr
+        cmp #128
+        bcs .sm
+        asl a
+        bra .ss
+.sm:    lda #255
+        bra .ss
+.sr:    lda #10
         ldx #10
         jsr between
-        ldy AY
+.ss:    ldy AY
         sta AILTAB+10,y
         bra .eff
 .p:     ldx #12                 ; paralyzed, charmed, cursed: 120..239; invisible, protected: 120..159
@@ -169,7 +179,13 @@ ailon:  sta ABIT
         and #A_SLEEP+A_PARA
         beq .ch
         jsr wpisav
-        bcs .ch
+        bcc .np2
+        lda ABIT                ; the Avatar asleep: lying in his Body look (AVSLP - the core draws it; issues.odt 2026-12-29, b1088)
+        and #A_SLEEP
+        beq .ch
+        sta AVSLP
+        bra .ch
+.np2:
         ldz #6
         lda [WP],z
         ora #16
@@ -231,6 +247,14 @@ undo:   ldy AY
         cpx #4
         bne .w
         ldy AY
+        lda ABIT                ; the Avatar awake again: up (AVSLP - b1088)
+        and #A_SLEEP
+        beq .us
+        jsr wpisav
+        bcc .us
+        lda #0
+        sta AVSLP
+.us:    ldy AY
         lda ABIT
         and #A_SLEEP+A_PARA
         beq .ch

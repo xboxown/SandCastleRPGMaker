@@ -50,7 +50,11 @@ public partial class U6GameWindow
                 }
                 case MagicEffectKind.CurePoison: Cure(target, Ailment.Poisoned); break;
                 case MagicEffectKind.Poison: Inflict(target, Ailment.Poisoned); break;
-                case MagicEffectKind.Sleep: Inflict(target, Ailment.Asleep); break;
+                case MagicEffectKind.Sleep: // for the effect's own seconds (issues.odt 2026-12-29: a sleep potion of 60 s slept 5-10)
+                    _sleepSeconds = (int)effect.Seconds;
+                    Inflict(target, Ailment.Asleep);
+                    _sleepSeconds = 0;
+                    break;
                 case MagicEffectKind.Awaken: Cure(target, Ailment.Asleep); break;
                 case MagicEffectKind.Paralyze: Inflict(target, Ailment.Paralyzed); break;
                 case MagicEffectKind.CureParalysis: Cure(target, Ailment.Paralyzed); break;

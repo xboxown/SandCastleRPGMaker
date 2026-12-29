@@ -92,7 +92,7 @@ AilOn:
         sta AilTab+6,y
         lda #10
         sta AilTab+8,y
-        bra .eff
+        brl .eff
 .s:     cmp #A_FEAR
         bne .s2
         lda ESecs               ; its seconds (else 30)
@@ -107,12 +107,17 @@ AilOn:
         brl .eff
 .s3:    cmp #A_SLEEP
         bne .p
-        lda #10
+        lda ESecs               ; its own seconds (a sleep potion of 60 s - issues.odt 2026-12-29, b1088), else 5-10 s
+        beq .sr
+        asl a
+        bra .ss
+.sr:    lda #10
         ldx #10
         jsr Between
+.ss:
         ldy AY
         sta AilTab+10,y
-        bra .eff
+        brl .eff
 .p:     ldx #12                 ; paralyzed, charmed, cursed: 120..240; invisible, protected: 120..160
         cmp #A_PARA
         beq .long

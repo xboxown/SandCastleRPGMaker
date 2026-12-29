@@ -302,6 +302,11 @@ public partial class U6GameWindow
         UpdateFeignDeath(character, vitals, elapsedMs); // their .Toughness.cs
     }
 
+    /// <summary>A Sleep effect's own seconds while it is put on (0: Exult's 5-10).</summary>
+    private int _sleepSeconds;
+    /// <summary>Lying asleep: the Unconscious pose (Ultima 6's - issues.odt 2026-12-29), else Sleeping.</summary>
+    private string AsleepPoseName => PoseByName("Unconscious") is not null ? "Unconscious" : "Sleeping";
+
     private bool Inflict(CharacterDefinition character, Ailment ailment)
     {
         if (IsDead(character) || (ailment is not (Ailment.Invisible or Ailment.Protected or Ailment.FeignDeath or Ailment.WithstandDeath) && character.Survival.Immunities.HasFlag(ailment))) return false;
@@ -316,7 +321,7 @@ public partial class U6GameWindow
                 vitals.PoisonNextTickMs = 5000; // Npc_poison_timer starts 5 s later
                 break;
             case Ailment.Asleep:
-                vitals.SleepRemainingMs = 5000 + Rng.Next(5000);
+                vitals.SleepRemainingMs = _sleepSeconds > 0 ? _sleepSeconds * 1000.0 : 5000 + Rng.Next(5000);
                 break;
             case Ailment.Paralyzed:
                 vitals.ParalyzeRemainingMs = 60000 + Rng.Next(60000);
@@ -356,14 +361,14 @@ public partial class U6GameWindow
         if (character == _player)
         {
             _heldDirectionKeys.Clear();
-            ApplyPoseSprite(asleep ? PoseByName("Sleeping") ?? _idlePose : _idlePose);
+            ApplyPoseSprite(asleep ? PoseByName(AsleepPoseName) ?? _idlePose : _idlePose);
             _wasMovingLastFrame = false;
             return;
         }
         var mapCharacter = _mapCharacters.FirstOrDefault(mc => mc.Character == character);
         if (mapCharacter is null) return;
         mapCharacter.Npc.Path = null;
-        SetCharacterPose(mapCharacter, asleep ? "Sleeping" : "Idle", mapCharacter.Facing);
+        SetCharacterPose(mapCharacter, asleep ? AsleepPoseName : "Idle", mapCharacter.Facing);
     }
 
     private void ResumeActing(CharacterDefinition character)
