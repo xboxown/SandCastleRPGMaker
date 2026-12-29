@@ -174,6 +174,9 @@ public class CharacterDefinition
     public bool CanHear { get; set; }
     /// <summary>How far it hears, in Exult tiles (8 pixels of the ground), as a trap's "sees this far".</summary>
     public int HearingTiles { get; set; } = 16;
+    /// <summary>Blind (Character Editor > Health; the user, 2026-12-29): it sees no one - it only notices what it hears (CanHear),
+    /// or nothing at all. Off by default. Ultima 6, 7 and 8.</summary>
+    public bool Blind { get; set; }
 
     /// <summary>Its blood type: a sprite in the Sprite Editor's Blood group, or empty for none (it never bleeds - Exult's cant_bleed).</summary>
     public string BloodSpriteName { get; set; } = string.Empty;

@@ -97,6 +97,7 @@ public partial class U8GameWindow
         var (ox, oy) = PixelOf(other);
         if (double.IsNaN(vx) || double.IsNaN(ox)) return false;
         if (!SameFloor(viewer, other)) return false; // upstairs and downstairs are apart
+        if (viewer.Blind) return false; // (Character Editor > Blind - b1095)
         if (Has(other, Ailment.Invisible) && !SameSide(viewer, other) && !(IsPartyOrPlayer(viewer) && IsPartyOrPlayer(other))) return false; // Exult: invisible to those who can't see invisible
         if (Has(viewer, Ailment.Surrendered)) return false; // given up: it fights no more (U8GameWindow.U8Extras.cs)
         if (viewer.FooledByFeignDeath && Has(other, Ailment.FeignDeath)) return false; // Feign Death (their .Toughness.cs)

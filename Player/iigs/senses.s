@@ -62,7 +62,12 @@ SeAware:
         sta T4
         bra .ear
 .jno:   brl .no
-.far:   lda T4                  ; in its view?
+.far:   ldy #C_NAME             ; blind (Character Editor - b1095): never sees, only hears
+        lda [CP],y
+        jsr HearsHow
+        and #$8000
+        bne .ear
+        lda T4                  ; in its view?
         cmp #6
         bcs .ear
         stz LcSound
@@ -74,7 +79,10 @@ SeAware:
         ldy #C_NAME
         lda [CP],y
         jsr HearsHow
+        and #$3FFF              ; (its squares; the blind bit off)
         beq .jno
+        clc
+        adc AvNoise             ; the Avatar's clanking gear: heard further (b1095)
         cmp T4
         bcc .jno
         lda #1
@@ -115,7 +123,49 @@ NoiseTurn:
         sta SeLY
         lda #4
         sta NoiseT
-        rts
+        jmp AvNoiseSum
+
+; AvNoise = the Noise of all the Avatar wears and holds (weapons and armour in HrTab with $4000 - b1095).
+AvNoiseSum:
+        stz AvNoise
+        lda HrN
+        beq .d
+        lda ObjPtr
+        sta ItemPtr
+        lda ObjPtr+2
+        sta ItemPtr+2
+        lda ObjCount
+        sta SeT
+.l:     lda SeT
+        beq .d
+        ldy #6                  ; carried and worn (as temp.s Protection)
+        lda [ItemPtr],y
+        and #64+256+32
+        cmp #64
+        bne .n
+        ldy #14
+        lda [ItemPtr],y
+        cmp #$FFFF
+        bne .n
+        ldy #6
+        lda [ItemPtr],y
+        and #$F000              ; in a slot
+        beq .n
+        ldy #8
+        lda [ItemPtr],y
+        jsr HearsHow
+        bit #$4000
+        beq .n
+        and #$3FFF
+        clc
+        adc AvNoise
+        sta AvNoise
+.n:     lda #16
+        jsr NextItem
+        dec SeT
+        bra .l
+.d:     rts
+AvNoise: .dw 0
 
 ; A = a character's name: how far it hears, in squares (0: it doesn't), flags set by it. T4 kept.
 HearsHow:

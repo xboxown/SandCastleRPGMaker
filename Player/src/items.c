@@ -1655,6 +1655,21 @@ double items_equipped_weight(int characterId, const Item *except)
     }
     return sum;
 }
+/* The Noise (Object Editor - b1095) of all they wear and hold: heard that many tiles further off. */
+int items_equipped_noise(int characterId)
+{
+    Carrier *k = carrier_of(characterId);
+    if (!k) return 0;
+    int sum = 0;
+    for (int s = 0; s < k->slotCount; s++)
+    {
+        int id = k->slots[s].instanceId;
+        if (!id) continue;
+        for (int i = 0; i < k->count; i++)
+            if (k->items[i]->instanceId == id) { int n = num(def_of(k->items[i]->category, k->items[i]->itemId), "NoiseTiles", 0); if (n > 0) sum += n; break; }
+    }
+    return sum;
+}
 int items_strength(int characterId) { Carrier *k = carrier_of(characterId); return k ? k->strength : 0; }
 int items_weighed(int characterId) { Carrier *k = carrier_of(characterId); return k && (k->inParty || k->isPlayer); }
 

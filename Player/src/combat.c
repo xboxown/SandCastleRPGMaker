@@ -271,6 +271,7 @@ static int can_see(int viewer, int other)
 {
     if (dead(viewer) || dead(other)) return 0;
     if (!same_floor(viewer, other)) return 0; /* upstairs and downstairs are apart */
+    if (flag(json_of(viewer), "Blind")) return 0; /* Character Editor > Blind (b1095) */
     if (vitals_has(id_of(other), 32) && !same_side(viewer, other) && !(in_party(viewer) && in_party(other))) return 0;
     if (u8_on() && vitals_has(id_of(viewer), 512)) return 0; /* Ultima 8: surrendered - it fights no more (U8Extras) */
     if (flag(json_of(viewer), "FooledByFeignDeath") && vitals_has(id_of(other), 128)) return 0; /* Feign Death (GameTestWindow.Toughness) */
@@ -308,7 +309,9 @@ static int hears(int me, int other)
     cJSON *who = json_of(me);
     if (!flag(who, "CanHear") || other >= 256 || noiseMs[other] <= 0 || dead(me) || dead(other) || !same_floor(me, other)) return 0;
     int far = num(who, "HearingTiles", 16);
-    if (tiles_between(me, other) > (far > 1 ? far : 1)) return 0;
+    if (far < 1) far = 1;
+    far += items_equipped_noise(id_of(other)); /* worn weapons and armour clank (b1095) */
+    if (tiles_between(me, other) > far) return 0;
     double mx, my, ox, oy;
     world_actor_pixel(me, &mx, &my);
     world_actor_pixel(other, &ox, &oy);

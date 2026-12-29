@@ -60,6 +60,7 @@ public partial class ObjectEditorWindow
         var body = Group("Weapon");
         var row = new WrapPanel();
         row.Children.Add(GearSlotPicker("Wielded in (also fits either hand)", () => (w.EquipSlot, w.CustomSlotName), (s, c) => { w.EquipSlot = s; w.CustomSlotName = c; }));
+        row.Children.Add(NumberField("Noise (tiles)", () => obj.NoiseTiles, v => obj.NoiseTiles = (int)Math.Clamp(v, 0, 64), "Worn or held, its wearer walking is heard this many tiles (8px) further off by anyone who hears (Character Editor > It hears its enemies): a pack of wolves comes for the clank of plate armour. 0: silent. (The user, 2026-12-29 - Ultima 6, 7, 8.)"));
         row.Children.Add(NumberField("Damage", () => w.Damage, v => w.Damage = (int)Math.Clamp(v, 0, 127), "Each blow that lands does 1 to this, plus 1 to Strength/3 (Exult's apply_damage). 127 always does 127."));
         body.Children.Add(SpritePicker("In the hand (Sprite Editor > Weapon in hand; empty: not drawn in the hand)", () => (w.InHandSprite.SpriteGroup, w.InHandSprite.SpriteName),
             (g, n) => { w.InHandSprite.SpriteGroup = g; w.InHandSprite.SpriteName = n; }, onlyGroup: SpriteDatabase.WeaponInHandGroupName));
@@ -157,6 +158,7 @@ public partial class ObjectEditorWindow
         var body = Group("Armor");
         var row = new WrapPanel();
         row.Children.Add(GearSlotPicker("Worn in (also fits either hand: a shield)", () => (a.EquipSlot, a.CustomSlotName), (s, c) => { a.EquipSlot = s; a.CustomSlotName = c; }));
+        row.Children.Add(NumberField("Noise (tiles)", () => obj.NoiseTiles, v => obj.NoiseTiles = (int)Math.Clamp(v, 0, 64), "Worn or held, its wearer walking is heard this many tiles (8px) further off by anyone who hears (Character Editor > It hears its enemies): a pack of wolves comes for the clank of plate armour. 0: silent. (The user, 2026-12-29 - Ultima 6, 7, 8.)"));
         row.Children.Add(NumberField("Armor points", () => a.ArmorPoints, v => a.ArmorPoints = (int)Math.Clamp(v, 0, 127), "All the armor a character wears adds up; every blow is reduced by 1 to that total (Exult's apply_damage). Ultima 8: its armour class - every blow 3 x that percent less."));
         if (ProjectSession.IsUltima8) row.Children.Add(NumberField("Ultima 8: kick bonus", () => a.U8KickBonus, v => a.U8KickBonus = (int)Math.Clamp(v, 0, 50), "Ultima 8: added to a kick's damage (boots)."));
         body.Children.Add(row);

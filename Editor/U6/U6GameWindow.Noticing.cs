@@ -30,7 +30,9 @@ public partial class U6GameWindow
     private bool Hears(CharacterDefinition me, CharacterDefinition other)
     {
         if (!me.CanHear || !_noise.TryGetValue(other, out var noise) || noise.Ms <= 0 || !SameFloor(me, other)) return false;
-        if (TilesBetween(me, other) > Math.Max(1, me.HearingTiles)) return false;
+        // Worn weapons and armour clank (Object Editor > Noise, b1095): heard that many tiles further off.
+        int clank = EquippedItems(other).Sum(i => i.Category == ReferencedItemCategory.Object && ObjectDef(i.ItemId) is { } d ? Math.Max(0, d.NoiseTiles) : 0);
+        if (TilesBetween(me, other) > Math.Max(1, me.HearingTiles) + clank) return false;
         var (mx, my) = CellOf(me);
         var (ox, oy) = CellOf(other);
         if (CellsApart((mx, my), (ox, oy)) == Math.Max(Math.Abs(mx - ox), Math.Abs(my - oy))) return SightLineClear(ox, oy, mx, my, sound: true); // square by square, as on the Apple IIgs

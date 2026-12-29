@@ -239,6 +239,11 @@ public partial class CharacterEditorWindow
         hearRow.Children.Add(new TextBlock { Text = "It hears this far (tiles of 8px): ", VerticalAlignment = VerticalAlignment.Center });
         hearRow.Children.Add(hearsFar);
         HealthPanel.Children.Add(hearRow);
+        var blind = new CheckBox { Content = "Blind (it sees no one - only what it hears, if it hears)", IsChecked = character.Blind, Margin = new Thickness(0, 4, 0, 0),
+            ToolTip = "Off by default. Blind and not hearing: it notices no one at all. (The user, 2026-12-29 - Ultima 6, 7 and 8.)" };
+        blind.Checked += (_, _) => character.Blind = true;
+        blind.Unchecked += (_, _) => character.Blind = false;
+        HealthPanel.Children.Add(blind);
 
         // ---------- What it takes to hurt it ----------
         HealthPanel.Children.Add(Heading("What it takes to hurt it"));

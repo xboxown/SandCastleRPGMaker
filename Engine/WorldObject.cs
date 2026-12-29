@@ -131,6 +131,9 @@ public class WorldObject
     public int Defense { get; set; }
     /// <summary>A steel door, an iron grate...: blows never hurt it, whatever its hit points.</summary>
     public bool CannotBeDestroyed { get; set; }
+    /// <summary>A weapon or armour's noise (the user, 2026-12-29): worn or held, its wearer walking is heard this many tiles further
+    /// off by anyone who hears (Character Editor > It hears). 0: silent. Ultima 6, 7 and 8.</summary>
+    public int NoiseTiles { get; set; }
     /// <summary>A pressure plate: Advance IF > Weight on an object lists only these.</summary>
     public bool IsPressurePlate { get; set; }
     public int DestroyedSoundResourceId { get; set; } = -1;

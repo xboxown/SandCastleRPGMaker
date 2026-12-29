@@ -1328,7 +1328,8 @@ public sealed class AppleIIgsGamePack
         }
         else w.Write((ushort)0xFFFF);
         w.Write((ushort)Math.Min(Hearing.Count, 32)); // version 81: who hears its enemies, how far in squares (senses.s)
-        foreach (var (hn, far) in Hearing.Take(32)) { w.Write((ushort)hn); w.Write((ushort)Math.Clamp(far, 1, 100)); }
+        // (b1095: the top bits - $8000 blind, $4000 a weapon / armour's noise, not a character; squares in the rest)
+        foreach (var (hn, far) in Hearing.Take(32)) { w.Write((ushort)hn); w.Write((ushort)((far & 0xC000) | Math.Clamp(far & 0x3FFF, 0, 100))); }
         Marks["spark"] = (int)ms.Position; // (the MEGA65 finds the hit's spark by it - b1031)
         w.Write((ushort)SparkSprite); // version 82: the hit's spark (fight2.s)
         // version 83: Object Kits' bodies (kit.s) - u16 count, each: u16 pieces, events, kit sprite, name, icon, takeable, the first

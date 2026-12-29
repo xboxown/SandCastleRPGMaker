@@ -2835,8 +2835,11 @@ public partial class MainWindow
             if (pack.Names.IndexOf(o.Name) is int gn and >= 0 && pack.Gear.All(g => g.Name != gn)) pack.Gear.Add((gn, o.Armor.Warmth, o.Armor.Cooling));
         foreach (var c in _characterDatabase.Characters.Where(c => c.Survival.ColdImmune || c.Survival.HeatImmune))
             if (pack.Names.IndexOf(c.Name) is int cn and >= 0) pack.TempImmune.Add((cn, (c.Survival.ColdImmune ? 1 : 0) | (c.Survival.HeatImmune ? 2 : 0)));
-        foreach (var c in _characterDatabase.Characters.Where(c => c.CanHear))
-            if (pack.Names.IndexOf(c.Name) is int hn and >= 0) pack.Hearing.Add((hn, Math.Max(1, (c.HearingTiles + 1) / 2))); // tiles of 8 pixels -> squares of 16
+        foreach (var c in _characterDatabase.Characters.Where(c => c.CanHear || c.Blind))
+            if (pack.Names.IndexOf(c.Name) is int hn and >= 0) pack.Hearing.Add((hn, (c.Blind ? 0x8000 : 0) | (c.CanHear ? Math.Max(1, (c.HearingTiles + 1) / 2) : 0))); // tiles of 8 pixels -> squares of 16; blind (b1095)
+        // Weapons and armour that clank (Object Editor > Noise - b1095): their names, $4000 + squares (senses.s adds the Avatar's worn ones).
+        foreach (var o in _objectDatabase.Objects.Where(o => o.NoiseTiles > 0 && o.Type is ObjectType.Weapon or ObjectType.Armor))
+            if (pack.Names.IndexOf(o.Name) is int nn and >= 0 && pack.Hearing.All(h => h.Name != nn)) pack.Hearing.Add((nn, 0x4000 | Math.Max(1, (o.NoiseTiles + 1) / 2)));
         // Magic worn or held: reach, defense, light, strength / dexterity / intelligence by name (worn.s).
         foreach (var o in _objectDatabase.Objects.Where(o => o.Type is ObjectType.Weapon or ObjectType.Armor && !o.Magic.IsEmpty))
         {

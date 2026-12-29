@@ -151,3 +151,4 @@ b1091: item 11 - KitOwnership.CarryCannotBeDestroyed on load (MainWindow.xaml.cs
 b1092: item 12 - SidComposerAi: negated music words stripped, random key/tempo; ComposerAi answer. Harness "x compose words". NEXT: item 13 (U6-only chairs).
 b1093: item 13 - ObjectEditorWindow u6Chair (dial fourOnly, no back / spot editor); U6 Objects.cs + src use.c: no SitOn by Use in U6. NEXT: item 14 (U6 container Settings popup).
 b1094: item 14 - ContainerEditorWindow.ShowAsSettings hides Identity + SolidSize in U6. issues.odt: 13 pictures lost their links (media/image5,6,12-14,16-20,22-24) - repair before the green marks. NEXT: item 15 (noise level, Hearing / Blind).
+b1095: item 15 - WorldObject.NoiseTiles, CharacterDefinition.Blind; U6/U7/U8 CanSee + Hears; iigs senses.s (HrTab $8000 blind, $4000 gear noise; AvNoiseSum); src combat.c + items_equipped_noise. MEGA65: no hearing at all - still to port. NEXT: item 16 (placed containers own contents in the Map Editor).

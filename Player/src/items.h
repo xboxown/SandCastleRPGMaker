@@ -157,7 +157,8 @@ const Item *items_parked_peek(int uid);      /* the thing parked under a map uid
 int items_alive(const Item *it);
 int items_use_light(Item *it);
 void items_weights(int characterId, double *carried, double *max);
-double items_equipped_weight(int characterId, const Item *except); /* Ultima 6: what they wear and hold (b847) */
+double items_equipped_weight(int characterId, const Item *except);
+int items_equipped_noise(int characterId); /* b1095: worn weapons' and armour's Noise */ /* Ultima 6: what they wear and hold (b847) */
 int items_strength(int characterId);
 int items_weighed(int characterId);                                 /* the player or a party member */
 double items_weight_of(const Item *it);              /* its weight, with what's inside (ItemWeights.WeightOf) */

@@ -30,7 +30,10 @@ public partial class U8GameWindow
     private bool Hears(CharacterDefinition me, CharacterDefinition other)
     {
         if (!me.CanHear || !_noise.TryGetValue(other, out var noise) || noise.Ms <= 0 || !SameFloor(me, other)) return false;
-        if (TilesBetween(me, other) > Math.Max(1, me.HearingTiles)) return false;
+        // Worn weapons and armour clank (Object Editor > Noise, b1095): heard that many tiles further off.
+        int clank = other.Inventory.Where(i => i.Category == ReferencedItemCategory.Object && other.EquippedSlots.ContainsValue(i.InstanceId))
+            .Sum(i => ObjectDef(i.ItemId) is { } d ? Math.Max(0, d.NoiseTiles) : 0);
+        if (TilesBetween(me, other) > Math.Max(1, me.HearingTiles) + clank) return false;
         var (mx, my) = PixelOf(me);
         var (ox, oy) = PixelOf(other);
         (ox, oy) = NearestImage(mx, my, ox, oy); // over the seam of a map that wraps around, if nearer
