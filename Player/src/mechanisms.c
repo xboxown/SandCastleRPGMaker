@@ -159,6 +159,18 @@ static void use_up_one(const Used *u)
 
 /* A container a click picked - on the map or carried - with its Container Editor entry (bodies don't count). */
 typedef struct Box { Item *item; int uid; cJSON *data; } Box;
+/* This placed container's own key / picking (Map Editor - b1102), else its kind's. */
+static int box_key(const Box *b)
+{
+    cJSON *own = b->uid ? cJSON_GetObjectItem(world_thing_placed(b->uid), "OwnKeyItemId") : NULL;
+    if (cJSON_IsNumber(own)) return own->valueint;
+    return num(b->data, "RequiredKeyCategory", -1) == CAT_OBJECT ? num(b->data, "RequiredKeyItemId", -1) : -1;
+}
+static int box_pick(const Box *b)
+{
+    cJSON *own = b->uid ? cJSON_GetObjectItem(world_thing_placed(b->uid), "OwnPickLockDifficulty") : NULL;
+    return cJSON_IsNumber(own) ? own->valueint : num(b->data, "PickLockDifficulty", 0);
+}
 
 static int box_of(const GumpsPick *pick, Box *box)
 {
@@ -221,7 +233,7 @@ static void key_on_door(cJSON *key, int door)
 static void key_on_box(cJSON *key, Item *keyItem, const Box *b)
 {
     char line[200];
-    int fits = num(b->data, "RequiredKeyCategory", -1) == CAT_OBJECT && num(b->data, "RequiredKeyItemId", -1) == num(key, "Id", -2);
+    int fits = box_key(b) == num(key, "Id", -2);
     if (items_is_magic_locked(b->item)) { snprintf(line, sizeof line, "\"%s\" is magically locked - no key opens it.", str(b->data, "Name")); say(line); return; }
     if (!fits) { wrong_key(key, str(b->data, "Name"), b->data); return; }
     if (items_is_locked(b->item))
@@ -278,7 +290,8 @@ static void lockpick_on_box(const Used *u, const Box *b)
     char line[240];
     if (!items_is_locked(b->item)) { snprintf(line, sizeof line, "\"%s\" isn't locked.", str(b->data, "Name")); say(line); return; }
     if (items_is_magic_locked(b->item)) { snprintf(line, sizeof line, "\"%s\" is magically locked - no lockpick opens it.", str(b->data, "Name")); say(line); return; }
-    int chance = pick_chance(num(b->data, "PickLockDifficulty", 0));
+    if (box_pick(b) <= 0) { snprintf(line, sizeof line, "\"%s\" can't be picked.", str(b->data, "Name")); say(line); return; }
+    int chance = pick_chance(box_pick(b));
     if (rnd(100) < chance)
     {
         items_set_locked(b->item, 0);
@@ -397,8 +410,8 @@ static void keychain_target(void *context, const GumpsPick *pick)
     }
     if (box_of(pick, &b))
     {
-        int need = num(b.data, "RequiredKeyItemId", -1);
-        if (num(b.data, "RequiredKeyCategory", -1) != CAT_OBJECT || !items_has_key(ring, need) || !object_def(need)) { party_say(barks[rnd(2)]); return; }
+        int need = box_key(&b);
+        if (need < 0 || !items_has_key(ring, need) || !object_def(need)) { party_say(barks[rnd(2)]); return; }
         sound_play(num(get(u->def, "Keychain"), "AddKeySoundResourceId", -1));
         key_on_box(object_def(need), u->item, &b);
     }

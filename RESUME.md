@@ -167,3 +167,10 @@ LoadDisks now before LoadData. Editor: Build's floppies use disk mode, hard disk
 drive / No = disk mode (MakeAppleIIgsFloppySet, KEGS s5d1/s5d2). Tested in headless KEGS: hard drive, disk-mode files on one
 volume, and two floppies (GFX.1 found on disk 2). NOT tested: the "put in the disk" Alert, Restart after death, 3+ disks.
 Harness: copy Editor/Runtimes/AppleIIgs/SANDCASTLE into iigsreal/run/Runtimes (it had a stale player).
+b1102: (1) placed containers' own lock (U5-U8): ObjectInstance / PlacedItemInstance OwnKeyItemId (-1 none) + OwnPickLockDifficulty
+(0 can't be picked), null = its kind's; Engine ContainerLock.KeyOf / PickOf; Map Editor right-click Starts locked / Key / Picklock
+(MainWindow.Free.cs AddOwnLockMenuItems); games: U6/U7/U8 Locks.cs + Travel.cs, IIgs pack keyCode bits 10-14 (keys.s LockCode masks,
+chest difficulty = level x 2), MEGA65 ov14 (can't = hardest, 5%), C player mechanisms.c box_key / box_pick, C64 pack. Copies keep
+own contents + lock. (2) Ultima 6 book: breaking / destroyed looks + open / close / page-flip sounds in the Object Editor, hidden in
+Settings; Settings windows get the object's own name / weight / price / look first (SyncIntoSettings - a hidden field no longer
+brings back an old value). Harness "x ownlock N".

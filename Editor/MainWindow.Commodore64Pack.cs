@@ -305,9 +305,10 @@ public partial class MainWindow
             {
                 if (!itemsAt.TryGetValue((x, y), out var on) || on.LastOrDefault(i => i.Category == ReferencedItemCategory.Container) is not { } i || ItemDef(i) is not ContainerData data) return null;
                 bool magic = i.IsMagicLockedRuntime ?? data.IsMagicallyLocked, locked = magic || (i.IsLockedRuntime ?? data.IsLocked);
-                string keyName = data.RequiredKeyCategory == ReferencedItemCategory.Object && data.RequiredKeyItemId >= 0 ? _objectDatabase.Objects.FirstOrDefault(d => d.Id == data.RequiredKeyItemId)?.Name ?? "" : "";
+                int needKey = ContainerLock.KeyOf(i, data); // this placed one's own key / picking, else its kind's (b1102)
+                string keyName = needKey >= 0 ? _objectDatabase.Objects.FirstOrDefault(d => d.Id == needKey)?.Name ?? "" : "";
                 if (locked && keyName.Length > 0) ItemNumber(keyName, 0, 0);
-                return new Commodore64Pack.Box(data.Id.ToString(), locked, magic, locked ? keyName : "", data.PickLockDifficulty, data.Name);
+                return new Commodore64Pack.Box(data.Id.ToString(), locked, magic, locked ? keyName : "", ContainerLock.PickOf(i, data), data.Name);
             };
             // What lies in them (a bag in a chest: what is in the bag with it), a stack up to 5 of a kind.
             void Inside(int x, int y, List<InventoryItemInstance> contents)

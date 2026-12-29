@@ -66,8 +66,8 @@ public partial class U6GameWindow
             if (ContainerTargeted(target) is { } hit)
             {
                 var (container, data) = hit;
-                var key = data.RequiredKeyCategory == ReferencedItemCategory.Object && keys.Contains(data.RequiredKeyItemId)
-                    ? ObjectDef(data.RequiredKeyItemId) : null;
+                int need = ContainerLock.KeyOf(container, data); // this placed one's own key, else its kind's (b1102)
+                var key = need >= 0 && keys.Contains(need) ? ObjectDef(need) : null;
                 if (key is null) { FlashPointer(MousePointerKind.Blocked); PartySay(barks); return; }
                 PlaySound(u.Obj.Keychain.AddKeySoundResourceId);
                 UseKeyOn(key, u.Source, container, data);

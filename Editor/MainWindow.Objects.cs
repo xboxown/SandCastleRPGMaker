@@ -290,7 +290,11 @@ public partial class MainWindow
         StartsOpen = source.StartsOpen, StartsLocked = source.StartsLocked, StartsLit = source.StartsLit, OffsetX = source.OffsetX, OffsetY = source.OffsetY,
         StartStage = source.StartStage, StartsFullOfId = source.StartsFullOfId, LinkedInstanceIds = source.LinkedInstanceIds.ToList(),
         DestinationX = source.DestinationX, DestinationY = source.DestinationY, DestinationLift = source.DestinationLift,
-        HangsOnWall = source.HangsOnWall, StaysPut = source.StaysPut, BelongsToId = source.BelongsToId
+        HangsOnWall = source.HangsOnWall, StaysPut = source.StaysPut, BelongsToId = source.BelongsToId,
+        // a placed container's own contents and lock go with its copy (b1102)
+        IsLockedRuntime = source.IsLockedRuntime, IsMagicLockedRuntime = source.IsMagicLockedRuntime,
+        OwnKeyItemId = source.OwnKeyItemId, OwnPickLockDifficulty = source.OwnPickLockDifficulty,
+        OwnContents = source.OwnContents?.Select(c => new InventoryItemInstance { InstanceId = c.InstanceId, Category = c.Category, ItemId = c.ItemId, Quantity = c.Quantity }).ToList()
     };
 
     private void CopyObjectInstance(ObjectInstance source)

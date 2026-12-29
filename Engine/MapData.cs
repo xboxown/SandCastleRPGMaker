@@ -405,6 +405,10 @@ public class PlacedItemInstance : IHasContainerContents
     /// Container Editor's own list is never changed by it.
     /// </summary>
     public List<InventoryItemInstance>? OwnContents { get; set; }
+    /// <summary>This placed container's own lock (the user, 2026-12-29 - Map Editor > right-click; Ultima 5 to 8): the key that opens
+    /// it (an object's id; -1 none fits) and how hard it is to pick (0: it can't be picked). Null: as its kind in the Object Editor.</summary>
+    public int? OwnKeyItemId { get; set; }
+    public int? OwnPickLockDifficulty { get; set; }
 }
 
 /// <summary>One character placed on a map: which character, which cell, and the pose and facing it starts in (PoseId -1 = Idle).</summary>

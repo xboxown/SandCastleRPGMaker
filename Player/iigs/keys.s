@@ -122,7 +122,23 @@ KeyOn:
         ldy #12                 ; a door's difficulty
         lda [ItemPtr],y
         bra .diff
-.cdiff: lda #10                 ; a chest's: 10
+.cdiff: ldy #10                 ; a chest's: its own (b1102: bits 10-14 = level + 1; level 0 can't be picked; difficulty level x 2), else 10
+        lda [ItemPtr],y
+        cmp #$FFFF
+        beq .c10
+        xba
+        lsr a
+        lsr a
+        and #$001F
+        beq .c10
+        dec a
+        bne .cl
+        lda #9                  ; can't be picked: "Not possible."
+        jsr Format
+        jmp PromptLine
+.cl:    asl a
+        bra .diff
+.c10:   lda #10
 .diff:  sta T5
         lda AvRec+C_DEX         ; 50% + 5% a point of Dexterity over it, 5..95%
         sec
@@ -183,8 +199,11 @@ LockCode:
         ldy #14
         lda [ItemPtr],y
         rts
-.c:     ldy #10
+.c:     ldy #10                 ; (b1102: a container's own picking may sit in bits 10-14 - the key is the low 10 bits)
         lda [ItemPtr],y
-        rts
+        cmp #$FFFF
+        beq .o
+        and #$03FF
+.o:     rts
 
 KeyRec:   .dd 0

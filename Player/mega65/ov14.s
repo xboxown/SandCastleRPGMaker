@@ -155,6 +155,16 @@ lockcode:
         ldz #14
         bra .g
 .c:     ldz #10
+        lda [FP32],z
+        sta T5
+        inz
+        lda [FP32],z
+        sta T6
+        cmp #$ff                ; (b1102: a container's own picking may sit in bits 10-14 - the key is the low 10 bits)
+        beq .o
+        and #$03
+        sta T6
+.o:     rts
 .g:     lda [FP32],z
         sta T5
         inz
@@ -171,7 +181,22 @@ pickroll:
         ldz #12
         lda [FP32],z
         bra .df
-.ch:    lda #10
+.ch:    ldz #11                 ; a chest's own (b1102: bits 10-14 = level + 1; difficulty level x 2; level 0 - can't: the hardest, 5%), else 10
+        lda [FP32],z
+        cmp #$ff
+        beq .c10
+        lsr a
+        lsr a
+        and #$1f
+        beq .c10
+        sec
+        sbc #1
+        bne .cl
+        lda #255
+        bra .df
+.cl:    asl a
+        bra .df
+.c10:   lda #10
 .df:    sta T6
         sec
         lda T5

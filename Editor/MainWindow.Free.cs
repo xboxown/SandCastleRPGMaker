@@ -346,6 +346,7 @@ public partial class MainWindow
     private static PlacedItemInstance CopyOfItem(PlacedItemInstance source) => new()
     {
         Category = source.Category, ItemId = source.ItemId, OffsetX = source.OffsetX, OffsetY = source.OffsetY, IsLockedRuntime = source.IsLockedRuntime, HangsOnWall = source.HangsOnWall, StaysPut = source.StaysPut, BelongsToId = source.BelongsToId,
+        OwnKeyItemId = source.OwnKeyItemId, OwnPickLockDifficulty = source.OwnPickLockDifficulty, // (b1102)
         OwnContents = source.OwnContents?.Select(c => new InventoryItemInstance { InstanceId = c.InstanceId, Category = c.Category, ItemId = c.ItemId, Quantity = c.Quantity, ContainerX = c.ContainerX, ContainerY = c.ContainerY }).ToList()
     };
 
@@ -661,6 +662,12 @@ public partial class MainWindow
                     back.Click += (_, _) => { box.OwnContents = null; StatusText.Text = $"This \"{boxDef.Name}\" starts with its kind's Starting Contents again."; };
                     menu.Items.Add(back);
                 }
+                boxDef.Container ??= new ContainerData { Id = boxDef.Id, Name = boxDef.Name };
+                bool lockedNow = box.IsLockedRuntime ?? boxDef.Container.IsLocked;
+                var startsLocked = new MenuItem { Header = "Starts locked", IsCheckable = true, IsChecked = lockedNow };
+                startsLocked.Click += (_, _) => { box.IsLockedRuntime = !lockedNow; StatusText.Text = $"This \"{boxDef.Name}\" starts {(!lockedNow ? "locked" : "unlocked")}."; };
+                menu.Items.Add(startsLocked);
+                AddOwnLockMenuItems(menu, boxDef.Name, boxDef.Container, () => box.OwnKeyItemId, v => box.OwnKeyItemId = v, () => box.OwnPickLockDifficulty, v => box.OwnPickLockDifficulty = v);
             }
             if (hit is PlacedItemInstance { Category: ReferencedItemCategory.Container } chest && _containerDatabase.Containers.FirstOrDefault(c => c.Id == chest.ItemId) is { } data)
                 AddContainerMenuItems(menu, chest, data);
@@ -810,12 +817,46 @@ public partial class MainWindow
         menu.Items.Add(belongs);
     }
 
+    /// <summary>A placed container's own lock (the user, 2026-12-29 - Ultima 5 to 8): which key opens THIS one and how hard it is to
+    /// pick; left alone, its kind's (Object Editor). Set: this one's own, no longer following its kind.</summary>
+    private void AddOwnLockMenuItems(ContextMenu menu, string name, ContainerData kind, Func<int?> getKey, Action<int?> setKey, Func<int?> getPick, Action<int?> setPick)
+    {
+        string KeyName(int id) => id < 0 ? "no key fits" : _objectDatabase.Objects.FirstOrDefault(o => o.Id == id)?.Name ?? $"object #{id}";
+        int kindKey = kind.RequiredKeyCategory == ReferencedItemCategory.Object ? kind.RequiredKeyItemId : -1;
+        var keyMenu = new MenuItem { Header = getKey() is int own ? $"Key: {KeyName(own)} (this one's own)" : $"Key: {KeyName(kindKey)} (its kind's)" };
+        var kindItem = new MenuItem { Header = $"Its kind's ({KeyName(kindKey)})", IsCheckable = true, IsChecked = getKey() is null };
+        kindItem.Click += (_, _) => { setKey(null); StatusText.Text = $"This \"{name}\" opens with its kind's key again."; };
+        keyMenu.Items.Add(kindItem);
+        var none = new MenuItem { Header = "No key fits (only a lockpick or magic)", IsCheckable = true, IsChecked = getKey() == -1 };
+        none.Click += (_, _) => { setKey(-1); StatusText.Text = $"No key opens this \"{name}\"."; };
+        keyMenu.Items.Add(none);
+        keyMenu.Items.Add(new Separator());
+        foreach (var key in _objectDatabase.Objects.Where(o => o.Type == ObjectType.Key).OrderBy(o => o.Name))
+        {
+            var k = key;
+            var item = new MenuItem { Header = k.Name, IsCheckable = true, IsChecked = getKey() == k.Id };
+            item.Click += (_, _) => { setKey(k.Id); StatusText.Text = $"This \"{name}\" opens with \"{k.Name}\" - its own key, whatever its kind says."; };
+            keyMenu.Items.Add(item);
+        }
+        menu.Items.Add(keyMenu);
+        var pickMenu = new MenuItem { Header = getPick() is int p ? $"Picklock: {(p <= 0 ? "can't be picked" : $"difficulty {p}")} (this one's own)" : $"Picklock: difficulty {kind.PickLockDifficulty} (its kind's)" };
+        foreach (var (label, value) in new (string, int?)[] { ($"Its kind's (difficulty {kind.PickLockDifficulty})", null), ("Can't be picked", 0), ("Easy (5)", 5), ("Normal (10)", 10), ("Hard (20)", 20), ("Very hard (40)", 40) })
+        {
+            var v = value;
+            var item = new MenuItem { Header = label, IsCheckable = true, IsChecked = getPick() == v };
+            item.Click += (_, _) => { setPick(v); StatusText.Text = v is null ? $"This \"{name}\" is picked as its kind is again." : $"This \"{name}\": {(v <= 0 ? "can't be picked" : $"picklock difficulty {v}")} - its own."; };
+            pickMenu.Items.Add(item);
+        }
+        menu.Items.Add(pickMenu);
+    }
+
     private void AddContainerMenuItems(ContextMenu menu, PlacedItemInstance chest, ContainerData data)
     {
         bool locked = chest.IsLockedRuntime ?? data.IsLocked;
         var startsLocked = new MenuItem { Header = "Starts locked", IsCheckable = true, IsChecked = locked };
         startsLocked.Click += (_, _) => { chest.IsLockedRuntime = !locked; PlaceItemVisual(chest); UpdateFreeSelectionVisual(); StatusText.Text = $"\"{data.Name}\" starts {(!locked ? "locked" : "unlocked")}."; };
         menu.Items.Add(startsLocked);
+        AddOwnLockMenuItems(menu, data.Name, data, () => chest.OwnKeyItemId, v => chest.OwnKeyItemId = v, () => chest.OwnPickLockDifficulty, v => chest.OwnPickLockDifficulty = v);
         var contents = new MenuItem { Header = chest.OwnContents is null ? "What's inside this one... (Ctrl + double-click)" : $"What's inside this one ({chest.OwnContents.Count} - its own)... (Ctrl + double-click)" };
         contents.Click += (_, _) => EditPlacedContainerContents(chest);
         menu.Items.Add(contents);

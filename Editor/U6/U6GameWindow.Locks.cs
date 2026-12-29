@@ -266,7 +266,7 @@ public partial class U6GameWindow
     /// <summary>keyring.uc KeyInternal + UseKeyOnChest.</summary>
     private void UseKeyOn(WorldObject key, DragOrigin source, IHasContainerContents container, ContainerData data)
     {
-        bool fits = data.RequiredKeyCategory == ReferencedItemCategory.Object && data.RequiredKeyItemId == key.Id;
+        bool fits = ContainerLock.KeyOf(container, data) == key.Id; // this placed one's own key, else its kind's (b1102)
         if (IsMagicLockedNow(container, data)) { StatusText.Text = $"\"{data.Name}\" is magically locked - no key opens it."; FlashPointer(MousePointerKind.Blocked, playSound: true); return; }
         if (!fits)
         {
@@ -314,7 +314,9 @@ public partial class U6GameWindow
         if (IsMagicLockedNow(container, data)) { StatusText.Text = $"\"{data.Name}\" is magically locked - no lockpick opens it."; return; }
 
         int dexterity = _player is null ? 0 : Stat(_player, BuiltInStatKind.Dexterity, 10);
-        int chance = Math.Clamp((dexterity - data.PickLockDifficulty) * 5 + 50, 5, 95);
+        int difficulty = ContainerLock.PickOf(container, data); // (b1102: this placed one's own, else its kind's; 0 can't be picked)
+        if (difficulty <= 0) { StatusText.Text = $"\"{data.Name}\" can't be picked."; FlashPointer(MousePointerKind.Blocked, playSound: true); return; }
+        int chance = Math.Clamp((dexterity - difficulty) * 5 + 50, 5, 95);
         if (Rng.Next(100) < chance)
         {
             SetLocked(container, false);

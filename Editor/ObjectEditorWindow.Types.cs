@@ -766,6 +766,7 @@ public partial class ObjectEditorWindow
         var open = new Button { Content = "Settings...", Padding = new Thickness(10, 3, 10, 3), HorizontalAlignment = HorizontalAlignment.Left };
         open.Click += (_, _) =>
         {
+            SyncIntoSettings(obj, obj.Container!); // (its Settings may hide these - Ultima 6 - so they must hold the object's own)
             var working = new ContainerDatabase { Containers = { obj.Container! } };
             var window = new ContainerEditorWindow(working, _sprites, _books, _db, _resources, _variables, _stats, KitCharacters ?? new CharacterDatabase()) { Owner = this };
             window.Loaded += (_, _) => window.ShowAsSettings(obj.Name); // (just this one - the user, 2026-12-26)
@@ -790,6 +791,7 @@ public partial class ObjectEditorWindow
         var open = new Button { Content = "Settings...", Padding = new Thickness(10, 3, 10, 3), HorizontalAlignment = HorizontalAlignment.Left };
         open.Click += (_, _) =>
         {
+            SyncIntoSettings(obj, obj.Book!);
             var working = new BookDatabase { Books = { obj.Book! } };
             var window = new BookEditorWindow(working, _sprites, new FactionDatabase(), _resources, _db, _variables, _stats, _containers) { Owner = this };
             window.Loaded += (_, _) => window.ShowAsSettings(obj.Name);
@@ -804,6 +806,23 @@ public partial class ObjectEditorWindow
             ShowCurrent();
         };
         body.Children.Add(open);
+        if (!ProjectSession.IsUltima6) return;
+        // Ultima 6 (the user, 2026-12-29): its looks and sounds here, out of its Settings (which keeps its words and its events).
+        var b = obj.Book!;
+        body.Children.Add(SpritePicker("Breaking look (being destroyed - optional)", () => (b.ChatteredSpriteGroup, b.ChatteredSpriteName), (g, n) => { b.ChatteredSpriteGroup = g; b.ChatteredSpriteName = n; }));
+        body.Children.Add(SpritePicker("Destroyed look (optional)", () => (b.DestroyedSpriteGroup, b.DestroyedSpriteName), (g, n) => { b.DestroyedSpriteGroup = g; b.DestroyedSpriteName = n; }));
+        body.Children.Add(SoundPicker("Open sound", () => b.OpenSoundResourceId, v => b.OpenSoundResourceId = v));
+        body.Children.Add(SoundPicker("Close sound", () => b.CloseSoundResourceId, v => b.CloseSoundResourceId = v));
+        body.Children.Add(SoundPicker("Page flip sound", () => b.PageFlipSoundResourceId, v => b.PageFlipSoundResourceId = v));
+    }
+
+    /// <summary>The object's own name, weight, price, look and solidity into its container / book data before its Settings opens
+    /// (copied back after - a field the Settings hides must not bring back an old value; b1102).</summary>
+    private static void SyncIntoSettings(WorldObject obj, PlaceableItemBase data)
+    {
+        data.Name = obj.Name; data.Weight = (float)obj.Weight; data.Price = obj.Price;
+        data.SpriteGroup = obj.SpriteGroup; data.SpriteName = obj.SpriteName;
+        data.IsSolid = obj.IsSolid; data.CanBePicked = obj.IsPortable;
     }
 
     private void BuildObjectKit(WorldObject obj)

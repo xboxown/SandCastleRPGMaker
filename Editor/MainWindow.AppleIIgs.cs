@@ -1190,7 +1190,12 @@ public partial class MainWindow
                 if (n < 0) continue;
                 int f = 128 | (data.IsSolid ? 1 : 0) | (data.CanBePicked && !data.IsBodyContainer ? 2 : 0) | ((placed.IsLockedRuntime ?? data.IsLocked) ? 8 : 0)
                     | ((placed.IsMagicLockedRuntime ?? data.IsMagicallyLocked) ? 8 | 2048 : 0) | (placed.IsOpenRuntime == true ? 16 : 0); // magically locked: 8 + 2048; open: 16 (box looks)
-                int keyCode = data.RequiredKeyCategory == ReferencedItemCategory.Object && data.RequiredKeyItemId >= 0 ? data.RequiredKeyItemId : 0xFFFF;
+                // Its key (this placed one's own, else its kind's - b1102); its own picking in bits 10-14 (level + 1; level 0 can't be picked;
+                // difficulty = level x 2 - keys.s): only when it has its own, else as before (the kind's - 10 on the IIgs).
+                int ownKey = ContainerLock.KeyOf(placed, data);
+                int keyCode = ownKey >= 0 ? ownKey : 0xFFFF;
+                if (placed.OwnPickLockDifficulty is int ownPick)
+                    keyCode = (ownKey >= 0 ? ownKey & 0x3FF : 0x3FF) | (((ownPick <= 0 ? 0 : Math.Clamp(ownPick / 2, 1, 30)) + 1) << 10);
                 objects.Add((placed.X, placed.Y, n, f | bits, pack.NameOf(data.Name), keyCode, IconOf(DollLook.ItemSprite(ReferencedItemCategory.Container, data.Id, _objectDatabase, _bookDatabase, _containerDatabase, _spriteDatabase)?.Frames.FirstOrDefault()?.FilePath), -1));
                 var contents = placed.InstanceId != 0 ? placed.Contents : placed.OwnContents ?? data.StartingContents;
                 AddContents(contents, objects.Count - 1, 0);

@@ -183,3 +183,11 @@ public class ContainerDatabase
         }
     }
 }
+
+/// <summary>A container's lock as the game uses it: this placed one's own key / picking (Map Editor), else its kind's (b1102).</summary>
+public static class ContainerLock
+{
+    public static int KeyOf(object? container, ContainerData d) => container is PlacedItemInstance { OwnKeyItemId: int k } ? k
+        : d.RequiredKeyCategory == ReferencedItemCategory.Object ? d.RequiredKeyItemId : -1;
+    public static int PickOf(object? container, ContainerData d) => container is PlacedItemInstance { OwnPickLockDifficulty: int p } ? p : d.PickLockDifficulty;
+}

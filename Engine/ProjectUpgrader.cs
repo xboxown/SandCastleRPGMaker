@@ -85,7 +85,8 @@ public static class ProjectUpgrader
                     Z = placed.Z, OffsetX = placed.OffsetX, OffsetY = placed.OffsetY, LiesUnder = placed.LiesUnder, HangsOnWall = placed.HangsOnWall, StaysPut = placed.StaysPut,
                     KitBodyId = placed.KitBodyId, KitIndex = placed.KitIndex, FineX = placed.FineX, FineY = placed.FineY,
                     IsLockedRuntime = placed.IsLockedRuntime, IsOpenRuntime = placed.IsOpenRuntime, IsMagicLockedRuntime = placed.IsMagicLockedRuntime,
-                    BelongsToId = placed.BelongsToId, Contents = placed.Contents, OwnContents = placed.OwnContents
+                    BelongsToId = placed.BelongsToId, Contents = placed.Contents, OwnContents = placed.OwnContents,
+                    OwnKeyItemId = placed.OwnKeyItemId, OwnPickLockDifficulty = placed.OwnPickLockDifficulty
                 };
                 CopyFloor(placed, inst);
                 m.Objects.Add(inst);
@@ -163,6 +164,7 @@ public static class ProjectUpgrader
                     KitBodyId = inst.KitBodyId, KitIndex = inst.KitIndex, FineX = inst.FineX, FineY = inst.FineY,
                     IsLockedRuntime = inst.IsLockedRuntime, IsOpenRuntime = inst.IsOpenRuntime, IsMagicLockedRuntime = inst.IsMagicLockedRuntime,
                     BelongsToId = inst.BelongsToId, OwnContents = inst.OwnContents,
+                    OwnKeyItemId = inst.OwnKeyItemId, OwnPickLockDifficulty = inst.OwnPickLockDifficulty,
                     // (one placed since the upgrade from the Objects palette: what its kind starts with, as placing a container did)
                     Contents = ownThings ? inst.Contents! : (back[inst.ObjectId] == ReferencedItemCategory.Container && containers.Containers.FirstOrDefault(c => c.Id == inst.ObjectId) is { } kind
                         ? JsonSerializer.Deserialize<List<InventoryItemInstance>>(JsonSerializer.Serialize(kind.StartingContents)) ?? new() : new List<InventoryItemInstance>())
