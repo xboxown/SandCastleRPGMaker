@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1103** (2026-12-29) - Map Editor: a placed container's What's inside / Starts locked / Key / Picklock are in its right-click menu on the Objects layer too.
 - **b1102** (2026-12-29) - Map Editor: right-click a placed container to give it its own key and picklock difficulty (or Can't be picked), or leave it on its kind's - Ultima 5 to 8, every platform. Ultima 6 books: their looks and sounds are set in the Object Editor.
 - **b1101** (2026-12-29) - Apple IIgs: choose Hard drive mode (one encrypted GAME.DAT) or Disk mode - the pictures go in encrypted GFX files on as many floppies as the game needs, so a big game is no longer forced onto a hard drive. F5 asks which mode to test.
 - **b1100** (2026-12-29) - Ultima 6: a book's Settings window shows just its words and its Event tab - no Name, Weight, Price, Behavior or solid-size picture.

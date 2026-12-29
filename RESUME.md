@@ -174,3 +174,4 @@ chest difficulty = level x 2), MEGA65 ov14 (can't = hardest, 5%), C player mecha
 own contents + lock. (2) Ultima 6 book: breaking / destroyed looks + open / close / page-flip sounds in the Object Editor, hidden in
 Settings; Settings windows get the object's own name / weight / price / look first (SyncIntoSettings - a hidden field no longer
 brings back an old value). Harness "x ownlock N".
+b1103: the container items (What's inside / Starts locked / Key / Picklock) moved into AddObjectStateMenuItems (MainWindow.Objects.cs) - the Objects layer's right-click menu had none of them (the user: "it is not there").

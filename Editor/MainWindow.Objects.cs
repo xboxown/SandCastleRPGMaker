@@ -196,6 +196,25 @@ public partial class MainWindow
     /// <summary>A placed object's own starting state in the right-click menu: Facing (chairs, beds), open / closed / locked (doors), lit (lights), each type's own settings, Quantity.</summary>
     private void AddObjectStateMenuItems(ContextMenu menu, WorldObject obj, ObjectInstance existing)
     {
+        if (obj.Type == ObjectType.Container) // (b1103: in both right-click menus - the Objects layer's and free placement's)
+        {
+            // Each placed container its own contents, like a Unity prefab: the kind stays one in the Object Editor (issues.odt 2026-12-29, b1096)
+            var inside = new MenuItem { Header = existing.OwnContents is null ? "What's inside this one... (Ctrl + double-click)" : $"What's inside this one ({existing.OwnContents.Count} - its own)... (Ctrl + double-click)" };
+            inside.Click += (_, _) => EditPlacedContainerContents(existing);
+            menu.Items.Add(inside);
+            if (existing.OwnContents is not null)
+            {
+                var back = new MenuItem { Header = "Back to its kind's Starting Contents" };
+                back.Click += (_, _) => { existing.OwnContents = null; StatusText.Text = $"This \"{obj.Name}\" starts with its kind's Starting Contents again."; };
+                menu.Items.Add(back);
+            }
+            obj.Container ??= new ContainerData { Id = obj.Id, Name = obj.Name };
+            bool lockedNow = existing.IsLockedRuntime ?? obj.Container.IsLocked;
+            var startsLocked = new MenuItem { Header = "Starts locked", IsCheckable = true, IsChecked = lockedNow };
+            startsLocked.Click += (_, _) => { existing.IsLockedRuntime = !lockedNow; StatusText.Text = $"This \"{obj.Name}\" starts {(!lockedNow ? "locked" : "unlocked")}."; };
+            menu.Items.Add(startsLocked);
+            AddOwnLockMenuItems(menu, obj.Name, obj.Container, () => existing.OwnKeyItemId, v => existing.OwnKeyItemId = v, () => existing.OwnPickLockDifficulty, v => existing.OwnPickLockDifficulty = v);
+        }
         var stairDesign = StairLook.DesignOf(obj, _objectDatabase);
         bool shooter = obj is { Type: ObjectType.Trap, Trap.Kind: TrapKind.Shooting };
         if (obj.Type is ObjectType.Chair or ObjectType.Bed or ObjectType.Bedroll || stairDesign is not null || shooter)
