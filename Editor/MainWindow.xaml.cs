@@ -970,6 +970,7 @@ public partial class MainWindow : Window
             if (IsUltima8) _poseDatabase.EnsureUltima8Poses(); // an Ultima 8 project: its poses (an earlier one may be missing some)
             SetActiveProject(msrpPath, manifest.ProjectId, manifest.ProjectName, manifest.Platform, manifest.CreatedAtUtc);
             CompactAfterLoad();
+            KitOwnership.CarryCannotBeDestroyed(_objectDatabase); // (b1091: a kit with an indestructible piece is indestructible - every platform)
             if (!IsGameHost && KitOwnership.MakeAllIndependent(_objectDatabase) is int ownPieces and > 0) // (b1080: kits own their pieces - an older project's shared ones copied; saved with the project)
                 Dispatcher.BeginInvoke(() => StatusText.Text = $"Object Kits now own their pieces: {ownPieces} shared piece(s) were given to their kits as copies of their own (Object Editor: \"<kit> - its pieces\" folders). Save the project to keep it.");
             if (!IsGameHost && _objectDatabase.LastRepairs.Count > 0) // (objects that had shared one id - b1082)

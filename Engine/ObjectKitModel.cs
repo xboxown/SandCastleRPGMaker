@@ -161,6 +161,17 @@ public static class KitOwnership
     public static void IndependentCopy(ObjectDatabase db, WorldObject pastedKit) => MakeIndependent(db, pastedKit);
 
     /// <summary>Every kit in the project made independent (an older project's shared pieces). How many pieces were copied.</summary>
+    /// <summary>A kit with a piece that can't be destroyed (a door, a wall) can't be either: a blow strikes the kit itself
+    /// (issues.odt 2026-12-29: the WoodenDoor kit broke though its wooden door says Cannot Be Destroyed - b1091). How many changed.</summary>
+    public static int CarryCannotBeDestroyed(ObjectDatabase db)
+    {
+        int changed = 0;
+        foreach (var kit in db.Objects.Where(o => o.Type == ObjectType.Custom && o.Kit is not null && !o.CannotBeDestroyed))
+            if (kit.Kit!.Looks.Values.SelectMany(l => l.Pieces).Any(p => p.Kind == KitPieceKind.Object && db.Objects.FirstOrDefault(o => o.Id == p.Id) is { CannotBeDestroyed: true }))
+            { kit.CannotBeDestroyed = true; changed++; }
+        return changed;
+    }
+
     public static int MakeAllIndependent(ObjectDatabase db)
     {
         int made = 0;
