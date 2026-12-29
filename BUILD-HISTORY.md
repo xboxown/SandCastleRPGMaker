@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1090** (2026-12-29) - Apple IIgs: hit points below zero show as a negative number (-4), not 65532.
 - **b1089** (2026-12-29) - Ultima 6: new lines when someone is poisoned and when the poison wears off, editable in System Settings - Windows, Apple IIgs, MEGA65 and the C player.
 - **b1088** (2026-12-29) - A sleep potion (or spell) now lasts the seconds you set and the sleeper lies in the Unconscious (knocked-out) look - Windows, Apple IIgs, MEGA65 and the C player.
 - **b1087** (2026-12-29) - A Play Sound of a sound made in the Sound Composer now plays on the Apple IIgs and MEGA65 (it was silent - the spittoon).

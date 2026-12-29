@@ -133,9 +133,23 @@ LiveValue:
         inc a
         rts
 
-; A (unsigned) written in figures into StatBuf from X on; X after them.
+; A (unsigned) written in figures into StatBuf from X on; X after them. $FC00-$FFFF are below zero (-1024..-1): a
+; minus and the figures (hit points under 0 - issues.odt 2026-12-29: "65532" when killed, b1090).
 Decimal:
-        sta DecN
+        cmp #$FC00
+        bcc .pos
+        eor #$FFFF
+        inc a
+        pha
+        lda #'-'
+        sep #$20
+        .a8
+        sta StatBuf,x
+        rep #$20
+        .a16
+        inx
+        pla
+.pos:   sta DecN
         stz DecGo
         ldy #0
 .p:     lda DecPow,y
