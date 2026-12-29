@@ -133,3 +133,7 @@ bookshelf + New Container both 129); 2 same-named objects apart in the IIgs / ME
 "name" + U+001F + id while packing, AppleIIgsGamePack.Shown strips it when GAME.DAT is written); the bridge inside
 MakeAppleIIgsPack too. The bridge itself WORKS on the user's IIgs project (harness "x bridge": 8 containers back) - item 3's cause
 is elsewhere: reproduce in KEGS (Use on the carried backbag -> "On what?"; Look not spilling; crate "Not possible").
+b1083: item 3 - containers: ProjectUpgrader.Downgrade keeps InstanceId 0 for a placed container with nothing of its own (the games
+fill from StartingContents only at 0 - the upgrade had numbered them, so every container was empty, all engines); with b1082's
+bridge in MakeAppleIIgsPack the IIgs / MEGA65 get containers again (flags 130). Harness modes "x bridge", "x packobjs [name]".
+NEXT: item 4 (the black unseen area - Exult / Ultima 6's own way).

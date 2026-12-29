@@ -153,15 +153,18 @@ public static class ProjectUpgrader
         foreach (var m in mapList)
             foreach (var inst in m.Objects.Where(i => back.ContainsKey(i.ObjectId)).ToList())
             {
+                // (issues.odt 2026-12-29: every container was empty - the games fill a placed container from its starting contents only
+                // while its instance number is 0 (never played); the upgrade had numbered them all. Nothing of its own: 0 again.)
+                bool ownThings = inst.Contents is { Count: > 0 };
                 var placed = new PlacedItemInstance
                 {
-                    Category = back[inst.ObjectId], ItemId = inst.ObjectId, X = inst.X, Y = inst.Y, InstanceId = inst.InstanceId, Z = inst.Z,
+                    Category = back[inst.ObjectId], ItemId = inst.ObjectId, X = inst.X, Y = inst.Y, InstanceId = ownThings ? inst.InstanceId : 0, Z = inst.Z,
                     OffsetX = inst.OffsetX, OffsetY = inst.OffsetY, LiesUnder = inst.LiesUnder, HangsOnWall = inst.HangsOnWall, StaysPut = inst.StaysPut,
                     KitBodyId = inst.KitBodyId, KitIndex = inst.KitIndex, FineX = inst.FineX, FineY = inst.FineY,
                     IsLockedRuntime = inst.IsLockedRuntime, IsOpenRuntime = inst.IsOpenRuntime, IsMagicLockedRuntime = inst.IsMagicLockedRuntime,
                     BelongsToId = inst.BelongsToId, OwnContents = inst.OwnContents,
                     // (one placed since the upgrade from the Objects palette: what its kind starts with, as placing a container did)
-                    Contents = inst.Contents ?? (back[inst.ObjectId] == ReferencedItemCategory.Container && containers.Containers.FirstOrDefault(c => c.Id == inst.ObjectId) is { } kind
+                    Contents = ownThings ? inst.Contents! : (back[inst.ObjectId] == ReferencedItemCategory.Container && containers.Containers.FirstOrDefault(c => c.Id == inst.ObjectId) is { } kind
                         ? JsonSerializer.Deserialize<List<InventoryItemInstance>>(JsonSerializer.Serialize(kind.StartingContents)) ?? new() : new List<InventoryItemInstance>())
                 };
                 m.Items.Add(placed);

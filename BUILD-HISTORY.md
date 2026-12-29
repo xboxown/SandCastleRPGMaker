@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1083** (2026-12-29) - Containers work again after the merge on every engine: Apple IIgs and MEGA65 games get them as containers (open, look, locked, keys), and placed containers hold their starting things again (Ultima 6, 7 and 8).
 - **b1082** (2026-12-29) - Objects no longer share one number (new objects always get a free one; projects that had a clash are repaired on opening); two objects with the same name stay separate in Apple IIgs and MEGA65 games (two cannons each keep their own load and aim).
 - **b1081** (2026-12-25) - Tools > Object Kits: Copy and Paste - a pasted kit is a new one with its own pieces, its own prefab apart from the original.
 - **b1080** (2026-12-25) - Object Kits own their pieces: an object glued into a kit becomes that kit's own copy, a copied kit copies its pieces, older projects' shared pieces are separated on opening - only placed copies of one kit follow that kit.
