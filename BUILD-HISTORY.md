@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1085** (2026-12-29) - Using a thing on someone or something now needs them within reach, as in Ultima 6 (Out of range! otherwise) - keys, tools, food, potions. Windows, Apple IIgs, MEGA65 and the C player.
 - **b1084** (2026-12-29) - Ultima 6 sight now works exactly like Ultima 6 (Nuvie): what you can't see is all black, with no more ragged patches of floor behind walls; a window is seen through only from right beside it. Windows, Apple IIgs, MEGA65 and the C player.
 - **b1083** (2026-12-29) - Containers work again after the merge on every engine: Apple IIgs and MEGA65 games get them as containers (open, look, locked, keys), and placed containers hold their starting things again (Ultima 6, 7 and 8).
 - **b1082** (2026-12-29) - Objects no longer share one number (new objects always get a free one; projects that had a clash are repaired on opening); two objects with the same name stay separate in Apple IIgs and MEGA65 games (two cannons each keep their own load and aim).

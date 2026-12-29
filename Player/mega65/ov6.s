@@ -860,7 +860,18 @@ pickcell:
         sta NX
         lda CURY
         sta NY
-        lda VERB
+        lda KIND                ; used on someone or a thing: within reach, else Out of range! (issues.odt 2026-12-29 - b1085)
+        cmp #2
+        bcc .pqr
+        cmp #4
+        bcs .pqr
+        jsr nextto
+        bcs .pqr
+        lda #10
+        ldx #0
+        jsr format
+        jmp promptline
+.pqr:   lda VERB
         cmp #10
         bne .pq40
         lda #<(OV+6)

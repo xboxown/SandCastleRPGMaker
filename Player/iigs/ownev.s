@@ -513,7 +513,17 @@ UseOnCell:
         jsr PrintWord
         jsr NewLine
         stz UseHit
-        lda Kind
+        lda Kind                ; someone or a thing: within reach, else Out of range! (issues.odt 2026-12-29 - b1085)
+        cmp #2
+        bcc .inr
+        cmp #4
+        bcs .inr
+        jsr NextToCursor
+        bcs .inr
+        lda #10
+        jsr Format
+        jmp PromptLine
+.inr:   lda Kind
         cmp #2
         bne .thing
         lda ChrRec

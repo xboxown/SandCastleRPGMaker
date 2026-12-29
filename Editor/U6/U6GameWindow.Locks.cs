@@ -135,6 +135,19 @@ public partial class U6GameWindow
     private void BeginChoosingTarget(string prompt, Action<InteractionTarget?> onChosen)
     {
         CancelPendingIdentify();
+        // Using a thing on another (a key, a tool, food, a potion - issues.odt 2026-12-29): the target must be within reach, a thing or a
+        // character alike - Ultima 6 says "Out of range!" (spells and throwing keep their own range).
+        if (prompt.StartsWith("Use \"") || prompt.StartsWith("Who eats") || prompt.StartsWith("Who drinks") || prompt.StartsWith("Pick which lock"))
+        {
+            var inner = onChosen;
+            onChosen = target =>
+            {
+                if (target is MapEntityTarget { Entity: var e } && !ReferenceEquals(e, _player) && SquareOfThing(e) is { } at
+                    && (Math.Max(Math.Abs(at.X - _playerX), Math.Abs(at.Y - _playerY)) > 1))
+                { U6Say(W("Out of range!")); return; }
+                inner(target);
+            };
+        }
         _choosingTarget = onChosen;
         ShowPointer(RestingPointer); // Green Select while choosing
         if (Hud.First(HudPieceKind.GameView) is null) { StatusText.Text = prompt + " (Escape to cancel)"; return; }

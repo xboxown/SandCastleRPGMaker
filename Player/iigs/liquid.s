@@ -129,7 +129,12 @@ PourOn:
         jsr SetColor
         jsr PrintWord
         jsr NewLine
-        lda Kind
+        jsr NextToCursor        ; within reach, else Out of range! (issues.odt 2026-12-29 - b1085)
+        bcs .inr
+        lda #10
+        jsr Format
+        jmp PromptLine
+.inr:   lda Kind
         sta LqKind
         lda ItemPtr
         sta LqTgt

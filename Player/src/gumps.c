@@ -1608,9 +1608,11 @@ void gumps_reset(void) { gumpCount = 0; memset(&drag, 0, sizeof drag); pressing 
 /* ---------------- Choosing a target (Get_click: "Who drinks it?", "Cast on whom?") ---------------- */
 
 
+static int choosingNeedsReach; /* using a thing on another: the target within reach (issues.odt 2026-12-29 - b1085) */
 void gumps_choose_target(const char *prompt, void (*chosen)(void *context, const GumpsPick *pick), void *context)
 {
     identifyIn = -1;
+    choosingNeedsReach = !strncmp(prompt, "Use \"", 5) || !strncmp(prompt, "Who eats", 8) || !strncmp(prompt, "Who drinks", 10) || !strncmp(prompt, "Pick which lock", 15);
     choosing = chosen; choosingContext = context;
     char line[200];
     snprintf(line, sizeof line, "%s (Escape to cancel)", prompt);
@@ -1653,6 +1655,12 @@ static int pick_target(int x, int y)
     else if (t.kind == T_GUMP && t.gump >= 0 && t.gump < gumpCount && gumps[t.gump].kind == G_DOLL) p.actor = world_actor_by_character(gumps[t.gump].characterId);
     else if (t.kind == T_BOX_ITEM || t.kind == T_DOLL_ITEM) p.item = t.item;
     if (p.actor < 0 && !p.uid && !p.item && t.kind == T_NONE) p.ground = 1;
+    if (choosingNeedsReach && (t.kind == T_ACTOR || t.kind == T_THING))
+    {
+        int px, py, pf; world_player_cell(&px, &py, &pf);
+        int ddx = abs(p.cellX - px), ddy = abs(p.cellY - py);
+        if ((ddx > ddy ? ddx : ddy) > 1) { u6_say("Out of range!"); game_log("Out of range!"); return 1; }
+    }
     chosen(choosingContext, &p);
     return 1;
 }
