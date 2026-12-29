@@ -98,7 +98,22 @@ public partial class ContainerEditorWindow : Window
     }
 
     /// <summary>The Object Editor's "Settings..." popup: this one container, no list, no toolbar.</summary>
-    public void ShowAsSettings(string name) => ObjectSettingsMode.Apply(this, ContainerListBox, name);
+    public void ShowAsSettings(string name)
+    {
+        ObjectSettingsMode.Apply(this, ContainerListBox, name);
+        if (!ProjectSession.IsUltima6) return;
+        // Ultima 6 (issues.odt 2026-12-29, b1094): no name / weight / price here (the object has them) and no solid-size picture;
+        // the Event and Starting Contents tabs stay.
+        if (NameBox.Parent is FrameworkElement n && FindGroup(n) is { } identity) identity.Visibility = Visibility.Collapsed;
+        SolidSize.Visibility = Visibility.Collapsed;
+    }
+
+    private static GroupBox? FindGroup(FrameworkElement e)
+    {
+        for (DependencyObject? d = e; d is not null; d = LogicalTreeHelper.GetParent(d))
+            if (d is GroupBox g) return g;
+        return null;
+    }
 
     /// <summary>Just the Starting Contents tab of this one container, with OK / Cancel.</summary>
     private void ShowPlacementContentsOnly(ContainerData copy)

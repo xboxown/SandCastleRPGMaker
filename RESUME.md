@@ -150,3 +150,4 @@ b1090: item 10 - iigs stats.s Decimal: $FC00-$FFFF as negative. (MEGA65 core is 
 b1091: item 11 - KitOwnership.CarryCannotBeDestroyed on load (MainWindow.xaml.cs). Hinge = user edited 138 not the kit's own 142. Harness "x objjson ids". NEXT: item 12 (composer AI).
 b1092: item 12 - SidComposerAi: negated music words stripped, random key/tempo; ComposerAi answer. Harness "x compose words". NEXT: item 13 (U6-only chairs).
 b1093: item 13 - ObjectEditorWindow u6Chair (dial fourOnly, no back / spot editor); U6 Objects.cs + src use.c: no SitOn by Use in U6. NEXT: item 14 (U6 container Settings popup).
+b1094: item 14 - ContainerEditorWindow.ShowAsSettings hides Identity + SolidSize in U6. issues.odt: 13 pictures lost their links (media/image5,6,12-14,16-20,22-24) - repair before the green marks. NEXT: item 15 (noise level, Hearing / Blind).
