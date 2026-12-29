@@ -371,7 +371,28 @@ playany:
         lda MDRV+11
         beq .nn                 ; (not a song: the recording, as before)
         rts
-.sn:    lda SNDN
+.sn:    lda SBUF                ; a sound effect made in the Sound Composer ("SQ" - its notes): played once by the song driver
+        sta Q32                 ; (issues.odt 2026-12-29: the spittoon's Play Sound was silent - b1087)
+        lda SBUF+1
+        sta Q32+1
+        lda #$05
+        sta Q32+2
+        lda #0
+        sta Q32+3
+        ldz #0
+        lda [Q32],z
+        cmp #$53
+        bne .sn2
+        inz
+        lda [Q32],z
+        cmp #$51
+        bne .sn2
+        lda #1
+        sta SKIND
+        lda #0
+        sta SLOOP
+        jmp playany
+.sn2:   lda SNDN
         sta SNDNOW
         lda SNDN+1
         sta SNDNOW+1

@@ -143,3 +143,4 @@ b1084 note: item 5 answered in ISSUES-2026-12-29.md.
 b1085: item 6 - use-on reach: Locks.cs BeginChoosingTarget wraps Use/eat/drink/lockpick picks; iigs ownev.s UseOnCell + liquid.s PourOn;
 mega65 ov6.s before the ov41 call; src gumps.c pick_target. NEXT: item 7 (the spittoon's Play Sound).
 b1086: b1084's sight reverted on all four (the user: could see inside a house from afar; "revert back to the old way"). NEXT: item 7.
+b1087: item 7 - Composer-made sound effects ("SQ") play through the song driver: iigs/sound.s (GEN_EVT, once), mega65/ov24.s (.sn: restart as SKIND 1). Harness mode "x sounds". NEXT: item 8 (sleep potion, potion kinds).

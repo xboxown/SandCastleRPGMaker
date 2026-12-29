@@ -471,8 +471,25 @@ PlaySound:
         and #$00FF
         sta SndBlock+16         ; volSetting
         lda PlayGen             ; music: a generator of its own, maybe looping (music.s)
-        bmi .rot
-        jsr SeqStart            ; a Sound Composer song: its notes on the DOC (seq.s - b1071)
+        bpl .mus
+        lda SndBlock            ; a sound effect made in the Sound Composer (its notes, "SQ"): played by the song driver on the
+        sta Ptr                 ; events' generator, once (issues.odt 2026-12-29: the spittoon's Play Sound was silent - b1087)
+        lda SndBlock+2
+        sta Ptr+2
+        lda [Ptr]
+        cmp #$5153
+        bne .rot
+        lda #GEN_EVT
+        sta PlayGen
+        stz PlayLoop
+        lda SndVolNow
+        and #$00FF
+        sta MVol
+        jsr SeqStart
+        lda #$FFFF
+        sta PlayGen
+        rts
+.mus:   jsr SeqStart            ; a Sound Composer song: its notes on the DOC (seq.s - b1071)
         bcc .ms
         rts
 .ms:    jmp MusStart
