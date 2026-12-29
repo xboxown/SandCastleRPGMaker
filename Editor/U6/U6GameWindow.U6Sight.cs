@@ -25,6 +25,8 @@ public partial class U6GameWindow
     private HashSet<(int, int)> _soundBlockers = new();
     /// <summary>The squares walls, doors and windows stand on: never black - the dark is only what's inside them.</summary>
     private HashSet<(int, int)> _sightWallCells = new();
+    /// <summary>Windows' squares: seen through only from right beside them (Nuvie boundaryLookThroughWindow).</summary>
+    private HashSet<(int, int)> _sightWindowCells = new();
     private long _sightBlockersVersion = -1;
 
     /// <summary>The squares things stop sight on (walls, closed doors, Occludes), made again when the world changes.</summary>
@@ -34,6 +36,7 @@ public partial class U6GameWindow
         var cells = new HashSet<(int, int)>();
         var wallCells = new HashSet<(int, int)>();
         var quiet = new HashSet<(int, int)>(); // of those, the ones that stop sound too
+        var windows = new HashSet<(int, int)>();
         bool allPictured = true;
         foreach (var obj in _map.Objects)
         {
@@ -48,6 +51,7 @@ public partial class U6GameWindow
                 {
                     var cell = ((int)Math.Floor(ux / (double)UnitsPerTileX), (int)Math.Floor(uy / (double)UnitsPerTileY));
                     if (blocks && def.Type != ObjectType.Window) { cells.Add(cell); if (!def.SoundPasses) quiet.Add(cell); }
+                    if (def.Type == ObjectType.Window) windows.Add(cell);
                 }
             // The square its picture stands on (a wall piece is a tile; its solid box can reach into the room beside it).
             if (!wall) continue;
@@ -58,6 +62,7 @@ public partial class U6GameWindow
         _sightBlockers = cells;
         _soundBlockers = quiet;
         _sightWallCells = wallCells;
+        _sightWindowCells = windows;
         _sightBlockersVersion = allPictured ? _worldVersion : -1; // a wall not drawn yet: worked out again next time
         return cells;
     }
@@ -95,22 +100,16 @@ public partial class U6GameWindow
         {
             var (x, y) = queue.Dequeue();
             if ((x, y) != (eyeX, eyeY) && BlocksSight(x, y, blockers)) continue; // a wall is seen, not seen through
-            foreach (var (dx, dy) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+            if (_sightWindowCells.Contains((x, y)) && Math.Abs(x - eyeX) + Math.Abs(y - eyeY) != 1) continue; // a window: seen through only from beside it
+            // Ultima 6's own blacking, exactly (Nuvie MapWindow::boundaryFill - issues.odt 2026-12-29: "use Ultima 6's mechanics 100%"):
+            // the fill goes all eight ways; a wall reached is drawn but not gone through; out to the view plus 3 squares. No straight-line
+            // test (b1050's - it left ragged patches of floor behind walls).
+            foreach (var (dx, dy) in new[] { (1, 0), (0, 1), (1, 1), (-1, -1), (-1, 0), (0, -1), (1, -1), (-1, 1) })
             {
                 int nx = x + dx, ny = y + dy;
-                if (nx < left || ny < top || nx > right || ny > bottom || !seen.Add((nx, ny))) continue;
+                if (nx < left - 3 || ny < top - 3 || nx > right + 3 || ny > bottom + 3 || !seen.Add((nx, ny))) continue;
                 queue.Enqueue((nx, ny));
             }
-        }
-        // True line of sight (issues 2026-12-24): reached is not enough - a straight line from the eye must get there too, else a gap
-        // anywhere in the view (the end of a row of trees, a house's far door) showed everything behind it.
-        seen.RemoveWhere(c => c != (eyeX, eyeY) && !SightRayReaches(eyeX, eyeY, c.Item1, c.Item2, blockers));
-        // Walls at a corner of what is seen show too (a room's corners).
-        foreach (var (x, y) in seen.ToList())
-        {
-            if (BlocksSight(x, y, blockers) && (x, y) != (eyeX, eyeY)) continue;
-            foreach (var (dx, dy) in new[] { (1, 1), (1, -1), (-1, 1), (-1, -1) })
-                if (BlocksSight(x + dx, y + dy, blockers)) seen.Add((x + dx, y + dy));
         }
 
         var black = new GeometryGroup { FillRule = FillRule.Nonzero };

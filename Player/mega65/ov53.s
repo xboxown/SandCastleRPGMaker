@@ -91,7 +91,7 @@ drawsight:
         sta QY
 .q:     lda QH                  ; the queue of squares to look from
         cmp QT
-        beq .paint
+        lbeq .paint
         tax
         lda QX,x
         sta CXX
@@ -134,12 +134,57 @@ drawsight:
         clc
         adc #1
         cmp GH
-        bcs .q
+        bcs .dg
         tax
         lda CXX
         jsr visit
-        bra .q
-.paint: jsr rayfilter            ; reached, but not on a straight line from the Avatar: not seen (b1050)
+.dg:    lda CXX                 ; the diagonals too - Ultima 6's own fill goes all eight ways (Nuvie boundaryFill; issues.odt
+        beq .dgr                ; 2026-12-29 - b1084)
+        lda CYY
+        beq .dl2
+        sec
+        sbc #1
+        tax
+        lda CXX
+        sec
+        sbc #1
+        jsr visit
+.dl2:   lda CYY
+        clc
+        adc #1
+        cmp GH
+        bcs .dgr
+        tax
+        lda CXX
+        sec
+        sbc #1
+        jsr visit
+.dgr:   lda CXX
+        clc
+        adc #1
+        cmp GW
+        bcs .dq
+        lda CYY
+        beq .dr2
+        sec
+        sbc #1
+        tax
+        lda CXX
+        clc
+        adc #1
+        jsr visit
+.dr2:   lda CYY
+        clc
+        adc #1
+        cmp GH
+        bcs .dq
+        tax
+        lda CXX
+        clc
+        adc #1
+        jsr visit
+.dq:    jmp .q
+.paint:                         ; (b1084: no straight-line filter - Ultima 6 has none; it left ragged patches)
         lda #0                  ; every view square not seen (nor a wall beside what is seen): black
         sta PR
 .pr:    lda PR

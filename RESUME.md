@@ -137,3 +137,5 @@ b1083: item 3 - containers: ProjectUpgrader.Downgrade keeps InstanceId 0 for a p
 fill from StartingContents only at 0 - the upgrade had numbered them, so every container was empty, all engines); with b1082's
 bridge in MakeAppleIIgsPack the IIgs / MEGA65 get containers again (flags 130). Harness modes "x bridge", "x packobjs [name]".
 NEXT: item 4 (the black unseen area - Exult / Ultima 6's own way).
+b1084: item 4 - the black unseen area: Nuvie's boundaryFill on all four (U6Sight.cs, iigs/sight.s, mega65/ov53.s, src/world.c):
+8-way flood, no ray filter. NEXT: item 5 (answer the folder-names question).
