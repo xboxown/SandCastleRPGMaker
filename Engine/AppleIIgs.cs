@@ -485,6 +485,11 @@ public sealed class AppleIIgsGamePack
     public List<int> TileNames { get; } = new();
     public List<string> Names { get; } = new();
     /// <summary>A name's number in Names (the same name once); "" = $FFFF.</summary>
+    /// <summary>The mark that keeps two different objects of one name apart while a game is packed ("cannon" + Kind + its id -
+    /// MainWindow.AppleIIgs.cs SameNamesApart); the game shows the name without it (issues.odt 2026-12-29).</summary>
+    public const char Kind = '\u001F';
+    public static string Shown(string name) => name.IndexOf(Kind) is int k and >= 0 ? name[..k] : name;
+
     public int NameOf(string name)
     {
         if (string.IsNullOrWhiteSpace(name)) return 0xFFFF;
@@ -992,7 +997,7 @@ public sealed class AppleIIgsGamePack
         foreach (var word in Words) { var t = Ascii(word, 60); w.Write((byte)t.Length); w.Write(t); w.Write((byte)0); }
         Marks["names"] = (int)ms.Position;
         w.Write((ushort)Names.Count);
-        foreach (var name in Names) { var t = Ascii(name, 40); w.Write((byte)t.Length); w.Write(t); w.Write((byte)0); }
+        foreach (var name in Names) { var t = Ascii(Shown(name), 40); w.Write((byte)t.Length); w.Write(t); w.Write((byte)0); }
         Marks["variables"] = (int)ms.Position;
         w.Write((ushort)Variables.Count);
         foreach (short v in Variables) w.Write(v);

@@ -441,14 +441,37 @@ public class ObjectDatabase
 
     public WorldObject CreateNew()
     {
+        // (issues.odt 2026-12-29: objects added since the last load - the upgrade, kits' pieces, Paste - took ids past the counter;
+        // a new one then shared an id - the crowbar became a cannon. Always above every id there is.)
+        if (Objects.Count > 0) _nextId = Math.Max(_nextId, Objects.Max(o => o.Id) + 1);
         var obj = new WorldObject { Id = _nextId++, Name = $"Object {_nextId - 1}" };
         Objects.Add(obj);
         return obj;
     }
 
+    /// <summary>Objects that ended up sharing one id (the bug above, before b1082): every one but the first gets a new id of its own
+    /// (what is placed on maps keeps pointing at the first). What was renumbered, for the editor to say.</summary>
+    public List<string> RepairSharedIds()
+    {
+        var done = new List<string>();
+        foreach (var g in Objects.GroupBy(o => o.Id).Where(g => g.Count() > 1).ToList())
+            foreach (var extra in g.Skip(1))
+            {
+                int fresh = Objects.Max(o => o.Id) + 1;
+                done.Add($"\"{extra.Name}\" shared id {extra.Id} with \"{g.First().Name}\" - now id {fresh}");
+                extra.Id = fresh;
+                if (extra.Container is { } c) c.Id = fresh;
+                if (extra.Book is { } b) b.Id = fresh;
+            }
+        LastRepairs = done;
+        return done;
+    }
+    [System.Text.Json.Serialization.JsonIgnore] public List<string> LastRepairs { get; private set; } = new();
+
     /// <summary>Recomputes _nextId after a Load, so newly created objects never collide with loaded ones.</summary>
     public void SyncNextIdAfterLoad()
     {
+        RepairSharedIds();
         _nextId = Objects.Count == 0 ? 1 : Objects.Max(o => o.Id) + 1;
         Upgrade();
     }

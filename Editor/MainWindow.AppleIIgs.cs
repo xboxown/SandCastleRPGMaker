@@ -567,7 +567,23 @@ public partial class MainWindow
     /// <summary>An effect's kind number on the IIgs: a Custom effect runs its commands as a Common Event effect does (spells2.s ECommon).</summary>
     private static int IIgsEffectKind(MagicEffectKind k) => (int)(k == MagicEffectKind.Custom ? MagicEffectKind.CommonEvent : k);
 
+    /// <summary>
+    /// Two different objects with one name (two "cannon": one facing north, one east) were one thing in the IIgs / MEGA65 game - the
+    /// game knows things by their names, so the second's events, counts and aim were the first's (issues.odt 2026-12-29). While
+    /// the game is packed, every object sharing its name with another is told apart by an invisible mark and its id (the game still
+    /// shows "cannon"); the names are given back after.
+    /// </summary>
     private AppleIIgsGamePack MakeAppleIIgsPack()
+    {
+        using var view = BeginLegacyView(); // (every caller - the build, the check, the colour preview: the old shape; nests safely)
+        var renamed = new List<(WorldObject Obj, string Name)>();
+        foreach (var g in _objectDatabase.Objects.GroupBy(o => o.Name.Trim(), StringComparer.Ordinal).Where(g => g.Count() > 1))
+            foreach (var o in g) { renamed.Add((o, o.Name)); o.Name = o.Name + AppleIIgsGamePack.Kind + o.Id; }
+        try { return MakeAppleIIgsPackCore(); }
+        finally { foreach (var (o, n) in renamed) o.Name = n; }
+    }
+
+    private AppleIIgsGamePack MakeAppleIIgsPackCore()
     {
         var pack = new AppleIIgsGamePack { Title = _currentProjectName ?? "Game" };
         var soundIndex = new Dictionary<int, int>(); // Sound Editor id -> its number in GAME.DAT

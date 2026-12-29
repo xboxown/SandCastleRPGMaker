@@ -126,3 +126,10 @@ border while it loads again after a death (the user loves it - keep).
   - **Since b998 the game starts at the title**: a test's first key is usually `13` (Create New Character); the demo's opening event then needs two keys (`SP,SP`).
   - Run in xemu: `& "C:\Users\Fahed Al Daye\.claude\jobs\914d2f5c\tmp\xemurun.ps1" -Disk ... -Secs N -Shot png -Mem bin`; symbols in `Player/mega65/u6.sym`.
 - Rules: never marry the MEGA65 player to its ROM (KERNAL jump table and documented registers only); work on copies of the user's projects; data passed between overlays lives in the core; `part` overwrites T3, T4, T5.
+
+## issues.odt 2026-12-29 round - see ISSUES-2026-12-29.md (19 items, the user's own list)
+b1082: 1 shared object ids fixed (CreateNew above every id; RepairSharedIds on load + a message; the user's IIgs project had
+bookshelf + New Container both 129); 2 same-named objects apart in the IIgs / MEGA65 packs (MakeAppleIIgsPack renames duplicates
+"name" + U+001F + id while packing, AppleIIgsGamePack.Shown strips it when GAME.DAT is written); the bridge inside
+MakeAppleIIgsPack too. The bridge itself WORKS on the user's IIgs project (harness "x bridge": 8 containers back) - item 3's cause
+is elsewhere: reproduce in KEGS (Use on the carried backbag -> "On what?"; Look not spilling; crate "Not possible").

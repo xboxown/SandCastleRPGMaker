@@ -972,6 +972,8 @@ public partial class MainWindow : Window
             CompactAfterLoad();
             if (!IsGameHost && KitOwnership.MakeAllIndependent(_objectDatabase) is int ownPieces and > 0) // (b1080: kits own their pieces - an older project's shared ones copied; saved with the project)
                 Dispatcher.BeginInvoke(() => StatusText.Text = $"Object Kits now own their pieces: {ownPieces} shared piece(s) were given to their kits as copies of their own (Object Editor: \"<kit> - its pieces\" folders). Save the project to keep it.");
+            if (!IsGameHost && _objectDatabase.LastRepairs.Count > 0) // (objects that had shared one id - b1082)
+                Dispatcher.BeginInvoke(() => MessageBox.Show(this, "Some objects shared one number (a bug before build 1082) - each has its own now:\n\n" + string.Join("\n", _objectDatabase.LastRepairs) + "\n\nWhat is placed on the maps keeps the first of each. Save the project to keep it.", "Objects repaired", MessageBoxButton.OK, MessageBoxImage.Information));
             MigrateIfNeeded(); // an older editor's project: Dr. Sandcastle moves its containers and books into objects (MainWindow.Migration.cs)
             // Ultima 6's tiles are 16 x 16: the map's grid is its tileset's frame size (Sprite Editor > Tileset).
             if (IsUltima6 && _tileset is { } u6Tiles && (u6Tiles.TileWidth != 16 || u6Tiles.TileHeight != 16))
