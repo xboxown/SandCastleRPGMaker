@@ -2696,8 +2696,8 @@ TryMove:
         .include "money.s"      ; (op 47)
         .include "pets.s"       ; (ACT 9-12)
         .include "ext.s"        ; (op 48: EXT and its subs)
-        .include "near.s"       ; the objects near the view (b769)
         .code2                  ; the second code segment (its own bank - asm816 makes the calls between them)
+        .include "near.s"       ; the objects near the view (b769) (b1097: moved to the second segment - the first was full)
         .include "seq.s"        ; the music driver (b1071)
         .include "haggle.s"
         .include "travel.s"

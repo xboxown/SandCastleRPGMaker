@@ -494,7 +494,14 @@ PickCell:
         jsr VehUse              ; a vehicle's controls or driver's seat (vehicles.s)
         bcc .nveh
         rts
-.nveh:  jsr ObjFlags            ; a thing with its own Use event (ownev.s)
+.nveh:  jsr ObjFlags            ; Execute On Use Self (26 - b1097): its own page, nothing asked
+        ldy #8
+        lda [ItemPtr],y
+        ldx #26
+        jsr ObjEvent
+        bcc .nself
+        rts
+.nself: jsr ObjFlags            ; a thing with its own Use event (ownev.s)
         ldy #8
         lda [ItemPtr],y
         ldx #12
@@ -1055,7 +1062,19 @@ GridLook:
         jsr FetishUse           ; an ingredient with a fetish (spellsys.s)
         bcc .nfet
         rts
-.nfet:  lda GridRec
+.nfet:  lda GridRec              ; Execute On Use Self (26 - b1097): a carried thing's own page, no "On what?"
+        sta ItemPtr
+        lda GridRec+2
+        sta ItemPtr+2
+        jsr ObjFlags
+        ldy #8
+        lda [ItemPtr],y
+        ldx #26
+        jsr ObjEvent
+        bcc .nslf
+        stz Mode
+        rts
+.nslf:  lda GridRec
         sta ItemPtr
         lda GridRec+2
         sta ItemPtr+2

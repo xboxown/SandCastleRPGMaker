@@ -266,10 +266,15 @@ gridpicked:
         sta OVA
         lda #8
         jmp ovcall
-.own:   jsr ownthing            ; its own Use event
+.own:   jsr ownthing            ; Execute On Use Self (26 - b1097), then its own Use event
+        lda #26
+        jsr objevqueue
+        bcs .ogo
+        jsr ownthing
         lda #T_USED
         jsr objevqueue
         bcc .uon
+.ogo:
         jsr promptline
         jmp runqueue
 .uon:   ldx #3                  ; anything else: used on something - "On what?" (overlay 41 - ownev.s StartUseOn)
@@ -1057,11 +1062,15 @@ pickcell:
         bne .np
         jsr nextto
         bcc .rg
-        jsr ownthing            ; a thing with its own Use event
+        jsr ownthing            ; Execute On Use Self (26 - b1097), then its own Use event
+        lda #26
+        jsr objevqueue
+        bcs .sgo
+        jsr ownthing
         lda #T_USED
         jsr objevqueue
         bcc .nown
-        jmp runqueue
+.sgo:   jmp runqueue
 .nown:  ldx #3                  ; a vehicle's controls or seat (overlay 26)
 .vh:    lda OBJREC,x
         sta DROPREC,x

@@ -216,6 +216,7 @@ public partial class GameTestWindow
             return;
         }
         if (obj is null) return;
+        if (FireObjectEvent(instance, obj, BookTriggerConditionBased.ByUseSelf)) return; // Execute On Use Self (b1097)
         if (TryUseLockTool(obj, new MapObjectOrigin(instance))) return;
         if (TryUseVehiclePart(instance, obj)) return; // a vehicle's controls, its driver's seat (GameTestWindow.Vehicles.cs)
         if (obj.Type == ObjectType.Spellbook && _player is not null && RefusedSpellbook(obj, _player)) return; // not everyone can read it (GameTestWindow.Magic.cs)
@@ -240,6 +241,7 @@ public partial class GameTestWindow
     {
         if (DefinitionOf(item) is not { } obj) return false;
         RecordItem("used", ReferencedItemCategory.Object, obj.Id); // Used object (GameTestWindow.Conditions.cs)
+        if (TryFireEventPages(item, obj.EventPages, BookTriggerConditionBased.ByUseSelf, -1, $"You use \"{obj.Name}\" - event fired.")) return true; // Execute On Use Self (b1097)
         if (TryUseLockTool(obj, source)) return true;
         if (obj.Type == ObjectType.Spellbook)
         {

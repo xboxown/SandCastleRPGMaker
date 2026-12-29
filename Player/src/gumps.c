@@ -854,6 +854,7 @@ static void use_carried(Item *it)
 {
     int category = items_category(it), id = items_item_id(it);
     if (category == CAT_CONTAINER) { open_box(it, 0); return; }
+    if (category == CAT_OBJECT && events_fire_item(category, id, 32 /* Execute On Use Self - b1097: no "On what?" */)) return;
     if (category == CAT_OBJECT && dolls_use_item(it, 0)) return; /* its paperdoll (its own By Use first) */
     if (category == CAT_OBJECT && mechanisms_use_carried(it)) return; /* a key, lockpick, keychain, sextant, map, clock, instrument */
     if (category == CAT_OBJECT && magic_use_carried(it)) return; /* a potion, food, a useable object, a spellbook */

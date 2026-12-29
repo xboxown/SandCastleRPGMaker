@@ -1957,6 +1957,7 @@ public partial class MainWindow
                     BookTriggerConditionBased.ByItemTakenOut when owner => (23, 2), // a container: something taken out of it (ownev.s MvCheck - b900)
                     BookTriggerConditionBased.ByItemPutIn when owner => (24, 2), // something put into it
                     BookTriggerConditionBased.ByPushed when owner => (25, 2), // moved across the map by the Move verb
+                    BookTriggerConditionBased.ByUseSelf when owner => (26, 2), // Execute On Use Self: Used by itself, no "On what?" (verbs.s - b1097)
                     BookTriggerConditionBased.ByRunEventHere when !owner => (9, 2), // Run Event Here (cmds2.s, b851)
                     _ => (0, 0)
                 };

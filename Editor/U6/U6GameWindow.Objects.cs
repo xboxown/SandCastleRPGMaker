@@ -236,6 +236,7 @@ public partial class U6GameWindow
             return;
         }
         if (obj is null) return;
+        if (FireObjectEvent(instance, obj, BookTriggerConditionBased.ByUseSelf)) return; // Execute On Use Self (b1097)
         if (TryUseLockTool(obj, new MapObjectOrigin(instance))) return;
         if (TryUseVehiclePart(instance, obj)) return; // a vehicle's controls, its driver's seat (U6GameWindow.Vehicles.cs)
         if (obj.Type == ObjectType.Spellbook && _player is not null && RefusedSpellbook(obj, _player)) return; // not everyone can read it (U6GameWindow.Magic.cs)
@@ -261,6 +262,7 @@ public partial class U6GameWindow
     {
         if (DefinitionOf(item) is not { } obj) return false;
         RecordItem("used", ReferencedItemCategory.Object, obj.Id); // Used object (U6GameWindow.Conditions.cs)
+        if (TryFireEventPages(item, obj.EventPages, BookTriggerConditionBased.ByUseSelf, -1, $"You use \"{obj.Name}\" - event fired.")) return true; // Execute On Use Self (b1097)
         if (TryUseLockTool(obj, source)) return true;
         if (TryFetishCast(item, obj, source switch { SlotOrigin s => s.Character, BackpackOrigin b => b.Character, _ => _player })) return true; // an ingredient with a fetish (U6GameWindow.SpellSystems.cs)
         if (obj.Type == ObjectType.Spellbook)

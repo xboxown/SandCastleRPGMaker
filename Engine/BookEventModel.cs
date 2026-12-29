@@ -69,7 +69,10 @@ public enum BookTriggerConditionBased
     /// <summary>An object itself was put down (dropped on the map). (Its own By Pickup Item: picked up.)</summary>
     ByPutDown,
     /// <summary>An object was pushed or moved on the map.</summary>
-    ByPushed
+    ByPushed,
+    /// <summary>Execute On Use Self (the user, 2026-12-29): Used by itself - its page runs at once, no "On what?" (a crystal, a radio).
+    /// Ultima 5 to 8.</summary>
+    ByUseSelf
 }
 
 /// <summary>
