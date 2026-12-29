@@ -649,6 +649,19 @@ public partial class MainWindow
             AddOtherThingsHere(menu, hit, here, t => OpenFreeMenu(p, t));
             if (hit is ObjectInstance o && _objectDatabase.Objects.FirstOrDefault(d => d.Id == o.ObjectId) is { } obj)
                 AddObjectStateMenuItems(menu, obj, o);
+            if (hit is ObjectInstance box && _objectDatabase.Objects.FirstOrDefault(d => d.Id == box.ObjectId) is { Type: ObjectType.Container } boxDef)
+            {
+                // Each placed container its own contents, like a Unity prefab: the kind stays one in the Object Editor (issues.odt 2026-12-29, b1096)
+                var inside = new MenuItem { Header = box.OwnContents is null ? "What's inside this one... (Ctrl + double-click)" : $"What's inside this one ({box.OwnContents.Count} - its own)... (Ctrl + double-click)" };
+                inside.Click += (_, _) => EditPlacedContainerContents(box);
+                menu.Items.Add(inside);
+                if (box.OwnContents is not null)
+                {
+                    var back = new MenuItem { Header = "Back to its kind's Starting Contents" };
+                    back.Click += (_, _) => { box.OwnContents = null; StatusText.Text = $"This \"{boxDef.Name}\" starts with its kind's Starting Contents again."; };
+                    menu.Items.Add(back);
+                }
+            }
             if (hit is PlacedItemInstance { Category: ReferencedItemCategory.Container } chest && _containerDatabase.Containers.FirstOrDefault(c => c.Id == chest.ItemId) is { } data)
                 AddContainerMenuItems(menu, chest, data);
             if (hit is PlacedItemInstance placedItem) AddBelongsToMenu(menu, placedItem);

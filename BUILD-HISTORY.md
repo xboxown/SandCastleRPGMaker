@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1096** (2026-12-29) - Map Editor: right-click any placed container - What's inside this one... - to give that one its own contents (like a prefab); its kind in the Object Editor stays one.
 - **b1095** (2026-12-29) - New: a Noise level on weapons and armour (heard that much further off while walking) and a Blind tick in the Character Editor - Ultima 6, 7 and 8; Windows, Apple IIgs and the C player (MEGA65 still to come).
 - **b1094** (2026-12-29) - Ultima 6: a container's Settings window shows only what it needs - no Name, Weight, Price or solid-size picture; Event and Starting Contents stay.
 - **b1093** (2026-12-29) - Ultima 6 chairs: four facings in the Object Editor (no chair back, no seats); you sit by stepping onto a chair and stand by stepping off - Use no longer sits. Ultima 7 and 8 unchanged.
