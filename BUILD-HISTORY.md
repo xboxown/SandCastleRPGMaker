@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1100** (2026-12-29) - Ultima 6: a book's Settings window shows just its words and its Event tab - no Name, Weight, Price, Behavior or solid-size picture.
 - **b1099** (2026-12-29) - issues.odt: its pictures show again, and every item is marked Complete.
 - **b1098** (2026-12-29) - New container event trigger: By Throw Away - a container thrown (dropped more than a square away) can break, or anything else you script. Ultima 5 to 8, every platform.
 - **b1097** (2026-12-29) - New object event trigger: Execute On Use Self - Use the object by itself and its event runs at once, without asking On what? (a crystal, a radio). Ultima 5 to 8, every platform.

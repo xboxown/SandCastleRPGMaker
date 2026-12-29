@@ -159,3 +159,4 @@ b1099: item 19 - issues.odt: 13 lost picture links repaired (empty xlink:href in
 for items 1-19 at its end (backup _sandcastle_test_temp/issues_backup_b1098.odt). ISSUES-2026-12-29.md ALL DONE.
 Open follow-ups: MEGA65 hearing / noise / Blind (item 15); MEGA65 sleeping characters' lying look (item 8: the Avatar only);
 the IIgs window rule for sight was not added (Windows only, b1084 reverted anyway). The user tests next.
+b1100: Ultima 6 book Settings window - BookEditorWindow.ShowAsSettings hides Identity + Behavior (incl. SolidSize); words notepad + Event stay. NEXT: IIgs DISK MODE (memory iigs-disk-mode.md): GAME.DAT cut into GAME.DAT + GFX.n (encrypted), loader in main.s LoadData + sound.s FindFile/SwapFor; F5 asks hard drive / disk mode.

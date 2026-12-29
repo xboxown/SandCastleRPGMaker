@@ -99,7 +99,16 @@ public partial class BookEditorWindow : Window
     private readonly List<SpriteAnimator> _overlaySpriteAnimators = new();
 
     /// <summary>The Object Editor's "Settings..." popup: this one book, no list, no toolbar.</summary>
-    public void ShowAsSettings(string name) => ObjectSettingsMode.Apply(this, BookListBox, name);
+    public void ShowAsSettings(string name)
+    {
+        ObjectSettingsMode.Apply(this, BookListBox, name);
+        if (!ProjectSession.IsUltima6) return;
+        // Ultima 6 (the user, 2026-12-29): no name / weight / price, no behaviour, no solid-size picture - the book's words and its
+        // Event tab stay.
+        foreach (var box in new FrameworkElement[] { NameBox, SolidSize })
+            for (DependencyObject? d = box; d is not null; d = LogicalTreeHelper.GetParent(d))
+                if (d is GroupBox g) { g.Visibility = Visibility.Collapsed; break; }
+    }
 
     public BookEditorWindow(BookDatabase? existing, SpriteDatabase sprites, FactionDatabase factions, ResourceDatabase resources, ObjectDatabase objects, VariableDatabase variables, StatDatabase stats, ContainerDatabase containers)
     {
