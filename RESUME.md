@@ -1,6 +1,6 @@
 # RESUME
 
-**Last build: b1127** (2026-12-30) - closing the remaining gaps. DONE: b1125 Avatar own events + By Death + Resurrect Avatar (IIgs/MEGA65), b1126 16 HUD frames IIgs (MEGA65 4: attic full), b1127 Change Tile upper floors; Do Verb checked (no gap). LEFT (bigger): Attack by the Avatar (needs an Avatar target in IIgs/MEGA65 combat), Cast Spell by others (Avatar built into level/mana/reagents), Teleport across maps (characters stay on own map), text formulas / Change Name from formula / Case on texts (runtime text strings), custom stats in Change/Reset Stat, Scene Distribute Points, Change Tile from a formula, Game Data / HUD variants, words CantHold (liquid names) + AQuest (floating text).
+**Last build: b1129** (2026-12-30) - LOOP "1-6": gaps. DONE: b1125 Avatar events/Resurrect, b1126 HUD frames, b1127 Change Tile floors, b1128 Attack by Avatar (EXT 66 combat on), b1129 Cast Spell by anyone (+ IIgs Cast read-one-byte-early fix). NEXT: 3 Teleport across maps, 4 text formulas (Change Name formula / Case on texts / words with formulas), 5 custom stats, Scene Distribute Points, Game Data/HUD variants, Change Tile formula, 6 words CantHold + AQuest.
  HERE (power cut, lost connection, crash)
 
 This note is updated and pushed with every build. After any interruption, read it first and carry on from **"Now"**.
