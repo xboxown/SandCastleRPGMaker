@@ -187,3 +187,12 @@ in DrawObjects via DrawSprite0's HkForce, SpotTakeOff in Get, SpotDropAt in Drop
 world_spot_top / take / put / put_at + drawing; u6.c Get; gumps.c drop (triggers 34 / 35). CommandList.docx: step-by-step rod / hook /
 meat tutorial. OPEN: MEGA65 (its core is full - needs room freed first); Windows U7 / U8 Get / put (they draw it); C player Use > On
 what?; the IIgs / C player "It has a thing on it" condition; stacks put on whole. IIgs segment 1: 31 bytes left; data ~600 bytes left.
+(after b1105) MEGA65 core room: TRIED moving buffers (FMTBUF, EXSTK, EXTAGS, DBGL, SECT, buf...) to $C000 (+ $D030 bit 5 off, cleared
+at start): the game no longer starts (BASIC screen) - $C000 is not safe RAM while the game runs. REVERTED. Next idea: dump memory
+while playing to find really free RAM, or move core code (called only from the core) into overlays.
+NOW: HUD Editor "Party List" piece (memory party-list-hud.md), Windows first.
+b1106: HUD PARTY LIST (Windows). HudPieceKind.PartyList + HudPiece.Party (PartyListSettings: rows, row height, sprite / name / hp /
+icon places, HpText, NameColor, Ailments colour + icon, HpColors below %, up / down arrows). HUD Editor (HudEditorWindow.PartyList.cs:
+drag-the-parts row frame, colours, arrows; canvas preview). Game U6GameWindow.PartyList.cs (rows, ailment queue = Vitals.Order oldest
+first, hp colour, arrows + mouse wheel; redrawn when a member's name / hp / ailment changes). NEXT: Apple IIgs party list, then
+MEGA65 (room first), then the Character Kit plan.

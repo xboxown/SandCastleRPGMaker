@@ -299,7 +299,11 @@ public enum HudPieceKind
     /// <summary>Inventory view: what the shown member carries in stones, as Ultima 6 shows under the paper doll - "E:3/23s I:9/46s":
     /// E what they wear and hold (at most their Strength), I all they carry (at most 2 x Strength). Its Text is the pattern
     /// ({E} {EMax} {I} {IMax}; empty: Ultima 6's) - the user, issues.odt 2026-12-14.</summary>
-    Weights
+    Weights,
+    /// <summary>The party, one row each (b1106, the user 2026-12-29): the member's animated sprite, name and hit points, laid out in
+    /// a row the author designs; name colours and small icons for ailments (a queue: the oldest shows till it ends), hit points'
+    /// colours by health; up / down arrows when more members than rows. Party only.</summary>
+    PartyList
 }
 
 /// <summary>The verbs of the command bar (Ultima 6's reference card: the first letter of each).</summary>
@@ -365,7 +369,9 @@ public class HudPiece
     public int CommonEventId { get; set; } = -1;
 
     /// <summary>A copy to change in play (Move / Set Picture / Set Text) - the HUD Editor's stays as made.</summary>
-    public HudPiece Copy() => (HudPiece)MemberwiseClone();
+    /// <summary>A Party List piece's own settings (b1106).</summary>
+    public PartyListSettings Party { get; set; } = new();
+    public HudPiece Copy() { var c = (HudPiece)MemberwiseClone(); c.Party = Party.Copy(); return c; }
     /// <summary>Pieces that can go in a custom panel.</summary>
     public static bool CanBeInPanel(HudPieceKind kind) => kind is HudPieceKind.Picture or HudPieceKind.CustomButton or HudPieceKind.CommandButton
         or HudPieceKind.Label or HudPieceKind.DateText or HudPieceKind.Compass or HudPieceKind.SunMoon;
@@ -475,3 +481,37 @@ public class U5CommandKey
     public string Name { get; set; } = "New command";
     public int CommonEventId { get; set; } = -1;
 }
+
+/// <summary>A HUD Party List (b1106 - the user, 2026-12-29). Each row is a frame the author lays out: where the sprite, the name and
+/// the hit points sit in it (pixels from the row's top-left). Ailments: a colour for the name and an optional little icon each; when
+/// several are on, the oldest shows until it ends, then the next (a queue). Hit points: a colour for each health level (below its percent).</summary>
+public class PartyListSettings
+{
+    public int Rows { get; set; } = 4;
+    public int RowHeight { get; set; } = 24;
+    public bool ShowSprite { get; set; } = true;
+    public int SpriteX { get; set; }
+    public int SpriteY { get; set; }
+    public bool ShowName { get; set; } = true;
+    public int NameX { get; set; } = 20;
+    public int NameY { get; set; } = 2;
+    public bool ShowHp { get; set; } = true;
+    public int HpX { get; set; } = 20;
+    public int HpY { get; set; } = 12;
+    /// <summary>The hit points' words: {0} now, {1} the most.</summary>
+    public string HpText { get; set; } = "{0}/{1}";
+    public int IconX { get; set; } = 90;
+    public int IconY { get; set; } = 2;
+    /// <summary>The name's colour with no ailment ("" the HUD's text colour).</summary>
+    public string NameColor { get; set; } = string.Empty;
+    /// <summary>Per ailment (Poisoned, Asleep, Paralyzed, Charmed, Cursed, Invisible, Protected): the name's colour ("" unchanged) and an icon.</summary>
+    public List<PartyAilmentLook> Ailments { get; set; } = new();
+    /// <summary>Hit points' colours: below each percent (lowest first wins), e.g. 25 red, 50 yellow; none: the text colour.</summary>
+    public List<PartyHpColor> HpColors { get; set; } = new() { new() { BelowPercent = 25, Color = "#FFFF3030" }, new() { BelowPercent = 50, Color = "#FFFFD030" } };
+    public SpriteLink UpArrow { get; set; } = new();
+    public SpriteLink DownArrow { get; set; } = new();
+    public PartyListSettings Copy() { var c = (PartyListSettings)MemberwiseClone(); c.Ailments = Ailments.Select(a => new PartyAilmentLook { Ailment = a.Ailment, Color = a.Color, Icon = a.Icon }).ToList(); c.HpColors = HpColors.Select(h => new PartyHpColor { BelowPercent = h.BelowPercent, Color = h.Color }).ToList(); return c; }
+}
+
+public class PartyAilmentLook { public string Ailment { get; set; } = "Poisoned"; public string Color { get; set; } = string.Empty; public SpriteLink Icon { get; set; } = new(); }
+public class PartyHpColor { public int BelowPercent { get; set; } = 50; public string Color { get; set; } = string.Empty; }

@@ -31,6 +31,8 @@ public partial class U6GameWindow
         /// <summary>How cold and how hot it is, 0-63 (their .Temperature.cs).</summary>
         public int Cold, Heat;
         public Ailment Ailments;
+        /// <summary>The order the ailments came on (the HUD's Party List shows the oldest - b1106).</summary>
+        public List<Ailment> Order = new();
         public double PoisonRemainingMs, PoisonNextTickMs, SleepRemainingMs, ParalyzeRemainingMs, CharmRemainingMs, CurseRemainingMs, InvisibleRemainingMs, ProtectedRemainingMs;
         public bool Dead;
         public double FeignRemainingMs, RiseRemainingMs;
@@ -312,6 +314,7 @@ public partial class U6GameWindow
         if (IsDead(character) || (ailment is not (Ailment.Invisible or Ailment.Protected or Ailment.FeignDeath or Ailment.WithstandDeath) && character.Survival.Immunities.HasFlag(ailment))) return false;
         var vitals = VitalsOf(character);
         vitals.Ailments |= ailment;
+        if (!vitals.Order.Contains(ailment)) vitals.Order.Add(ailment); // (the queue - b1106)
         var s = character.Survival;
         switch (ailment)
         {
@@ -352,6 +355,7 @@ public partial class U6GameWindow
         var vitals = VitalsOf(character);
         if (!vitals.Ailments.HasFlag(ailment)) return;
         vitals.Ailments &= ~ailment;
+        vitals.Order.Remove(ailment);
         if (ailment == Ailment.Poisoned && !IsDead(character)) U6Say(W("PoisonGone", character.Name)); // (b1089)
         if (ailment is Ailment.Asleep or Ailment.Paralyzed && !IsIncapacitated(character)) ResumeActing(character);
         if (character == _player) StatusText.Text = $"You are no longer {Ailments.Describe(ailment).ToLowerInvariant()}.";

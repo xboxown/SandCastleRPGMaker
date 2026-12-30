@@ -1879,6 +1879,7 @@ public partial class U6GameWindow : Window
         _logicFrame++;
         _frameWork.Restart();
         TickSceneWaits(deltaSeconds * 1000); // Wait in a scene, the world paused (U6GameWindow.U6Scene.cs)
+        if (_logicFrame % 6 == 0) CheckPartyListChanged(); // the HUD's Party List: drawn again when a member's name / hit points / ailment changed (b1106)
         try
         {
             GameFrame(deltaSeconds);

@@ -234,6 +234,7 @@ public partial class U6GameWindow
                 HudPieceKind.BodySlot => HudBodySlot(piece, member),
                 HudPieceKind.CarriedItems => HudCarried(piece, member),
                 HudPieceKind.CharacterSprite => HudCharacterSprite(piece, member),
+                HudPieceKind.PartyList => HudPartyList(piece), // (U6GameWindow.PartyList.cs - b1106)
                 _ => null
             };
             if (visual is null) continue;

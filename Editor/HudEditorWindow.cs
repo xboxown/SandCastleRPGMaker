@@ -16,7 +16,7 @@ namespace SandcastleRpgMaker.Editor;
 /// compass, sun and moons, date. Several HUDs (issues.odt 2026-11-30): the default one (System Settings' Ultima6.Hud, bold with a
 /// star) is the game's; the others (Ultima6.OtherHuds) are for a title screen (System Settings > Title Screen > HUD) and the like.
 /// </summary>
-public sealed class HudEditorWindow : Window
+public sealed partial class HudEditorWindow : Window
 {
     private HudDesign _hud;
     private readonly Ultima6Settings _u6;
@@ -105,7 +105,7 @@ public sealed class HudEditorWindow : Window
             ("Screen:", new[] { HudPieceKind.GameView, HudPieceKind.TextArea, HudPieceKind.Panel, HudPieceKind.Picture }),
             ("Panel:", new[] { HudPieceKind.BodySlot, HudPieceKind.CarriedItems, HudPieceKind.CharacterSprite, HudPieceKind.Weights, HudPieceKind.Portrait, HudPieceKind.Stats, HudPieceKind.MemberName, HudPieceKind.CombatMode }),
             ("Buttons:", new[] { HudPieceKind.CommandButton, HudPieceKind.CustomButton }),
-            ("Extras:", new[] { HudPieceKind.Compass, HudPieceKind.SunMoon, HudPieceKind.DateText, HudPieceKind.Label })
+            ("Extras:", new[] { HudPieceKind.Compass, HudPieceKind.SunMoon, HudPieceKind.DateText, HudPieceKind.Label, HudPieceKind.PartyList })
         })
         {
             var toolbox = new WrapPanel { Margin = new Thickness(0, 0, 0, 2) };
@@ -273,6 +273,7 @@ public sealed class HudEditorWindow : Window
 
     private static string KindHelp(HudPieceKind kind) => kind switch
     {
+        HudPieceKind.PartyList => "The party, a row each: their animated sprite, name and hit points - laid out and coloured as you like (ailments, health). Party only.",
         HudPieceKind.CharacterSprite => "The member shown, animated - a bag's look while it is open (Savage Empire, Martian Dreams). The cursor picks it: its On Activate Common Event, or it closes the bag / shows the stats.",
         HudPieceKind.GameView => "Where the world shows, and how big (Ultima 6: 160 x 160 at 8,8). Only one.",
         HudPieceKind.TextArea => "The messages, scrolling, and what the player types: Move-, Talk to-, the conversation, everything that happens in a fight. Only one.",
@@ -542,6 +543,9 @@ public sealed class HudEditorWindow : Window
                 _props.Children.Add(SpritePicker("Sprite while pressed (none: its own, darkened)", piece.PressedSprite, link => piece.PressedSprite = link));
                 _props.Children.Add(MakeButton("Event...", () => OpenButtonEvent(piece)));
                 _props.Children.Add(Note("Trigger: Always. Cycle: Only Once. Both fixed - a click runs the event once; when it has finished, another click runs it again."));
+                break;
+            case HudPieceKind.PartyList:
+                BuildPartyListProps(piece); // (HudEditorWindow.PartyList.cs - b1106)
                 break;
             case HudPieceKind.CharacterSprite:
             {
@@ -859,6 +863,9 @@ public sealed class HudEditorWindow : Window
                 return holder;
             case HudPieceKind.Portrait:
                 holder.Children.Add(Dashed(new Size(w, h), z, Brushes.Orange, name ?? "portrait"));
+                return holder;
+            case HudPieceKind.PartyList:
+                holder.Children.Add(PartyListPreview(piece, w, h, z));
                 return holder;
             case HudPieceKind.CharacterSprite:
                 if (DollLook.Frame(DollLook.SpriteOf(piece.Sprite, _sprites)) is { } own) holder.Children.Add(Pixel(own, w, h, z));
