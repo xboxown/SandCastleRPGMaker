@@ -1,6 +1,6 @@
 # RESUME
 
-**Last build: b1120** (2026-12-30) - LOOP "go 1-8": 1 DONE b1118 (Play Video -> Animation Scene), 2 DONE b1119 (U7/U8 things on it), 3 DONE (audit: IIgs + C player cover every command U6 offers; partial IIgs limits listed in memory parity-loop.md for the report), 4 IN PROGRESS: b1120 MEGA65 line of sight (ov61 lineclear, ov12 seaware) - next MEGA65 Use-to-put-on spots, then old tasks #25 (events ops/formulas check) and #27 (maps/floors + disk-swap screen). Then 5 C player Use->On what, 6 stacks on spots, 7 message texts, 8 report. RULE: never mix U5/U6.
+**Last build: b1123** (2026-12-30) - LOOP "go 1-8": 1-6 DONE (b1118 Play Video scene, b1119 U7/U8 things on it, audit done, b1120-1121 MEGA65 sight + Use on holder (tasks #25/#27 found already complete), b1122 C player Use->On what, b1123 one of a stack on a spot IIgs/MEGA65). NEXT 7: message-text check (IIgs/MEGA65/C words vs Windows U6 U6Keys/W texts), then 8 final report (include the partial IIgs limits list from memory parity-loop.md).
  HERE (power cut, lost connection, crash)
 
 This note is updated and pushed with every build. After any interruption, read it first and carry on from **"Now"**.
