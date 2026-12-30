@@ -140,7 +140,8 @@ main:   lda #$60                ; the music driver's place ($2400): a lone RTS u
 .go0:
         jsr drawview
         jsr arriveevents
-loop:   lda QN                  ; events left queued by a command (a thing broken - its By Destroy Item): run now, while SELFREC
+loop:   jsr plcheck             ; the HUD's Party List: drawn again when hit points / ailments changed (overlay 59 - b1113)
+        lda QN                  ; events left queued by a command (a thing broken - its By Destroy Item): run now, while SELFREC
         beq .lk                 ; is still it (b1052: they waited for the next step - "at itself" was then another's square)
         lda MODE
         ora EVRUN
@@ -2933,6 +2934,60 @@ SPSQ:   .fill 4
 SPHREC: .fill 4
 SPBEST: .fill 4
 SPBS:   .byte 0
+
+; ---- the HUD's Party List (b1113): drawn by overlay 59 when the party's hit points change, or PLDIRTY (an ailment, the HUD) ----
+plcheck:
+        lda PLON
+        cmp #2
+        beq .o
+        lda AVREC+C_HP          ; the signature: the hit points' low bytes, how many
+        clc
+        adc PARTYN
+        sta T3
+        ldx #3
+.p:     lda PARTYP,x
+        sta S32,x
+        dex
+        bpl .p
+        ldx PARTYN
+.m:     beq .c
+        ldz #C_HP
+        lda [S32],z
+        clc
+        adc T3
+        sta T3
+        clc
+        lda S32
+        adc #64
+        sta S32
+        bcc .n
+        inc S32+1
+        bne .n
+        inc S32+2
+.n:     dex
+        bra .m
+.c:     lda PLON
+        beq .dr
+        lda PLDIRTY
+        bne .dr
+        lda T3
+        cmp PLSIG
+        beq .o
+.dr:    lda T3
+        sta PLSIG
+        lda #0
+        sta PLDIRTY
+        sta OVA
+        lda #<OV
+        sta OVTGT
+        lda #>OV
+        sta OVTGT+1
+        lda #59
+        jmp ovcall
+.o:     rts
+PLON:   .byte 0                 ; 0 not looked yet, 1 on the HUD, 2 none
+PLSIG:  .byte 0
+PLDIRTY: .byte 0
 
 ; (MX, MY) in the view? carry set: COL, ROW its cell
 inview: sec

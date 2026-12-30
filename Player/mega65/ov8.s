@@ -291,6 +291,8 @@ lvwords:
 
 ; every live piece on the HUD itself drawn
 hudlive:
+        lda #1                  ; (the Party List over it again - overlay 59, b1113)
+        sta PLDIRTY
         jsr liveall
         jmp invdraw
 liveall:
@@ -614,6 +616,8 @@ SVCOL:  .byte 0
 ; colour): "M-D-YYYY Wind:X" (Britannia's calendar: 12 months of 28 days, from 161; the wind turning every 3 hours, C calm). Drawn
 ; when they change. b1032. ----
 invdraw:
+        lda #1                  ; (the Party List over it again - b1113)
+        sta PLDIRTY
         jsr ownerrec            ; (the shown member's - owner.s)
         jsr invgrid
         lda OPENBAG             ; the HUD's Character Sprite (overlay 57 +15 - charspr.s; b1054)

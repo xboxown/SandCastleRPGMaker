@@ -24,6 +24,7 @@ AIL_N = 10                      ; (10 x 24 = 240: an 8-bit index)
         jmp ailon               ; +9 WP gets ailment A (a trap's)
         jmp reveal              ; +12 no one invisible any more (Reveal - spells2.s EReveal)
         jmp ailclear            ; +15 WP's ailments all gone (Heal Fully - b1046)
+        jmp plshown             ; +18 A = the ailment WP shows in the Party List (the oldest still on; 0 none - b1113)
 
 reveal: ldy #0
 .l:     cpy #AIL_N*24
@@ -108,6 +109,8 @@ ailon:  sta ABIT
         lda #0
         sta AILTAB+4,y
 .have:  sty AY
+        jsr plqadd              ; the Party List's queue (b1113)
+        ldy AY
         lda ABIT
         ora AILTAB+4,y
         sta AILTAB+4,y
@@ -236,6 +239,10 @@ ailclear:
 ACB:    .byte 0
 ; WP loses ailment A
 ailoff: sta ABIT
+        pha                     ; (the Party List drawn again - b1113)
+        lda #1
+        sta PLDIRTY
+        pla
         jsr ailfind
         bcc .out
         sty AY
@@ -529,3 +536,75 @@ ov7look:
         sta OVTGT+1
         lda #7
         jmp ovcall
+
+; ---- the Party List's queue (b1113, the IIgs's partylist.s PlQAdd / PlShown): each AILTAB entry's ailments in the order they came ----
+; Y = the entry (AY), ABIT the new one (before it is set): the ones still on kept in order, the new one last
+plqadd: lda #1
+        sta PLDIRTY
+        lda AILTAB+4,y
+        sta PQF
+        ldx #0
+.cp:    lda AILQ,y
+        sta PQT,x
+        iny
+        inx
+        cpx #8
+        bcc .cp
+        ldy AY
+        ldx #0
+.k:     cpx #8
+        bcs .ap
+        lda PQT,x
+        beq .nk
+        and PQF
+        beq .nk
+        lda PQT,x
+        cmp ABIT
+        beq .nk
+        sta AILQ,y
+        iny
+.nk:    inx
+        bra .k
+.ap:    lda ABIT
+        sta AILQ,y
+        iny
+        tya
+        sec
+        sbc AY
+        tax
+.z:     cpx #8
+        bcs .d
+        lda #0
+        sta AILQ,y
+        iny
+        inx
+        bra .z
+.d:     rts
+; WP: A = the ailment it shows (the oldest still on), 0 none
+plshown:
+        jsr ailfind
+        bcs .have
+        lda #0
+        rts
+.have:  lda AILTAB+4,y
+        and #127
+        sta PQF
+        beq .o
+        ldx #0
+.l:     lda AILQ,y
+        beq .n
+        and PQF
+        bne .o
+.n:     iny
+        inx
+        cpx #8
+        bcc .l
+        lda #1                  ; (none queued: the lowest one on)
+.lo:    bit PQF
+        bne .o
+        asl a
+        bra .lo
+.o:     rts
+PQF:    .byte 0
+PQT:    .fill 8
+AILQ:   .fill AIL_N*24
