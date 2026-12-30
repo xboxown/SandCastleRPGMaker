@@ -1393,6 +1393,27 @@ strike: lda #<OV                ; from afar: ammo, the missile's flight (overlay
         jsr wpisav
         bcs .fb
         lda [WP],z
+        and #2                  ; the Avatar's first blow on it: it calls for help (b1134 - overlay 62, Windows)
+        bne .hh
+        lda ATKP
+        cmp #<AVREC
+        bne .hh
+        lda ATKP+1
+        cmp #>AVREC
+        bne .hh
+        lda ATKP+2
+        ora ATKP+3
+        bne .hh
+        lda #5
+        sta OVA
+        lda #<(OV+0)
+        sta OVTGT
+        lda #>(OV+0)
+        sta OVTGT+1
+        lda #62
+        jsr ovcall
+        ldz #C_FLAGS
+.hh:    lda [WP],z
         ora #2
         sta [WP],z
 .fb:    lda DMG                 ; its damage type, and the struck one's rule for it (overlay 43 - tough.s BlowType)
@@ -1422,6 +1443,23 @@ strike: lda #<OV                ; from afar: ammo, the missile's flight (overlay
         bpl .wq
         lda #T_HIT              ; its own By Hit event
         jsr charevq
+        ldz #C_HP               ; "Ouch!" maybe (b1134 - overlay 62 hurtwp): its hit points less the damage
+        sec
+        lda [WP],z
+        sbc DMG
+        sta $1150
+        inz
+        lda [WP],z
+        sbc #0
+        sta $1151
+        lda #0
+        sta OVA
+        lda #<(OV+9)
+        sta OVTGT
+        lda #>(OV+9)
+        sta OVTGT+1
+        lda #62
+        jsr ovcall
         lda DMG                 ; its hit points less the damage (knocked out, or killed - hpafter)
         jsr hpafter
         bcs .dead

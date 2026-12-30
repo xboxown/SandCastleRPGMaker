@@ -98,6 +98,14 @@ keyon:  jsr lktarget
 .nofit: lda #W_NOFIT
         ldx #0
         jsr printsaid
+        lda #8                  ; Wrong key: one of the party says so (b1134 - overlay 62)
+        sta OVA
+        lda #<(OV+3)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #62
+        jsr ovcall
         jmp promptline
 .fits:  ldz #6
         lda [FP32],z
@@ -268,7 +276,16 @@ pickgone:
         jsr ovcall
         lda #W_PICKBROKE
         ldx #0
-        jmp printsaid
+        jsr printsaid
+        lda #9                  ; Lockpick broke: the Avatar says so (b1134 - overlay 62)
+        sta OVA
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #62
+        jsr ovcall
+        rts
 ; history A for the thing FP32 (its name)
 lkhist: sta HSK
         ldz #8

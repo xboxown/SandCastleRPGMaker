@@ -199,3 +199,9 @@ icon places, HpText, NameColor, Ailments colour + icon, HpColors below %, up / d
 drag-the-parts row frame, colours, arrows; canvas preview). Game U6GameWindow.PartyList.cs (rows, ailment queue = Vitals.Order oldest
 first, hp colour, arrows + mouse wheel; redrawn when a member's name / hp / ailment changes). NEXT: Apple IIgs party list, then
 MEGA65 (room first), then the Character Kit plan.
+
+## QUEUED (user, 2026-12-30) - Ultima 6 floating text, after verbose
+- Windows is the reference; U6 has no floating text: lines go in the text area. Floating text ONLY as fallback when the HUD has no text area (Windows + C player already do this).
+- PARITY FIX FIRST: IIgs + MEGA65 lack the no-text-area fallback (bug) - draw floating text over the character when the HUD has no text area, as Windows. With a text area: unchanged.
+- NEW: "Floating Text" settings tab (Ultima 6 projects only): font (Sprite Editor font or standard), colour, size - used on every platform.
+- Tab shown/hidden ONLY after an F5 test run (Windows, MEGA65 emulator, IIgs KEGS), never while editing the HUD: HUD without a text area + F5 run (engine uses defaults) -> after the window/emulator closes, the tab appears. Text area added back -> tab stays until the next F5 test ends, then hides.

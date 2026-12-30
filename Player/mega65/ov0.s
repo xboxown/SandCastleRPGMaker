@@ -439,7 +439,19 @@ t_hp:   jsr readwho
         inz
         lda [WP],z
         sta EXA+1
-.set:   ldz #C_HP
+.set:   lda EXA                 ; "Ouch!" maybe (b1134 - overlay 62 hurtwp, Windows' Damage)
+        sta $1150
+        lda EXA+1
+        sta $1151
+        lda #0
+        sta OVA
+        lda #<(OV+9)
+        sta OVTGT
+        lda #>(OV+9)
+        sta OVTGT+1
+        lda #62
+        jsr ovcall
+        ldz #C_HP
         lda EXA
         sta [WP],z
         inz

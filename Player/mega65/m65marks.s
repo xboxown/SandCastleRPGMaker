@@ -61,6 +61,7 @@ M_WEIGHTS   = 62
 M_WEAPONS   = 63
 M_KITS      = 64
 M_SPARK     = 65
+M_VERBOSE   = 71                ; (b1134: the characters' own lines - u16 bytes, u16 who (map, place, set), the sets)
 M_PARTYLIST = 70                ; (b1113: the HUD's Party List - partylist.s, 40 words or one 0)
 M_SPOTS     = 69                ; (b1110: things on it - the holders' spots, spots.s)
 M_HEAR      = 68                ; (b1110: who hears, how far; blind, noisy gear - senses.s)
