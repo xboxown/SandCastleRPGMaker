@@ -87,6 +87,7 @@ main:   lda #$60                ; the music driver's place ($2400): a lone RTS u
         jsr screen
         jsr facts
         jsr bxinit              ; the containers' looks (b1109)
+        jsr spinit              ; things on it: the holders' spots (b1110)
         jsr hudback
         jsr textinit
         jsr livedraw            ; the HUD's live pieces (overlay 8: the font is in now)
@@ -2395,6 +2396,7 @@ drawobjects:
         lda [Q32],z
         sta SPR+1
         jsr drawspr
+        jsr spdraw              ; the things on it, on its picture (spots.s SpotsDraw - b1110)
         lda COL                 ; a stack: how many under it (qty.s QtyDrawMap)
         asl a
         asl a
@@ -2664,6 +2666,274 @@ BXSH:   .byte 0
 BXLO:   .fill 256
 BXHI:   .fill 256
 
+; ---- THINGS ON IT (the IIgs's spots.s, b1110): GAME.DAT's "spots" - a count, then each holder kind: name, spots, each spot x, y
+; (on the holder's picture, from its top-left), takes (n), n names - copied to SPTAB ($0800, free RAM). A thing on a spot is an
+; object inside its holder: flag 256, In (+14) the holder's number, x (+0) the spot, y (+2) $FFFE ----
+SPTAB  = $0800
+spinit: lda #M_SPOTS
+        jsr part
+        lda #>SPTAB
+        sta .w+2
+        ldx #8
+.p:     ldz #0
+        ldy #0
+.b:     lda [P32],z
+.w:     sta SPTAB,y
+        iny
+        inz
+        bne .b
+        inc P32+1
+        bne .q
+        inc P32+2
+.q:     inc .w+2
+        dex
+        bne .p
+        lda SPTAB+1
+        bne .bad
+        lda SPTAB
+        cmp #33
+        bcc .o
+.bad:   lda #0
+        sta SPTAB
+.o:     rts
+; A = byte A of the spot SPP points at
+sprd:   clc
+        adc SPP
+        sta .m+1
+        lda SPP+1
+        adc #0
+        sta .m+2
+.m:     lda $ffff
+        rts
+; SPP past its spot (6 + 2 x its takes)
+spnext: lda #4
+        jsr sprd
+        asl a
+        clc
+        adc #6
+        clc
+        adc SPP
+        sta SPP
+        bcc .o
+        inc SPP+1
+.o:     rts
+; SPNM = a name: carry set if a holder kind - SPP0 its first spot, SPC its spots
+spkind: lda SPTAB
+        sta SPK2
+        lda #<(SPTAB+2)
+        sta SPP
+        lda #>(SPTAB+2)
+        sta SPP+1
+.k:     lda SPK2
+        bne .one
+        clc
+        rts
+.one:   lda #2
+        jsr sprd
+        sta SPC
+        lda #0
+        jsr sprd
+        sta T3
+        lda #1
+        jsr sprd
+        sta T4
+        clc
+        lda SPP
+        adc #4
+        sta SPP
+        bcc .c
+        inc SPP+1
+.c:     lda T3
+        cmp SPNM
+        bne .sk
+        lda T4
+        cmp SPNM+1
+        bne .sk
+        lda SPP
+        sta SPP0
+        lda SPP+1
+        sta SPP0+1
+        sec
+        rts
+.sk:    lda SPC
+        sta T3
+.s:     lda T3
+        beq .nk
+        jsr spnext
+        dec T3
+        bra .s
+.nk:    dec SPK2
+        bra .k
+; HIX = Q32's number (Q32 - OBJS) / 16
+spidx:  sec
+        lda Q32
+        sbc OBJS
+        sta HIX
+        lda Q32+1
+        sbc OBJS+1
+        sta HIX+1
+        lda Q32+2
+        sbc OBJS+2
+        sta T3
+        ldx #4
+.s:     lsr T3
+        ror HIX+1
+        ror HIX
+        dex
+        bne .s
+        rts
+; Q32 = the first object, SPK its count; spadv the next
+spfirst:
+        ldx #3
+.c:     lda OBJS,x
+        sta Q32,x
+        dex
+        bpl .c
+        lda OBJN
+        sta SPK
+        lda OBJN+1
+        sta SPK+1
+        rts
+spadv:  clc
+        lda Q32
+        adc #16
+        sta Q32
+        bcc .d
+        inc Q32+1
+        bne .d
+        inc Q32+2
+.d:     lda SPK
+        bne .d1
+        dec SPK+1
+.d1:    dec SPK
+        rts
+; carry set if Q32 is a thing on the holder HIX
+spis:   ldz #7
+        lda [Q32],z
+        and #1
+        beq .no
+        ldz #2
+        lda [Q32],z
+        cmp #$fe
+        bne .no
+        inz
+        lda [Q32],z
+        cmp #$ff
+        bne .no
+        ldz #14
+        lda [Q32],z
+        cmp HIX
+        bne .no
+        inz
+        lda [Q32],z
+        cmp HIX+1
+        bne .no
+        sec
+        rts
+.no:    clc
+        rts
+spsave: ldx #3
+.c:     lda Q32,x
+        sta SPSQ,x
+        dex
+        bpl .c
+        rts
+sprest: ldx #3
+.c:     lda SPSQ,x
+        sta Q32,x
+        dex
+        bpl .c
+        rts
+; the holder Q32 (just drawn - its corner HLX0 / HLY0): the things on it drawn on its picture
+spdraw: lda SPTAB
+        beq .o
+        ldz #8
+        lda [Q32],z
+        sta SPNM
+        inz
+        lda [Q32],z
+        sta SPNM+1
+        jsr spkind
+        bcs .go
+.o:     rts
+.go:
+        jsr spsave
+        jsr spidx
+        jsr spfirst
+.l:     lda SPK
+        ora SPK+1
+        lbeq .d
+        jsr spis
+        bcc .n
+        ldz #0                  ; its spot
+        lda [Q32],z
+        cmp SPC
+        bcs .n
+        tax
+        lda SPP0
+        sta SPP
+        lda SPP0+1
+        sta SPP+1
+.f:     cpx #0
+        beq .at
+        phx
+        jsr spnext
+        plx
+        dex
+        bra .f
+.at:    lda #1                  ; (sprd changes the carry: each word fetched first)
+        jsr sprd
+        sta T4
+        lda #0
+        jsr sprd
+        clc
+        adc HLX0
+        sta SPFX
+        lda T4
+        adc HLX0+1
+        sta SPFX+1
+        lda #3
+        jsr sprd
+        sta T4
+        lda #2
+        jsr sprd
+        clc
+        adc HLY0
+        sta SPFY
+        lda T4
+        adc HLY0+1
+        sta SPFY+1
+        ldz #4
+        lda [Q32],z
+        sta SPR
+        inz
+        lda [Q32],z
+        sta SPR+1
+        lda #1
+        sta SPFRC
+        jsr drawspr
+        lda #0
+        sta SPFRC
+.n:     jsr spadv
+        lbra .l
+.d:     jmp sprest
+SPFRC:  .byte 0
+SPFX:   .word 0
+SPFY:   .word 0
+HLX0:   .word 0
+HLY0:   .word 0
+SPP:    .word 0
+SPP0:   .word 0
+SPC:    .byte 0
+SPK2:   .byte 0
+SPK:    .word 0
+SPNM:   .word 0
+HIX:    .word 0
+SPSQ:   .fill 4
+SPHREC: .fill 4
+SPBEST: .fill 4
+SPBS:   .byte 0
+
 ; (MX, MY) in the view? carry set: COL, ROW its cell
 inview: sec
         lda MX
@@ -2831,6 +3101,26 @@ drawspr2:
         lda Y0+1
         sbc #0
         sta Y0+1
+        lda SPFRC               ; a thing on a spot: its corner given (spdraw); else this corner kept (a holder's - b1110)
+        beq .spk
+        lda SPFX
+        sta X0
+        lda SPFX+1
+        sta X0+1
+        lda SPFY
+        sta Y0
+        lda SPFY+1
+        sta Y0+1
+        bra .spd
+.spk:   lda X0
+        sta HLX0
+        lda X0+1
+        sta HLX0+1
+        lda Y0
+        sta HLY0
+        lda Y0+1
+        sta HLY0+1
+.spd:
         ; the clip: the view's edges - VX .. VX + VC x 16, VY .. VY + VR x 16
         lda VXL
         sta XBEG

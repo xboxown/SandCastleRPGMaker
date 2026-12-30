@@ -953,6 +953,25 @@ pickcell:
         dex
         bpl .kr
 .nkit:
+        jsr spgetoff            ; a holder with things on it: its last thing laid on its cell - Get goes on with that (b1110)
+        bcc .nspg
+        ldx #3                  ; the holder's own By Item Taken Off (29)
+.sh:    lda OBJREC,x
+        pha
+        lda SPHREC,x
+        sta OBJREC,x
+        dex
+        bpl .sh
+        jsr ownthing
+        lda #29
+        jsr objevqueue
+        ldx #0
+.sr:    pla
+        sta OBJREC,x
+        inx
+        cpx #4
+        bne .sr
+.nspg:
         jsr objflags
         and #2                  ; can be taken
         lbeq .np
@@ -1144,7 +1163,7 @@ pickcell:
         sta OVA
         lda #41
         jsr ovcall
-        bcc .nsp
+        lbcc .nsp
 .spd:   rts
 .nsp:   jsr objflags            ; a special ($Dxxx): a bed? (overlay 23)
         ldz #11
@@ -2485,3 +2504,91 @@ CHRREC: .fill 4
 CNT2:   .word 0
 FX0:    .word 0
 FY0:    .byte 0
+; (b1110: things on it - the core has the spots; spot helpers spkind, spidx, spfirst, spadv, spis)
+; Get on OBJREC: a holder with things on it - the last one (its highest spot) laid on the holder's cell, OBJREC now it (Get
+; goes on with it as with anything on the map); SPHREC the holder. Carry clear: not a holder, or nothing on it.
+spgetoff:
+        lda SPTAB
+        lbeq .no0
+        jsr spsave
+        ldx #3
+.c:     lda OBJREC,x
+        sta Q32,x
+        sta SPHREC,x
+        dex
+        bpl .c
+        ldz #8
+        lda [Q32],z
+        sta SPNM
+        inz
+        lda [Q32],z
+        sta SPNM+1
+        jsr spkind
+        bcc .no
+        jsr spidx
+        lda #$ff
+        sta SPBS
+        jsr spfirst
+.l:     lda SPK
+        ora SPK+1
+        beq .d
+        jsr spis
+        bcc .n
+        ldz #0
+        lda [Q32],z
+        ldx SPBS
+        cpx #$ff
+        beq .b
+        cmp SPBS
+        bcc .n
+.b:     sta SPBS
+        ldx #3
+.k:     lda Q32,x
+        sta SPBEST,x
+        dex
+        bpl .k
+.n:     jsr spadv
+        bra .l
+.d:     lda SPBS
+        cmp #$ff
+        beq .no
+        ldx #3
+.k2:    lda SPBEST,x
+        sta Q32,x
+        sta OBJREC,x
+        dex
+        bpl .k2
+        ldz #6                  ; on the map, at the holder's cell
+        lda [Q32],z
+        and #$ff-64-32
+        sta [Q32],z
+        inz
+        lda [Q32],z
+        and #$0e
+        ora CURBITS
+        sta [Q32],z
+        ldz #14
+        lda #$ff
+        sta [Q32],z
+        inz
+        sta [Q32],z
+        jsr .pos
+        jsr sprest
+        sec
+        rts
+.no:    jsr sprest
+.no0:   clc
+        rts
+; the thing (Q32) at the holder's place: +0..+3 from the holder's
+.pos:   ldx #3
+.p:     lda SPHREC,x
+        sta S32,x
+        dex
+        bpl .p
+        ldz #0
+.p2:    lda [S32],z
+        sta [Q32],z
+        inz
+        cpz #4
+        bne .p2
+        rts
