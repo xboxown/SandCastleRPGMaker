@@ -743,3 +743,11 @@ AvRaise:
         stz Mode
 .m:     jsr DrawView
         jmp RefreshInventory
+
+; EXT 66 COMBATON (2 bytes): Attack with the Avatar as the attacker - combat mode on, as Windows' AttackCommand (b1128)
+XtCombatOn:
+        lda CombatOn
+        bne .o
+        jsr ToggleCombat
+.o:     lda #2
+        jmp Next

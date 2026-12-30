@@ -11,6 +11,7 @@
         jmp togglecombat        ; +15 B
         jmp passturn            ; +18 Space
         jmp nextcommander       ; +21 after each turn in combat mode
+        jmp xtcombaton          ; +24 EXT 66 COMBATON: combat mode on (Attack with the Avatar attacking - b1128)
 W_SOLO      = 85
 W_PARTYMODE = 86
 W_NOTSOLO   = 87
@@ -390,3 +391,10 @@ SON:    .byte 0
 SOLOLK: .byte 0
 SOCODE: .word 0
 SOI:    .word 0
+xtcombaton:
+        lda COMBATON
+        bne .o
+        jsr togglecombat
+.o:     lda #2
+        jsr tpcadd
+        jmp runtalk

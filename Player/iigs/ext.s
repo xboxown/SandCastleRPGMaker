@@ -27,8 +27,9 @@ XtJump:   .dw XtEquip,XtPose,XtAtkObj,XtAnim,XtPick,XtTakeC,XtFollow,XtBehav,XtB
           .dw XtAreaFind,XtAreaDel,XtAreaHurt,XtFindThing,XtThingInfo,XtCombine,XtLearn,XtCast,XtResetStat,XtStopSnd
           .dw XtLight,XtBookText,XtLog,XtKeys,XtHudFrame,XtPortrait,XtStyle,XtScene,XtHud,XtFight,XtGiveTo,XtFacRel,XtTitle,XtPurse
           .dw XtHist,XtCave,XtAnimScene,XtMapViewF,XtEyeF,XtAskDirF,XtVerbF,XtWindF,XtFireF,XtRunHereF,XtSelectF,XtTileF
-          .dw XtMoveF,XtPickV
-EXT_COUNT = 66
+          .dw XtMoveF,XtPickV,XtCombatOnF
+EXT_COUNT = 67
+XtCombatOnF: jmp XtCombatOn     ; EXT 66 COMBATON: Attack with the Avatar attacking - combat mode on (gcmore.s, b1128)
 XtTileF:    jmp XtTile          ; EXT 63 TILE: Change Tile (cmds2.s)
 XtSelectF:  jmp XtSelect        ; EXT 62 SELECT: Select Item (cmds2.s)
 XtRunHereF: jmp XtRunHere       ; EXT 61 RUNHERE: Run Event Here (cmds2.s)
