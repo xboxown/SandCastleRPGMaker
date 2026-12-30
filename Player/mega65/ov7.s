@@ -13,6 +13,8 @@ H_KILLED = 11
         jmp shootfrom           ; +12 a shot from SHX, SHY a step SHDX, SHDY at a time, SHK steps (SHSPR flies; SHMIN..SHMAX)
         jmp upcheck             ; +15 WP back on its feet (Heal Fully - b1046)
         jmp avdies              ; +18 the Avatar (WP) has died: lying in his Body look, the death music (b1073)
+        jmp bodylook            ; +21 WP lies in its Body look (asleep - overlay 20, b1109)
+        jmp standlook           ; +24 WP's own look again (awake - overlay 20, b1109)
 
 ; (issues.odt 2026-12-25: killed by the cannon he stood there - the IIgs's combat.s: AvDown, his body look, DeathMus)
 avdies: lda #1

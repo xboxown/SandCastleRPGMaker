@@ -61,4 +61,5 @@ M_WEIGHTS   = 62
 M_WEAPONS   = 63
 M_KITS      = 64
 M_SPARK     = 65
+M_BOXLOOKS  = 67                ; (b1109: the containers' looks by state - bed.s BoxLook)
 M_SLOTRULES = 66                ; (b1054: the slot rules - two-handed, ammo's and bags' own slots)

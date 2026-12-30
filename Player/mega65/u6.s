@@ -86,6 +86,7 @@ main:   lda #$60                ; the music driver's place ($2400): a lone RTS u
         jsr palette
         jsr screen
         jsr facts
+        jsr bxinit              ; the containers' looks (b1109)
         jsr hudback
         jsr textinit
         jsr livedraw            ; the HUD's live pieces (overlay 8: the font is in now)
@@ -2386,6 +2387,7 @@ drawobjects:
         sta MY+1
         jsr inview
         bcc .n
+        jsr boxlook             ; a container: its look by its state (bed.s BoxLook - b1109)
         ldz #4
         lda [Q32],z
         sta SPR
@@ -2498,6 +2500,169 @@ drawchars:
         dec CNT+1
 .d1:    dec CNT
         jmp .l
+
+; ---- containers' looks by state (the IIgs's bed.s BoxLook, b1109): 32 entries of 8 words - world, locked, magically locked, open
+; sprites, then the same four icons ($FFFF none) - kept as columns: word w of entry e at BXLO / BXHI + w x 32 + e ----
+bxinit: lda #M_BOXLOOKS
+        jsr part
+        ldz #0
+        lda [P32],z
+        cmp #33
+        bcc .c
+        lda #32
+.c:     sta BXN
+        lda #2
+.e0:    clc                     ; P32 += A
+        adc P32
+        sta P32
+        bcc .e1
+        inc P32+1
+        bne .e1
+        inc P32+2
+.e1:    ldx #0                  ; entry x
+.e:     cpx BXN
+        bcs .d
+        stx BXE
+        ldz #0
+.w:     lda [P32],z
+        sta BXLO,x
+        inz
+        lda [P32],z
+        sta BXHI,x
+        inz
+        txa
+        clc
+        adc #32
+        tax
+        cpz #16
+        bne .w
+        ldx BXE
+        inx
+        lda #16
+        clc
+        adc P32
+        sta P32
+        bcc .e
+        inc P32+1
+        bne .e
+        inc P32+2
+        bra .e
+.d:     rts
+
+; Q32's object: a container whose sprite is one of an entry's four - its sprite and icon set by its flags: magically locked
+; (2048), locked (8), open (16), each look only if it has one; else its world look
+boxlook:
+        lda BXN
+        beq .o
+        ldz #6
+        lda [Q32],z
+        and #128
+        beq .o
+        ldz #4
+        lda [Q32],z
+        sta BXSL
+        inz
+        lda [Q32],z
+        sta BXSH
+        ldx #0
+.e:     cpx BXN
+        bcs .o
+        txa
+        ldy #4
+.w:     tax
+        lda BXSL
+        cmp BXLO,x
+        bne .nw
+        lda BXSH
+        cmp BXHI,x
+        beq .f
+.nw:    txa
+        clc
+        adc #32
+        dey
+        bne .w
+        txa
+        and #31
+        tax
+        inx
+        bra .e
+.o:     rts
+.f:     txa
+        and #31
+        sta BXE
+        ldz #7                  ; magically locked
+        lda [Q32],z
+        and #8
+        beq .nm
+        lda #64
+        jsr .has
+        bcs .set
+.nm:    ldz #6                  ; locked: its locked look, else its world look (never open)
+        lda [Q32],z
+        and #8
+        beq .nl
+        lda #32
+        jsr .has
+        bcs .set
+        lda #0
+        bra .set
+.nl:    lda [Q32],z             ; open
+        and #16
+        beq .w0
+        lda #96
+        jsr .has
+        bcs .set
+.w0:    lda #0
+.set:   clc
+        adc BXE
+        tay
+        lda BXHI,y
+        and BXLO,y
+        cmp #$ff
+        beq .o
+        ldz #4
+        lda BXLO,y
+        sta [Q32],z
+        inz
+        lda BXHI,y
+        sta [Q32],z
+        tya
+        clc
+        adc #128
+        tay
+        lda BXHI,y
+        and BXLO,y
+        cmp #$ff
+        beq .o
+        ldz #12
+        lda BXLO,y
+        sta [Q32],z
+        inz
+        lda BXHI,y
+        sta [Q32],z
+        rts
+; A = the column's offset (0 / 32 / 64 / 96): carry set if entry BXE has that look (A kept)
+.has:   sta BXC
+        clc
+        adc BXE
+        tay
+        lda BXHI,y
+        and BXLO,y
+        cmp #$ff
+        beq .no
+        lda BXC
+        sec
+        rts
+.no:    lda BXC
+        clc
+        rts
+BXN:    .byte 0
+BXE:    .byte 0
+BXC:    .byte 0
+BXSL:   .byte 0
+BXSH:   .byte 0
+BXLO:   .fill 256
+BXHI:   .fill 256
 
 ; (MX, MY) in the view? carry set: COL, ROW its cell
 inview: sec

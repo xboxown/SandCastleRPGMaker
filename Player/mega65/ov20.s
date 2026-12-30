@@ -193,6 +193,11 @@ ailon:  sta ABIT
         lda [WP],z
         ora #16
         sta [WP],z
+        lda ABIT                ; asleep: lying in its Body look (overlay 7 +21 - the IIgs's lying sleepers, b1109)
+        and #A_SLEEP
+        beq .ch
+        lda #21
+        jsr ov7look
 .ch:    lda ABIT
         cmp #A_CHARM
         bne .ok
@@ -272,6 +277,8 @@ undo:   ldy AY
         bne .ch
         jsr wpisav
         bcs .ch
+        lda #24                 ; up again: its own look (overlay 7 +24 - b1109)
+        jsr ov7look
         ldz #6
         lda [WP],z
         and #$ef
@@ -512,3 +519,13 @@ AGW:    .byte 0
 AGO:    .byte 0
 ASAID:  .byte 0
 AILTAB: .fill AIL_N*24
+; overlay 7's entry A (+21 lying, +24 up) for WP (b1109)
+ov7look:
+        clc
+        adc #<OV
+        sta OVTGT
+        lda #>OV
+        adc #0
+        sta OVTGT+1
+        lda #7
+        jmp ovcall

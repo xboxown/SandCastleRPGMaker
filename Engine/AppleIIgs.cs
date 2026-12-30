@@ -1320,6 +1320,7 @@ public sealed class AppleIIgsGamePack
         foreach (var (rn, rr) in SlotRules.Take(64)) { w.Write((ushort)rn); w.Write((ushort)rr); }
         w.Write((ushort)Math.Min(SlotCovers.Count, 16)); // version 79: body slots while two-handed (wear.s)
         foreach (var (cm, cs) in SlotCovers.Take(16)) { w.Write((ushort)cm); w.Write((ushort)cs); }
+        Marks["boxlooks"] = (int)ms.Position; // (the MEGA65 finds the containers' looks by it - b1109)
         w.Write((ushort)Math.Min(BoxLooks.Count, 32)); // version 80: containers' looks by state (bed.s BoxLook)
         foreach (var bl in BoxLooks.Take(32)) for (int i = 0; i < 8; i++) w.Write((ushort)(i < bl.Length ? bl[i] : 0xFFFF));
         w.Write((ushort)Math.Min(Footprints.Count, 64)); // version 80: solid things' squares (bed.s OccMark)

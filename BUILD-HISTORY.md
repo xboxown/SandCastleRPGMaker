@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1109** (2026-12-29) - MEGA65: sleeping characters (not only the Avatar) lie down in their Body look and stand up when they wake; containers show their locked / magically locked / open looks and icons by state, as the IIgs (the editor marks the looks table for it).
 - **b1108** (2026-12-29) - MEGA65: the main program can use more memory - $1200-$23FF (tested: the system leaves it alone, also while saving) now holds the talk and formula code (m65talk.s, m65expr.s) with the music driver after it; the core shrank from 28,672 to 24,320 bytes, so 4.3 KB of the main window is free again. Saves keep the new area (older saves still load). The build goes round till the addresses settle (lowsyms.py).
 - **b1107** (2026-12-29) - Apple IIgs: the HUD's Party List - a row per party member (Avatar first) with sprite, name and hit points where the HUD Editor's row puts them; the name's colour and icon follow the ailment queue (the oldest still on shows, then the next); hit points coloured by health; down arrow when more members than rows; redrawn only when hit points or ailments change.
 - **b1106** (2026-12-29) - HUD Editor: a Party List piece - each member's animated sprite, name and hit points in a row you lay out; name colours and icons for ailments (the oldest shows till it ends), hit points coloured by health, scroll arrows. Windows (Ultima 6).
