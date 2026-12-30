@@ -1,6 +1,6 @@
 # RESUME
 
-**Last build: b1116** (2026-12-29) - PARITY LOOP paused for user decisions. Done: conditions on IIgs (b1114), MEGA65 (b1115), C player (b1116), all tested. Audit: the IIgs/MEGA65 lack 29 event commands Windows U6 runs (list in memory parity-loop.md) incl. PlayVideo + U6DungeonWall (3D) + the paperdoll/panel part commands + AttackMode AI. Waiting for the user to choose how to handle video / 3D on the old machines and the order.
+**Last build: b1118** (2026-12-29) - LOOP "go 1-8" running (plan in memory parity-loop.md + chat): 1 Play Video -> Animation Scene on IIgs/MEGA65 DONE b1118 (b1117: C64 U5 kept out of new conditions). NEXT 2: Windows U7/U8 things-on-spots (ThingOnIt condition + Get/Drop on a holder), 3 redo command audit per game mode (NotInUltima6 list!), 4 MEGA65 sight + spots Use + tasks #25/#27, 5 C player Use->On what for spots, 6 stacks on spots everywhere, 7 message-text check, 8 report. RULE: never mix U5 and U6 (memory keep-u5-u6-apart).
  HERE (power cut, lost connection, crash)
 
 This note is updated and pushed with every build. After any interruption, read it first and carry on from **"Now"**.
