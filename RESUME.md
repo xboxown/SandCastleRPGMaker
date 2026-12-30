@@ -1,6 +1,6 @@
 # RESUME
 
-**Last build: b1111** (2026-12-29) - b1109 MEGA65 sleepers lie down + container looks; b1110 MEGA65 hearing/Blind/noise; b1111 MEGA65 things on spots drawn (SPTAB at $0800) + Get takes last off (Get not proven in emulator - key script). NEXT: MEGA65 Drop/Use put-on, prove Get, MEGA65 Party List; then Character Kit (plan + answers on last page of issues.odt, memory character-kit-plan.md).
+**Last build: b1113** (2026-12-29) - MEGA65 features all done: b1109 sleepers + container looks, b1110 hearing/Blind/noise, b1111-1112 things on spots (draw, Get, Drop - tested), b1113 Party List (overlay 59, tested). NEXT: Character Kit - Windows U6 first (plan + answers on last page of issues.odt, memory character-kit-plan.md).
  HERE (power cut, lost connection, crash)
 
 This note is updated and pushed with every build. After any interruption, read it first and carry on from **"Now"**.
