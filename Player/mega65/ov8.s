@@ -18,6 +18,7 @@ LV_SIZE = 50                    ; kind, panel, x, y, w, h, sprite, key, colour (
         jmp bagtoggle           ; +33 Use on a carried bag (DROPREC): open in the grid, or shut (verbs.s); carry set - done
         jmp liftok              ; +36 carry set: DROPREC can be carried by owner ACTGX / ACTGY (moves.s WeightCheck - b1045)
         jmp invpulse            ; +39 the stacks' numbers a beat on: only their cells drawn again, each on its own (b1073)
+        jmp nwentry             ; +42 OVA / NWHI = a name: NWRES its weight in tenths (overlay 60 - b1115)
 
 ; (issues.odt 2026-12-25: the whole grid wiped and drawn again every 16 frames made the carried items flicker)
 invpulse:
@@ -3191,3 +3192,10 @@ ICOL:   .byte 0
 ICELLS: .byte 0
 ICNT:   .word 0
 IQ:     .fill 4
+nwentry:
+        lda OVA
+        ldx NWHI
+        jsr namewt
+        sta NWRES
+        stx NWRES+1
+        rts

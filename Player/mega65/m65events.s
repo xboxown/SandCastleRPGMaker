@@ -121,7 +121,9 @@ runqueue:
         cmp #2
         bne .map
         jmp runown
-.map:   lda EVSCAN              ; (the scan's place kept between runs of this trigger)
+.map:   lda #0                  ; (a map event - b1115)
+        sta RUNISOWN
+        lda EVSCAN              ; (the scan's place kept between runs of this trigger)
         ora EVSCAN+1
         bne .w
         ldx #3

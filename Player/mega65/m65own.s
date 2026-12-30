@@ -167,7 +167,9 @@ charevqueue:
         rts
 
 ; the queue's first entry is an own event: its code runs (the entry gone)
-runown: lda QT
+runown: lda #1                  ; (b1115: overlay 60's It Has A Thing On It - this thing's)
+        sta RUNISOWN
+        lda QT
         sta CURTRIG
 
 

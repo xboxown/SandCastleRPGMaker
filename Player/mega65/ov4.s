@@ -1351,7 +1351,18 @@ exgamecond:
         sbc #1
         cmp #10
         bcc .k
-        jmp gcfalse
+        cmp #17                 ; 11-17: overlay 60 (the rest of the conditions - gcmore.s, b1115)
+        bcs .f
+        sec
+        sbc #10
+        sta OVA
+        lda #<OV
+        sta OVTGT
+        lda #>OV
+        sta OVTGT+1
+        lda #60
+        jmp ovcall
+.f:     jmp gcfalse
 .k:     asl a
         tax
         lda GCJUMP,x

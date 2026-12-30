@@ -25,6 +25,7 @@ AIL_N = 10                      ; (10 x 24 = 240: an 8-bit index)
         jmp reveal              ; +12 no one invisible any more (Reveal - spells2.s EReveal)
         jmp ailclear            ; +15 WP's ailments all gone (Heal Fully - b1046)
         jmp plshown             ; +18 A = the ailment WP shows in the Party List (the oldest still on; 0 none - b1113)
+        jmp ailsofwp            ; +21 A = WP's ailments' bits (overlay 60's Character Is - b1115)
 
 reveal: ldy #0
 .l:     cpy #AIL_N*24
@@ -608,3 +609,11 @@ plshown:
 PQF:    .byte 0
 PQT:    .fill 8
 AILQ:   .fill AIL_N*24
+; WP: A = its ailments' bits (0 none)
+ailsofwp:
+        jsr ailfind
+        bcs .h
+        lda #0
+        rts
+.h:     lda AILTAB+4,y
+        rts
