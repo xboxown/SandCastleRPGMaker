@@ -1,6 +1,6 @@
 # RESUME
 
-**Last build: b1129** (2026-12-30) - LOOP "1-6": gaps. DONE: b1125 Avatar events/Resurrect, b1126 HUD frames, b1127 Change Tile floors, b1128 Attack by Avatar (EXT 66 combat on), b1129 Cast Spell by anyone (+ IIgs Cast read-one-byte-early fix). NEXT: 3 Teleport across maps, 4 text formulas (Change Name formula / Case on texts / words with formulas), 5 custom stats, Scene Distribute Points, Game Data/HUD variants, Change Tile formula, 6 words CantHold + AQuest.
+**Last build: b1132** (2026-12-30) - LOOP "1-6": gaps. DONE: b1128 Attack by Avatar, b1129 Cast Spell by anyone, b1130 can't-hold names the liquid, b1131 Teleport someone with a World (as Windows: Avatar travels / placed here), b1132 Change Name from a formula + live panel name. NEXT: 5 custom stats in Change/Reset Stat, Scene Distribute Points, Game Data/HUD variants, Change Tile formula, MEGA65 panel name label; 6 floating text over characters (AQuest + ~20 Windows ShowFloatingText uses) on IIgs/MEGA65.
  HERE (power cut, lost connection, crash)
 
 This note is updated and pushed with every build. After any interruption, read it first and carry on from **"Now"**.
