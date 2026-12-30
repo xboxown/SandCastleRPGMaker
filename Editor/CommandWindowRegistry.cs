@@ -165,6 +165,7 @@ public class PlayVideoCommandWindow : FactionCommandWindowBase
     private readonly ComboBox _video;
     private readonly CheckBox _skippable = new() { Content = "The player can skip it (a click, Escape, Space or Enter)", IsChecked = true, Margin = new Thickness(0, 6, 0, 0) };
     private readonly Slider _volume = new() { Minimum = 0, Maximum = 100, Width = 200, IsSnapToTickEnabled = true, TickFrequency = 5 };
+    private ComboBox? _oldScene; // (b1118: Ultima 6 - the Apple IIgs and MEGA65 play this Animation Scene instead)
 
     public PlayVideoCommandWindow(EventCommand? existing = null) : base("Play Video")
     {
@@ -182,6 +183,16 @@ public class PlayVideoCommandWindow : FactionCommandWindowBase
         _volume.Value = double.TryParse(existing?.Get("Volume"), out double volume) ? Math.Clamp(volume, 0, 100) : 100;
         volumeRow.Children.Add(_volume);
         volumeRow.Children.Add(volumeText);
+        if (ProjectSession.IsUltima6) // the Apple IIgs and the MEGA65 can't play a video: an Animation Scene of your own instead (b1118)
+        {
+            AddLabel("On the Apple IIgs and MEGA65, play this Animation Scene instead (Tools > Animation Scenes - its frames and sounds)");
+            var scenes = new List<string> { "(none - passed over there)" };
+            scenes.AddRange(ProjectSession.Sprites.Groups.FirstOrDefault(g => g.Name == AnimationScenesWindow.GroupName)?.Sprites.Select(s => s.Name) ?? Enumerable.Empty<string>());
+            _oldScene = new ComboBox { ItemsSource = scenes };
+            string had = existing?.Get("OldMachinesScene") ?? "";
+            _oldScene.SelectedItem = had.Length > 0 && scenes.Contains(had) ? had : scenes[0];
+            Rows.Children.Add(_oldScene);
+        }
         AddLabel("It fills the game's screen (black bars keep its shape) and the game is paused while it plays, as for a paperdoll. The commands after this one wait till it ends or is skipped. A video this PC can't play (H.265 without Microsoft's HEVC extension) is skipped.", bold: false);
     }
 
@@ -196,6 +207,7 @@ public class PlayVideoCommandWindow : FactionCommandWindowBase
         command.Parameters["VideoId"] = choice.Id.ToString();
         command.Parameters["Skippable"] = _skippable.IsChecked == true ? "True" : "False";
         command.Parameters["Volume"] = _volume.Value.ToString("0");
+        if (_oldScene?.SelectedIndex > 0 && _oldScene.SelectedItem is string scene) command.Parameters["OldMachinesScene"] = scene;
         Result = command;
         return true;
     }

@@ -1545,6 +1545,15 @@ public sealed class AppleIIgsTalk
                     B(Hp); W(m); W(x); B(cmd.Get("Operation") switch { "Subtract" => 1, "Set" => 2, _ => 0 }); W(Number(cmd.Get("Amount"))); B(cmd.Get("CanKill") == "True" ? 1 : 0);
                     break;
                 }
+                case EventCommandType.PlayVideo when Extra?.MoreConditions == true: // (b1118: the IIgs / MEGA65 - its Animation Scene instead)
+                {
+                    string scene = cmd.Get("OldMachinesScene");
+                    if (scene.Length == 0) { Unsupported.Add("Play Video (no Animation Scene picked for the Apple IIgs / MEGA65 - passed over)"); break; }
+                    int vfile = Extra?.AnimScene?.Invoke("Animation Scenes", scene, false) ?? -1;
+                    if (vfile < 0) { Unsupported.Add("Play Video (its Animation Scene has no frames, or is gone)"); break; }
+                    B(Ext); B((int)ExtOp.Anim); W(vfile); B(0); B(cmd.Get("Skippable") == "False" ? 0 : 1);
+                    break;
+                }
                 case EventCommandType.U6PlayAnimScene:
                 {
                     // EXT 54 ANIM file area skip (ext.s XtAnim): ANIM.file from the disk, played on the screen.

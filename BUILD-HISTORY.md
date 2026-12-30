@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1118** (2026-12-29) - Parity step 1 - Play Video on the Apple IIgs and MEGA65: the command has a new setting (Ultima 6 projects only) 'On the Apple IIgs and MEGA65, play this Animation Scene instead' - your own frames and sounds (Tools > Animation Scenes) play full screen there in place of the video (skippable as the video is); none picked: passed over, reported in the IIgs check. Windows keeps playing the real video. Tested in both emulators.
 - **b1117** (2026-12-29) - Fix (Ultima 5 kept apart): the 7 new Advanced If conditions of b1114 were also being packed into Commodore 64 Ultima 5 games, whose player can't run them (it shares the event compiler with the IIgs). Now only the Apple IIgs and MEGA65 (Ultima 6) get them; on the Commodore 64 they are reported as left out again, as before.
 - **b1116** (2026-12-29) - Parity clean-up 3: the C player (Linux, Macs, Amigas, MorphOS, PS2, PS3) gets It Has A Thing On It, the one Advanced If condition it lacked (its other six were there) - this object's spots, else any holder on the map, as Windows.
 - **b1115** (2026-12-29) - Parity clean-up 2: the MEGA65 now does the same 7 Advanced If conditions as Windows and the IIgs (new overlay 60): In The Party, Character Is, Enemy Nearby, Objects In An Area, Item Charges, Weight On An Object, It Has A Thing On It. Tested in both emulators with a test page: It Has A Thing On It and Objects In An Area answered right on each.
