@@ -40,6 +40,29 @@ public partial class U6GameWindow
         };
     }
 
+    /// <summary>A floating line (a HUD with no text area - b1137): System Settings > Floating Text's font, colour and size;
+    /// not set, the game's own (GameTextLabel).</summary>
+    private FrameworkElement FloatingLabel(string text)
+    {
+        var u6 = _systemSettings.Ultima6;
+        Brush? tint = null;
+        try { if (u6.FloatingColor.Trim().Length > 0) tint = new SolidColorBrush((Color)ColorConverter.ConvertFromString(u6.FloatingColor.Trim())); } catch { }
+        if (u6.FloatingFont.StartsWith("std:"))
+            return new TextBlock { Text = text, Foreground = tint ?? Brushes.White, FontFamily = new FontFamily(u6.FloatingFont[4..]), FontSize = u6.FloatingSize > 0 ? u6.FloatingSize : 12,
+                Background = new SolidColorBrush(Color.FromArgb(160, 0, 0, 0)), Padding = new Thickness(3, 1, 3, 1), IsHitTestVisible = false };
+        if (u6.FloatingFont.Length == 0 && tint is null && u6.FloatingSize <= 0) return GameTextLabel(text);
+        var font = (u6.FloatingFont.Length > 0 ? SpriteFont.For(_sprites, u6.FloatingFont) : null) ?? InGameFont;
+        int scale = 1;
+        if (font is not null && u6.FloatingSize > 0 && font.RenderText("A") is { PixelHeight: > 0 } a) scale = Math.Clamp((int)Math.Round(u6.FloatingSize / (double)a.PixelHeight), 1, 4);
+        if (font?.RenderText(text, scale, tint) is { } bitmap)
+        {
+            var image = new Image { Source = bitmap, Width = bitmap.PixelWidth, Height = bitmap.PixelHeight, Stretch = Stretch.None, IsHitTestVisible = false, SnapsToDevicePixels = true };
+            RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.NearestNeighbor);
+            return image;
+        }
+        return GameTextLabel(text);
+    }
+
     /// <summary>The world's identify label: the font picture when there is one, otherwise the plain text label. Returns the element now showing.</summary>
     private FrameworkElement SetIdentifyText(string text)
     {

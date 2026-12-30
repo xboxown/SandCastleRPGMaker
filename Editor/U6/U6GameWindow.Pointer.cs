@@ -58,6 +58,7 @@ public partial class U6GameWindow
             ShowPointer(RestingPointer);
         };
         Closed += (_, _) => { _pointerFlashTimer.Stop(); _pointerAnimator?.Stop(); };
+        Closed += (_, _) => { if (!IsShippedGame) MainWindow.AfterU6Test(); }; // the Floating Text tab shown or hidden after a test (b1137)
 
         _pointerHost.Visibility = IsMouseOver ? Visibility.Visible : Visibility.Hidden;
         ShowPointer(RestingPointer);

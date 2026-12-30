@@ -3619,7 +3619,7 @@ internal sealed class AppleIIgsRunningWindow : Window
         bool exited = false;
         Closing += (_, e) => { if (!exited) e.Cancel = true; }; // only the emulator closing ends it
         process.EnableRaisingEvents = true;
-        process.Exited += (_, _) => Dispatcher.Invoke(() => { exited = true; Close(); });
+        process.Exited += (_, _) => Dispatcher.Invoke(() => { exited = true; Close(); MainWindow.AfterU6Test(); }); // (the Floating Text tab - b1137)
         if (process.HasExited) { exited = true; Loaded += (_, _) => Close(); }
     }
 }

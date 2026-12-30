@@ -65,6 +65,14 @@ public class Ultima6Settings
     /// </summary>
     /// <summary>Gone (the user, 2026-11-24): Ultima 6 has no hunger or meals - food heals the party at Rest. Always false; an old project's value is ignored.</summary>
     public bool UseUltima7Food { get => false; set { } }
+    /// <summary>Floating text (b1137 - the user, 2026-12-30): Ultima 6 has none - only a HUD with no text area floats the lines over
+    /// heads. The System Settings tab shows after an F5 test of a HUD with no text area (hidden again after a test with one).</summary>
+    public bool FloatingTextTab { get; set; }
+    /// <summary>Its font: "" the InGameFont, a font of Sprite Editor > Fonts, or "std:" and a standard font's name.</summary>
+    public string FloatingFont { get; set; } = string.Empty;
+    /// <summary>Its colour ("#RRGGBB"; empty: the font's own - white for a standard font) and size (pixels high; 0: the font's own).</summary>
+    public string FloatingColor { get; set; } = string.Empty;
+    public int FloatingSize { get; set; }
     /// <summary>
     /// The Leveling Editor's systems - the project's own leveling, each its table and its events (made of event commands).
     /// Many can be kept, one is used (ActiveLevelSystem; none: levels are only what events set). A new project starts with

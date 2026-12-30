@@ -5160,3 +5160,15 @@ void u6_draw(uint32_t *pixels, uint32_t ms)
     draw_talk_box(ms);
 }
 
+/* Ultima 6's floating lines (a HUD with no text area - System Settings > Floating Text, b1137): its Sprite Editor font (NULL: the
+   InGameFont; a standard font isn't on this player: the InGameFont) and colour (0: the font's own). 0: not Ultima 6. */
+int u6_floating_style(const char **font, uint32_t *colour)
+{
+    if (!u6_on() || u6_is_u5()) return 0;
+    cJSON *s = get(get(project(), "Settings"), "Ultima6");
+    const char *f = str(s, "FloatingFont");
+    *font = f[0] && strncmp(f, "std:", 4) != 0 ? f : NULL;
+    const char *c = str(s, "FloatingColor");
+    *colour = c[0] ? colour_of(c) : 0;
+    return 1;
+}

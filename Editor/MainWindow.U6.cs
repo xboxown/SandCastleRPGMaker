@@ -120,6 +120,15 @@ public partial class MainWindow
     private void OpenHudEditor() =>
         new HudEditorWindow(_systemSettings.Ultima6, _spriteDatabase, _statDatabase, _resourceDatabase, _bookDatabase, _objectDatabase, _containerDatabase, _variableDatabase) { Owner = this }.ShowDialog();
 
+    /// <summary>After an F5 test (Windows, the IIgs's or the MEGA65's emulator closed - b1137): the Floating Text tab (System
+    /// Settings, Ultima 6) shows if the HUD has no text area - lines float then - and hides again after a test with one.</summary>
+    internal static void AfterU6Test() => (Application.Current?.MainWindow as MainWindow)?.FloatingTextTabAfterTest();
+    private void FloatingTextTabAfterTest()
+    {
+        if (!ProjectSession.IsUltima6 || _systemSettings.Ultima6 is not { } u6) return;
+        u6.FloatingTextTab = u6.Hud.First(HudPieceKind.TextArea) is null;
+    }
+
     private U6GameWindow NewU6GameWindow(bool atTitle, bool shipped) => NewU6GameWindow(_worlds.FirstOrDefault() ?? _map!, atTitle, shipped);
 
     /// <summary>(The final edition's bridge: the window gets the project in the old shape - MainWindow.LegacyView.cs.)</summary>

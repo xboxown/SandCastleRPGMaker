@@ -70,7 +70,8 @@ public partial class SystemSettingsWindow : Window
         if (ProjectSession.IsUltima8) tabs.Items.Add(new TabItem { Header = "Ultima 8", Content = BuildUltima8Tab() }); // only an Ultima 8 project (SystemSettingsWindow.Ultima8.cs)
         if (ProjectSession.IsUltima6) tabs.Items.Add(new TabItem { Header = "Command Keys", Content = BuildU5CommandKeysTab() }); // keys of your own, each a Common Event - Ultima 5 and Ultima 6 (SystemSettingsWindow.U5.cs)
         if (ProjectSession.IsUltima6) tabs.Items.Add(new TabItem { Header = "Ultima 6", Content = BuildUltima6Tab() }); // only an Ultima 6 project (SystemSettingsWindow.Ultima6.cs)
-        if (ProjectSession.IsUltima6) tabs.Items.Add(new TabItem { Header = "Debugging", Content = BuildU6DebuggingTab() }); // Game Test's notes, Ultima 6 only (SystemSettingsWindow.Ultima6.cs)
+        if (ProjectSession.IsUltima6) tabs.Items.Add(new TabItem { Header = "Debugging", Content = BuildU6DebuggingTab() }); // (it comes after the line)
+        if (ProjectSession.IsUltima6 && _settings.Ultima6.FloatingTextTab) tabs.Items.Add(new TabItem { Header = "Floating Text", Content = BuildFloatingTextTab() }); // after an F5 test of a HUD with no text area (b1137) // Game Test's notes, Ultima 6 only (SystemSettingsWindow.Ultima6.cs)
 
         if (startTab is not null) tabs.SelectedItem = tabs.Items.OfType<TabItem>().FirstOrDefault(t => (t.Header as string) == startTab);
         var close = new Button { Content = "Close", Width = 80, Margin = new Thickness(4), HorizontalAlignment = HorizontalAlignment.Right };

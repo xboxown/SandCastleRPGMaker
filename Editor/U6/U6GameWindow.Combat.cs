@@ -660,7 +660,7 @@ public partial class U6GameWindow
         if (Hud.First(HudPieceKind.TextArea) is not null) { U6Say(W("SaysLine", text, over.Name)); return; }
         var (x, y) = PixelOf(over);
         if (double.IsNaN(x)) return;
-        var label = GameTextLabel(text);
+        var label = FloatingLabel(text); // System Settings > Floating Text: its font, colour, size (b1137)
         label.IsHitTestVisible = false; // words in the air never catch a click
         label.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
         double height = MapCharacterOf(over)?.Visual?.Height ?? _playerImage.Height;

@@ -204,4 +204,5 @@ MEGA65 (room first), then the Character Kit plan.
 - Windows is the reference; U6 has no floating text: lines go in the text area. Floating text ONLY as fallback when the HUD has no text area (Windows + C player already do this).
 - PARITY FIX FIRST: IIgs + MEGA65 lack the no-text-area fallback (bug) - draw floating text over the character when the HUD has no text area, as Windows. With a text area: unchanged.
 - NEW: "Floating Text" settings tab (Ultima 6 projects only): font (Sprite Editor font or standard), colour, size - used on every platform.
+- No text area (user, 2026-12-30): the game still works fully - carried items, Use, Attack, Look, every verb as normal; only the text area's lines are gone (they float instead). Talking: the author makes custom dialogs, so no typed text input is needed for chatting.
 - Tab shown/hidden ONLY after an F5 test run (Windows, MEGA65 emulator, IIgs KEGS), never while editing the HUD: HUD without a text area + F5 run (engine uses defaults) -> after the window/emulator closes, the tab appears. Text area added back -> tab stays until the next F5 test ends, then hides.

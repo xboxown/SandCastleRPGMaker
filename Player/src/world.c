@@ -5185,13 +5185,15 @@ void world_draw_barks(uint32_t *pixels)
         const Actor *a = actor_of(barks[i].actor);
         if (!a) continue;
         const Font *f = barks[i].font[0] && font_get(barks[i].font) ? font_get(barks[i].font) : fIn;
+        const char *ff = NULL; uint32_t fc = 0; /* Ultima 6: System Settings > Floating Text (b1137) */
+        if (!barks[i].font[0] && u6_floating_style(&ff, &fc) && ff && font_get(ff)) f = font_get(ff);
         const Picture *pic = sprite_picture_at(a->idle[slot_of(a->facing)], 0);
         int h = pic ? (pic->height + UNIT - 1) / UNIT * UNIT : tileH;
         int w = font_text_width(f, barks[i].text);
         int x = (int)floor(a->px - cameraX - w / 2.0), y = (int)floor(a->py + tileH / 2.0 - h - font_line_height(f) - 2 - a->lift * LIFT_SHIFT - cameraY);
         int rx, ry, rw, rh;
         if (u8View && drawn_rect_of(barks[i].actor, 0, &rx, &ry, &rw, &rh)) { x = rx + rw / 2 - w / 2; y = ry - font_line_height(f) - 2; } /* Ultima 8: over where it is drawn */
-        font_draw(f, pixels, x, y, barks[i].text, 0);
+        font_draw(f, pixels, x, y, barks[i].text, fc);
     }
 }
 

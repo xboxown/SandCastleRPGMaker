@@ -107,7 +107,11 @@ public partial class MainWindow
         foreach (var old in Directory.GetFiles(Path.GetTempPath(), "SandcastleMega65Test*.d81")) { try { File.Delete(old); } catch { } }
         string disk = Path.Combine(Path.GetTempPath(), $"SandcastleMega65Test_{DateTime.Now:HHmmss}.d81");
         if (WithDiskScenario(() => BuildMega65Disk(disk)) is null) return; // (a scenario's copy, if F5 starts one - MainWindow.Scenarios.cs)
-        try { Process.Start(new ProcessStartInfo(settings.EmulatorPath) { ArgumentList = { "-8", disk, "-fastboot" }, UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(settings.EmulatorPath)! }); }
+        try
+        {
+            var emu = Process.Start(new ProcessStartInfo(settings.EmulatorPath) { ArgumentList = { "-8", disk, "-fastboot" }, UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(settings.EmulatorPath)! });
+            if (emu is not null) { emu.EnableRaisingEvents = true; emu.Exited += (_, _) => Dispatcher.Invoke(AfterU6Test); } // (the Floating Text tab - b1137)
+        }
         catch (Exception ex) { MessageBox.Show(this, $"The emulator could not be started: {ex.Message}", "Test on the MEGA65 Emulator", MessageBoxButton.OK, MessageBoxImage.Error); }
     }
 
