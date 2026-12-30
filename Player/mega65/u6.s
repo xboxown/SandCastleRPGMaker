@@ -4051,6 +4051,12 @@ SCPY:   .fill SC_N*2
 SCPW:   .fill SC_N*2
 SCPCOL: .fill SC_N
 SCPIC:  .fill SC_N*2
+LCX0:   .byte 0                 ; a line's two ends, how far, sound (overlay 61 lineclear - b1120)
+LCY0:   .byte 0
+LCX1:   .byte 0
+LCY1:   .byte 0
+LCMAX:  .byte 6
+LCSND:  .byte 0
 RUNISOWN: .byte 0               ; a thing's or character's own event runs (ownev.s RunIsOwn - b1115)
 NWHI:   .byte 0                 ; (overlay 60 asks overlay 8 for a weight - b1115)
 NWRES:  .word 0

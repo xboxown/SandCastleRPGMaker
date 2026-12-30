@@ -1595,7 +1595,7 @@ gcgender:
         cmp T5
         lbeq gctrue
         lbra gcfalse
-; who (4), how (1 - 0 on the screen, else sees the Avatar - here: on the screen too, the MEGA65 has no line of sight yet)
+; who (4), how (1 - 0 on the screen, else sees the Avatar: on the screen and nothing between that stops sight - overlay 61, b1120)
 gcsees: jsr gcwho
         jsr exbyte
         sta GCHW
@@ -1623,7 +1623,28 @@ gcsees: jsr gcwho
         lda [WP],z
         sta MY+1
         jsr inview
-        bcs .yes
+        bcc .no
+        lda GCHW                ; sees the Avatar: in the view, nothing between that stops sight (sight.s CellSeen - b1120)
+        beq .yes
+        lda MX
+        sta LCX0
+        lda MY
+        sta LCY0
+        lda PX
+        sta LCX1
+        lda PY
+        sta LCY1
+        lda #0
+        sta LCSND
+        lda #255
+        sta LCMAX
+        lda #<OV
+        sta OVTGT
+        lda #>OV
+        sta OVTGT+1
+        lda #61
+        jsr ovcall
+        bcc .yes
 .no:    jmp gcfalse
 .yes:   jmp gctrue
 ; who (4 - $FFFE $FFFE anyone), at least, within (2 + 2): the Avatar - dead now; someone - dead now, else the history

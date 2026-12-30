@@ -913,7 +913,11 @@ fighton:
 C_REACH = 42
 hostile:
         jsr nearestfoe          ; the Avatar or the nearest member: DEFP, HTX / HTY, T5 how far
-        ldz #C_REACH
+        jsr seaware             ; not after them till it sees or hears them (senses.s SeAware - b1120)
+        bcs .aw
+        clc
+        rts
+.aw:    ldz #C_REACH
         lda [Q32],z
         bne .r
         lda #1
@@ -941,13 +945,64 @@ hostile:
         bpl .b
         clc
         rts
-.far:   jsr hearof              ; blind (Character Editor): never sees - only hears (senses.s, b1110)
+.far:   lda HTX                 ; after them: a step their way (seaware decided; a way round - steptogoal)
+        sta GX
+        lda HTY
+        sta GY
+        jsr steptogoal
+        bcs .st
+        jsr awidx               ; couldn't step: 12 such turns and it gives up (senses.s SeStuck)
+        inc AWSTUCK,x
+        lda AWSTUCK,x
+        cmp #12
+        bcc .ns
+        lda #0
+        sta AWARE,x
+        sta AWSTUCK,x
+.ns:    clc
+        rts
+.st:    jsr awidx
+        lda #0
+        sta AWSTUCK,x
+        sec
+        rts
+.no:    clc
+        rts
+; ---- what monsters see and hear (the IIgs's senses.s SeAware - b1120): a hostile character goes about its day till it SEES
+; one of the party (within 5 squares, nothing that stops sight between - overlay 61) or HEARS them (the party walked in the last
+; 2 seconds, within its hearing + the Avatar's gear, nothing that stops sound between); then it is after them, seen or not,
+; till they are gone or it can't find a way (12 turns stuck); a new map: nobody has seen anyone. Carry set: after them.
+seaware:
+        lda AWMAP               ; a new map: all forgotten
+        cmp CURBITS
+        beq .m
+        lda CURBITS
+        sta AWMAP
+        ldx #0
+        lda #0
+.cl:    sta AWARE,x
+        sta AWSTUCK,x
+        inx
+        bne .cl
+.m:     jsr awidx
+        lda AWARE,x
+        beq .not
+        sec
+        rts
+.not:   jsr hearof              ; blind (Character Editor): never sees, only hears (b1095)
         lda HRF
         and #$80
         bne .ear
-        lda T5
-        cmp #9
-        bcc .go
+        lda T5                  ; in its view?
+        cmp #6
+        bcs .ear
+        lda #0
+        sta LCSND
+        lda #6
+        sta LCMAX
+        jsr seline
+        bcs .ear
+        bra .yes
 .ear:   jsr noiseturn           ; heard: the party walked in the last 2 seconds, near enough (its squares + the Avatar's gear)
         lda NOISEON
         beq .no
@@ -958,16 +1013,64 @@ hostile:
         clc
         lda HRS
         adc AVNOISE
-        bcs .go
+        bcs .h
         cmp T5
         bcc .no
-.go:    lda HTX
-        sta GX
-        lda HTY
-        sta GY
-        jmp steptogoal
+.h:     lda #1
+        sta LCSND
+        lda #101
+        sta LCMAX
+        jsr seline
+        php
+        lda #0
+        sta LCSND
+        lda #6
+        sta LCMAX
+        plp
+        bcs .no
+.yes:   jsr awidx
+        lda #1
+        sta AWARE,x
+        sec
+        rts
 .no:    clc
         rts
+; carry set if something between Q32 and its foe (HTX, HTY) stops sight / sound (overlay 61)
+seline: ldz #0
+        lda [Q32],z
+        sta LCX0
+        ldz #2
+        lda [Q32],z
+        sta LCY0
+        lda HTX
+        sta LCX1
+        lda HTY
+        sta LCY1
+        lda #<OV
+        sta OVTGT
+        lda #>OV
+        sta OVTGT+1
+        lda #61
+        jmp ovcall
+; X = Q32's place in this map's characters (its record's number, 0-255)
+awidx:  sec
+        lda Q32
+        sbc CHRS
+        sta T3
+        lda Q32+1
+        sbc CHRS+1
+        sta T4
+        lda T3                  ; / 64
+        asl a
+        rol T4
+        asl a
+        rol T4
+        lda T4
+        tax
+        rts
+AWMAP:  .byte $ff
+AWARE:  .fill 256
+AWSTUCK: .fill 256
 ; DEFP = whom Q32 goes for - the Avatar, or a member nearer (party.s NearestFoe); HTX, HTY where; T5 how far
 nearestfoe:
         lda PX

@@ -1916,6 +1916,25 @@ drophere:
         lbeq .no
 .ok:    jsr solidat
         lbcs .no
+        lda PX                  ; not through a wall (linetest.s LineClear - overlay 61, b1120)
+        sta LCX0
+        lda PY
+        sta LCY0
+        lda CURX
+        sta LCX1
+        lda CURY
+        sta LCY1
+        lda #0
+        sta LCSND
+        lda #6
+        sta LCMAX
+        lda #<OV
+        sta OVTGT
+        lda #>OV
+        sta OVTGT+1
+        lda #61
+        jsr ovcall
+        lbcs .no
         lda #<(OV+3)
         sta OVTGT
         lda #>(OV+3)
