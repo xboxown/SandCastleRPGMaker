@@ -1,6 +1,6 @@
 # RESUME
 
-**Last build: b1115** (2026-12-29) - PARITY LOOP running (user: close every gap, Windows is the reference, then report). Tasks #33-#37. Done: b1114 IIgs 7 conditions (gcmore.s, op36 kinds 11-17), b1115 MEGA65 same (ov60) - tested in both emulators (harness condtest / CONDTEST=1, CONDHOLDER). NEXT: C player conditions, then #34 event-commands audit, #35 MEGA65 sight + spots Use + old tasks, #36 C player gaps + stacks on spots, #37 message texts. NOTE: drive H: was 100% full - freed 2.2 GB of old scratch (iigs, iigsweak).
+**Last build: b1116** (2026-12-29) - PARITY LOOP paused for user decisions. Done: conditions on IIgs (b1114), MEGA65 (b1115), C player (b1116), all tested. Audit: the IIgs/MEGA65 lack 29 event commands Windows U6 runs (list in memory parity-loop.md) incl. PlayVideo + U6DungeonWall (3D) + the paperdoll/panel part commands + AttackMode AI. Waiting for the user to choose how to handle video / 3D on the old machines and the order.
  HERE (power cut, lost connection, crash)
 
 This note is updated and pushed with every build. After any interruption, read it first and carry on from **"Now"**.
