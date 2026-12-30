@@ -1,6 +1,6 @@
 # RESUME
 
-**Last build: b1108** (2026-12-29) - b1107 IIgs HUD Party List; b1108 MEGA65 more memory: m65talk.s + m65expr.s live at $1200 (overlay 58, copied at start; lowsyms.py loop in build_mega65.sh), core 24,320 bytes ($3000-$8EFF); $0800-$10FF also free (tested untouched). NEXT: read the user's answers on the last page of issues.odt, then the waiting MEGA65 features (things on spots, hearing/Blind, container looks, sleepers lying down, Party List); then the Character Kit plan + questions (no code first).
+**Last build: b1111** (2026-12-29) - b1109 MEGA65 sleepers lie down + container looks; b1110 MEGA65 hearing/Blind/noise; b1111 MEGA65 things on spots drawn (SPTAB at $0800) + Get takes last off (Get not proven in emulator - key script). NEXT: MEGA65 Drop/Use put-on, prove Get, MEGA65 Party List; then Character Kit (plan + answers on last page of issues.odt, memory character-kit-plan.md).
  HERE (power cut, lost connection, crash)
 
 This note is updated and pushed with every build. After any interruption, read it first and carry on from **"Now"**.
