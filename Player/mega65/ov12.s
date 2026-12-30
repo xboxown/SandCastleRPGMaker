@@ -941,10 +941,27 @@ hostile:
         bpl .b
         clc
         rts
-.far:   lda T5
+.far:   jsr hearof              ; blind (Character Editor): never sees - only hears (senses.s, b1110)
+        lda HRF
+        and #$80
+        bne .ear
+        lda T5
         cmp #9
-        bcs .no
-        lda HTX
+        bcc .go
+.ear:   jsr noiseturn           ; heard: the party walked in the last 2 seconds, near enough (its squares + the Avatar's gear)
+        lda NOISEON
+        beq .no
+        lda HRF
+        and #$3f
+        ora HRS
+        beq .no
+        clc
+        lda HRS
+        adc AVNOISE
+        bcs .go
+        cmp T5
+        bcc .no
+.go:    lda HTX
         sta GX
         lda HTY
         sta GY
@@ -1717,3 +1734,169 @@ TDY:    .byte 0
 SNX:    .byte 0
 SNY:    .byte 0
 SVQ:    .fill 4
+
+; ---- hearing (the IIgs's senses.s, b1110): GAME.DAT's "hear" - a count, then (name, flags) - flags $8000 blind, $4000 noisy gear,
+; the rest how far in squares ----
+; Q32's name: HRS its squares (0 deaf), HRF its flags' high byte
+hearof: jsr hrload
+        ldz #C_NAME
+        lda [Q32],z
+        sta HRA
+        inz
+        lda [Q32],z
+        sta HRA+1
+        jmp hrfind
+; HRA = a name: HRS / HRF from the table (0 when not in it)
+hrfind: lda #0
+        sta HRS
+        sta HRF
+        ldx #0
+.l:     cpx HRN4
+        bcs .o
+        lda HRTAB,x
+        cmp HRA
+        bne .n
+        lda HRTAB+1,x
+        cmp HRA+1
+        bne .n
+        lda HRTAB+2,x
+        sta HRS
+        lda HRTAB+3,x
+        sta HRF
+        and #$3f                ; (more than 255: 255)
+        beq .o
+        lda #$ff
+        sta HRS
+.o:     rts
+.n:     inx
+        inx
+        inx
+        inx
+        bra .l
+hrload: lda HRN4
+        cmp #$ff
+        bne .o
+        lda #M_HEAR
+        jsr part
+        ldz #0
+        lda [P32],z
+        cmp #33
+        bcc .c
+        lda #32
+.c:     asl a
+        asl a
+        sta HRN4
+        ldx #0
+        ldz #2
+.l:     cpx HRN4
+        bcs .o
+        lda [P32],z
+        sta HRTAB,x
+        inz
+        inx
+        bra .l
+.o:     rts
+; the party walked: NOISEON for 2 seconds (100 frames) after; the Avatar's noisy gear summed then (AVNOISE)
+noiseturn:
+        lda PX
+        cmp NSX
+        bne .m
+        lda PY
+        cmp NSY
+        bne .m
+        sec
+        lda FRAMES
+        sbc NSF
+        tax
+        lda FRAMES+1
+        sbc NSF+1
+        bne .q
+        cpx #100
+        bcc .o
+.q:     lda #0
+        sta NOISEON
+.o:     rts
+.m:     lda PX
+        sta NSX
+        lda PY
+        sta NSY
+        lda FRAMES
+        sta NSF
+        lda FRAMES+1
+        sta NSF+1
+        lda #1
+        sta NOISEON
+        lda #0                  ; the Avatar's worn and held things with Noise
+        sta AVNOISE
+        lda HRN4
+        beq .o
+        ldx #3
+.p:     lda OBJS,x
+        sta S32,x
+        dex
+        bpl .p
+        lda OBJN
+        sta NSC
+        lda OBJN+1
+        sta NSC+1
+.l:     lda NSC
+        ora NSC+1
+        beq .o
+        ldz #6                  ; carried, not inside, worn (a slot)
+        lda [S32],z
+        and #64+32
+        cmp #64
+        bne .n
+        inz
+        lda [S32],z
+        and #1
+        bne .n
+        lda [S32],z
+        and #$f0
+        beq .n
+        ldz #14
+        lda [S32],z
+        inz
+        and [S32],z
+        cmp #$ff
+        bne .n
+        ldz #8
+        lda [S32],z
+        sta HRA
+        inz
+        lda [S32],z
+        sta HRA+1
+        jsr hrfind
+        lda HRF
+        and #$40
+        beq .n
+        clc
+        lda AVNOISE
+        adc HRS
+        bcc .s
+        lda #$ff
+.s:     sta AVNOISE
+.n:     clc
+        lda S32
+        adc #16
+        sta S32
+        bcc .d
+        inc S32+1
+        bne .d
+        inc S32+2
+.d:     lda NSC
+        bne .d1
+        dec NSC+1
+.d1:    dec NSC
+        bra .l
+HRN4:   .byte $ff
+HRTAB:  .fill 128
+HRA:    .word 0
+HRS:    .byte 0
+HRF:    .byte 0
+NOISEON: .byte 0
+AVNOISE: .byte 0
+NSX:    .byte $ff
+NSY:    .byte $ff
+NSF:    .word 0
+NSC:    .word 0

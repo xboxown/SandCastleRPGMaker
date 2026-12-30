@@ -1336,6 +1336,7 @@ public sealed class AppleIIgsGamePack
             w.Write((byte)pb.Length); w.Write(pb); w.Write((byte)0);
         }
         else w.Write((ushort)0xFFFF);
+        Marks["hear"] = (int)ms.Position; // (the MEGA65 finds who hears by it - b1110)
         w.Write((ushort)Math.Min(Hearing.Count, 32)); // version 81: who hears its enemies, how far in squares (senses.s)
         // (b1095: the top bits - $8000 blind, $4000 a weapon / armour's noise, not a character; squares in the rest)
         foreach (var (hn, far) in Hearing.Take(32)) { w.Write((ushort)hn); w.Write((ushort)((far & 0xC000) | Math.Clamp(far & 0x3FFF, 0, 100))); }
