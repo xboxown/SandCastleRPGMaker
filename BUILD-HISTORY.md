@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1142** (2026-12-30) - Custom stats are Windows-only for Ultima 6 (the user's decision - the Apple IIgs / MEGA65 have no room in a character): New Stat is refused in an Apple IIgs or MEGA65 project, and File > Make a Copy for the Apple IIgs / MEGA65 is greyed out (saying which custom stats to remove) while a Windows project has any.
 - **b1141** (2026-12-30) - MEGA65, a HUD with no text area - as Windows and the Apple IIgs: the characters' own lines now float over their heads for 3 seconds (in System Settings > Floating Text's colour); the words that would go in a text area go nowhere. Tested in the emulator: 'OUCH TEST' over the Avatar.
 - **b1140** (2026-12-30) - Ultima 6, a HUD with no text area, on the MEGA65 - as Windows: the words that would go in a text area (and the prompt) go nowhere, nothing waits for 'more'; the game plays as normal (tested: the event ran, nothing written). Its floating lines are made and drawn but don't show on the screen yet - being fixed.
 - **b1139** (2026-12-30) - Ultima 6, a HUD with no text area, on the Apple IIgs - as Windows: the game plays as normal (walk, use, attack, look...), the words that would go in a text area go nowhere (no strip, no waiting for 'more'), and the characters' own lines float over their heads for 3 seconds in System Settings > Floating Text's colour. Tested in KEGS: no text area, Change HP on the Avatar -> 'OUCH TEST' over Andrew.

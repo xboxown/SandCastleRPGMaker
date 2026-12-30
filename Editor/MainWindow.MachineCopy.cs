@@ -2,6 +2,7 @@
 // issues.odt 2026-12-19: "I don't want to have to rewrite an Ultima 6 project to test the Windows mode").
 using System.IO;
 using System.Windows;
+using System.Windows.Controls;
 using Microsoft.Win32;
 using SandcastleRpgMaker.Engine;
 
@@ -23,7 +24,23 @@ public partial class MainWindow
             if (i >= targets.Count) continue;
             item.Tag = targets[i];
             item.Header = targets[i] == GameMachine.Any ? "Make a Copy for Windows..." : $"Make a Copy for the {MachineCopyName(targets[i])}...";
+            // custom stats can't go to the Apple IIgs / MEGA65 (the user, 2026-12-30): the copy is off till they're removed
+            bool blocked = CustomStatsBlock(targets[i]) is not null;
+            item.IsEnabled = !blocked;
+            item.ToolTip = blocked ? CustomStatsBlock(targets[i]) : null;
+            ToolTipService.SetShowOnDisabled(item, true);
+            if (item.Parent is MenuItem parent && parent.Tag as string != "copyRefresh") { parent.Tag = "copyRefresh"; parent.SubmenuOpened += (_, _) => ApplyMachineCopyMenu(); }
         }
+    }
+
+    /// <summary>Why a copy for this machine is off: an Ultima 6 project with custom stats (no built-in kind) can't go to the Apple
+    /// IIgs or MEGA65 - no room in their character record (the user, 2026-12-30). Null: it can go.</summary>
+    private string? CustomStatsBlock(string target)
+    {
+        if (_projectStyle != GameStyle.Ultima6 || target is not (GameMachine.AppleIIgs or GameMachine.Mega65)) return null;
+        var custom = _statDatabase.Stats.Where(s => s.Kind == BuiltInStatKind.None).Select(s => s.Name).ToList();
+        return custom.Count == 0 ? null
+            : $"Custom stats are for Windows only - remove them (Stat Editor) to make a {MachineCopyName(target)} copy: {string.Join(", ", custom)}.";
     }
 
     private static string MachineCopyName(string machine) => machine == GameMachine.AppleIIgs ? "Apple IIgs" : machine == GameMachine.Commodore64 ? "Commodore 64" : machine == GameMachine.Mega65 ? "MEGA65" : "Windows";
@@ -43,6 +60,7 @@ public partial class MainWindow
                 "Make a Copy for Another Machine", MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
+        if (CustomStatsBlock(target) is { } why) { MessageBox.Show(this, why, "Make a Copy", MessageBoxButton.OK, MessageBoxImage.Information); return; }
         string targetName = MachineCopyName(target), styleName = _projectStyle == GameStyle.Ultima5 ? "Ultima 5" : "Ultima 6";
         if (MessageBox.Show(this, $"This project is saved first, then copied whole into a new folder as an {styleName} {targetName} project - "
                 + "maps, objects, characters, events, sprites, sounds and settings. This project stays as it is.\n\nGo on?",

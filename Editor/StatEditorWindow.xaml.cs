@@ -26,6 +26,14 @@ public partial class StatEditorWindow : Window
 
     private void NewStat_Click(object sender, RoutedEventArgs e)
     {
+        if (ProjectSession.IsUltima6 && (ProjectSession.IsAppleIIgs || ProjectSession.IsMega65))
+        {
+            // the user, 2026-12-30: no room for custom stats in the Apple IIgs / MEGA65 character record - Windows mode only
+            MessageBox.Show(this, "Custom stats are for Windows projects only: the Apple IIgs and MEGA65 have no room for them in a character.\n\n" +
+                "The built-in stats (STR, DEX, INT, combat, magic, hits, mana, level, experience) are here as they are.",
+                "New Stat", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
         var name = SimpleInputWindow.Show(this, "Stat name:", "New Stat", "");
         if (string.IsNullOrWhiteSpace(name)) return;
 
