@@ -1,0 +1,714 @@
+; Sandcastle RPG Maker - Apple IIgs player: the rest of the Advanced If game conditions (b1114 - the parity clean-up), as the
+; Windows Ultima 6 engine (U6GameWindow.Toughness.cs TestWorldCondition, .Conditions.cs): formula op 36 GAME, kinds 11-17.
+;  11 In The Party   map, place, n: the Avatar / a member (anyone: at least n members besides the Avatar)
+;  12 Character Is   map, place, what: 0 knocked out, 1 in combat, 2 dead, 3 controlled by the player, else ailment bits
+;  13 Enemy Nearby   map, place, cells: a living foe of theirs (either way) within so many cells
+;  14 Objects In An Area  map, place, name ($FFFF any), cells, lit only: pushes how many lie within (stacks counted whole)
+;  15 Item Charges   map, place, name, charges a new one has, op, value: the first one they carry compared (none: false)
+;  16 Weight On An Object  name, flat (1: flat or elevating - what is on its square rests on it; 0: nothing does), op, value
+;     (tenths of a stone): any such object here whose weight compares so
+;  17 It Has A Thing On It  name ($FFFF any): the event's own object's spots - else any holder on this map (spots.s)
+
+; GcJump's 11-17 (hist.s)
+GcInParty:
+        jsr GcWord
+        sta JMap
+        jsr GcWord
+        sta JIdx
+        jsr GcWord
+        sta GmN
+        phy
+        lda JMap
+        cmp #$FFFE              ; anyone: at least n members (the Avatar not counted)
+        bne .one
+        lda GmN
+        bne .n1
+        inc a
+.n1:    cmp PartyN
+        beq .yes
+        bcc .yes
+        bra .no
+.one:   jsr WhoRec
+        bcs .no
+        jsr WPInParty
+        bcs .yes
+.no:    ply
+        jmp False
+.yes:   ply
+        jmp True
+
+GcState:
+        jsr GcWord
+        sta JMap
+        jsr GcWord
+        sta JIdx
+        jsr GcWord
+        sta GmN
+        phy
+        jsr WhoRec
+        bcs .no
+        jsr WPIsAvatar
+        bcc .chr
+        lda GmN                 ; the Avatar
+        bne .a1
+        lda AvDown
+        beq .no
+        lda AvDead
+        bne .no
+        bra .yes
+.a1:    cmp #1
+        bne .a2
+        lda CombatOn
+        bne .yes
+        bra .no
+.a2:    cmp #2
+        bne .a3
+        lda AvDead
+        bne .yes
+        bra .no
+.a3:    cmp #3
+        beq .yes
+        bra .ail
+.chr:   lda GmN                 ; anyone else
+        bne .c1
+        ldy #C_FLAGS            ; knocked out (32), not dead
+        lda [WP],y
+        and #32+4
+        cmp #32
+        beq .yes
+        bra .no
+.c1:    cmp #1                  ; in combat: after the party (senses.s)
+        bne .c2
+        jsr GmAware
+        bcs .yes
+        bra .no
+.c2:    cmp #2
+        bne .c3
+        ldy #C_FLAGS
+        lda [WP],y
+        and #4
+        bne .yes
+        bra .no
+.c3:    cmp #3
+        beq .no
+.ail:   lda WP                  ; an ailment
+        ldx WP+2
+        jsr AilsOf
+        and GmN
+        bne .yes
+.no:    ply
+        jmp False
+.yes:   ply
+        jmp True
+
+GcEnemy:
+        jsr GcWord
+        sta JMap
+        jsr GcWord
+        sta JIdx
+        jsr GcWord
+        bne .c
+        inc a
+.c:     sta GmN
+        phy
+        jsr WhoRec
+        bcc .lf0
+        brl .no
+.lf0:
+        jsr WPIsAvatar
+        bcc .chr
+        lda AvDead
+        beq .lf1
+        brl .no
+.lf1:
+        bra .party
+.chr:   ldy #C_FLAGS
+        lda [WP],y
+        and #4
+        beq .lf2
+        brl .no
+.lf2:
+        jsr WPInParty           ; a member: the hostile ones near
+        bcs .party
+        ldy #C_FLAGS            ; hostile: the party near (the Avatar, the members)
+        lda [WP],y
+        and #2
+        beq .calm
+        lda [WP]
+        sta GmX
+        ldy #2
+        lda [WP],y
+        sta GmY
+        lda PX
+        ldx PY
+        jsr GmNear
+        bcc .lf3
+        brl .yes
+.lf3:
+        stz GmK
+.m:     lda GmK
+        cmp PartyN
+        bcs .no
+        jsr MemberAt
+        ldy #C_FLAGS
+        lda [MP],y
+        and #4
+        bne .mn
+        lda [MP]
+        pha
+        ldy #2
+        lda [MP],y
+        tax
+        pla
+        jsr GmNear
+        bcs .yes
+.mn:    inc GmK
+        bra .m
+.calm:  lda [WP]                ; calm: the hostile ones near it
+        sta GmX
+        ldy #2
+        lda [WP],y
+        sta GmY
+        bra .foes
+.party: lda [WP]
+        sta GmX
+        ldy #2
+        lda [WP],y
+        sta GmY
+.foes:  lda ChrPtr              ; a living hostile character near
+        sta CP
+        lda ChrPtr+2
+        sta CP+2
+        lda ChrCount
+        sta GmK
+.f:     lda GmK
+        beq .no
+        ldy #C_FLAGS
+        lda [CP],y
+        and #4+2
+        cmp #2
+        bne .fn
+        lda [CP]
+        pha
+        ldy #2
+        lda [CP],y
+        tax
+        pla
+        jsr GmNear
+        bcs .yes
+.fn:    jsr NextCP
+        dec GmK
+        bra .f
+.no:    ply
+        jmp False
+.yes:   ply
+        jmp True
+; A, X = a square: carry set if within GmN of (GmX, GmY) - the larger of the two distances
+GmNear: sec
+        sbc GmX
+        bpl .x
+        eor #$FFFF
+        inc a
+.x:     cmp GmN
+        beq .y
+        bcs .no
+.y:     txa
+        sec
+        sbc GmY
+        bpl .y2
+        eor #$FFFF
+        inc a
+.y2:    cmp GmN
+        beq .ok
+        bcs .no
+.ok:    sec
+        rts
+.no:    clc
+        rts
+; carry set if the character at WP is after the party (SeTab - senses.s)
+GmAware:
+        lda WP
+        sta CP
+        lda WP+2
+        sta CP+2
+        jsr SeIdx
+        bcs .no
+        lda SeTab,x
+        beq .no
+        sec
+        rts
+.no:    clc
+        rts
+
+GcArea:
+        jsr GcWord
+        sta JMap
+        jsr GcWord
+        sta JIdx
+        jsr GcWord
+        sta GmNm
+        jsr GcWord
+        sta GmN
+        jsr GcWord
+        sta GmLit
+        phy
+        stz GmCnt
+        jsr WhoRec
+        bcs .d
+        lda [WP]
+        sta GmX
+        ldy #2
+        lda [WP],y
+        sta GmY
+        lda ObjPtr
+        sta ItemPtr
+        lda ObjPtr+2
+        sta ItemPtr+2
+        lda ObjCount
+        sta GmK
+.l:     lda GmK
+        beq .d
+        ldy #6                  ; on this map, not carried, gone or inside
+        lda [ItemPtr],y
+        and #$F000+96+256
+        cmp CurBits
+        bne .n
+        lda GmNm
+        cmp #$FFFF
+        beq .any
+        ldy #8
+        cmp [ItemPtr],y
+        bne .n
+.any:   lda GmLit               ; lit ones only: a light (Other $F000) lit ($0100 - look.s)
+        beq .al
+        ldy #10
+        lda [ItemPtr],y
+        jsr IsLight
+        bcc .n
+        and #$0100
+        beq .n
+.al:    lda [ItemPtr]
+        pha
+        ldy #2
+        lda [ItemPtr],y
+        tax
+        pla
+        jsr GmNear
+        bcc .n
+        jsr IndexOf
+        jsr QtyOf               ; a stack: all of it (qty.s)
+        clc
+        adc GmCnt
+        sta GmCnt
+.n:     lda #16
+        jsr NextItem
+        dec GmK
+        bra .l
+.d:     ply
+        lda GmCnt
+        jmp Push
+
+GcCharges:
+        jsr GcWord
+        sta JMap
+        jsr GcWord
+        sta JIdx
+        jsr GcWord
+        sta GmNm
+        jsr GcWord
+        sta GmDef
+        jsr GcWord
+        sta GmOp
+        jsr GcWord
+        sta GmV
+        phy
+        jsr WhoRec
+        bcs .none
+        jsr WPIsAvatar          ; its owner code: $FFFF the Avatar, else the character's
+        lda #$FFFF
+        bcs .ow
+        lda JMap
+        cmp #$FFFF
+        beq .ow
+        jsr JOwner
+.ow:    sta GmOwn
+        lda ObjPtr
+        sta ItemPtr
+        lda ObjPtr+2
+        sta ItemPtr+2
+        stz GmI
+.l:     lda GmI
+        cmp ObjCount
+        bcs .none
+        ldy #8
+        lda [ItemPtr],y
+        cmp GmNm
+        bne .n
+        jsr GmOwned
+        bcc .n
+        lda GmI
+        ldx GmDef
+        jsr ChargeGet           ; (items.s)
+        jsr GmCmp
+        bcc .none
+        ply
+        jmp True
+.n:     lda #16
+        jsr NextItem
+        inc GmI
+        bra .l
+.none:  ply                     ; (none carried: false - as Windows)
+        jmp False
+; carry set if the thing at ItemPtr is carried by GmOwn - or inside what they carry (up to 4 bags deep). ItemPtr kept.
+GmOwned:
+        lda ItemPtr
+        sta GmP
+        lda ItemPtr+2
+        sta GmP+2
+        lda #5
+        sta GmD
+.u:     ldy #6
+        lda [ItemPtr],y
+        and #32
+        bne .no
+        lda [ItemPtr],y
+        and #256
+        beq .top
+        dec GmD                 ; inside: its bag
+        beq .no
+        ldy #14
+        lda [ItemPtr],y
+        jsr ObjAt
+        bra .u
+.top:   lda [ItemPtr],y
+        and #64
+        beq .no
+        ldy #14
+        lda [ItemPtr],y
+        cmp GmOwn
+        bne .no
+        jsr .back
+        sec
+        rts
+.no:    jsr .back
+        clc
+        rts
+.back:  lda GmP
+        sta ItemPtr
+        lda GmP+2
+        sta ItemPtr+2
+        rts
+
+GcWeight:
+        jsr GcWord
+        sta GmNm
+        jsr GcWord
+        sta GmFlat
+        jsr GcWord
+        sta GmOp
+        jsr GcWord
+        sta GmV
+        phy
+        stz GmBest
+        lda ObjPtr
+        sta ItemPtr
+        lda ObjPtr+2
+        sta ItemPtr+2
+        lda ObjCount
+        sta GmK
+.l:     lda GmK
+        beq .d
+        ldy #6
+        lda [ItemPtr],y
+        and #$F000+96+256
+        cmp CurBits
+        bne .n
+        ldy #8
+        lda [ItemPtr],y
+        cmp GmNm
+        bne .n
+        lda [ItemPtr]
+        sta GmX
+        ldy #2
+        lda [ItemPtr],y
+        sta GmY
+        lda ItemPtr
+        sta GmP
+        lda ItemPtr+2
+        sta GmP+2
+        lda #0                  ; (not flat, not elevating: nothing rests on it - 0, as Windows)
+        ldx GmFlat
+        beq .w0
+        jsr GmWeighCell
+.w0:    jsr GmCmp
+        bcc .k
+        lda #1
+        sta GmBest
+.k:     lda GmP
+        sta ItemPtr
+        lda GmP+2
+        sta ItemPtr+2
+.n:     lda #16
+        jsr NextItem
+        dec GmK
+        bra .l
+.d:     ply
+        lda GmBest
+        beq .f
+        jmp True
+.f:     jmp False
+; A = the weight on the square (GmX, GmY) of this map but the object at GmP itself: things lying there (stacks whole), who
+; stands there (the Avatar, members, characters - their Body weight). In stones, as Windows' Weight.
+GmWeighCell:
+        stz GmW
+        lda ObjPtr
+        sta ItemPtr
+        lda ObjPtr+2
+        sta ItemPtr+2
+        lda ObjCount
+        sta GmJ
+.l:     lda GmJ
+        beq .c
+        lda ItemPtr
+        cmp GmP
+        bne .t
+        lda ItemPtr+2
+        cmp GmP+2
+        beq .n
+.t:     ldy #6
+        lda [ItemPtr],y
+        and #$F000+96+256
+        cmp CurBits
+        bne .n
+        lda [ItemPtr]
+        cmp GmX
+        bne .n
+        ldy #2
+        lda [ItemPtr],y
+        cmp GmY
+        bne .n
+        jsr GmThingWeight
+        clc
+        adc GmW
+        sta GmW
+.n:     lda #16
+        jsr NextItem
+        dec GmJ
+        bra .l
+.c:     lda PX                  ; who stands there
+        cmp GmX
+        bne .m
+        lda PY
+        cmp GmY
+        bne .m
+        lda #AvRec
+        sta WP
+        lda MyBank
+        sta WP+2
+        jsr GmBody
+.m:     stz GmI
+.ml:    lda GmI
+        cmp PartyN
+        bcs .ch
+        jsr MemberAt
+        lda [MP]
+        cmp GmX
+        bne .mn
+        ldy #2
+        lda [MP],y
+        cmp GmY
+        bne .mn
+        lda MP
+        sta WP
+        lda MP+2
+        sta WP+2
+        jsr GmBody
+.mn:    inc GmI
+        bra .ml
+.ch:    lda ChrPtr
+        sta CP
+        lda ChrPtr+2
+        sta CP+2
+        lda ChrCount
+        sta GmI
+.cl:    lda GmI
+        beq .o
+        ldy #C_FLAGS
+        lda [CP],y
+        and #4
+        bne .cn
+        lda [CP]
+        cmp GmX
+        bne .cn
+        ldy #2
+        lda [CP],y
+        cmp GmY
+        bne .cn
+        lda CP
+        sta WP
+        lda CP+2
+        sta WP+2
+        jsr GmBody
+.cn:    jsr NextCP
+        dec GmI
+        bra .cl
+.o:     lda GmW
+        rts
+; the Body weight of WP (its name in the weights table - the editor puts characters' Body weights there, b1114): added
+GmBody: ldy #C_NAME
+        lda [WP],y
+        jsr NameWt
+        clc
+        adc GmW
+        sta GmW
+        rts
+; A = the weight of the thing at ItemPtr in tenths (a stack: all of it). ItemPtr kept.
+GmThingWeight:
+        ldy #8
+        lda [ItemPtr],y
+        jsr NameWt
+        sta GmTW
+        jsr IndexOf
+        jsr QtyOf
+        sta GmQ
+        lda #0
+.m:     ldx GmQ
+        beq .d
+        clc
+        adc GmTW
+        dec GmQ
+        bra .m
+.d:     rts
+; A = a holder's number: carry set if a thing lies on one of its spots (its name GmNm, $FFFF any). ItemPtr not kept.
+SpotHasThing:
+        sta GmH
+        lda ObjPtr
+        sta ItemPtr
+        lda ObjPtr+2
+        sta ItemPtr+2
+        lda ObjCount
+        sta GmJ
+.l:     lda GmJ
+        beq .no
+        ldy #6
+        lda [ItemPtr],y
+        and #256+32
+        cmp #256
+        bne .n
+        ldy #14
+        lda [ItemPtr],y
+        cmp GmH
+        bne .n
+        ldy #2
+        lda [ItemPtr],y
+        cmp #SPOT_Y
+        bne .n
+        lda GmNm
+        cmp #$FFFF
+        beq .yes
+        ldy #8
+        cmp [ItemPtr],y
+        beq .yes
+.n:     lda #16
+        jsr NextItem
+        dec GmJ
+        bra .l
+.yes:   sec
+        rts
+.no:    clc
+        rts
+
+GcThingOn:
+        jsr GcWord
+        sta GmNm
+        phy
+        lda RunIsOwn            ; a thing's own event: that thing's spots (ownev.s SelfRec - as kit.s)
+        beq .any
+        lda SelfRec
+        ora SelfRec+2
+        beq .any
+        lda SelfRec
+        sta ItemPtr
+        lda SelfRec+2
+        sta ItemPtr+2
+        jsr IndexOf
+        jsr SpotHasThing
+        bcs .yes
+        bra .no
+.any:   lda ObjPtr              ; else any holder on this map
+        sta ItemPtr
+        lda ObjPtr+2
+        sta ItemPtr+2
+        stz GmI
+.l:     lda GmI
+        cmp ObjCount
+        bcs .no
+        ldy #6
+        lda [ItemPtr],y
+        and #$F000+96+256
+        cmp CurBits
+        bne .n
+        lda GmI
+        jsr SpotHasThing
+        bcs .yes
+        lda GmI
+        jsr ObjAt
+.n:     lda #16
+        jsr NextItem
+        inc GmI
+        bra .l
+.no:    ply
+        jmp False
+.yes:   ply
+        jmp True
+
+; carry set if A (op GmOp: 0 =, 1 !=, 2 >, 3 >=, 4 <, 5 <= - ConditionComparisonOperator) GmV - unsigned
+GmCmp:  ldx GmOp
+        cmp GmV
+        beq .eq
+        bcc .lt
+        cpx #1                  ; greater
+        beq .y
+        cpx #2
+        beq .y
+        cpx #3
+        beq .y
+        bra .n
+.eq:    cpx #0
+        beq .y
+        cpx #3
+        beq .y
+        cpx #5
+        beq .y
+        bra .n
+.lt:    cpx #1
+        beq .y
+        cpx #4
+        beq .y
+        cpx #5
+        beq .y
+.n:     clc
+        rts
+.y:     sec
+        rts
+GmOp:   .dw 0
+GmLit:  .dw 0
+GmV:    .dw 0
+GmN:    .dw 0
+GmK:    .dw 0
+GmI:    .dw 0
+GmJ:    .dw 0
+GmD:    .dw 0
+GmX:    .dw 0
+GmY:    .dw 0
+GmNm:   .dw 0
+GmCnt:  .dw 0
+GmDef:  .dw 0
+GmOwn:  .dw 0
+GmFlat: .dw 0
+GmBest: .dw 0
+GmW:    .dw 0
+GmP:    .dd 0
+GmTW:   .dw 0
+GmQ:    .dw 0
+GmH:    .dw 0

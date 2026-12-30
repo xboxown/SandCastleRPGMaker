@@ -364,13 +364,14 @@ ExGameCond:
         and #$00FF
         iny
         dec a
-        cmp #10
+        cmp #17
         bcc .k
         jmp False
 .k:     asl a
         tax
         jmp (GcJump,x)
 GcJump:   .dw GcHappened,GcWorn,GcGender,GcSees,GcKilled,GcLever,GcOpen,GcLastOk,GcUsedCarried,GcUsedOnMap
+          .dw GcInParty,GcState,GcEnemy,GcArea,GcCharges,GcWeight,GcThingOn ; (b1114: 11-17 - gcmore.s)
 
 ; Reads a word at [TalkPtr],y (Y past it).
 GcWord: lda [TalkPtr],y

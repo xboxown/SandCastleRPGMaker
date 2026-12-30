@@ -1592,6 +1592,10 @@ public partial class MainWindow
             },
             Names = formulaNames,
             StatByName = StatNamed,
+            ObjectFacts = id => _objectDatabase.Objects.FirstOrDefault(o => o.Id == id) is { } of
+                ? ((of.Type == ObjectType.Weapon && of.Weapon.Ammo == WeaponAmmo.Charges) ? Math.Max(0, of.Weapon.Charges) : Math.Max(0, of.Spellbook.U8FocusCharges),
+                   of.Type == ObjectType.Trap || (of.Type == ObjectType.Tile && !of.IsSolid) || (of.Type == ObjectType.Tile && of.IsSolid) || of.AllowCellElevation)
+                : (0, false),
             Item = (category, itemId) =>
             {
                 if (!Enum.TryParse<ReferencedItemCategory>(category, out var cat) || !int.TryParse(itemId, out int id)) return null;
@@ -2863,6 +2867,11 @@ public partial class MainWindow
             pack.Weights.Add((n, (int)Math.Round(kg * 10), ItemWeights.WeighsOnlyItself(category, id, _containerDatabase)));
         }
         foreach (var o in _objectDatabase.Objects) Weigh(o.Name, ReferencedItemCategory.Object, o.Id);
+        foreach (var who in _characterDatabase.Characters) // their Body weight - who stands on a pressure plate (gcmore.s GmBody - b1114)
+        {
+            int cn = pack.Names.IndexOf(who.Name);
+            if (cn >= 0 && weighed.Add(cn)) pack.Weights.Add((cn, (int)Math.Round(who.Body.Weight * 10), false));
+        }
         // Cold and hot zones (each map's, its upper floors' too), worn gear's warmth and cooling, the immune (temp.s).
         void TempZonesOf(MapData world, int mapNo, int floor)
         {

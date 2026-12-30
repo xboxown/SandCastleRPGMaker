@@ -82,6 +82,9 @@ public sealed class AppleIIgsTalk
         public Func<string, string, bool, int>? AnimScene;
         /// <summary>An item (Category, ItemId) -> its name, sprite, icon and object flags in the game.</summary>
         public Func<string, string, (int Name, int Sprite, int Icon, int Flags, int Other)?>? Item;
+        /// <summary>An object kind (by id): the charges a new one has, and whether things on its square rest on it (flat - a trap,
+        /// a tile one walks on - or elevating: Windows' ResolveStackInfo). For the Weight On / Item Charges conditions (b1114).</summary>
+        public Func<int, (int Charges, bool Flat)>? ObjectFacts;
         /// <summary>"KitPiece:Object:71:0" in the Object Kit copy whose event this is -> its place in the copy's pieces (kit.s KitPieceThing, b905); null: none.</summary>
         public Func<string, int?>? KitPiece;
         /// <summary>Fire Missile: a Projectile object (its id) -> its damage (min, max); null: not a projectile.</summary>
@@ -702,6 +705,59 @@ public sealed class AppleIIgsTalk
                 break;
             case GameConditionKind.UsedItemOnMap:
                 B(36); B(10);
+                break;
+            // b1114 (the parity clean-up): the rest of Windows' TestWorldCondition / .Conditions.cs - op 36 kinds 11-17 (gcmore.s)
+            case GameConditionKind.InParty:
+                if (c.CharacterId == Engine.GameCondition.Anyone) { B(36); B(11); W(0xFFFE); W(0); W(Math.Max(1, c.Number)); }
+                else if (WhoOf(c.CharacterId, out int ipm, out int ipx)) { B(36); B(11); W(ipm); W(ipx); W(0); }
+                else Truth(false);
+                break;
+            case GameConditionKind.CharacterState:
+            {
+                int state = c.Value switch
+                {
+                    "Unconscious" => 0, "In combat" => 1, "Dead" => 2, "Controlled by the player" => 3,
+                    _ => Enum.TryParse<Ailment>(c.Value, out var ail) ? ail switch
+                    {
+                        Ailment.Poisoned or Ailment.Asleep or Ailment.Paralyzed or Ailment.Charmed or Ailment.Cursed or Ailment.Invisible or Ailment.Protected => (int)ail,
+                        Ailment.WithstandDeath => 512, // (the IIgs's A_WD)
+                        _ => -1 // feigning death, surrendered: never on this machine (as never set there)
+                    } : -1
+                };
+                if (state >= 0 && WhoOf(c.CharacterId, out int csm, out int csx)) { B(36); B(12); W(csm); W(csx); W(state); }
+                else Truth(false);
+                break;
+            }
+            case GameConditionKind.EnemyNear:
+                if (WhoOf(c.CharacterId, out int enm, out int enx)) { B(36); B(13); W(enm); W(enx); W(Math.Max(1, c.Number)); }
+                else Truth(false);
+                break;
+            case GameConditionKind.ObjectsInArea:
+                if (WhoOf(c.CharacterId, out int oam, out int oax))
+                {
+                    B(36); B(14); W(oam); W(oax); W(c.Item is { ItemId: >= 0 } ? ItemName(c.Item) : 0xFFFF); W(Math.Max(0, c.Number2)); W(c.On == false ? 1 : 0);
+                    B(1); W(Math.Clamp(c.Number, 0, 65535)); B((byte)CmpOp(c.Comparison));
+                }
+                else Truth(false);
+                break;
+            case GameConditionKind.ItemCharges:
+                if (c.Item is { ItemId: >= 0 } chIt && WhoOf(c.CharacterId, out int chm, out int chx))
+                {
+                    int fresh = chIt.Category == ReferencedItemCategory.Object ? Extra?.ObjectFacts?.Invoke(chIt.ItemId).Charges ?? 0 : 0;
+                    B(36); B(15); W(chm); W(chx); W(ItemName(chIt)); W(fresh); W((int)c.Comparison); W(Math.Clamp(c.Number, 0, 65535));
+                }
+                else Truth(false);
+                break;
+            case GameConditionKind.WeightOnObject:
+                if (c.Item is { ItemId: >= 0 } wIt)
+                {
+                    bool flat = wIt.Category == ReferencedItemCategory.Object && (Extra?.ObjectFacts?.Invoke(wIt.ItemId).Flat ?? false);
+                    B(36); B(16); W(ItemName(wIt)); W(flat ? 1 : 0); W((int)c.Comparison); W(Math.Clamp(c.Number * 10, 0, 65535));
+                }
+                else Truth(false);
+                break;
+            case GameConditionKind.ThingOnIt:
+                B(36); B(17); W(c.Item is { ItemId: >= 0 } ? ItemName(c.Item) : 0xFFFF);
                 break;
             case GameConditionKind.TimeDate:
                 B(25); B(1); W(c.Number); B(14); B(25); B(1); W(c.Number2 >= c.Number ? c.Number2 : 23); B(13); B(15);

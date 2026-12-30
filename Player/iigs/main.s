@@ -2805,6 +2805,7 @@ TryMove:
         .include "gfxload.s"    ; GAME.DAT's GFX pieces and its unscrambling (b1101)
         .include "spots.s"      ; things on it (b1104)
         .include "partylist.s"  ; the HUD's Party List (b1106)
+        .include "gcmore.s"     ; the rest of the Advanced If conditions (b1114)
         .include "near.s"       ; the objects near the view (b769) (b1097: moved to the second segment - the first was full)
         .include "seq.s"        ; the music driver (b1071)
         .include "haggle.s"
