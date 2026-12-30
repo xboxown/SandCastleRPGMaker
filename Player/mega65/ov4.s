@@ -1088,7 +1088,7 @@ exgame: jsr exbyte
 .got:   lda #0
         sta PTAG
         lda FNNO
-        cmp #22
+        cmp #23                 ; (22: gwind - b1133)
         bcs .z
         asl a
         tax
@@ -1102,7 +1102,7 @@ exgame: jsr exbyte
         jsr setnum
         jmp push
 GAMEJUMP: .word fnzero, ghp, gmaxhp, ggx, ggy, ggold, gfood, ghour, gminute, gday, gparty, gdead, ginparty, ggname, gfacing
-        .word gstat, gitems, gfloor, gcombat, gmapname, gselfx, gselfy
+        .word gstat, gitems, gfloor, gcombat, gmapname, gselfx, gselfy, gwind
 ; EXA = WP's word at A (a record's)
 wpword: taz
         lda [WP],z
@@ -1940,3 +1940,150 @@ HSLEAST: .word 0
 HSWITHIN: .word 0
 HSSUM:  .word 0
 HSLAST: .fill 4
+
+; 22: the wind now - N, NE ... NW, or C (Windows' WindNow - b1133; the wind worked out as overlay 57's)
+gwind:  jsr gwcalc
+        lda GWI
+        sta T3
+        asl a
+        clc
+        adc T3
+        clc
+        adc #<GWNAMES
+        sta FP32
+        lda #>GWNAMES
+        adc #0
+        sta FP32+1
+        lda #0
+        sta FP32+2
+        sta FP32+3
+        jmp fartotemp
+GWNAMES: .byte "N",0,0,"NE",0,"E",0,0,"SE",0,"S",0,0,"SW",0,"W",0,0,"NW",0,"C",0,0
+gwcalc:   lda WINDDIR
+        cmp #$ff
+        beq .own
+        sta GWI
+        rts
+.own:   lda DAY                 ; day x 24 + hour
+        sta T3
+        lda DAY+1
+        sta T4
+        ldx #3                  ; x 8
+.m8:    asl T3
+        rol T4
+        dex
+        bne .m8
+        lda T3
+        sta T5
+        lda T4
+        sta T6
+        asl T3                  ; x 16
+        rol T4
+        clc
+        lda T3
+        adc T5
+        sta EXA
+        lda T4
+        adc T6
+        sta EXA+1
+        clc
+        lda EXA
+        adc HOUR
+        sta EXA
+        bcc .h
+        inc EXA+1
+.h:     lda #3
+        jsr gwdiv                ; EXA = q
+        lda EXA                 ; the top byte of q x $9E3779B1: (q x $79B1) >> 16 + (q x $9E37) low 16 - its high byte
+        sta GWMA
+        lda EXA+1
+        sta GWMA+1
+        lda #<$79b1
+        ldx #>$79b1
+        jsr gwmul               ; GWMR (4 bytes)
+        lda GWMR+2
+        sta T5
+        lda GWMR+3
+        sta T6
+        lda #<$9e37
+        ldx #>$9e37
+        jsr gwmul
+        clc
+        lda GWMR
+        adc T5
+        lda GWMR+1
+        adc T6
+        ldx #0                  ; mod 10
+.d:     cmp #10
+        bcc .r
+        sbc #10
+        bra .d
+.r:     cmp #0
+        bne .w
+        lda #8
+        sta GWI
+        rts
+.w:     and #7
+        sta GWI
+        rts
+; GWMR (4 bytes) = GWMA (16) x A / X (16)
+gwmul:  sta GWMB
+        stx GWMB+1
+        lda #0
+        sta GWMR
+        sta GWMR+1
+        sta GWMR+2
+        sta GWMR+3
+        lda GWMA
+        sta GWMC
+        lda GWMA+1
+        sta GWMC+1
+        lda #0
+        sta GWMC+2
+        sta GWMC+3
+        ldx #16
+.l:     lsr GWMB+1
+        ror GWMB
+        bcc .s
+        clc
+        lda GWMR
+        adc GWMC
+        sta GWMR
+        lda GWMR+1
+        adc GWMC+1
+        sta GWMR+1
+        lda GWMR+2
+        adc GWMC+2
+        sta GWMR+2
+        lda GWMR+3
+        adc GWMC+3
+        sta GWMR+3
+.s:     asl GWMC
+        rol GWMC+1
+        rol GWMC+2
+        rol GWMC+3
+        dex
+        bne .l
+        rts
+gwdiv:   sta T5
+        lda #0
+        sta T7
+        ldx #16
+.l:     asl EXA
+        rol EXA+1
+        rol T7
+        lda T7
+        cmp T5
+        bcc .n
+        sbc T5
+        sta T7
+        inc EXA
+.n:     dex
+        bne .l
+        rts
+; EXA / 336
+GWI:    .byte 0
+GWMA:   .word 0
+GWMB:   .word 0
+GWMR:   .fill 4
+GWMC:   .fill 4

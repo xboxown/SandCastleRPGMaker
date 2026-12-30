@@ -655,6 +655,9 @@ public partial class U6GameWindow
 
     private void ShowFloatingText(CharacterDefinition over, string text, int milliseconds = 1000)
     {
+        // Ultima 6 has no floating text (the user, 2026-12-30): every such line - verbose, barks, spell words, hit numbers -
+        // in the text area, "Name: words", as the Apple IIgs / MEGA65 do. (The old floating label below: no text area at all.)
+        if (Hud.First(HudPieceKind.TextArea) is not null) { U6Say(W("SaysLine", text, over.Name)); return; }
         var (x, y) = PixelOf(over);
         if (double.IsNaN(x)) return;
         var label = GameTextLabel(text);

@@ -1817,7 +1817,7 @@ public sealed class AppleIIgsTalk
                     {
                         "X (cell)" => 3, "Y (cell)" => 4, "Floor" => 17, "HP" => 1, "Max HP" => 2, "Stat" => 15, "Gold (all money)" => 5, "Item count" => 16,
                         "Food level" => 6, "Name" => 13, "Is dead" => 11, "Is in party" => 12, "Party size" => 10, "Hour" => 7, "Minute" => 8, "Day" => 9,
-                        "Map name" => 19, "Leader's name" => 13, "Facing" => 14, _ => 0
+                        "Map name" => 19, "Leader's name" => 13, "Facing" => 14, "Wind" when Extra?.MoreConditions == true => 22, _ => 0
                     };
                     if (fn == 0) { Unsupported.Add($"Get Game Data ({what})"); break; }
                     if (what == "Leader's name") m = x = 0xFFFF;

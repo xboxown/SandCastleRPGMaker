@@ -27,6 +27,7 @@ int vitals_ailment_of(const char *name);           /* "Poisoned" -> its flag */
 void vitals_change_food(int characterId, const char *operation, int amount);
 void vitals_heal_fully(int characterId);
 int vitals_bark(int characterId, int kind);
+int vitals_verbose_off(int characterId, int kind); /* the Verbose tab's Enabled tick off (Ultima 6) */
 #include "../third_party/cJSON.h"
 void vitals_save(cJSON *runtime);
 void vitals_add(int characterId);

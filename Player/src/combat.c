@@ -1407,7 +1407,7 @@ void combat_theft(int ownerCharacterId, int factionId)
     if (!fighters[witness].inCombat) { world_walk_cancel(witness); fighters[witness].hounding = 1; fighters[witness].waitMs = STD_DELAY; }
     theftWarnings++;
     cJSON *own = get(get(get(json_of(witness), "Verbose"), "Lines"), "TheftWarning");
-    int warnings = cJSON_IsArray(own) ? cJSON_GetArraySize(own) : 3;
+    int warnings = vitals_verbose_off(id_of(witness), 6) ? 0 : cJSON_IsArray(own) ? cJSON_GetArraySize(own) : 3; /* (switched off: none - b1133) */
     if (theftWarnings <= warnings)
     {
         const char *line = cJSON_IsArray(own) ? cJSON_GetStringValue(cJSON_GetArrayItem(own, theftWarnings - 1)) : NULL;

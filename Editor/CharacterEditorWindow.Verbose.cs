@@ -98,7 +98,7 @@ public partial class CharacterEditorWindow
         var box = new TextBox
         {
             AcceptsReturn = true, TextWrapping = TextWrapping.NoWrap, Height = 76, Width = 420, HorizontalAlignment = HorizontalAlignment.Left,
-            VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Text = string.Join(Environment.NewLine, character.Verbose.Get(kind))
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Text = string.Join(Environment.NewLine, character.Verbose.Written(kind))
         };
         box.TextChanged += (_, _) => // saved as you type, so closing the window never loses an edit
             character.Verbose.Lines[kind] = box.Text.Split('\n').Select(l => l.Trim('\r', ' ')).Where(l => l.Length > 0).ToList();
@@ -112,7 +112,18 @@ public partial class CharacterEditorWindow
         row.Children.Add(box);
         row.Children.Add(reset);
         var panel = new StackPanel { Margin = new Thickness(0, 6, 0, 6) };
-        panel.Children.Add(new TextBlock { Text = VerboseLines.Title(kind), FontWeight = FontWeights.SemiBold });
+        if (ProjectSession.IsUltima6)
+        {
+            // Ultima 6 only (the user, 2026-12-30): each situation switched on or off - off, it says nothing then (its lines kept)
+            var on = new CheckBox { Content = VerboseLines.Title(kind), FontWeight = FontWeights.SemiBold, IsChecked = !character.Verbose.Disabled.Contains(kind),
+                ToolTip = "Ticked: it says one of these lines then. Unticked: it says nothing then." };
+            void Shade() { box.IsEnabled = reset.IsEnabled = on.IsChecked == true; }
+            on.Checked += (_, _) => { character.Verbose.Disabled.Remove(kind); Shade(); };
+            on.Unchecked += (_, _) => { character.Verbose.Disabled.Add(kind); Shade(); };
+            Shade();
+            panel.Children.Add(on);
+        }
+        else panel.Children.Add(new TextBlock { Text = VerboseLines.Title(kind), FontWeight = FontWeights.SemiBold });
         panel.Children.Add(VerboseNote(VerboseLines.When(kind)));
         panel.Children.Add(row);
         return panel;

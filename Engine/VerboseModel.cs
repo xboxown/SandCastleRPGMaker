@@ -82,7 +82,12 @@ public class VerboseLines
         _ => Array.Empty<string>()
     };
 
-    public IReadOnlyList<string> Get(VerboseKind kind) => Lines.TryGetValue(kind, out var lines) ? lines : Defaults(kind);
+    /// <summary>Situations switched off (the Verbose tab's Enabled tick, Ultima 6 - b1133): it says nothing then, its lines kept.</summary>
+    public HashSet<VerboseKind> Disabled { get; set; } = new();
+
+    public IReadOnlyList<string> Get(VerboseKind kind) => Disabled.Contains(kind) ? Array.Empty<string>() : Lines.TryGetValue(kind, out var lines) ? lines : Defaults(kind);
+    /// <summary>Its lines whether or not switched off (for editing).</summary>
+    public IReadOnlyList<string> Written(VerboseKind kind) => Lines.TryGetValue(kind, out var lines) ? lines : Defaults(kind);
 
     public static string Title(VerboseKind kind) => kind switch
     {

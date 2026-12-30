@@ -5150,6 +5150,8 @@ void world_bark(int actor, const char *text, int ms) { world_bark_font(actor, te
 /* A bark in a font of its own (Show Bark's Language not understood: the language's font). */
 void world_bark_font(int actor, const char *text, int ms, const char *font)
 {
+    /* Ultima 6 has no floating text (the user, 2026-12-30): "Name: words" in the text area, as Windows / the IIgs (b1133) */
+    if (u6_on() && !u6_is_u5() && u6_talking()) { const char *bn = world_actor_name(actor); u6_say(u6_wordf("SaysLine", text, bn ? bn : "")); return; }
     int slot = -1;
     for (int i = 0; i < 16 && slot < 0; i++) if (barks[i].until > lastMs && barks[i].actor == actor) slot = i; /* Exult's add_text: their earlier words go */
     for (int i = 0; i < 16 && slot < 0; i++) if (barks[i].until <= lastMs) slot = i;

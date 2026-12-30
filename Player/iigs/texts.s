@@ -1400,7 +1400,7 @@ ExGame: lda [TalkPtr],y
         jmp Push
 .got:   stz PTag                ; (a number, unless it says a text)
         lda FnNo
-        cmp #22
+        cmp #23                 ; (22: GWind - b1133)
         bcs .z
         asl a
         tax
@@ -1411,7 +1411,24 @@ ExGame: lda [TalkPtr],y
         lda #0
         jmp Push
 
-GameJump: .dw FnZero,GHp,GMaxHp,TxGX,TxGY,GGold,GFood,GHour,GMinute,GDay,GParty,GDead,GInParty,TxGName,GFacing,GStat,GItems,GFloor,GCombat,GMapName,GSelfX,GSelfY
+GameJump: .dw FnZero,GHp,GMaxHp,TxGX,TxGY,GGold,GFood,GHour,GMinute,GDay,GParty,GDead,GInParty,TxGName,GFacing,GStat,GItems,GFloor,GCombat,GMapName,GSelfX,GSelfY,GWind
+GWind:  jsr Wind                ; 22: the wind now - N, NE ... NW, or C (Windows' WindNow; hud.s - b1133)
+        lda WindI
+        asl a
+        tax
+        lda WindNames,x         ; (its two letters, or one and a 0)
+        pha
+        jsr NewTemp
+        pha
+        jsr TxtAddr
+        lda 3,s
+        sta TextHeap,x
+        stz TextHeap+2,x
+        pla
+        plx
+        ldx #1
+        stx PTag
+        rts
 GSelfX: jmp SelfSqX             ; Self_X, Self_Y (selfxy.s, the second segment)
 GSelfY: jmp SelfSqY
 GHp:    ldy #C_HP

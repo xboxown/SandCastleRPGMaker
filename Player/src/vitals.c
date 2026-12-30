@@ -167,6 +167,16 @@ static const char *const DEFAULT_LINES[][9] = {
 };
 static const char *KIND_NAMES[] = { "Hungry", "VeryHungry", "Starving", "Hurt", "Fleeing", "CallForHelp", "TheftWarning", "HeardNoise", "WrongKey", "LockpickFailed", "Uneasy", "Munching", "WantsFood", "FoodStolen", "WaiterAsks", "WaiterServes", "CantSit", "OutdoorsOnly", "FeelingCold", "VeryCold", "Frostbite", "Frozen", "WarmingUp", "FeelingHot", "VeryHot", "Heatstroke", "Scorched", "CoolingDown", "PartyFull", "CarryFull" };
 
+/* The Verbose tab's Enabled tick off for that situation (Ultima 6 - VerboseLines.Disabled, b1133): it says nothing then. */
+int vitals_verbose_off(int characterId, int kind)
+{
+    cJSON *off = get(get(character_json(characterId), "Verbose"), "Disabled"), *e;
+    if (!cJSON_IsArray(off) || kind < 0 || kind > 29) return 0;
+    cJSON_ArrayForEach(e, off)
+        if ((cJSON_IsNumber(e) && (int)e->valuedouble == kind) || (cJSON_IsString(e) && strcmp(e->valuestring, KIND_NAMES[kind]) == 0)) return 1;
+    return 0;
+}
+
 /* Bark: one line of its own for the situation, over its head (only the human speak; never the dead or the knocked out). */
 int vitals_bark(int characterId, int kind)
 {
@@ -174,7 +184,7 @@ int vitals_bark(int characterId, int kind)
     Vital *v = vital_of(characterId);
     if (!ch || cJSON_IsFalse(get(ch, "IsHuman")) || (v && (v->dead || v->unconscious)) || kind < 0 || kind > 29) return 0;
     int actor = actor_of_character(characterId);
-    if (actor < 0) return 0;
+    if (actor < 0 || vitals_verbose_off(characterId, kind)) return 0;
     cJSON *own = get(get(get(ch, "Verbose"), "Lines"), KIND_NAMES[kind]);
     if (!own) { char key[8]; snprintf(key, sizeof key, "%d", kind); own = get(get(get(ch, "Verbose"), "Lines"), key); }
     const char *line = NULL;
