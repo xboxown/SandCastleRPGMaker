@@ -1489,7 +1489,7 @@ public partial class MainWindow
             HudFrame = (group, name) =>
             {
                 int at = hudFrames.FindIndex(f => f.SpriteGroup == group && f.SpriteName == name);
-                if (at < 0) { if (hudFrames.Count >= 4) return -1; hudFrames.Add(new SpriteLink { SpriteGroup = group, SpriteName = name }); at = hudFrames.Count - 1; }
+                if (at < 0) { if (hudFrames.Count >= (ProjectSession.IsMega65 ? 4 : 16)) return -1; /* (b1126: the IIgs 16 - 8 MB; the MEGA65's attic has room for 4) */ hudFrames.Add(new SpriteLink { SpriteGroup = group, SpriteName = name }); at = hudFrames.Count - 1; }
                 return at + 1;
             },
             PortraitPic = (group, name) => PortraitPicture(_spriteDatabase.Groups.FirstOrDefault(g => g.Name == group)?.Sprites.FirstOrDefault(s => s.Name == name)

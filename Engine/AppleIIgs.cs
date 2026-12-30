@@ -1279,8 +1279,8 @@ public sealed class AppleIIgsGamePack
         foreach (var frames in AnimTiles.Take(128)) { w.Write((ushort)Math.Min(frames.Count, 4)); foreach (int f in frames.Take(4)) w.Write((ushort)f); for (int i = frames.Count; i < 4; i++) w.Write((ushort)frames[0]); }
         w.Write((ushort)ActKeys.Length);
         foreach (int k in ActKeys) w.Write((ushort)k);
-        w.Write((ushort)Math.Min(HudAlts.Count, 4));
-        foreach (var alt in HudAlts.Take(4)) w.Write(alt);
+        w.Write((ushort)Math.Min(HudAlts.Count, 16)); // (b1126: 16 - was 4)
+        foreach (var alt in HudAlts.Take(16)) w.Write(alt);
         // The colours the words ask for, as the palette's nearest (AppleIIgsTalk.Colours; talk.s ColTab).
         Marks["colours"] = (int)ms.Position;
         w.Write((ushort)Math.Min(AppleIIgsTalk.Colours.Count, 64));

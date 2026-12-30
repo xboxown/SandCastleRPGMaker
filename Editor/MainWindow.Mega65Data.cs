@@ -178,7 +178,7 @@ public partial class MainWindow
             int alts = 0;
             foreach (var alt in pack.ArgbHudAlts.Take(4))
             {
-                if (alt.Length < 64000) break;
+                if (alt.Length < 64000 || alts >= 4) break; // (b1126: 4 slots before the sounds at M2Snd)
                 var fa = new byte[64000];
                 for (int y = 0; y < 200; y++)
                     for (int x = 0; x < 320; x++)

@@ -158,7 +158,7 @@ XtPortraitCmd:
 .done:  lda #8
         jmp Next
 
-HUD_ALTS = 4
+HUD_ALTS = 16                    ; (b1126: 16 - was 4; 8 MB allowed)
 HudAltN:  .dw 0
 HudAltTab: .ds HUD_ALTS*4
 HudOwn:   .dd 0

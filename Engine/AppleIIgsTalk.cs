@@ -2352,7 +2352,7 @@ public sealed class AppleIIgsTalk
                 {
                     // EXT 42 HUDFRAME n (actkeys.s): the HUD's picture with that frame, made by the editor.
                     int n = cmd.Get("SpriteName").Length == 0 ? 0 : Extra?.HudFrame?.Invoke(cmd.Get("SpriteGroup"), cmd.Get("SpriteName")) ?? -1;
-                    if (n < 0) { Unsupported.Add("Change HUD Frame (at most 4 other frames on the Apple IIgs)"); break; }
+                    if (n < 0) { Unsupported.Add("Change HUD Frame (at most 16 other frames on the Apple IIgs, 4 on the MEGA65)"); break; }
                     B(Ext); B((int)ExtOp.HudFrame); B(n);
                     break;
                 }
