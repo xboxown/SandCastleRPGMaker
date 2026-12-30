@@ -484,6 +484,7 @@ public partial class U8GameWindow
                 break;
             case MapEntityTarget { Entity: ObjectInstance obj } when _map.Objects.Contains(obj):
                 if (_flying.Any(f => ReferenceEquals(f.Instance, obj))) { Refuse(MousePointerKind.TooHeavy, "It's flying - you can't catch it."); return false; } // an arrow or a thrown weapon in flight
+                if (!IsMovable(obj) && TopThingOn(obj) is { } onTopDrag && _player is not null && IsReachable(obj)) { TakeThingOff(obj, _player); StatusText.Text = $"You take \"{onTopDrag.Name}\"."; return false; } // things on it: the top one comes off (b1119)
                 if (!IsMovable(obj)) { Refuse(MousePointerKind.TooHeavy, "That's too heavy to move."); return false; } // Dragging_info::start: "Don't want to move walls" - !is_dragable -> "too heavy"
                 // Not Exult (which lets you): a chair or bed someone is sitting or lying on is too heavy to move.
                 if (_seats.Values.Any(s => ReferenceEquals(s.Furniture, obj)) || _headingToSeat.Values.Any(h => ReferenceEquals(h.Furniture, obj)))

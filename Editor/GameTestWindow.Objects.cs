@@ -233,7 +233,10 @@ public partial class GameTestWindow
         }
         if (UseNewTypeOnMap(instance, obj)) return; // windows, plants, levers, food, potions... (GameTestWindow.Types.cs)
         if (!FireObjectEvent(instance, obj, BookTriggerConditionBased.ByUseItem))
+        {
+            if (TopThingOn(instance) is { } onTop && _player is not null && TakeThingOff(instance, _player)) { StatusText.Text = $"You take \"{onTop.Name}\"."; return; } // things on it (b1119)
             StatusText.Text = $"\"{name}\" - nothing happens."; // Exult: no usecode, nothing
+        }
     }
 
     /// <summary>Double-clicking a carried object (paperdoll, backpack list, container window): keys and lockpicks, lights (a carried torch), and By Use events. True = handled.</summary>
@@ -263,6 +266,7 @@ public partial class GameTestWindow
         }
         if (UseNewTypeCarried(item, obj, source)) return true; // food, potions, keychains, maps, spellbooks... (GameTestWindow.Types.cs)
         if (TryFireEventPages(item, obj.EventPages, BookTriggerConditionBased.ByUseItem, -1, $"You use \"{obj.Name}\" - event fired.")) return true;
+        if (UseToPutOn(item, obj, source)) return true; // a thing that goes on a spot: "On what?" (.ThingsOn.cs - b1119)
         StatusText.Text = $"\"{ObjectDisplayName(obj, item.IsSpentRuntime, item.Quantity)}\" - nothing happens.";
         return true;
     }

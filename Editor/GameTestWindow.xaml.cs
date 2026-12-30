@@ -2188,7 +2188,11 @@ public partial class GameTestWindow : Window
             context.UntilConditionStillMet = UntilStillGoing(page.Conditions); // Until Condition Met: until its conditions are met
 
             ScriptScope.Current = kitScope;
-            bool holds = BookEventConditionEvaluator.Evaluate(page.Conditions, context, trace);
+            var ownerBefore = _conditionOwner;
+            _conditionOwner = owner; // (Things on it: "THIS object has it on it" - b1119, as the Ultima 6 engine)
+            bool holds;
+            try { holds = BookEventConditionEvaluator.Evaluate(page.Conditions, context, trace); }
+            finally { _conditionOwner = ownerBefore; }
             ScriptScope.Current = null;
             if (holds)
             {

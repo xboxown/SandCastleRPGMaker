@@ -148,6 +148,12 @@ public partial class U8GameWindow
             case GameConditionKind.ObjectsInArea:
             case GameConditionKind.ItemCharges:
                 return TestWorldCondition(c, who); // their .Toughness.cs
+            case GameConditionKind.ThingOnIt: // (b1119, as the Ultima 6 engine) this object's spots - or any placed object's
+            {
+                bool Has(ObjectInstance o) => DefinitionOf(o) is { ThingSpots.Count: > 0 } d && o.SpotsNow(d).Any(id => id >= 0 && (c.Item is null || c.Item.ItemId == id));
+                var holder = (_conditionOwner ?? _firingOwner) as ObjectInstance;
+                return holder is not null ? Has(holder) : _map.Objects.Any(o => o.ContainerInstanceId < 0 && Has(o));
+            }
             case GameConditionKind.WeightOnObject:
                 return _map.Objects.Where(o => o.ContainerInstanceId < 0 && c.Item is { ItemId: >= 0 } wanted && o.ObjectId == wanted.ItemId).Any(o => GameConditions.Compare(WeightOn(o), c.Comparison, c.Number));
             case GameConditionKind.Equipped:
