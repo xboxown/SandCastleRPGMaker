@@ -4,9 +4,6 @@
 ; its text's place (bits 0-9). Money on the map: Other $FFFE, Icon its worth - Get puts it into the Avatar's gold
 ; (its stat word 23). PAY / SELL in a shop's talk pay and earn it.
 
-W_MORE    = 62
-W_NOTHINGWRITTEN = 63
-GOLD      = 16+46               ; AvRec: the gold (stat word 23)
 
 ParseTexts:
         lda [Ptr]

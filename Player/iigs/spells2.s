@@ -668,6 +668,11 @@ ELocate:
         sta FmtName
         lda MyBank
         sta FmtName+2
+        ldx AvatarW             ; "{1} stands at {0}." - the caster, the Avatar (Windows' Locate - b1124)
+        lda WordTab,x
+        sta WhoName
+        lda WordTab+2,x
+        sta WhoName+2
         lda #W_LOCATE
         jmp Tell
 

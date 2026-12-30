@@ -7,6 +7,9 @@
 ; A blow: a 30-sided die, 0 misses, 29 hits, else roll + attacker's combat - defender's must reach 14; damage 1..str/3
 ; + 1..weapon (bare hands 1) - 1..armour. "Rat attacks Avatar." "Missed!" "Rat lightly wounded." "Rat killed!"
 
+W_MORE    = 62
+W_NOTHINGWRITTEN = 63
+GOLD      = 16+46               ; AvRec: the gold (stat word 23)   ; (read.s's - b1124)
 C_FLAGS  = 6
 C_NAME   = 14
 C_HP     = 16

@@ -726,6 +726,14 @@ elocate:
         lda #0
         sta FMTNAME+2
         sta FMTNAME+3
+        lda #<AVREC             ; "{1} stands at {0}." - the caster, the Avatar (Windows' Locate - b1124)
+        sta WP
+        lda #>AVREC
+        sta WP+1
+        lda #0
+        sta WP+2
+        sta WP+3
+        jsr wpname
         lda #W_LOCATE
         ldx #0
         jmp tell

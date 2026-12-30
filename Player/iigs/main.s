@@ -2781,7 +2781,6 @@ TryMove:
         .include "keys.s"
         .include "wear.s"
         .include "magic.s"
-        .include "read.s"
         .include "look.s"
         .include "title.s"
         .include "mouse.s"
@@ -2806,6 +2805,7 @@ TryMove:
         .include "spots.s"      ; things on it (b1104)
         .include "partylist.s"  ; the HUD's Party List (b1106)
         .include "gcmore.s"     ; the rest of the Advanced If conditions (b1114)
+        .include "read.s"  ; (moved to the second segment - b1124)
         .include "near.s"       ; the objects near the view (b769) (b1097: moved to the second segment - the first was full)
         .include "seq.s"        ; the music driver (b1071)
         .include "haggle.s"
