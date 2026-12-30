@@ -288,7 +288,22 @@ SpotPutOn:
         bcs .put
 .nx:    inc HkI
         bra .s
-.put:   lda HkH                 ; the holder's map
+.put:   lda HkThing             ; one of a stack goes on the spot, the rest stays carried (Windows' UseUpOne - b1123)
+        jsr ObjAt
+        lda ItemPtr
+        sta DropRec
+        lda ItemPtr+2
+        sta DropRec+2
+        lda #1
+        sta DropCnt
+        jsr DropSplit           ; (inventory.s: a spare takes the one)
+        lda DropRec
+        sta ItemPtr
+        lda DropRec+2
+        sta ItemPtr+2
+        jsr IndexOf
+        sta HkThing
+        lda HkH                 ; the holder's map
         jsr ObjAt
         ldy #6
         lda [ItemPtr],y

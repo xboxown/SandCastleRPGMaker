@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1123** (2026-12-30) - Parity step 6 - stacks and spots, as Windows (UseUpOne): putting a carried stack on a holder's spot (Drop or Use) now puts ONE of it there and the rest stays carried, on the Apple IIgs and MEGA65 too (they moved the whole stack); a single thing goes as before. The C player already did this.
 - **b1122** (2026-12-30) - Parity step 5 - the C player (Linux, Macs, Amigas, MorphOS, PS2, PS3): Use a carried thing that fits a free spot somewhere asks 'Use "X" on what?' and puts it on the holder picked ('"X" is on "Y" now.', else 'Not possible.'), as the Windows engines and the Apple IIgs / MEGA65.
 - **b1121** (2026-12-30) - Parity step 4b - MEGA65: Use a carried thing on a holder ('On what?') puts it on a free spot that takes it, as the Apple IIgs (spots.s SpotUseOn) - tested: Use-cannonballs on the cannon put them back on its spot.
 - **b1120** (2026-12-29) - Parity step 4a - MEGA65 line of sight, as the Apple IIgs: a hostile character no longer notices the party just by being within 8 squares - it must SEE them (within 5 squares, nothing between that stops sight: walls, closed doors, ground one can't walk on that isn't water) or HEAR them (nothing between that stops sound); then it stays after them till it is stuck 12 turns or the map changes. Things can't be dropped through a wall any more. The 'sees the Avatar' condition now needs a clear line too. New overlay 61 (the IIgs's LineClear / StopsSight / StopsSound).

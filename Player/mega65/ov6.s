@@ -2781,7 +2781,29 @@ spdropat:
 .nx:    jsr spnext
         inc SPI
         bra .f
-.put:   ldx #3
+.put:   ldx #3                  ; one of a stack goes on the spot, the rest stays carried (Windows' UseUpOne - overlay 54, b1123)
+.pc:    lda DROPREC,x
+        sta Q32,x
+        dex
+        bpl .pc
+        jsr qtyof               ; (just one: nothing to split - overlay 54 would leave an empty stack)
+        cpx #0
+        bne .sp2
+        cmp #2
+        bcc .pk0
+.sp2:   lda #1
+        sta DROPCNT
+        lda #0
+        sta DROPCNT+1
+        lda #<(OV+3)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #54
+        jsr ovcall
+.pk0:   ldx #3
 .pk:    lda DROPREC,x
         sta Q32,x
         dex
