@@ -585,7 +585,15 @@ fightturn:
         lda [Q32],z
         cmp #3
         bcs .fight
-.run:   ldz #0                  ; the goal: 2 x me - it
+.run:   lda #0                  ; its scream, the first time it runs (b1135 - overlay 62)
+        sta OVA
+        lda #<(OV+12)
+        sta OVTGT
+        lda #>(OV+12)
+        sta OVTGT+1
+        lda #62
+        jsr ovcall
+        ldz #0                  ; the goal: 2 x me - it
         lda [Q32],z
         asl a
         sec

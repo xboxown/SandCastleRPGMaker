@@ -1381,3 +1381,68 @@ HelpBark:
         sta WP
         pla
         rts
+
+; CP starts to run (low hit points, afraid): the first time, 2 in 3 its scream (Windows' RunAway, FleeCount 1). The last 8 that
+; ran are remembered (a new map forgets them). WP, X, Y kept.
+FleeBark:
+        phx
+        phy
+        ldx #0
+.f:     lda >FrTab,x
+        cmp CP
+        bne .n
+        lda >FrTab+2,x
+        cmp CP+2
+        beq .o                  ; ran before
+.n:     inx
+        inx
+        inx
+        inx
+        cpx #8*4
+        bcc .f
+        lda >FrNext
+        asl a
+        asl a
+        tax
+        lda CP
+        sta >FrTab,x
+        lda CP+2
+        sta >FrTab+2,x
+        lda >FrNext
+        inc a
+        and #7
+        sta >FrNext
+        lda #3
+        jsr Random
+        cmp #0
+        beq .o
+        lda WP
+        pha
+        lda WP+2
+        pha
+        lda CP
+        sta WP
+        lda CP+2
+        sta WP+2
+        lda #4
+        jsr VBark
+        pla
+        sta WP+2
+        pla
+        sta WP
+.o:     ply
+        plx
+        rts
+; a new map: no one has run yet
+FleeForget:
+        ldx #8*4-2
+        lda #0
+.c:     sta >FrTab,x
+        dex
+        dex
+        bpl .c
+        rts
+        .far
+FrTab:  .ds 8*4
+FrNext: .dw 0
+        .near

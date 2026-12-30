@@ -6,6 +6,7 @@
         jmp partybark           ; +3 A = the situation: one of the party's humans says a line (Windows' PartyBark)
         jmp avbark              ; +6 A = the situation: the Avatar says a line
         jmp hurtwp              ; +9 WP about to have HWNL / HWNH hit points (less): 1 in 2 "Ouch!" from half to below (Windows' Damage)
+        jmp fleebark            ; +12 Q32 starts to run (under 3 HP): the first time, 2 in 3 its scream (Windows' RunAway)
 
 W_SAYSLINE = 143
 HWNL = $1150                    ; hurtwp's hit points to be (free RAM - its callers set them)
@@ -492,3 +493,56 @@ VBEA2:  .word 0
 VBEC2:  .word 0
 VBHL:   .byte 0
 VBHH:   .byte 0
+
+; Q32 starts to run: the first time (the last 8 that ran remembered, FRTAB - free RAM, kept between overlays), 2 in 3 its scream
+FRTAB = $1160                   ; 8 x 4 bytes, then FRNEXT
+FRNEXT = $1180
+fleebark:
+        ldx #0
+.f:     lda FRTAB,x
+        cmp Q32
+        bne .n
+        lda FRTAB+1,x
+        cmp Q32+1
+        bne .n
+        lda FRTAB+2,x
+        cmp Q32+2
+        beq .o                  ; ran before
+.n:     inx
+        inx
+        inx
+        inx
+        cpx #32
+        bcc .f
+        lda FRNEXT
+        and #7
+        asl a
+        asl a
+        tax
+        lda Q32
+        sta FRTAB,x
+        lda Q32+1
+        sta FRTAB+1,x
+        lda Q32+2
+        sta FRTAB+2,x
+        inc FRNEXT
+        lda #0
+        ldx #2
+        jsr rnd
+        beq .o
+        ldx #3
+.s:     lda WP,x
+        sta VBFW,x
+        lda Q32,x
+        sta WP,x
+        dex
+        bpl .s
+        lda #4
+        jsr vbark
+        ldx #3
+.r:     lda VBFW,x
+        sta WP,x
+        dex
+        bpl .r
+.o:     rts
+VBFW:   .fill 4

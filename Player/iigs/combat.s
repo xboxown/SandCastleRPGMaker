@@ -411,6 +411,7 @@ WorldTurn:
         jsr AilsOf
         and #A_FEAR
         beq .naf
+        jsr FleeBark            ; (gcmore.s - b1135)
         jsr RunAway
         bcc .afn
         inc Moved

@@ -139,7 +139,8 @@ FightTurn:
         bcs .run
         cmp #3
         bcs .fight
-.run:   lda [CP]
+.run:   jsr FleeBark            ; its scream, the first time it runs (gcmore.s - b1135)
+        lda [CP]
         asl a
         sec
         sbc [WP]
