@@ -201,8 +201,11 @@ xtres:  jsr readwho2
         lda #7
         jsr ovcall          ; up again if knocked out (overlay 7)
         lbra .done
-.res:   jsr wpisav              ; (not the Avatar: its death ends the game)
-        lbcs .done
+.res:   jsr wpisav              ; the Avatar: raised (his By Death event - U6GameWindow ResurrectPlayer, b1125)
+        bcc .rnp
+        jsr avraise
+        lbra .done
+.rnp:
         ldz #C_FLAGS
         lda [WP],z
         and #4
@@ -402,3 +405,39 @@ OWN:    .word 0
 LKOWN:  .byte 0
 LKSPR:  .word 0
 LKPOSE: .byte 0
+; The Avatar raised (Windows' ResurrectPlayer, b1125): only when dead - alive, up, full health, no ailments, the death music over
+avraise:
+        lda AVDEAD
+        bne .go
+        rts
+.go:    lda #0
+        sta AVDEAD
+        sta AVDOWN
+        lda AVREC+C_MAXHP
+        sta AVREC+C_HP
+        lda AVREC+C_MAXHP+1
+        sta AVREC+C_HP+1
+        lda #<(OV+15)           ; no ailments (overlay 20 ailclear: WP the Avatar)
+        sta OVTGT
+        lda #>(OV+15)
+        sta OVTGT+1
+        lda #20
+        jsr ovcall
+        lda #<(OV+33)           ; the death music over, the map's own sound again (overlay 24)
+        sta OVTGT
+        lda #>(OV+33)
+        sta OVTGT+1
+        lda #24
+        jsr ovcall
+        lda MODE                ; no key wait for the title any more
+        cmp #7
+        bne .m
+        lda #0
+        sta MODE
+.m:     jsr drawview
+        lda #<(OV+6)            ; the Carried Items grid again (overlay 8)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #8
+        jmp ovcall

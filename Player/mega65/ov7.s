@@ -914,7 +914,18 @@ dies:   jsr wpisav
         lda #1
         sta AVDEAD
         jsr drawview
-        lda #W_PRESSKEY
+        lda #<AVREC             ; (WP the Avatar again: avdies' music overlay may have used it)
+        sta WP
+        lda #>AVREC
+        sta WP+1
+        lda #0
+        sta WP+2
+        sta WP+3
+        lda #10                 ; his own By Death events decide what happens, as Windows (no message then - b1125)
+        jsr charevqueue
+        bcc .pk
+        rts
+.pk:    lda #W_PRESSKEY
         ldx #0
         jsr printsaid
         lda #7

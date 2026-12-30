@@ -456,6 +456,7 @@ WPOffCell:
         .a16
 .out:   rts
 
+KwGame: .dw 0
 ; KILL who
 OpKill:
         jsr ReadWho
@@ -473,7 +474,15 @@ KillWP:
         sta AvRec+C_HP
         lda #1
         sta AvDead
-        jsr NewLine
+        lda KwGame              ; (Game Over: none)
+        stz KwGame
+        bne .pk
+        lda #10                 ; his own By Death events decide, as Windows (b1125)
+        jsr FireWP
+        bcc .pk
+        jsr DrawView
+        bra .tail               ; (the event goes on: his death events after it)
+.pk:    jsr NewLine
         lda #W_PRESSKEY
         jsr PrintSaid
         stz EvRunning
@@ -488,7 +497,7 @@ KillWP:
         sta [WP],y
         jsr PruneParty
         jsr DrawView
-        ldy TPC
+.tail:  ldy TPC
         lda [TalkPtr],y
         and #$00FF
         cmp #14
@@ -730,10 +739,12 @@ OpGame:
         lda [TalkPtr],y
         and #$00FF
         bne .g1
-        lda #AvRec              ; game over: as the Avatar's death
+        lda #AvRec              ; game over: as the Avatar's death (no death events: Windows' Game Over - b1125)
         sta WP
         lda MyBank
         sta WP+2
+        lda #1
+        sta KwGame
         jmp KillWP
 .g1:    cmp #1
         bne .g2

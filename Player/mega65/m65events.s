@@ -245,9 +245,11 @@ endevent:
         sta MODE
         lda AVDEAD              ; (b1073: the Avatar died in it - the cannon: dead stays dead, a key -> the title)
         beq .alive
+        lda QN                  ; (b1125: his death events still queued: they run first - the core's deadwait after)
+        bne .dq
         lda #7
         sta MODE
-        rts
+.dq:    rts
 .alive:
         sta CINON               ; (Cinema Mode: till the event's code ends)
         lda INTROON             ; the title's event over: what Title Menu Action asked for (overlay 31)

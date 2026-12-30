@@ -12,6 +12,7 @@
         jmp musplay             ; +24 music MUSRQ (MUSLP looping) at MUSVL (overlay 55)
         jmp musvolset           ; +27 the music's volume MUSVL now (a fade's step)
         jmp musoff              ; +30 the music stopped
+        jmp resumenow           ; +33 RESUME's work, for other overlays (the Avatar raised - b1125)
 
 musplay:
         lda MUSRQ
@@ -229,6 +230,11 @@ MQ:     .word 0
 
 ; op 35 RESUME: the event's music stops
 t_resume:
+        jsr resumenow
+        lda #1
+        jsr tpcadd
+        jmp runtalk
+resumenow:
         jsr musoff
         lda #$ff
         sta EVMUS
@@ -237,9 +243,7 @@ t_resume:
         sta EVFDIR
         lda #1                  ; (the combat music too: the map's own sound again - overlay 55)
         sta MUSRSM
-        lda #1
-        jsr tpcadd
-        jmp runtalk
+        rts
 musoff: jsr MDRV+6              ; a song's driver stopped too
         lda #0
         sta $d730

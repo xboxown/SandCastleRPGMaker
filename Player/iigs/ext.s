@@ -1632,8 +1632,9 @@ XtRes:
 .na:    jsr UpCheck             ; up again (bodies.s)
         jsr HpChanged
         brl .done
-.res:   jsr WPIsAvatar          ; (the Avatar's death ends the game on the IIgs; a member's leaves the party)
+.res:   jsr WPIsAvatar          ; the Avatar: raised (his By Death event - U6GameWindow ResurrectPlayer, b1125)
         bcc .r1
+        jsr AvRaise
         brl .done
 .r1:    jsr WPInParty
         bcc .r2

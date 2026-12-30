@@ -2042,6 +2042,9 @@ public partial class MainWindow
         // Books' own events too (b900): Use (opened), Picked Up, Put Down, Destroyed.
         foreach (var bd in _bookDatabase.Books.Where(b => b.EventPages.Any(pg => pg.Commands.Count > 0)))
             if (OwnEvents(bd.EventPages, "b" + bd.Id, bd.Name) is int bkc) pack.ObjEvents.Add((pack.NameOf(bd.Name), bkc));
+        // The Avatar's own events (b1125, as Windows fires them - By Death raising him, ...): under $FFFF $FFFF (ownev.s FireWP).
+        if (PlayerCharacter() is { } avatarChar && avatarChar.EventPages.Any(pg => pg.Commands.Count > 0) && OwnEvents(avatarChar.EventPages, "c" + avatarChar.Id, avatarChar.Name) is int avc)
+            pack.CharEvents.Add((0xFFFF, 0xFFFF, avc));
         // The other maps: their cells, objects, characters and events (each map its own file, MAP.n).
         for (int mi = 1; mi < worldList.Count; mi++)
         {

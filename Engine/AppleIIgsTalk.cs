@@ -1183,7 +1183,7 @@ public sealed class AppleIIgsTalk
                 {
                     // EXT 17 RES who resurrect where x y hp (ext.s): the Avatar can't be raised on the IIgs (its death ends the game there).
                     bool raise = cmd.Get("Value") == "Resurrect";
-                    if (!WhoCode(cmd.Get("Who"), out int m, out int x) || raise && m == 0xFFFF) { Unsupported.Add("Resurrect (the Avatar, or someone not on a map)"); break; }
+                    if (!WhoCode(cmd.Get("Who"), out int m, out int x) || raise && m == 0xFFFF && Extra?.MoreConditions != true) { Unsupported.Add("Resurrect (the Avatar on this machine, or someone not on a map)"); break; } // (the IIgs / MEGA65 raise the Avatar from his By Death event - b1125; not the C64's Ultima 5)
                     bool spot = cmd.Get("Where") == "At a spot";
                     int hp = cmd.Get("Health") == "This many hit points" ? Math.Clamp(Number(cmd.Get("HP")), 1, 32767) : 0xFFFF;
                     B(Ext); B((int)ExtOp.Resurrect); W(m); W(x); B(raise ? 1 : 0); B(spot ? 1 : 0); W(spot ? Number(cmd.Get("X")) : 0); W(spot ? Number(cmd.Get("Y")) : 0); W(hp);

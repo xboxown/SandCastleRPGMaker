@@ -140,7 +140,8 @@ main:   lda #$60                ; the music driver's place ($2400): a lone RTS u
 .go0:
         jsr drawview
         jsr arriveevents
-loop:   jsr plcheck             ; the HUD's Party List: drawn again when hit points / ailments changed (overlay 59 - b1113)
+loop:   jsr deadwait            ; the Avatar dead, his death events over: a key goes to the title (main.s DeadKey - b1125)
+        jsr plcheck             ; the HUD's Party List: drawn again when hit points / ailments changed (overlay 59 - b1113)
         lda QN                  ; events left queued by a command (a thing broken - its By Destroy Item): run now, while SELFREC
         beq .lk                 ; is still it (b1052: they waited for the next step - "at itself" was then another's square)
         lda MODE
@@ -2984,6 +2985,17 @@ plcheck:
         sta OVTGT+1
         lda #59
         jmp ovcall
+.o:     rts
+deadwait:
+        lda AVDEAD
+        beq .o
+        lda MODE
+        bne .o
+        lda QN
+        ora EVRUN
+        bne .o
+        lda #7                  ; (no message - Windows' own death has none; MODE 7: a key, the title)
+        sta MODE
 .o:     rts
 PLON:   .byte 0                 ; 0 not looked yet, 1 on the HUD, 2 none
 PLSIG:  .byte 0

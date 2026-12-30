@@ -891,7 +891,11 @@ Dies:
         sta AvDead
         sta AvDown              ; lying in his body look, whatever killed him (a trap, a fall, a spell - b846; the user,
         jsr DrawView            ; issues.odt 2026-12-14: a trap's death went straight to "Press a key" with him standing)
-        lda #W_PRESSKEY
+        lda #10                 ; his own By Death events decide what happens, as Windows (no message then - b1125)
+        jsr FireDef
+        bcc .pk
+        rts
+.pk:    lda #W_PRESSKEY
         jsr PrintSaid
         lda #7
         sta Mode

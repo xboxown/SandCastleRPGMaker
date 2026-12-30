@@ -691,7 +691,17 @@ killwp: jsr wpisav
         sta AVREC+C_HP+1
         lda #1
         sta AVDEAD
-        jsr newline
+        lda KWGAME              ; (Game Over: none)
+        pha
+        lda #0
+        sta KWGAME
+        pla
+        bne .pk
+        lda #10                 ; his own By Death events decide, as Windows (b1125)
+        jsr charevqueue
+        bcc .pk
+        jmp drawview
+.pk:    jsr newline
         lda #W_PRESSKEY
         jsr printsaid
         lda #0
@@ -805,6 +815,8 @@ t_game: ldz #1
         lda #0
         sta WP+2
         sta WP+3
+        lda #1                  ; (no death events: Windows' Game Over - b1125)
+        sta KWGAME
         jmp killwp
 .g1:    cmp #1
         bne .g6
@@ -1379,4 +1391,4 @@ xtpurse:
         lda #3
         jsr tpcadd
         jmp runtalk
-
+KWGAME: .byte 0

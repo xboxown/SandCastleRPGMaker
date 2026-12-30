@@ -353,6 +353,8 @@ endtalk:
         sta MODE
         lda AVDEAD              ; (dead stays dead - b1073)
         beq .tk2
+        lda QN                  ; (b1125: his death events first)
+        bne .tk2
         lda #7
         sta MODE
 .tk2:

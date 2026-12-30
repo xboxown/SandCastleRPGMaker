@@ -712,3 +712,34 @@ GmP:    .dd 0
 GmTW:   .dw 0
 GmQ:    .dw 0
 GmH:    .dw 0
+
+; The Avatar raised (Resurrect in an event - Windows' ResurrectPlayer, b1125): only when dead - alive, up, full health, no
+; ailments, the death music over and the map's own sound again.
+AvRaise:
+        lda AvDead
+        bne .go
+        rts
+.go:    stz AvDead
+        stz AvDown
+        lda AvRec+C_MAXHP
+        sta AvRec+C_HP
+        lda #AvRec
+        ldx MyBank
+        jsr AilFind
+        bcc .na
+        lda #0
+        sta AilTab+4,y
+.na:    ldx #GEN_EVT            ; (music.s OpResume's)
+        jsr StopGen
+        lda #$FFFF
+        sta EvtNow
+        stz FadeDir
+        jsr StopCue
+        lda #$FFFE
+        sta AmbNow
+        lda Mode                ; no key wait for the title any more
+        cmp #7
+        bne .m
+        stz Mode
+.m:     jsr DrawView
+        jmp RefreshInventory

@@ -92,9 +92,17 @@ objevqueue:
 ; the character (WP: a map's record) - its own event for trigger A queued. Carry set if it has one.
 charevqueue:
         sta OQT
+        lda #0
+        sta CEHI
         jsr wpisav
-        lbcs .no
-        sec                     ; its place: (WP - CHRS) / 64
+        bcc .chr
+        lda #$ff                ; the Avatar: its own events under $FFFF $FFFF (Windows fires them too - b1125)
+        sta CEHI
+        sta CELO
+        sta CEIL
+        sta CEIH
+        bra .find
+.chr:   sec                     ; its place: (WP - CHRS) / 64
         lda WP
         sbc CHRS
         sta T3
@@ -110,13 +118,17 @@ charevqueue:
         ror T3
         dex
         bne .dv
+        lda T3                  ; (b1125: its own bytes - part uses T3, T4, T5)
+        sta CEIL
+        lda T4
+        sta CEIH
         lda CURBITS             ; its map: this one
         lsr a
         lsr a
         lsr a
         lsr a
-        sta T5
-        lda #M_CHAREVENTS
+        sta CELO                ; (b1125: its own byte - part uses T5)
+.find:  lda #M_CHAREVENTS
         jsr part
         jsr countat
         sta T6
@@ -127,18 +139,19 @@ charevqueue:
         beq .no
         ldz #0
         lda [P32],z
-        cmp T5
+        cmp CELO
         bne .n
         inz
         lda [P32],z
+        cmp CEHI
         bne .n
         inz
         lda [P32],z
-        cmp T3
+        cmp CEIL
         bne .n
         inz
         lda [P32],z
-        cmp T4
+        cmp CEIH
         beq .got
 .n:     clc
         lda P32
@@ -261,4 +274,7 @@ OQX:    .byte 0
 OQY:    .byte 0
 OENAME: .word 0
 OEOBJ:  .fill 4
-
+CELO:   .byte 0
+CEIL:   .byte 0
+CEIH:   .byte 0
+CEHI:   .byte 0                 ; (the map word's high byte: $FF the Avatar - b1125)

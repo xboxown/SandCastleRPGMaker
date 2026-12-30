@@ -286,7 +286,12 @@ FireDef:
 FireWP:
         sta FTrig
         jsr WPIsAvatar
-        bcs .no
+        bcc .nav
+        lda #$FFFF              ; the Avatar: its own events under $FFFF $FFFF (Windows fires them too - b1125)
+        sta FMap
+        sta FIdx
+        bra .find
+.nav:
         lda WP+2                ; a member: its map and place
         cmp MyBank
         bne .map
