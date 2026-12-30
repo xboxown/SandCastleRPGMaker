@@ -1852,6 +1852,7 @@ DrawObjects:
         lda [ItemPtr],y
         sta SprId
         jsr DrawSprite          ; (a stack on the map: only its look - how many shows in the inventory; b852)
+        jsr SpotsDraw           ; the things on its spots (spots.s - b1104)
 .n:     lda DoI
         clc
         adc #4
@@ -2115,7 +2116,14 @@ DrawSprite0:
         sta BPR
         sta T0                  ; SX = CellX + 8 - width / 2 (pixels: as Windows' bottom middle - it took width / 4, and
                                 ; every object stood 4 pixels right of its square: a strip beside a wall - b852)
-        lda CellX
+        lda HkForce             ; (a thing on a spot - spots.s: at HkFX, HkFY)
+        beq .cxy
+        lda HkFX
+        sta SX
+        lda HkFY
+        sta SY
+        bra .dxy
+.cxy:   lda CellX
         clc
         adc #8
         sec
@@ -2127,6 +2135,7 @@ DrawSprite0:
         sec
         sbc SH
         sta SY
+.dxy:
         ; the columns (bytes) that show
         stz C0
         lda SX
@@ -2793,6 +2802,7 @@ TryMove:
         .include "ext.s"        ; (op 48: EXT and its subs)
         .code2                  ; the second code segment (its own bank - asm816 makes the calls between them)
         .include "gfxload.s"    ; GAME.DAT's GFX pieces and its unscrambling (b1101)
+        .include "spots.s"      ; things on it (b1104)
         .include "near.s"       ; the objects near the view (b769) (b1097: moved to the second segment - the first was full)
         .include "seq.s"        ; the music driver (b1071)
         .include "haggle.s"

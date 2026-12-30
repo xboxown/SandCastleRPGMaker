@@ -1641,6 +1641,17 @@ static void pick_map_cell(int cx, int cy, int givenActor, int givenUid)
         case 4: /* Get */
             if (actor >= 0 || !uid) { finish(name, word("NotPossible"), NULL); break; }
             if (!next_to(controlled_actor(), cx, cy, 1)) { finish(name, word("OutOfRange"), NULL); break; }
+            if (world_spot_top(uid) >= 0) /* things on it (b1104): the top one comes off, to whoever gets it */
+            {
+                int onId = world_spot_top(uid);
+                char thingName[96]; snprintf(thingName, sizeof thingName, "%s", items_name(4, onId));
+                act_begin();
+                Item *got = items_make(4, onId, 1);
+                int ok = got && items_give_to(who, got);
+                if (ok) { world_spot_take(uid); events_object_event(uid, 35 /* By Item Taken Off */, -1); }
+                act_end(name, ok, ok ? wordf("Gets", thingName, char_name(who)) : word("NotPossible"));
+                break;
+            }
             act_begin(); { int ok = gumps_u6_get(who, uid); act_end(name, ok, wordf("Gets", name, char_name(who))); }
             break;
         case 7: /* Use */

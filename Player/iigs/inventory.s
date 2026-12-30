@@ -899,7 +899,10 @@ DropHere:
         bra .go
 .fr:    brl .far
 .nn:    brl .no
-.go:
+.go:    jsr SpotDropAt          ; onto a holder there: on one of its spots (spots.s - b1104)
+        bcc .gsp
+        rts
+.gsp:
         lda CurX
         sec
         sbc PX

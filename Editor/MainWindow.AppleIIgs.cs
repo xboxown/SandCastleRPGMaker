@@ -824,6 +824,7 @@ public partial class MainWindow
         pack.SwapAnimation = (swap.AnimationX, swap.AnimationY);
         if (soundIndex.TryGetValue(swap.SoundId, out int swapSound)) pack.SwapSound = swapSound;
         var objects = new List<(int X, int Y, int Sprite, int Flags, int Name, int Other, int Icon, int In)>();
+        var thingsOnSpots = new List<(int Holder, int Spot, int ObjectId, int Bits)>(); // Things on it (b1104): added once the items' helper exists
         // The inventory's cells (HUD Editor > Carried Items): every object gets its look fitted into one, once.
         var carriedPiece = _systemSettings.Ultima6.Hud.First(HudPieceKind.CarriedItems);
         int cell = carriedPiece is null ? 0 : Math.Clamp(carriedPiece.CellSize / 4 * 4, 4, 32);
@@ -1167,6 +1168,11 @@ public partial class MainWindow
               finally
               {
                 if (objects.Count > objAt && instance.InstanceId > 0) instanceAt[(world, instance.InstanceId)] = objAt;
+                if (objects.Count > objAt && _objectDatabase.Objects.FirstOrDefault(o => o.Id == instance.ObjectId) is { ThingSpots.Count: > 0 } holderDef)
+                {
+                    var onNow = instance.SpotsNow(holderDef);
+                    for (int sp = 0; sp < onNow.Count && sp < 8; sp++) if (onNow[sp] >= 0) thingsOnSpots.Add((objAt, sp, onNow[sp], bits));
+                }
                 if (instance.KitBodyId != 0 && objects.Count > objAt) { KitPieceAt(world, bits >> 12, instance.KitBodyId, objAt, instance.X, instance.Y); objNumberOf[instance] = objAt; } // an Object Kit's piece (kit.s)
                 // A piece of a vehicle: the vehicle (its footprint, settings), the piece's role and its turned looks.
                 if (instance.VehicleStateId != 0 && objects.Count > objAt) VehiclePiece(world, instance, objAt, bits >> 12);
@@ -2725,6 +2731,14 @@ public partial class MainWindow
             foreach (var ke in kitEvents.Where(e => e.Map == kMap && e.Body == kBody)) body.Events.Add((kMap, ke.Event, ke.X - rx, ke.Y - ry));
             pack.Kits.Add(body);
         }
+        // Things on it (b1104 - spots.s): each thing on a spot an object "inside" its holder (flag 256, In = the holder) with x = its
+        // spot and y = $FFFE; the holders' spots by name: where each is on the picture and what it takes.
+        foreach (var (holder, spot, thingId, thingBits) in thingsOnSpots)
+            if (talkEnv.Item?.Invoke("Object", thingId.ToString()) is { } thing)
+                objects.Add((spot, 0xFFFE, thing.Sprite, (thing.Flags & 0x0FFF & ~(64 | 32)) | 256 | (objects[holder].Flags & 0xF000), thing.Name, thing.Other, thing.Icon, holder));
+        foreach (var holderKind in _objectDatabase.Objects.Where(o => o.ThingSpots.Count > 0).Take(32))
+            pack.SpotDefs.Add((pack.NameOf(holderKind.Name), holderKind.ThingSpots.Take(8).Select(s => (s.X, s.Y,
+                s.Accepts.Take(8).Select(id => _objectDatabase.Objects.FirstOrDefault(o => o.Id == id)?.Name).Where(nm => nm is not null).Select(nm => pack.NameOf(nm!)).ToList())).ToList()));
         pack.Objects.AddRange(objects);
         foreach (var (so, sq) in stackCounts.OrderBy(kv => kv.Key)) pack.Quantities.Add((so, sq));
         // What stacks and how many in one stack (Get joins a carried stack - Windows TryCombineIntoContents / MostInStack).

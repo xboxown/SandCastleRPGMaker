@@ -1381,6 +1381,70 @@ static cJSON *object_json_of(int objectId)
     return NULL;
 }
 static Thing *thing_by_uid(int uid);
+/* ---- Things on it (b1104 - U6GameWindow.ThingsOn.cs): spot i's thing now - this placed one's own (OnSpots), else its kind's
+   Starts With; -1 nothing ---- */
+static int spot_thing(const Thing *t, cJSON *kind, int i)
+{
+    cJSON *spots = get(kind, "ThingSpots"), *own = t->placed ? get(t->placed, "OnSpots") : NULL;
+    if (own && cJSON_GetArraySize(own) == cJSON_GetArraySize(spots)) { cJSON *v = cJSON_GetArrayItem(own, i); return v ? v->valueint : -1; }
+    return num(cJSON_GetArrayItem(spots, i), "StartsWith", -1);
+}
+static void set_spot_thing(Thing *t, cJSON *kind, int i, int objectId)
+{
+    cJSON *spots = get(kind, "ThingSpots");
+    int n = cJSON_GetArraySize(spots);
+    if (!t->placed) return;
+    cJSON *own = get(t->placed, "OnSpots");
+    if (!own || cJSON_GetArraySize(own) != n)
+    {
+        int now[64];
+        for (int k = 0; k < n && k < 64; k++) now[k] = spot_thing(t, kind, k);
+        cJSON_DeleteItemFromObject(t->placed, "OnSpots");
+        own = cJSON_AddArrayToObject(t->placed, "OnSpots");
+        for (int k = 0; k < n && k < 64; k++) cJSON_AddItemToArray(own, cJSON_CreateNumber(now[k]));
+    }
+    cJSON_ReplaceItemInArray(own, i, cJSON_CreateNumber(objectId));
+}
+static int spot_takes(cJSON *spot, int objectId)
+{
+    cJSON *acc = get(spot, "Accepts"), *a;
+    if (objectId < 0) return 0;
+    if (!acc || cJSON_GetArraySize(acc) == 0) return 1;
+    cJSON_ArrayForEach(a, acc) if (a->valueint == objectId) return 1;
+    return 0;
+}
+/* The top thing on a placed object (the last spot with something on it): its object's id, -1 none. */
+int world_spot_top(int uid)
+{
+    Thing *t = thing_by_uid(uid);
+    if (!t || t->category != 4) return -1;
+    cJSON *kind = object_json_of(t->itemId);
+    for (int i = cJSON_GetArraySize(get(kind, "ThingSpots")) - 1; i >= 0; i--) { int id = spot_thing(t, kind, i); if (id >= 0) return id; }
+    return -1;
+}
+/* Get: the top thing off (its id, -1 none). */
+int world_spot_take(int uid)
+{
+    Thing *t = thing_by_uid(uid);
+    if (!t || t->category != 4) return -1;
+    cJSON *kind = object_json_of(t->itemId);
+    for (int i = cJSON_GetArraySize(get(kind, "ThingSpots")) - 1; i >= 0; i--)
+    {
+        int id = spot_thing(t, kind, i);
+        if (id >= 0) { set_spot_thing(t, kind, i, -1); return id; }
+    }
+    return -1;
+}
+/* A thing put on it: the first free spot that takes it. 1: put on. */
+int world_spot_put(int uid, int objectId)
+{
+    Thing *t = thing_by_uid(uid);
+    if (!t || t->category != 4) return 0;
+    cJSON *kind = object_json_of(t->itemId), *spots = get(kind, "ThingSpots");
+    for (int i = 0; i < cJSON_GetArraySize(spots); i++)
+        if (spot_thing(t, kind, i) < 0 && spot_takes(cJSON_GetArrayItem(spots, i), objectId)) { set_spot_thing(t, kind, i, objectId); return 1; }
+    return 0;
+}
 static cJSON *ride_of(void)
 {
     Thing *t = rideUid ? thing_by_uid(rideUid) : NULL;
@@ -3655,6 +3719,20 @@ static void draw_world_once(uint32_t *pixels, uint32_t ms)
         d->hangs = t->hangs || t->staysPut; /* staying where it's put: drawn as a hung thing */
         d->thing = t->uid; d->order = t->seq ? t->seq : t->uid;
         if (u8View) u8_sprite_hot(d, ls); /* Ultima 8: its Origin on the nearest corner of its cell (U8Anchor) */
+        if (t->category == 4 && t->placed) /* things on it (b1104): each on its spot, over it */
+        {
+            cJSON *kind = object_json_of(t->itemId), *spots = get(kind, "ThingSpots");
+            for (int si = 0; si < cJSON_GetArraySize(spots); si++)
+            {
+                int onId = spot_thing(t, kind, si);
+                if (onId < 0) continue;
+                const Picture *onPic = sprite_picture_at(link_of(object_json_of(onId)), ms);
+                if (!onPic) continue;
+                cJSON *spot = cJSON_GetArrayItem(spots, si);
+                Drawn *od = add_drawn(floor_of(t->z) - 1, (t->x + t->y + 1) * 100.0 + t->z + 0.5 + si * 0.01, onPic, left - cx + num(spot, "X", 0), top - cy + num(spot, "Y", 0), onPic->width, onPic->height, &count);
+                if (od) { set_box(od, b.left, b.top, b.width, b.depth, b.z, flat ? 0 : b.height); od->thing = t->uid; od->order = d->order; }
+            }
+        }
         if (t->def && t->def->type == T_TILE && (t->def->solid || t->def->floorTile) && t->z >= base_lift(2) && t->z == base_lift(floor_of(t->z)))
         { d->slab = 1; d->sl = b.left; d->sr = b.left + b.width - 1; d->sf = b.top; d->sn = b.top + b.depth - 1; } /* a tile object that is part of an upper floor */
     }
@@ -6948,6 +7026,17 @@ void world_thing_add_quantity(int uid, int n) { Thing *t = thing_by_uid(uid); if
 int world_thing_quantity(int uid) { Thing *t = thing_by_uid(uid); return t ? t->quantity : 0; }
 
 /* The thing of that kind on exactly that cell (not gone), or 0. */
+/* Things on it (b1104): a placed object on the cell x, y that puts this thing on a free spot - its uid after it did, 0 none. */
+int world_spot_put_at(int x, int y, int objectId)
+{
+    for (int i = thingCount - 1; i >= 0; i--)
+    {
+        const Thing *t = &things[i];
+        if (!t->gone && t->category == 4 && t->x == x && t->y == y && world_spot_put(t->uid, objectId)) return t->uid;
+    }
+    return 0;
+}
+
 int world_thing_at_cell(int category, int itemId, int x, int y, int except)
 {
     for (int i = thingCount - 1; i >= 0; i--)

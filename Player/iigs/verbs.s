@@ -410,7 +410,13 @@ PickCell:
         cmp #3
         bne .np
         jsr KitGetFold          ; a piece of an Object Kit: the whole body folded into its first piece (kit.s)
+        jsr NextToCursor        ; things on it: Get takes the last one off (spots.s - b1104)
+        bcc .ngsp
         jsr ObjFlags
+        jsr SpotTakeOff
+        bcc .ngsp
+        rts
+.ngsp:  jsr ObjFlags
         and #2                  ; can be taken
         beq .np
         jsr NextToCursor

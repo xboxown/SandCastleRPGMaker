@@ -180,3 +180,10 @@ SpotsNow; triggers ByItemPutOn / ByItemTakenOff; GameConditionKind.ThingOnIt. Ob
 ObjectEditorWindow.ThingSpots.cs); Map Editor right-click "Things on this one". Windows U6 engine U6GameWindow.ThingsOn.cs: Get takes
 the top thing off, drop onto it (Combine.cs) / Use > On what? puts on; drawn on all three Windows engines (ObjectSlotPictures.WrapSpots).
 NEXT: Apple IIgs, MEGA65, C player (+ U7 / U8 Get / put), then the CommandList tutorial (rod, hook, meat).
+b1105: THINGS ON IT, part 2. IIgs: pack puts each thing on a spot as an object inside its holder (flag 256, In = holder, x = spot,
+y = $FFFE) + GAME.DAT's last section = the holder kinds' spots (Marks "spots"); player spots.s (ParseSpots after ParseKits, SpotsDraw
+in DrawObjects via DrawSprite0's HkForce, SpotTakeOff in Get, SpotDropAt in DropHere, SpotUseOn in UseOnCell; triggers 28 put on /
+29 taken off). KEGS: the cannonballs drawn on the spittoon (Get / Drop not proven there yet). C player: world.c spot_thing /
+world_spot_top / take / put / put_at + drawing; u6.c Get; gumps.c drop (triggers 34 / 35). CommandList.docx: step-by-step rod / hook /
+meat tutorial. OPEN: MEGA65 (its core is full - needs room freed first); Windows U7 / U8 Get / put (they draw it); C player Use > On
+what?; the IIgs / C player "It has a thing on it" condition; stacks put on whole. IIgs segment 1: 31 bytes left; data ~600 bytes left.

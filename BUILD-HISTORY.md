@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1105** (2026-12-29) - Things on it on the Apple IIgs and the C player too (drawn on their spots; Get takes off, Drop or Use puts on), and a step-by-step rod, hook and meat tutorial in the Command List.
 - **b1104** (2026-12-29) - New: Things on it - spots on any object where other things sit (meat on a hook, a sword on a rack). Object Editor canvas, each placed copy its own in the Map Editor; in the game Get takes the top thing off, Drop or Use puts one on. Windows first.
 - **b1103** (2026-12-29) - Map Editor: a placed container's What's inside / Starts locked / Key / Picklock are in its right-click menu on the Objects layer too.
 - **b1102** (2026-12-29) - Map Editor: right-click a placed container to give it its own key and picklock difficulty (or Can't be picked), or leave it on its kind's - Ultima 5 to 8, every platform. Ultima 6 books: their looks and sounds are set in the Object Editor.

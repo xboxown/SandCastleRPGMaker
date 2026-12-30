@@ -537,7 +537,10 @@ UseOnCell:
         bra .sq
 .thing: cmp #3
         bne .sq
-        jsr ObjFlags            ; a tool on a plant, a station, a thing (crafting.s)
+        jsr SpotUseOn           ; on a holder: on one of its spots (spots.s - b1104)
+        bcc .nsp
+        rts
+.nsp:   jsr ObjFlags            ; a tool on a plant, a station, a thing (crafting.s)
         jsr ToolOnThing
         bcc .tev
         rts

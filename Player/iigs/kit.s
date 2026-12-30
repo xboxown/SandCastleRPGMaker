@@ -38,7 +38,7 @@ ParseKits:
 .b:     lda KbI
         cmp KitN
         bcc .one
-        rts
+        jmp ParseSpots          ; then things on it (spots.s - b1104)
 .one:   lda [Ptr],y             ; its pieces, its events
         sta KbNP
         iny

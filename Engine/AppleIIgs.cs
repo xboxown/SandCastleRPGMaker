@@ -474,6 +474,8 @@ public sealed class AppleIIgsGamePack
     /// its map. A key: Other = its key code (its Object Editor id). A door: Icon = its pick-lock difficulty, In = the key
     /// code that fits it ($FFFF none). A container: Other = the key code that fits it, Icon its look carried.</summary>
     public List<(int X, int Y, int Sprite, int Flags, int Name, int Other, int Icon, int In)> Objects { get; } = new();
+    /// <summary>Things on it (b1104 - spots.s): each holder kind by name, its spots (x, y on its picture; the names it takes - none: anything).</summary>
+    public List<(int Name, List<(int X, int Y, List<int> Accepts)> Spots)> SpotDefs { get; } = new();
     /// <summary>The HUD's Carried Items grid (Columns 0: none).</summary>
     public (int X, int Y, int Columns, int Rows, int Cell) CarriedGrid { get; set; }
     /// <summary>The HUD's panel (Width 0: none) and its portrait view: the pixels there (width/2 x height bytes) and its words (the stats).</summary>
@@ -1345,6 +1347,14 @@ public sealed class AppleIIgsGamePack
             foreach (int v in new[] { ps.Count, es.Count, k.Sprite, k.Name, k.Icon, k.Takeable, k.RepSprite, k.RepName, k.RepIcon, k.RepOther, k.RepFlags }) w.Write((ushort)v);
             foreach (var (o, dx, dy) in ps) { w.Write((ushort)(_objectPlace is { } pl && o >= 0 && o < pl.Length ? pl[o] : o)); w.Write((short)dx); w.Write((short)dy); } // (the objects were written top to bottom)
             foreach (var (km, ke, kx, ky) in es) { w.Write((ushort)km); w.Write((ushort)ke); w.Write((short)kx); w.Write((short)ky); }
+        }
+        // b1104: things on it (spots.s) - u16 holder kinds; each: u16 name, u16 spots; each spot i16 x, i16 y, u16 takes (0: anything), names
+        Marks["spots"] = (int)ms.Position;
+        w.Write((ushort)SpotDefs.Count);
+        foreach (var (sn, sps) in SpotDefs)
+        {
+            w.Write((ushort)sn); w.Write((ushort)sps.Count);
+            foreach (var (sx, sy, acc) in sps) { w.Write((short)sx); w.Write((short)sy); w.Write((ushort)acc.Count); foreach (int a in acc) w.Write((ushort)a); }
         }
         return ms.ToArray();
     }

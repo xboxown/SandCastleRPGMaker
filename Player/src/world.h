@@ -117,6 +117,10 @@ int world_thing_drop_at(int uid, int screenX, int screenY, int onFloor);
 void world_save(cJSON *map, cJSON *runtime, cJSON *(*extra)(int uid, cJSON *entry));
 void world_restore_player(cJSON *runtime);
 cJSON *world_thing_placed(int uid);
+int world_spot_top(int uid);                 /* things on it (b1104): the top thing's object id, -1 none */
+int world_spot_take(int uid);                /* Get: the top thing off (its id, -1 none) */
+int world_spot_put(int uid, int objectId);   /* a thing put on its first free spot that takes it: 1 */
+int world_spot_put_at(int x, int y, int objectId); /* on whichever object on that cell takes it: its uid, 0 none */
 int world_thing_count(void);
 int world_thing_uid_at(int i);
 const char *world_actor_name(int actor);

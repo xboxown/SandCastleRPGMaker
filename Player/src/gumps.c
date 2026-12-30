@@ -1299,6 +1299,20 @@ static int drop_on_map(void)
         traps_dropped(stack, drag.category, drag.itemId); /* By Item Dropped On It */
         return 1;
     }
+    /* things on it (b1104): dropped on an object with a free spot that takes it - it goes on the spot */
+    if (!drag.fromMap && drag.category == 4)
+    {
+        int holder = world_spot_put_at(x, y, drag.itemId);
+        if (holder)
+        {
+            ItemPlace from;
+            Item *it = lift(&from);
+            if (it) { landed(it, &from); items_free(it); }
+            sound_play(num(get(get(project(), "Settings"), "Sounds"), "DropOnMapSoundId", -1));
+            events_object_event(holder, 34 /* By Item Put On */, -1);
+            return 1;
+        }
+    }
     /* a closed container there (one that doesn't take things on top) takes it */
     int box = world_thing_at_cell(CAT_CONTAINER, -1, x, y, drag.fromMap ? drag.uid : 0);
     if (box)
