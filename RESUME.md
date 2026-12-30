@@ -1,6 +1,6 @@
 # RESUME
 
-**Last build: b1113** (2026-12-29) - MEGA65 features all done: b1109 sleepers + container looks, b1110 hearing/Blind/noise, b1111-1112 things on spots (draw, Get, Drop - tested), b1113 Party List (overlay 59, tested). NEXT: Character Kit - Windows U6 first (plan + answers on last page of issues.odt, memory character-kit-plan.md).
+**Last build: b1115** (2026-12-29) - PARITY LOOP running (user: close every gap, Windows is the reference, then report). Tasks #33-#37. Done: b1114 IIgs 7 conditions (gcmore.s, op36 kinds 11-17), b1115 MEGA65 same (ov60) - tested in both emulators (harness condtest / CONDTEST=1, CONDHOLDER). NEXT: C player conditions, then #34 event-commands audit, #35 MEGA65 sight + spots Use + old tasks, #36 C player gaps + stacks on spots, #37 message texts. NOTE: drive H: was 100% full - freed 2.2 GB of old scratch (iigs, iigsweak).
  HERE (power cut, lost connection, crash)
 
 This note is updated and pushed with every build. After any interruption, read it first and carry on from **"Now"**.
