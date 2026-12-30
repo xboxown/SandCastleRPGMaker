@@ -1357,6 +1357,7 @@ DrawView:
 .nc1:   lda NoBlit              ; (a missile's flight draws over it first - missile.s)
         bne .nb
         jsr BlitView            ; the finished view onto the screen at once
+        jsr FloatDraw           ; and the floating lines over it (no text area - gcmore.s, b1137)
 .nb:
         lda Mode
         cmp #4

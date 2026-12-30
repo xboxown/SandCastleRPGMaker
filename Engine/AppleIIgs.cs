@@ -907,6 +907,9 @@ public sealed class AppleIIgsGamePack
     /// <summary>The characters' own lines (b1134): sets of 30 situations' name numbers; who has which set (map, place - the Avatar $FFFF $FFFF).</summary>
     public List<List<List<int>>> VerboseSets { get; } = new();
     public List<(int Map, int Place, int Set)> VerboseWho { get; } = new();
+    /// <summary>b1137: the HUD has no text area - the characters' lines float over them (System Settings > Floating Text's colour).</summary>
+    public bool FloatLines { get; set; }
+    public int FloatColor { get; set; } = 0xFFFF;
 
     /// <summary>Where Write put each part of GAME.DAT (the MEGA65 player reads its parts by these - Player/mega65/PORT.md).</summary>
     public Dictionary<string, int> Marks { get; } = new();
@@ -1371,6 +1374,7 @@ public sealed class AppleIIgsGamePack
             var offsets = new List<int>(); using var sb = new MemoryStream(); using var sw = new BinaryWriter(sb);
             foreach (var set in VerboseSets) { offsets.Add((int)sb.Position); foreach (var lines in set) { sw.Write((byte)Math.Min(lines.Count, 255)); foreach (int ln in lines.Take(255)) sw.Write((ushort)ln); } }
             int head = 2 + VerboseWho.Count * 6;
+            vw.Write((ushort)(FloatLines ? 1 : 0)); vw.Write((ushort)FloatColor); // b1137: no text area - lines float (colour; $FFFF the brightest)
             vw.Write((ushort)VerboseWho.Count);
             foreach (var (vm, vi, vs) in VerboseWho) { vw.Write((ushort)vm); vw.Write((ushort)vi); vw.Write((ushort)(head + offsets[vs])); }
             vw.Write(sb.ToArray());

@@ -2876,6 +2876,8 @@ public partial class MainWindow
         }
         pack.TextColor = design.First(HudPieceKind.TextArea) is { TextColor.Length: > 0 } area ? Colour(area.TextColor, 0xFFFF) : 0xFFFF;
         pack.KeywordColor = Colour(_systemSettings.Ultima6.KeywordColor, 0xFFFF);
+        pack.FloatLines = design.First(HudPieceKind.TextArea) is null; // no text area: the lines float (b1137 - as Windows)
+        pack.FloatColor = Colour(_systemSettings.Ultima6.FloatingColor, 0xFFFF);
         // The crosshairs (System Settings > Mouse Pointers): the verbs' cursor on the map (issues.odt 2026-12-04: it never showed).
         if (MousePointerCatalog.Resolve(_spriteDatabase, _systemSettings.MousePointers.U8Arrows.GetValueOrDefault("U6.Crosshair"))?.Frames.FirstOrDefault()?.FilePath is { } crossFile
             && SpriteOf(crossFile) is int crossSprite and >= 0) pack.CrossSprite = crossSprite;

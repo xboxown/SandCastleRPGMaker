@@ -123,7 +123,13 @@ vbark:  sta VBK
         sta VBMAP+1
 .find:  lda #M_VERBOSE
         jsr part
-        lda #2                  ; past its byte count: the count
+        ldz #2                  ; (b1137: no text area - the lines float; their colour)
+        lda [P32],z
+        sta VBFLT
+        ldz #4
+        lda [P32],z
+        sta VBFLC
+        lda #6                  ; past its byte count and those: the count
         jsr p32add
         ldx #3
 .b:     lda P32,x
@@ -473,6 +479,8 @@ hurtwp: lda EXA                 ; (EXA, EXC kept: the caller's)
         rts
 
 VBK:    .byte 0
+VBFLT:  .byte 0
+VBFLC:  .byte 0
 VBSAID: .byte 0
 VBT:    .byte 0
 VBN:    .word 0

@@ -317,6 +317,7 @@ IdleTurn:
         jmp MusicRun
 .w:     jsr ClockRun            ; the clock (schedule.s)
         jsr AilRun              ; ailments' times, poison (ailments.s)
+        jsr FloatRun            ; floating lines' times (gcmore.s - b1137)
         jsr AnimRun             ; animated tiles (look.s)
         jsr FxRun               ; Play Animation's (fx.s)
         jsr ShakeRun            ; a shaking view (fx.s)

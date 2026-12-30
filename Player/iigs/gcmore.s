@@ -1059,9 +1059,17 @@ VbParse:
         sta Src+2
         lda [Src]
         sta T4
+        phy                     ; (b1137: no text area - the lines float; their colour)
+        ldy #2
+        lda [Src],y
+        sta >VbFloat
+        ldy #4
+        lda [Src],y
+        sta >VbFlCol
+        ply
         lda Src
         clc
-        adc #2
+        adc #6
         sta >VbPtr
         lda Src+2
         adc #0
@@ -1243,9 +1251,15 @@ VBark:
         sta UseWho
 .say:   lda >VbLine
         jsr NameNumber
-        lda #W_SAYSLINE
+        lda >VbFloat            ; no text area: over its head instead (b1137 - as Windows)
+        beq .txt
+        stz UseWho
+        jsr FloatAdd
+        bra .sd
+.txt:   lda #W_SAYSLINE
         jsr Format
         stz UseWho
+.sd:
         lda #1
         sta >VbSaid
 .o:     lda >VbWP
@@ -1308,6 +1322,8 @@ VbT:    .dw 0
 VbY:    .dw 0
 VbLine: .dw 0
 VbSaid: .dw 0
+VbFloat: .dw 0
+VbFlCol: .dw 0
 VbNew:  .dw 0
 VbPk:   .dw 0
 VbPn:   .dw 0
@@ -1445,4 +1461,174 @@ FleeForget:
         .far
 FrTab:  .ds 8*4
 FrNext: .dw 0
+        .near
+
+; ---- Floating lines (b1137 - a HUD with no text area, as Windows: Ultima 6 has no floating text otherwise) ----
+; 4 at most, 3 seconds each, over the one saying it (FmtName the words, WP who): drawn on the screen after each view (DrawView),
+; gone when their time is up (FloatRun, the idle turn: the view drawn again).
+FLN = 4
+FloatAdd:
+        lda >FqNx
+        inc a
+        and #FLN-1
+        sta >FqNx
+        asl a
+        asl a
+        asl a
+        asl a                   ; 16 bytes each: x, y, words (4), until (4), on
+        tax
+        jsr WPIsAvatar
+        bcc .c
+        lda PX
+        sta >FqLn,x
+        lda PY
+        sta >FqLn+2,x
+        bra .w
+.c:     lda [WP]
+        sta >FqLn,x
+        ldy #2
+        lda [WP],y
+        sta >FqLn+2,x
+.w:     lda FmtName
+        sta >FqLn+4,x
+        lda FmtName+2
+        sta >FqLn+6,x
+        phx
+        pha
+        pha
+        tool $2503              ; GetTick
+        pla
+        clc
+        adc #180                ; 3 seconds
+        ply
+        plx
+        sta >FqLn+8,x
+        tya
+        adc #0
+        sta >FqLn+10,x
+        lda #1
+        sta >FqLn+12,x
+        jmp FloatDraw
+; the floating lines on the screen (after the view is)
+FloatDraw:
+        ldx #0
+.l:     lda >FqLn+12,x
+        bne .on
+        brl .n
+.on:    lda >FqLn,x              ; its square in the view?
+        sec
+        sbc CvX
+        clc
+        adc HalfC
+        cmp VCols
+        bcc .ix
+        brl .n
+.ix:    asl a
+        asl a
+        asl a
+        asl a
+        clc
+        adc VX
+        adc #8
+        sta >FqX
+        lda >FqLn+2,x
+        sec
+        sbc CvY
+        clc
+        adc HalfR
+        cmp VRows
+        bcc .iy
+        brl .n
+.iy:    asl a
+        asl a
+        asl a
+        asl a
+        clc
+        adc VY
+        sec
+        sbc #2
+        bpl .yp
+        lda #8
+.yp:    sta >FqY
+        phx
+        pha                     ; its width: centred
+        lda >FqLn+6,x
+        pha
+        lda >FqLn+4,x
+        pha
+        tool $AA04              ; CStringWidth
+        pla
+        lsr a
+        sta >FqW
+        lda >VbFlCol
+        cmp #$FFFF
+        bne .col
+        lda Bright
+.col:   pha
+        tool $A004              ; SetForeColor
+        lda >FqX
+        sec
+        sbc >FqW
+        bpl .xp
+        lda #0
+.xp:    pha
+        lda >FqY
+        pha
+        tool $3A04              ; MoveTo
+        plx
+        phx
+        lda >FqLn+6,x
+        pha
+        lda >FqLn+4,x
+        pha
+        tool $A604              ; DrawCString
+        plx
+.n:     txa
+        clc
+        adc #16
+        tax
+        cpx #FLN*16
+        bcs .d
+        brl .l
+.d:     rts
+; the idle turn: a line whose time is up goes (the view drawn again without it)
+FloatRun:
+        pha
+        pha
+        tool $2503              ; GetTick
+        pla
+        sta >FqX
+        pla
+        sta >FqY
+        lda #0
+        sta >FqW
+        ldx #0
+.l:     lda >FqLn+12,x
+        beq .n
+        lda >FqX                ; now - until: not below 0 - over
+        sec
+        sbc >FqLn+8,x
+        lda >FqY
+        sbc >FqLn+10,x
+        bmi .n
+        lda #0
+        sta >FqLn+12,x
+        lda #1
+        sta >FqW
+.n:     txa
+        clc
+        adc #16
+        tax
+        cpx #FLN*16
+        bcc .l
+        lda >FqW
+        beq .o
+        jmp DrawView
+.o:     rts
+        .far
+FqLn:    .ds FLN*16
+FqNx:   .dw 0
+FqX:    .dw 0
+FqY:    .dw 0
+FqW:    .dw 0
         .near
