@@ -1,6 +1,6 @@
 # RESUME
 
-**Last build: b1132** (2026-12-30) - LOOP "1-6": gaps. DONE: b1128 Attack by Avatar, b1129 Cast Spell by anyone, b1130 can't-hold names the liquid, b1131 Teleport someone with a World (as Windows: Avatar travels / placed here), b1132 Change Name from a formula + live panel name. NEXT: 5 custom stats in Change/Reset Stat, Scene Distribute Points, Game Data/HUD variants, Change Tile formula, MEGA65 panel name label; 6 floating text over characters (AQuest + ~20 Windows ShowFloatingText uses) on IIgs/MEGA65.
+**Last build: b1133** (2026-12-30) - LOOP "1-6". DONE: b1128 Attack by Avatar, b1129 Cast by anyone, b1130 can't-hold liquid name, b1131 Teleport with World, b1132 Change Name formula + live panel name, b1133 U6 NO FLOATING TEXT (user rule: Windows+C player now text area "Name: words") + Verbose tab Enabled tick per situation (U6 only; Windows+C honour it) + Get Game Data Wind. Item 6 (floating text on IIgs/MEGA65) DROPPED - U6 has none. NEXT (user asked): verbose lines on IIgs/MEGA65 - pack per-character verbose sets (record word 23 = offset 62 = set index), runtime VBark (SaysLine word), hooks: Hurt, Fleeing, CallForHelp, TheftWarning, HeardNoise, WrongKey, LockpickFailed, Uneasy, CantSit, OutdoorsOnly, CarryFull; honour Disabled + IsHuman. THEN item 5 leftovers: custom stats (side table), HUD Panel/Move/Set Piece variants, Set Key, Change Tile formula, MEGA65 panel name label.
  HERE (power cut, lost connection, crash)
 
 This note is updated and pushed with every build. After any interruption, read it first and carry on from **"Now"**.
