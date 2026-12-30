@@ -953,6 +953,8 @@ pickcell:
         dex
         bpl .kr
 .nkit:
+        jsr nextto              ; (only beside it: else the usual answers below)
+        bcc .nspg
         jsr spgetoff            ; a holder with things on it: its last thing laid on its cell - Get goes on with that (b1110)
         bcc .nspg
         ldx #3                  ; the holder's own By Item Taken Off (29)
@@ -971,6 +973,15 @@ pickcell:
         inx
         cpx #4
         bne .sr
+        jsr objflags            ; "{1} gets {0}." - the thing's name, not the holder's
+        ldz #8
+        lda [FP32],z
+        pha
+        inz
+        lda [FP32],z
+        tax
+        pla
+        jsr namenumber
 .nspg:
         jsr objflags
         and #2                  ; can be taken
@@ -1856,7 +1867,19 @@ drophere:
         jsr absa
         cmp #6
         lbcs .far
-        lda CURX
+        jsr spdropat            ; onto a holder there: a free spot that takes it (spots.s SpotDropAt - b1112)
+        bcc .nspd
+        ldx #3                  ; "{1} drops {0}." - the thing (dropsaid reads MOVEREC)
+.spm:   lda DROPREC,x
+        sta MOVEREC,x
+        dex
+        bpl .spm
+        jsr dropsaid
+        jsr drawview
+        jsr invagain
+        jsr promptline
+        jmp runqueue
+.nspd:  lda CURX
         sta MX
         sta NX
         lda #0
@@ -2592,3 +2615,225 @@ spgetoff:
         cpz #4
         bne .p2
         rts
+
+; DROPREC onto a holder at CURX, CURY (this map): its first free spot that takes the thing's name - the thing inside it there
+; (flag 256, In the holder, x the spot, y $FFFE), the holder's By Item Put On (28). Carry clear: no holder there, or no spot.
+spdropat:
+        lda SPTAB
+        bne .go
+        clc
+        rts
+.go:    jsr spsave
+        ldx #3
+.t:     lda DROPREC,x
+        sta FP32,x
+        dex
+        bpl .t
+        ldz #8
+        lda [FP32],z
+        sta SPTN
+        inz
+        lda [FP32],z
+        sta SPTN+1
+        jsr spfirst             ; a holder at the cell
+.l:     lda SPK
+        ora SPK+1
+        lbeq .no
+        ldz #6
+        lda [Q32],z
+        and #$60
+        bne .n
+        inz
+        lda [Q32],z
+        and #$f1
+        cmp CURBITS
+        bne .n
+        ldz #0
+        lda [Q32],z
+        cmp CURX
+        bne .n
+        inz
+        lda [Q32],z
+        bne .n
+        inz
+        lda [Q32],z
+        cmp CURY
+        bne .n
+        inz
+        lda [Q32],z
+        bne .n
+        ldz #8
+        lda [Q32],z
+        sta SPNM
+        inz
+        lda [Q32],z
+        sta SPNM+1
+        jsr spkind
+        bcs .h
+.n:     jsr spadv
+        bra .l
+.h:     ldx #3
+.hk:    lda Q32,x
+        sta SPHREC,x
+        dex
+        bpl .hk
+        jsr spidx
+        lda #0                  ; the spots taken (the first 16)
+        sta SPMASK
+        sta SPMASK+1
+        jsr spfirst
+.m:     lda SPK
+        ora SPK+1
+        beq .md
+        jsr spis
+        bcc .mn
+        ldz #0
+        lda [Q32],z
+        cmp #16
+        bcs .mn
+        tax
+        lda #1
+        cpx #8
+        bcc .lo
+        txa
+        sec
+        sbc #8
+        tax
+        lda #1
+.sh2:   cpx #0
+        beq .s2
+        asl a
+        dex
+        bra .sh2
+.s2:    ora SPMASK+1
+        sta SPMASK+1
+        bra .mn
+.lo:    cpx #0
+        beq .s1
+        asl a
+        dex
+        bra .lo
+.s1:    ora SPMASK
+        sta SPMASK
+.mn:    jsr spadv
+        bra .m
+.md:    lda #0                  ; the first free spot that takes it
+        sta SPI
+        lda SPP0
+        sta SPP
+        lda SPP0+1
+        sta SPP+1
+.f:     lda SPI
+        cmp SPC
+        lbcs .no
+        cmp #16
+        lbcs .no
+        jsr .taken
+        bne .nx
+        jsr .takes
+        bcs .put
+.nx:    jsr spnext
+        inc SPI
+        bra .f
+.put:   ldx #3
+.pk:    lda DROPREC,x
+        sta Q32,x
+        dex
+        bpl .pk
+        ldx #3                  ; the holder's map bits
+.pq:    lda SPHREC,x
+        sta FP32,x
+        dex
+        bpl .pq
+        ldz #7
+        lda [FP32],z
+        and #$f0
+        ora #1
+        sta [Q32],z
+        dez
+        lda [Q32],z
+        and #$ff-64-32
+        sta [Q32],z
+        ldz #14
+        lda HIX
+        sta [Q32],z
+        inz
+        lda HIX+1
+        sta [Q32],z
+        ldz #0
+        lda SPI
+        sta [Q32],z
+        inz
+        lda #0
+        sta [Q32],z
+        inz
+        lda #$fe
+        sta [Q32],z
+        inz
+        lda #$ff
+        sta [Q32],z
+        jsr sprest
+        ldx #3                  ; the holder's own By Item Put On (28)
+.e:     lda SPHREC,x
+        sta OBJREC,x
+        dex
+        bpl .e
+        jsr ownthing
+        lda #28
+        jsr objevqueue
+        sec
+        rts
+.no:    jsr sprest
+        clc
+        rts
+; Z clear if spot SPI is taken (SPMASK)
+.taken: ldx SPI
+        lda SPMASK
+        cpx #8
+        bcc .tb
+        lda SPMASK+1
+        pha
+        txa
+        sec
+        sbc #8
+        tax
+        pla
+.tb:    cpx #0
+        beq .tt
+        lsr a
+        dex
+        bra .tb
+.tt:    and #1
+        rts
+; carry set if the spot at SPP takes SPTN (none listed: anything)
+.takes: lda #4
+        jsr sprd
+        sta SPJ
+        beq .ty
+        lda #6
+        sta SPO
+.tl:    lda SPO
+        clc
+        adc #1
+        jsr sprd
+        sta T4
+        lda SPO
+        jsr sprd
+        cmp SPTN
+        bne .tn
+        lda T4
+        cmp SPTN+1
+        beq .ty
+.tn:    inc SPO
+        inc SPO
+        dec SPJ
+        bne .tl
+        clc
+        rts
+.ty:    sec
+        rts
+SPTN:   .word 0
+SPMASK: .word 0
+SPI:    .byte 0
+SPJ:    .byte 0
+SPO:    .byte 0

@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1112** (2026-12-29) - MEGA65: things on it, part 2 - Drop a thing on a holder puts it on the first free spot that takes it (runs the holder's By Item Put On); Get only takes a thing off when the Avatar is beside the holder; the messages name the thing. Tested in the emulator: Get took the cannonballs off a cannon, Drop put them back.
 - **b1111** (2026-12-29) - MEGA65: things on it, part 1 - the holders' spots are loaded (into free RAM at $0800) and the things on a holder are drawn on its picture at their spots, as the IIgs and Windows; Get on a holder takes its last thing (then the normal Get: weight, events, stacks) and runs the holder's By Item Taken Off. Still to come on the MEGA65: Drop / Use to put a thing on.
 - **b1110** (2026-12-29) - MEGA65: hearing, as the IIgs - blind characters (Character Editor) never see, only hear; others also come when they hear the party walking (2 seconds after a step), from as far as their hearing squares plus the Noise of the Avatar's worn and held gear. The editor marks the hearing table for it.
 - **b1109** (2026-12-29) - MEGA65: sleeping characters (not only the Avatar) lie down in their Body look and stand up when they wake; containers show their locked / magically locked / open looks and icons by state, as the IIgs (the editor marks the looks table for it).
