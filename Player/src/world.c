@@ -1422,6 +1422,21 @@ int world_spot_top(int uid)
     for (int i = cJSON_GetArraySize(get(kind, "ThingSpots")) - 1; i >= 0; i--) { int id = spot_thing(t, kind, i); if (id >= 0) return id; }
     return -1;
 }
+/* Has a thing (objectId; -1 any) on one of its spots: 1 (the It Has A Thing On It condition - b1116). */
+int world_spot_has(int uid, int objectId)
+{
+    Thing *t = thing_by_uid(uid);
+    if (!t || t->category != 4 || t->gone) return 0;
+    cJSON *kind = object_json_of(t->itemId);
+    for (int i = 0; i < cJSON_GetArraySize(get(kind, "ThingSpots")); i++) { int id = spot_thing(t, kind, i); if (id >= 0 && (objectId < 0 || id == objectId)) return 1; }
+    return 0;
+}
+/* Any placed holder on this map with such a thing on it: 1. */
+int world_spot_any(int objectId)
+{
+    for (int i = 0; i < thingCount; i++) if (!things[i].gone && world_spot_has(things[i].uid, objectId)) return 1;
+    return 0;
+}
 /* Get: the top thing off (its id, -1 none). */
 int world_spot_take(int uid)
 {

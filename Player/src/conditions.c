@@ -204,6 +204,11 @@ static int test(cJSON *c, const char *evaluatingEvent)
         case 34: return events_last_result();
         case 41: return events_used_where() == 1; /* the item used on it is carried (b1065) */
         case 42: return events_used_where() == 2; /* the item used on it lies on the map */
+        case 43: /* It has a thing on it (b1104 - U6GameWindow.Conditions.cs): this object's spots, or any placed holder's */
+        {
+            int want = category == 4 ? itemId : -1, self = events_self_thing();
+            return self >= 0 ? world_spot_has(self, want) : world_spot_any(want);
+        }
         case 11: /* Seeing a character: it sees the main character (1), or it's on the screen */
         {
             int actor = world_actor_by_character(who);
