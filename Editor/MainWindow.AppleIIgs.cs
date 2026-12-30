@@ -2731,6 +2731,28 @@ public partial class MainWindow
             foreach (var ke in kitEvents.Where(e => e.Map == kMap && e.Body == kBody)) body.Events.Add((kMap, ke.Event, ke.X - rx, ke.Y - ry));
             pack.Kits.Add(body);
         }
+        // The HUD's Party List (b1106 - partylist.s): its place, its row's layout, colours as the palette's nearest.
+        if (design.First(HudPieceKind.PartyList) is { } plPiece)
+        {
+            var pl = plPiece.Party;
+            int Col(string hex)
+            {
+                if (hex.Length == 0) return 0xFFFF;
+                try { var c = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex); return SuperHiRes.NearestColour(pack.Palette, c.R, c.G, c.B); } catch { return 0xFFFF; }
+            }
+            int Spr(SpriteLink link) => link.IsSet && (_spriteDatabase.Groups.FirstOrDefault(g => g.Name == link.SpriteGroup)?.Sprites.FirstOrDefault(s => s.Name == link.SpriteName)?.Frames.FirstOrDefault()?.FilePath) is { } f && File.Exists(f) ? (SpriteOf(f) is int sv and >= 0 ? sv : 0xFFFF) : 0xFFFF;
+            var words = new List<int> { 1, plPiece.X & ~1, plPiece.Y, plPiece.Width, Math.Clamp(pl.Rows, 1, 9), Math.Clamp(pl.RowHeight, 8, 64),
+                (pl.ShowSprite ? 1 : 0) | (pl.ShowName ? 2 : 0) | (pl.ShowHp ? 4 : 0), pl.SpriteX, pl.SpriteY, pl.NameX, pl.NameY, pl.HpX, pl.HpY, pl.IconX, pl.IconY, Col(pl.NameColor) };
+            var hpc = pl.HpColors.OrderBy(h => h.BelowPercent).Take(4).ToList();
+            for (int k = 0; k < 4; k++) { words.Add(k < hpc.Count ? hpc[k].BelowPercent : 0); words.Add(k < hpc.Count ? Col(hpc[k].Color) : 0xFFFF); }
+            foreach (var ail in new[] { "Poisoned", "Asleep", "Paralyzed", "Charmed", "Cursed", "Invisible", "Protected" })
+            {
+                var look = pl.Ailments.FirstOrDefault(a => a.Ailment == ail);
+                words.Add(Col(look?.Color ?? "")); words.Add(look is null ? 0xFFFF : Spr(look.Icon));
+            }
+            words.Add(Spr(pl.UpArrow)); words.Add(Spr(pl.DownArrow));
+            pack.PartyList.AddRange(words);
+        }
         // Things on it (b1104 - spots.s): each thing on a spot an object "inside" its holder (flag 256, In = the holder) with x = its
         // spot and y = $FFFE; the holders' spots by name: where each is on the picture and what it takes.
         foreach (var (holder, spot, thingId, thingBits) in thingsOnSpots)

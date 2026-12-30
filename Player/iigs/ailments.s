@@ -79,6 +79,8 @@ AilOn:
         lda #0
         sta AilTab+4,y
 .have:  sty AY
+        jsr PlQAdd              ; the queue (partylist.s - b1106)
+        ldy AY
         lda ABit
         ora AilTab+4,y
         sta AilTab+4,y

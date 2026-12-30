@@ -476,6 +476,10 @@ public sealed class AppleIIgsGamePack
     public List<(int X, int Y, int Sprite, int Flags, int Name, int Other, int Icon, int In)> Objects { get; } = new();
     /// <summary>Things on it (b1104 - spots.s): each holder kind by name, its spots (x, y on its picture; the names it takes - none: anything).</summary>
     public List<(int Name, List<(int X, int Y, List<int> Accepts)> Spots)> SpotDefs { get; } = new();
+    /// <summary>The HUD's Party List (b1106 - partylist.s): 40 words (none: empty) - present, x, y, width, rows, row height, shows
+    /// (1 sprite, 2 name, 4 hp), sprite x y, name x y, hp x y, icon x y, the name's colour ($FFFF the text's), 4 x (below %, colour),
+    /// 7 ailments x (colour, icon sprite) - poisoned, asleep, paralyzed, charmed, cursed, invisible, protected - up / down arrows.</summary>
+    public List<int> PartyList { get; } = new();
     /// <summary>The HUD's Carried Items grid (Columns 0: none).</summary>
     public (int X, int Y, int Columns, int Rows, int Cell) CarriedGrid { get; set; }
     /// <summary>The HUD's panel (Width 0: none) and its portrait view: the pixels there (width/2 x height bytes) and its words (the stats).</summary>
@@ -1349,6 +1353,9 @@ public sealed class AppleIIgsGamePack
             foreach (var (km, ke, kx, ky) in es) { w.Write((ushort)km); w.Write((ushort)ke); w.Write((short)kx); w.Write((short)ky); }
         }
         // b1104: things on it (spots.s) - u16 holder kinds; each: u16 name, u16 spots; each spot i16 x, i16 y, u16 takes (0: anything), names
+        // b1106: the HUD's Party List (partylist.s), 41 words or one 0
+        Marks["partylist"] = (int)ms.Position;
+        if (PartyList.Count == 40) foreach (int v in PartyList) w.Write((ushort)v); else w.Write((ushort)0);
         Marks["spots"] = (int)ms.Position;
         w.Write((ushort)SpotDefs.Count);
         foreach (var (sn, sps) in SpotDefs)

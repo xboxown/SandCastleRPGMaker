@@ -313,6 +313,7 @@ start:
         jsr ShowTitle           ; the title menu first (title.s)
         tool $9104              ; ShowCursor: the mouse's pointer (mouse.s)
 MainLoop:
+        jsr PlCheck             ; the HUD's Party List: drawn again when a member's hit points / ailment changed (partylist.s - b1106)
         jsr CurOn               ; the pointer back after drawing
         lda PendKey             ; Do Verb (cmds2.s): its key, once the world is walking again
         beq .np
@@ -2803,6 +2804,7 @@ TryMove:
         .code2                  ; the second code segment (its own bank - asm816 makes the calls between them)
         .include "gfxload.s"    ; GAME.DAT's GFX pieces and its unscrambling (b1101)
         .include "spots.s"      ; things on it (b1104)
+        .include "partylist.s"  ; the HUD's Party List (b1106)
         .include "near.s"       ; the objects near the view (b769) (b1097: moved to the second segment - the first was full)
         .include "seq.s"        ; the music driver (b1071)
         .include "haggle.s"

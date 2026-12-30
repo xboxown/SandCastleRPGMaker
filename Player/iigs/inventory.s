@@ -7,6 +7,7 @@ VERB_DROP = 5
 
 ; The grid again: its cells as the HUD has them, a carried thing's icon in each, in order.
 RefreshInventory:
+        stz PlSig               ; (the HUD's Party List drawn again next pass - partylist.s, b1106)
         jsr CurOff              ; the pointer hidden while drawing (mouse.s)
         jsr SetOwner            ; whose things the panel shows (owner.s)
         jsr RecalcGear          ; what is worn: the Avatar's weapon and armour (wear.s)
@@ -598,6 +599,7 @@ DrawPanel:
         jsr MemberOver          ; a member shown: its portrait and name (party.s)
         jsr DrawStats
         jsr RefreshInventory
+        jsr PlForce             ; the HUD's Party List over it all (partylist.s - b1106)
         jmp LiveAll
 
 ; D: "Drop-" and the grid's cursor on the first thing carried.

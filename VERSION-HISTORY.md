@@ -1,6 +1,6 @@
 # Sand Castle RPG Maker - version history
 
-Latest build: **1106** (2026-12-29). 685 builds listed, newest first.
+Latest build: **1107** (2026-12-29). 686 builds listed, newest first.
 
 Sand Castle RPG Maker is a game maker for classic top-down RPGs. You build the world in the editor and make the game work with event commands, no programming needed, then build it for Windows and a long list of other computers and consoles.
 
@@ -23,6 +23,7 @@ Sand Castle RPG Maker is a game maker for classic top-down RPGs. You build the w
 
 ## December 2026
 
+- **Build 1107** (2026-12-29) - IIgs Party List
 - **Build 1106** (2026-12-29) - HUD Party List (Windows)
 - **Build 1105** (2026-12-29) - Things on it (IIgs, C player, tutorial)
 - **Build 1104** (2026-12-29) - Things on it (Windows)

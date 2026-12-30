@@ -38,7 +38,7 @@ ParseKits:
 .b:     lda KbI
         cmp KitN
         bcc .one
-        jmp ParseSpots          ; then things on it (spots.s - b1104)
+        jmp PlParse             ; then the HUD's Party List and things on it (partylist.s, spots.s - b1106)
 .one:   lda [Ptr],y             ; its pieces, its events
         sta KbNP
         iny

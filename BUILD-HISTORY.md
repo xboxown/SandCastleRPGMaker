@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1107** (2026-12-29) - Apple IIgs: the HUD's Party List - a row per party member (Avatar first) with sprite, name and hit points where the HUD Editor's row puts them; the name's colour and icon follow the ailment queue (the oldest still on shows, then the next); hit points coloured by health; down arrow when more members than rows; redrawn only when hit points or ailments change.
 - **b1106** (2026-12-29) - HUD Editor: a Party List piece - each member's animated sprite, name and hit points in a row you lay out; name colours and icons for ailments (the oldest shows till it ends), hit points coloured by health, scroll arrows. Windows (Ultima 6).
 - **b1105** (2026-12-29) - Things on it on the Apple IIgs and the C player too (drawn on their spots; Get takes off, Drop or Use puts on), and a step-by-step rod, hook and meat tutorial in the Command List.
 - **b1104** (2026-12-29) - New: Things on it - spots on any object where other things sit (meat on a hook, a sword on a rack). Object Editor canvas, each placed copy its own in the Map Editor; in the game Get takes the top thing off, Drop or Use puts one on. Windows first.
