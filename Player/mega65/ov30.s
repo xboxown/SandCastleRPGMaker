@@ -12,6 +12,7 @@
         jmp passturn            ; +18 Space
         jmp nextcommander       ; +21 after each turn in combat mode
         jmp xtcombaton          ; +24 EXT 66 COMBATON: combat mode on (Attack with the Avatar attacking - b1128)
+        jmp xtteleother         ; +27 EXT 67 TELEOTHER: Teleport someone with a World (b1131)
 W_SOLO      = 85
 W_PARTYMODE = 86
 W_NOTSOLO   = 87
@@ -391,6 +392,36 @@ SON:    .byte 0
 SOLOLK: .byte 0
 SOCODE: .word 0
 SOI:    .word 0
+; EXT 67 TELEOTHER u16 world, then a PLACE (who, 1, x, y) - Windows' TeleportEventCommand (b1131): a world not the Avatar's
+; map takes the Avatar (and the party) there, as Change Map; this map: the PLACE, if they are on it (else nothing). 14 bytes.
+xtteleother:
+        ldz #2
+        jsr tword
+        cmp CURMAP
+        beq .here
+        sta GOMAP
+        stx GOMAP+1
+        ldz #10
+        jsr tword
+        sta GOX
+        stx GOX+1
+        ldz #12
+        jsr tword
+        sta GOY
+        stx GOY+1
+        jsr changemap           ; another map: what comes after doesn't run (t_map's way)
+        jsr drawview
+        jsr newmapevents
+        jmp endtalk
+.here:  ldz #5                  ; the PLACE's who: on this map?
+        jsr tword
+        cmp CURMAP
+        beq .on
+        lda #14
+        bra .add
+.on:    lda #4                  ; on to the PLACE
+.add:   jsr tpcadd
+        jmp runtalk
 xtcombaton:
         lda COMBATON
         bne .o

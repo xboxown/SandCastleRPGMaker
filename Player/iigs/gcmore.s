@@ -887,3 +887,37 @@ CcOwn:  .dw 0
 CcX:    .dw 0
 CcY:    .dw 0
 CcRec:  .dd 0
+
+; ---- EXT 67 TELEOTHER world, then a PLACE (who, 1, x, y) - Teleport someone with a World (b1131 - Windows' TeleportEventCommand):
+; that world not the Avatar's map: the Avatar (and the party) go there, as Change Map; else the PLACE - but only if they are on this
+; map (Windows finds them among this map's characters), else nothing. 14 bytes.
+XtTeleOther:
+        iny
+        lda [TalkPtr],y         ; the world's map
+        cmp CurMap
+        beq .here
+        sta GoMap
+        tya
+        clc
+        adc #8
+        tay
+        lda [TalkPtr],y
+        sta GoX
+        iny
+        iny
+        lda [TalkPtr],y
+        sta GoY
+        jsr ChangeMap           ; another map: what comes after doesn't run (TalkMap's way)
+        jsr DrawView
+        jsr NewMapEvents
+        jmp EndTalk
+.here:  iny                     ; the PLACE's who: on this map?
+        iny
+        iny
+        lda [TalkPtr],y
+        cmp CurMap
+        beq .on
+        lda #14
+        jmp Next
+.on:    lda #4                  ; on to the PLACE
+        jmp Next
