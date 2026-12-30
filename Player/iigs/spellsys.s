@@ -342,7 +342,17 @@ XtCastCmd:
         iny
         lda [TalkPtr],y
         sta SsSpell
+        iny                     ; (b1129: Y on the word's last byte, as ReadWho wants - it read one byte early before)
+        jsr ReadWho             ; the caster (b1129: anyone - Windows' CastSpellCommand), then on whom
+        lda JMap
+        sta CcMap
+        lda JIdx
+        sta CcIdx
         jsr ReadWho
+        jsr CcFind              ; CcRec, CcOwn - carry set: not to be had, or can't cast now (gcmore.s)
+        bcc .cok
+        brl .done
+.cok:
         lda SsSpell
         jsr SpellAt
         ldy #0
@@ -354,12 +364,16 @@ XtCastCmd:
         bcc .cp
         lda SsStyle
         bne .sys
-        lda AvRec+C_LEVEL       ; the spellbook's: level, mana, reagents
+        jsr CcWP                ; the spellbook's: the caster's level, mana, reagents (b1129)
+        ldy #C_LEVEL
+        lda [WP],y
         cmp SpBuf+12
         bcs .fb1
         brl .done
 .fb1:
-        lda AvRec+C_MANA
+        jsr CcWP
+        ldy #C_MANA
+        lda [WP],y
         cmp SpBuf+14
         bcs .fb2
         brl .done
@@ -369,7 +383,7 @@ XtCastCmd:
         cmp #$FFFF
         beq .rn
         phx
-        jsr CountItem
+        jsr CountOwned          ; (what the caster carries - Windows' CarriedItems(caster))
         plx
         cmp SpBuf+20,x
         bcs .fb3
@@ -389,7 +403,7 @@ XtCastCmd:
         sta EvName
         lda SpBuf+20,x
         sta GCount
-        jsr TakeItems
+        jsr TakeOwned
         plx
 .tn:    inx
         inx
@@ -400,13 +414,17 @@ XtCastCmd:
         bra .pay
 .sys:   lda SsMana
         beq .go
-        lda AvRec+C_MANA
+        jsr CcWP
+        ldy #C_MANA
+        lda [WP],y
         cmp SpBuf+14
         bcc .done
-.pay:   lda AvRec+C_MANA
+.pay:   jsr CcWP
+        ldy #C_MANA
+        lda [WP],y
         sec
         sbc SpBuf+14
-        sta AvRec+C_MANA
+        sta [WP],y
 .go:    stz ItemCast
         jsr SsAfterCast
         lda SpBuf+2             ; its words
@@ -419,18 +437,24 @@ XtCastCmd:
         jsr SetColor
         jsr PrintWord
         jsr NewLine
-        lda JMap                ; on whom
+        lda JMap                ; on whom (none: the caster - or, damage, the hostile ones round the caster)
         cmp #$FFFF
         bne .who
-        lda PX
+        lda JIdx
+        cmp #$FFFF
+        bne .who
+        lda CcX
         sta CastX
-        lda PY
+        lda CcY
         sta CastY
         jsr HasDamage
         bcc .me
         jsr AreaDamage
         bra .fin
-.me:    jsr AvatarWP
+.me:    lda CcRec
+        sta WP
+        lda CcRec+2
+        sta WP+2
         jsr ApplySpell
         bra .fin
 .who:   jsr WhoRec
@@ -438,7 +462,7 @@ XtCastCmd:
         jsr ApplySpell
 .fin:   jsr RefreshInventory
         jsr HpChanged
-.done:  lda #8
+.done:  lda #12
         jmp Next
 
 SsStyle:  .dw 0                 ; (the seven from GAME.DAT, in this order)

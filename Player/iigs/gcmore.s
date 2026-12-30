@@ -751,3 +751,139 @@ XtCombatOn:
         jsr ToggleCombat
 .o:     lda #2
         jmp Next
+
+; ---- Cast Spell by anyone (b1129 - Windows' CastSpellCommand / WhyCannotCast): CcMap, CcIdx the caster ----
+; CcRec / CcOwn / CcX / CcY = the caster's record, owner code, square. Carry set: not to be had, dead, or can't cast now (knocked
+; out, asleep, paralyzed, cursed - "The caster can't act." / "is cursed." on Windows: refused quietly here). JMap, JIdx kept.
+CcFind:
+        lda JMap
+        pha
+        lda JIdx
+        pha
+        lda CcMap
+        sta JMap
+        lda CcIdx
+        sta JIdx
+        jsr WhoRec
+        bcs .no
+        lda WP
+        sta CcRec
+        lda WP+2
+        sta CcRec+2
+        lda [WP]
+        sta CcX
+        ldy #2
+        lda [WP],y
+        sta CcY
+        jsr WPIsAvatar
+        bcc .chr
+        lda AvDead
+        ora AvDown
+        bne .no
+        lda #$FFFF
+        sta CcOwn
+        lda PX
+        sta CcX
+        lda PY
+        sta CcY
+        bra .ail
+.chr:   ldy #C_FLAGS            ; dead or knocked out
+        lda [WP],y
+        and #4+32
+        bne .no
+        jsr JOwner
+        sta CcOwn
+.ail:   lda WP
+        ldx WP+2
+        jsr AilsOf
+        and #A_SLEEP+A_PARA+A_CURSE
+        bne .no
+        pla
+        sta JIdx
+        pla
+        sta JMap
+        clc
+        rts
+.no:    pla
+        sta JIdx
+        pla
+        sta JMap
+        sec
+        rts
+; WP = the caster
+CcWP:   lda CcRec
+        sta WP
+        lda CcRec+2
+        sta WP+2
+        rts
+; A = how many things named A the caster carries (bags too); EvName = A
+CountOwned:
+        sta EvName
+        stz CCount
+        lda CcOwn
+        sta GmOwn
+        lda ObjPtr
+        sta ItemPtr
+        lda ObjPtr+2
+        sta ItemPtr+2
+        lda ObjCount
+        sta GmK
+.l:     lda GmK
+        beq .d
+        ldy #8
+        lda [ItemPtr],y
+        cmp EvName
+        bne .n
+        jsr GmOwned
+        bcc .n
+        jsr IndexOf             ; a stack: all of it
+        jsr QtyOf
+        clc
+        adc CCount
+        sta CCount
+.n:     lda #16
+        jsr NextItem
+        dec GmK
+        bra .l
+.d:     lda CCount
+        rts
+; GCount things named EvName taken from what the caster carries
+TakeOwned:
+        lda CcOwn
+        sta GmOwn
+        lda ObjPtr
+        sta ItemPtr
+        lda ObjPtr+2
+        sta ItemPtr+2
+        lda ObjCount
+        sta GmK
+.l:     lda GCount
+        beq .d
+        lda GmK
+        beq .d
+        ldy #8
+        lda [ItemPtr],y
+        cmp EvName
+        bne .n
+        jsr GmOwned
+        bcc .n
+.one:   lda GCount              ; one at a time off a stack (qty.s QtyTakeOne), the last one gone
+        beq .d
+        dec GCount
+        jsr QtyTakeOne
+        bcs .one
+        ldy #6
+        lda [ItemPtr],y
+        ora #32
+        sta [ItemPtr],y
+.n:     lda #16
+        jsr NextItem
+        dec GmK
+        bra .l
+.d:     rts
+CcMap:  .dw 0
+CcIdx:  .dw 0
+CcOwn:  .dw 0
+CcX:    .dw 0
+CcY:    .dw 0
+CcRec:  .dd 0

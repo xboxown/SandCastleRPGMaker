@@ -446,8 +446,20 @@ xtcast: ldz #2
         jsr tword
         sta SPNUM
         stx SPNUM+1
-        ldz #4
+        ldz #4                  ; the caster (b1129: anyone - Windows' CastSpellCommand; 12 bytes), then on whom
         jsr readwhoz
+        lda JMAP
+        sta CCMAP
+        lda JMAP+1
+        sta CCMAP+1
+        lda JIDX
+        sta CCIDX
+        lda JIDX+1
+        sta CCIDX+1
+        ldz #8
+        jsr readwhoz
+        jsr ccfind              ; carry set: not to be had, or can't cast now
+        lbcs .done
         jsr spellat
         ldz #0
         ldx #0
@@ -468,7 +480,9 @@ xtcast: ldz #2
         jsr manaok
         lbcc .done
         bra .pay
-.book:  lda AVREC+34            ; level, magic points, reagents
+.book:  jsr ccwp                ; the caster's level, magic points, reagents (b1129)
+        ldz #34
+        lda [WP],z
         cmp SPBUF+12
         lbcc .done
         jsr manaok
@@ -494,13 +508,16 @@ xtcast: ldz #2
         cpx #16
         bcc .rg
         jsr payreagents
-.pay:   sec
-        lda AVREC+C_MANA
+.pay:   jsr ccwp
+        sec
+        ldz #C_MANA
+        lda [WP],z
         sbc SPBUF+14
-        sta AVREC+C_MANA
-        lda AVREC+C_MANA+1
+        sta [WP],z
+        inz
+        lda [WP],z
         sbc SPBUF+15
-        sta AVREC+C_MANA+1
+        sta [WP],z
 .go:    jsr newline
         lda SPBUF+2             ; its words
         ldx SPBUF+3
@@ -511,29 +528,34 @@ xtcast: ldz #2
         jsr printword
         jsr newline
         jsr aftercast
-        lda JMAP                ; on whom
+        lda JMAP                ; on whom (none: the caster - or, damage, the hostile ones round the caster)
         and JMAP+1
+        and JIDX
+        and JIDX+1
         cmp #$ff
         bne .who
         jsr hasdamage
         bcc .me
         jsr areadamage
         bra .fin
-.me:    jsr avwp
+.me:    jsr ccwp
         jsr applyspell
         bra .fin
 .who:   jsr whorec
         bcs .done
         jsr applyspell
 .fin:   jsr gridagain
-.done:  lda #8
+.done:  lda #12
         jsr tpcadd
         jmp runtalk
-; carry set: the Avatar has the spell's magic points
-manaok: lda AVREC+C_MANA+1
+; carry set: the caster has the spell's magic points
+manaok: jsr ccwp
+        ldz #C_MANA+1
+        lda [WP],z
         cmp SPBUF+15
         bne .c
-        lda AVREC+C_MANA
+        dez
+        lda [WP],z
         cmp SPBUF+14
 .c:     rts
 ; the spell's reagents taken from the Avatar
@@ -737,7 +759,7 @@ areadamage:
         ldz #0                  ; within the radius
         lda [CP32],z
         sec
-        sbc PX
+        sbc CCX                 ; (round the caster - b1129)
         jsr absa
         cmp ARAD
         beq .x
@@ -745,7 +767,7 @@ areadamage:
 .x:     ldz #2
         lda [CP32],z
         sec
-        sbc PY
+        sbc CCY
         jsr absa
         cmp ARAD
         beq .hit
@@ -1000,7 +1022,10 @@ countitem:
         beq .d
         jsr mine
         bcc .n
-        inc CCOUNT
+        jsr qtyof               ; a stack: all of it (Windows' CountOf)
+        clc
+        adc CCOUNT
+        sta CCOUNT
 .n:     jsr objs1
         bra .l
 .d:     lda CCOUNT
@@ -1015,37 +1040,108 @@ takeitems:
         beq .d
         jsr mine
         bcc .n
-        ldz #6
+.one:   lda RGLEFT              ; one at a time off a stack, the last one gone
+        beq .d
+        dec RGLEFT
+        jsr qtyidx
+        ldx QI
+        lda QI+1
+        jsr qtyptr
+        bcs .gone
+        ldz #0
+        lda [QP],z
+        inz
+        ora [QP],z
+        beq .gone
+        dez
+        lda [QP],z
+        sec
+        sbc #1
+        sta [QP],z
+        inz
+        lda [QP],z
+        sbc #0
+        sta [QP],z
+        dez
+        ora [QP],z
+        beq .gone               ; (0 left: was its last)
+        cmp #1
+        bne .one
+        inz
+        lda [QP],z
+        bne .one
+        dez                     ; 1 left: as a single thing (count 0)
+        lda #0
+        sta [QP],z
+        bra .one
+.gone:  ldz #6
         lda [Q32],z
         ora #32
         sta [Q32],z
-        dec RGLEFT
 .n:     jsr objs1
         bra .l
 .d:     rts
-; carry set: Q32 is named RGNAME and carried by the Avatar (not gone, not inside)
+; carry set: Q32 is named RGNAME and carried by the caster (CCOWN) - in a bag too, up to 4 deep (b1129)
 mine:   ldz #8
         lda [Q32],z
         cmp RGNAME
-        bne .no
+        lbne .no
         inz
         lda [Q32],z
         cmp RGNAME+1
-        bne .no
-        ldz #6
-        lda [Q32],z
-        and #96
-        cmp #64
+        lbne .no
+        ldx #3
+.cp:    lda Q32,x
+        sta L32,x
+        dex
+        bpl .cp
+        lda #5
+        sta CCD
+.u:     ldz #6
+        lda [L32],z
+        and #32
         bne .no
         inz
-        lda [Q32],z
+        lda [L32],z
         and #1
-        bne .no
+        beq .top
+        dec CCD                 ; inside: its bag (In +14: its number)
+        beq .no
         ldz #14
-        lda [Q32],z
+        lda [L32],z
+        sta T3
         inz
-        and [Q32],z
-        cmp #$ff
+        lda [L32],z
+        sta T4
+        ldx #4
+.x16:   asl T3
+        rol T4
+        dex
+        bne .x16
+        clc
+        lda OBJS
+        adc T3
+        sta L32
+        lda OBJS+1
+        adc T4
+        sta L32+1
+        lda OBJS+2
+        adc #0
+        sta L32+2
+        lda OBJS+3
+        sta L32+3
+        bra .u
+.top:   ldz #6
+        lda [L32],z
+        and #64
+        beq .no
+        ldz #14
+        lda [L32],z
+        cmp CCOWN
+        bne .no
+        inz
+        lda [L32],z
+        cmp CCOWN+1
         bne .no
         sec
         rts
@@ -1160,3 +1256,98 @@ SYY: .text "Ylem"
         .byte 0
 SYZ: .text "Zu"
         .byte 0
+; ---- Cast Spell by anyone (b1129 - Windows' CastSpellCommand / WhyCannotCast) ----
+; CCMAP / CCIDX the caster: CCREC its record, CCOWN its owner code, CCX / CCY its square. Carry set: not to be had, dead, or can't
+; cast now (knocked out, asleep, paralyzed, cursed). JMAP / JIDX (on whom) kept.
+ccfind: ldx #3
+.s:     lda JMAP,x
+        sta CCSV,x
+        dex
+        bpl .s
+        lda CCMAP
+        sta JMAP
+        lda CCMAP+1
+        sta JMAP+1
+        lda CCIDX
+        sta JIDX
+        lda CCIDX+1
+        sta JIDX+1
+        jsr whorec
+        bcs .no
+        ldx #3
+.c:     lda WP,x
+        sta CCREC,x
+        dex
+        bpl .c
+        ldz #0
+        lda [WP],z
+        sta CCX
+        ldz #2
+        lda [WP],z
+        sta CCY
+        jsr wpisav
+        bcc .chr
+        lda AVDEAD
+        ora AVDOWN
+        bne .no
+        lda #$ff
+        sta CCOWN
+        sta CCOWN+1
+        lda PX
+        sta CCX
+        lda PY
+        sta CCY
+        bra .ail
+.chr:   ldz #6                  ; dead or knocked out
+        lda [WP],z
+        and #4+32
+        bne .no
+        lda JMAP                ; its owner code: $8000 | map x 64 | place
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        ora JIDX
+        sta CCOWN
+        lda JMAP
+        lsr a
+        lsr a
+        ora #$80
+        sta CCOWN+1
+.ail:   lda #<(OV+21)           ; asleep, paralyzed, cursed: can't cast (overlay 20 +21)
+        sta OVTGT
+        lda #>(OV+21)
+        sta OVTGT+1
+        lda #20
+        jsr ovcall
+        and #2+4+16
+        bne .no
+        jsr .back
+        clc
+        rts
+.no:    jsr .back
+        sec
+        rts
+.back:  ldx #3
+.b:     lda CCSV,x
+        sta JMAP,x
+        dex
+        bpl .b
+        rts
+; WP = the caster
+ccwp:   ldx #3
+.c:     lda CCREC,x
+        sta WP,x
+        dex
+        bpl .c
+        rts
+CCMAP:  .word 0
+CCIDX:  .word 0
+CCOWN:  .word 0
+CCX:    .byte 0
+CCY:    .byte 0
+CCD:    .byte 0
+CCREC:  .fill 4
+CCSV:   .fill 4

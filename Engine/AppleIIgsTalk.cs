@@ -1419,10 +1419,11 @@ public sealed class AppleIIgsTalk
                     int si = spellName.Length > 0 && !spellName.Contains('{') ? Extra?.SpellIndex?.Invoke(spellName) ?? -1 : -1;
                     if (si < 0) { Unsupported.Add($"{(cmd.Type == EventCommandType.LearnSpell ? "Learn" : "Cast")} Spell (a spell not in a spellbook, or a name from a formula)"); break; }
                     if (cmd.Type == EventCommandType.LearnSpell) { B(Ext); B((int)ExtOp.Learn); W(si); break; }
-                    if (!WhoCode(cmd.Get("Who"), out int cm, out _) || cm != 0xFFFF) { Unsupported.Add("Cast Spell (a caster but the Avatar)"); break; }
+                    if (!WhoCode(cmd.Get("Who"), out int cm, out int cx) || cm != 0xFFFF && Extra?.MoreConditions != true) { Unsupported.Add("Cast Spell (a caster but the Avatar)"); break; }
                     int tm = 0xFFFF, tx = 0xFFFF;
                     if (cmd.Get("Other").Length > 0 && !WhoCode(cmd.Get("Other"), out tm, out tx)) { Unsupported.Add("Cast Spell (a target not on a map)"); break; }
-                    B(Ext); B((int)ExtOp.Cast); W(si); W(tm); W(tx);
+                    // the IIgs / MEGA65: anyone casts (b1129 - 12 bytes: spell, caster, target); else the Avatar (8 bytes)
+                    B(Ext); B((int)ExtOp.Cast); W(si); if (Extra?.MoreConditions == true) { W(cm); W(cx); } W(tm); W(tx);
                     break;
                 }
                 case EventCommandType.DeleteObjectSelf:
