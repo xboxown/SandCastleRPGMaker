@@ -1,6 +1,6 @@
 # RESUME
 
-**Last build: b1124** (2026-12-30) - LOOP "go 1-8" FINISHED: b1118 Play Video->Animation Scene (IIgs/MEGA65), b1119 U7/U8 things on it, audit done, b1120-1121 MEGA65 sight + Use on holder, b1122 C player Use->On what, b1123 one of a stack on a spot, b1124 messages as Windows. Reported to the user; waiting. Open items (user to decide): IIgs/MEGA65 partial limits (Cast by others, Change Name from formula, custom stats, Change Tile upper floors/formula, Attack by Avatar, Resurrect Avatar, Teleport across maps, text formulas, Case on texts, HUD frames >4, Scene points, Do Verb no key, some Game Data / HUD variants); words CantHold (liquid name) and AQuest (floating text); U7/U8 things-on-it untested in play; Character Kit next.
+**Last build: b1125** (2026-12-30) - closing the remaining gaps (user: close them before the Character Kit). DONE: b1125 Avatar own events + By Death + Resurrect Avatar (IIgs/MEGA65; MEGA65 charevqueue lookup bug fixed). LEFT: Cast by others, Change Name from formula, custom stats (Change/Reset Stat), Change Tile upper floors/formula, Attack by the Avatar, Teleport across maps, text formulas, Case on texts, HUD frames >4, Scene Distribute Points, Do Verb no key, Game Data / HUD variants, words CantHold + AQuest. Harness tests: condtest + DEATHTEST/VIDEOTEST/CONDTEST env in H:/_sandcastle_test_temp/iigsreal/Program.cs.
  HERE (power cut, lost connection, crash)
 
 This note is updated and pushed with every build. After any interruption, read it first and carry on from **"Now"**.
