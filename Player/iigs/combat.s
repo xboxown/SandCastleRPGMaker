@@ -809,7 +809,8 @@ Strike:
         lda Dmg
         bne .hurt
         rts                     ; no damage: nothing more told (as Windows)
-.hurt:  ldy #C_HP                ; (signed: 0 or below knocked out, below -(Str / 3) dead - bodies.s)
+.hurt:  jsr HurtBark            ; "Ouch!" (gcmore.s - b1134, Windows' Damage)
+        ldy #C_HP                ; (signed: 0 or below knocked out, below -(Str / 3) dead - bodies.s)
         lda [DefP],y
         sec
         sbc Dmg
@@ -832,7 +833,10 @@ FightBack:
         and #$FFEF
         ldx FtStriking          ; (struck by a character fighting it - fight.s: it fights that one back, not the Avatar)
         bne .nh
-        ora #2
+        bit #2                  ; the Avatar's first blow: it calls for help (gcmore.s - b1134, Windows)
+        bne .hh
+        jsr HelpBark
+.hh:    ora #2
 .nh:    sta [DefP],y
 .out:   rts
 

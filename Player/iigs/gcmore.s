@@ -1044,3 +1044,340 @@ NvSrc:  .dw 0
 NvDst:  .dw 0
 NvLen:  .dw 0
         .near
+
+; ---- The characters' own lines (b1134 - Windows' Bark, the Character Editor's Verbose tab; Ultima 6: in the text area) ----
+; GAME.DAT (Ptr + Y): u16 bytes after it, then u16 who - each u16 map, u16 place ($FFFF $FFFF the Avatar), u16 its set (bytes
+; from the count); the sets: 30 situations, each u8 lines then each line's name. VbPtr = the count. Then things on it (spots.s).
+W_SAYSLINE = 143
+VbParse:
+        tya
+        clc
+        adc Ptr
+        sta Src
+        lda Ptr+2
+        adc #0
+        sta Src+2
+        lda [Src]
+        sta T4
+        lda Src
+        clc
+        adc #2
+        sta >VbPtr
+        lda Src+2
+        adc #0
+        sta >VbPtr+2
+        tya
+        clc
+        adc #2
+        adc T4
+        tay
+        jmp ParseSpots
+; A = the situation (VerboseKind 0-29), WP = who: one of its lines, "Name: \"words\"" (word 143) - if it has any for that, is up
+; (not dead, not knocked out) and, not the Avatar or a member, on the screen. WP, Y kept.
+VBark:
+        phy
+        sta >VbKind
+        lda #0
+        sta >VbSaid
+        lda WP
+        sta >VbWP
+        lda WP+2
+        sta >VbWP+2
+        jsr WPIsAvatar
+        bcc .nav
+        lda AvDead
+        ora AvDown
+        beq .av
+        brl .o
+.av:    lda #$FFFF
+        sta >VbMap
+        sta >VbIdx
+        brl .find
+.nav:   ldy #C_FLAGS            ; dead or knocked out: nothing
+        lda [WP],y
+        and #4+32
+        beq .up
+        brl .o
+.up:    lda WP+2                ; a member: its map and place (ownev.s FireWP's way)
+        cmp MyBank
+        bne .map
+        lda WP
+        sec
+        sbc #PartyTab
+        cmp #512
+        bcs .map
+        ldy #P_MAP
+        lda [WP],y
+        sta >VbMap
+        ldy #P_IDX
+        lda [WP],y
+        sta >VbIdx
+        bra .find
+.map:   lda [WP]                ; one of this map's: on the screen?
+        sec
+        sbc PX
+        clc
+        adc HalfC
+        cmp VCols
+        bcc .vx
+        brl .o
+.vx:    ldy #2
+        lda [WP],y
+        sec
+        sbc PY
+        clc
+        adc HalfR
+        cmp VRows
+        bcc .vy
+        brl .o
+.vy:    lda CurMap
+        sta >VbMap
+        lda WP
+        sec
+        sbc ChrPtr
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        sta >VbIdx
+.find:  lda >VbPtr
+        sta Src
+        lda >VbPtr+2
+        sta Src+2
+        ora Src
+        bne .some
+        brl .o
+.some:  lda [Src]
+        sta >VbN
+        ldy #2
+.w:     lda >VbN
+        bne .w1
+        brl .o
+.w1:    lda [Src],y
+        cmp >VbMap
+        bne .wn
+        iny
+        iny
+        lda [Src],y
+        dey
+        dey
+        cmp >VbIdx
+        beq .got
+.wn:    iny
+        iny
+        iny
+        iny
+        iny
+        iny
+        lda >VbN
+        dec a
+        sta >VbN
+        bra .w
+.got:   iny
+        iny
+        iny
+        iny
+        lda [Src],y             ; its set
+        tay
+        lda >VbKind
+        sta >VbN
+.k:     lda >VbN                ; past the situations before
+        beq .kd
+        lda [Src],y
+        and #$00FF
+        asl a
+        sta >VbT
+        tya
+        clc
+        adc >VbT
+        inc a
+        tay
+        lda >VbN
+        dec a
+        sta >VbN
+        bra .k
+.kd:    lda [Src],y
+        and #$00FF
+        bne .has
+        brl .o
+.has:   sta >VbT                ; how many: one of them (screaming in fear: the first, 3 in 4 - Windows)
+        iny
+        tya
+        sta >VbY
+        lda >VbKind
+        cmp #4
+        bne .r
+        lda >VbT
+        cmp #2
+        bcc .r
+        lda #4
+        jsr Random
+        cmp #0
+        beq .r
+        lda #0
+        bra .pk
+.r:     lda >VbT
+        jsr Random
+.pk:    asl a
+        clc
+        adc >VbY
+        tay
+        lda [Src],y
+        sta >VbLine
+        lda >VbWP               ; the one saying it: {1} (the Avatar: its word, UseWho 0)
+        sta WP
+        lda >VbWP+2
+        sta WP+2
+        jsr WPIsAvatar
+        bcs .say
+        ldy #C_NAME
+        lda [WP],y
+        jsr NameNumber
+        lda FmtName
+        sta WhoName
+        lda FmtName+2
+        sta WhoName+2
+        lda #1
+        sta UseWho
+.say:   lda >VbLine
+        jsr NameNumber
+        lda #W_SAYSLINE
+        jsr Format
+        stz UseWho
+        lda #1
+        sta >VbSaid
+.o:     lda >VbWP
+        sta WP
+        lda >VbWP+2
+        sta WP+2
+        ply
+        lda >VbSaid             ; carry set: said
+        lsr a
+        rts
+; A = the situation: one of the party's humans says a line (Windows' PartyBark: picked at random - here from a random one on)
+PartyBark:
+        sta >VbPk
+        lda PartyN
+        inc a
+        sta >VbPn
+        jsr Random
+        sta >VbPi
+        lda >VbPn
+        sta >VbPc
+.l:     lda >VbPc
+        beq .o
+        lda >VbPi
+        bne .m
+        jsr AvatarWP
+        bra .b
+.m:     dec a
+        jsr MemberAt
+        lda MP
+        sta WP
+        lda MP+2
+        sta WP+2
+.b:     lda >VbPk
+        jsr VBark
+        bcs .o
+        lda >VbPi
+        inc a
+        cmp >VbPn
+        bcc .s
+        lda #0
+.s:     sta >VbPi
+        lda >VbPc
+        dec a
+        sta >VbPc
+        bra .l
+.o:     rts
+; The Avatar says a line for situation A
+AvBark: pha
+        jsr AvatarWP
+        pla
+        jmp VBark
+        .far
+VbPtr:  .dd 0
+VbKind: .dw 0
+VbWP:   .dd 0
+VbMap:  .dw 0
+VbIdx:  .dw 0
+VbN:    .dw 0
+VbT:    .dw 0
+VbY:    .dw 0
+VbLine: .dw 0
+VbSaid: .dw 0
+VbNew:  .dw 0
+VbPk:   .dw 0
+VbPn:   .dw 0
+VbPi:   .dw 0
+VbPc:   .dw 0
+        .near
+
+; DefP struck for Dmg (before it's taken off): HurtWP for it (WP kept)
+HurtBark:
+        lda WP
+        pha
+        lda WP+2
+        pha
+        lda DefP
+        sta WP
+        lda DefP+2
+        sta WP+2
+        ldy #C_HP
+        lda [WP],y
+        sec
+        sbc Dmg
+        jsr HurtWP
+        pla
+        sta WP+2
+        pla
+        sta WP
+        rts
+; WP's hit points about to be A (less): from half or more to below half, still up - 1 in 2 "Ouch!" (Windows' Damage). A, Y kept.
+HurtWP:
+        phy
+        pha
+        sta >VbNew
+        ldy #C_MAXHP
+        lda [WP],y
+        lsr a
+        sta >VbT
+        ldy #C_HP
+        lda [WP],y
+        bmi .o
+        cmp >VbT
+        bcc .o                  ; below half already
+        lda >VbNew
+        beq .o
+        bmi .o                  ; knocked out or dead by it
+        cmp >VbT
+        bcs .o                  ; still half or more
+        lda #2
+        jsr Random
+        bne .o
+        lda #3
+        jsr VBark
+.o:     pla
+        ply
+        rts
+; DefP calls for help (A kept)
+HelpBark:
+        pha
+        lda WP
+        pha
+        lda WP+2
+        pha
+        lda DefP
+        sta WP
+        lda DefP+2
+        sta WP+2
+        lda #5
+        jsr VBark
+        pla
+        sta WP+2
+        pla
+        sta WP
+        pla
+        rts

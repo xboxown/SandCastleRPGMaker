@@ -564,6 +564,7 @@ public sealed class AppleIIgsGamePack
         "You are poisoned.", "You are cursed.", "You are protected.", "You are invisible.", // 136-139: an ailment on the Avatar (ailments.s AilSaid - Windows Inflict)
         "Out of ammo.", // 140: a sling with no stones (missile.s)
         "{0} is poisoned!", "{0} feels the poison wear off.", // 141-142: poisoned / over (ailments.s - b1089)
+        "{1}: \"{0}\"", // 143: a character's own line (Character Editor > Verbose - System Settings' SaysLine; verbose.s, b1134)
         "Avatar" }; // the last: the Avatar's name
     public static readonly string[] WordIds = { "YouSay", "Bye", "NoHelp", "FunnyNoResponse", "Talk", "Nothing", "TalkSelf", "YouSee", "Gets", "NotPossible", "OutOfRange", "Look", "Get", "Use", "Locked", "Drop", "WhatPlace", "Drops",
         "Move", "Searching", "SearchNothing", "QuitAsk", "Saved", "Loaded", "NoSave",
@@ -903,6 +904,9 @@ public sealed class AppleIIgsGamePack
     /// <summary>Where the words go; without a HUD two lines under the world.</summary>
     public (int X, int Y, int Width, int Height) TextArea { get; set; } = (8, 182, 304, 18);
     public List<(int X, int Y, int Color, string Text)> Labels { get; } = new();
+    /// <summary>The characters' own lines (b1134): sets of 30 situations' name numbers; who has which set (map, place - the Avatar $FFFF $FFFF).</summary>
+    public List<List<List<int>>> VerboseSets { get; } = new();
+    public List<(int Map, int Place, int Set)> VerboseWho { get; } = new();
 
     /// <summary>Where Write put each part of GAME.DAT (the MEGA65 player reads its parts by these - Player/mega65/PORT.md).</summary>
     public Dictionary<string, int> Marks { get; } = new();
@@ -1359,6 +1363,19 @@ public sealed class AppleIIgsGamePack
         // b1106: the HUD's Party List (partylist.s), 41 words or one 0
         Marks["partylist"] = (int)ms.Position;
         if (PartyList.Count == 40) foreach (int v in PartyList) w.Write((ushort)v); else w.Write((ushort)0);
+        // b1134: the characters' own lines (verbose.s) - u16 bytes after it; u16 who; each u16 map, u16 place ($FFFF $FFFF the
+        // Avatar), u16 its set (bytes from the count); the sets: 30 situations each u8 lines, then each line's name
+        Marks["verbose"] = (int)ms.Position;
+        {
+            using var vb = new MemoryStream(); using var vw = new BinaryWriter(vb);
+            var offsets = new List<int>(); using var sb = new MemoryStream(); using var sw = new BinaryWriter(sb);
+            foreach (var set in VerboseSets) { offsets.Add((int)sb.Position); foreach (var lines in set) { sw.Write((byte)Math.Min(lines.Count, 255)); foreach (int ln in lines.Take(255)) sw.Write((ushort)ln); } }
+            int head = 2 + VerboseWho.Count * 6;
+            vw.Write((ushort)VerboseWho.Count);
+            foreach (var (vm, vi, vs) in VerboseWho) { vw.Write((ushort)vm); vw.Write((ushort)vi); vw.Write((ushort)(head + offsets[vs])); }
+            vw.Write(sb.ToArray());
+            w.Write((ushort)vb.Length); w.Write(vb.ToArray());
+        }
         Marks["spots"] = (int)ms.Position;
         w.Write((ushort)SpotDefs.Count);
         foreach (var (sn, sps) in SpotDefs)

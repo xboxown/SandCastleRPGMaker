@@ -19,10 +19,10 @@ PlParse:
         inx
         cpx #80
         bcc .c
-        jmp ParseSpots
+        jmp VbParse             ; the characters' own lines, then things on it (gcmore.s - b1134)
 .none:  iny
         iny
-        jmp ParseSpots
+        jmp VbParse
 
 ; ---- the ailments' queue (ailments.s AilOn, before the new one is set): the ones still on kept in their order, the new one last ----
 PlQAdd:

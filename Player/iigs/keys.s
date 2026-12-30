@@ -87,6 +87,8 @@ KeyOn:
         beq .fits
         lda #W_NOFIT
         jsr PrintSaid
+        lda #8                  ; Wrong key: one of the party says so (b1134 - Windows' PartyBark)
+        jsr PartyBark
         jmp PromptLine
 .fits:  jsr ObjFlags
         and #8
@@ -189,6 +191,8 @@ KeyOn:
         jsr RefreshInventory
         lda #W_PICKBROKE
         jsr PrintSaid
+        lda #9                  ; Lockpick broke: the Avatar says so (b1134 - Windows)
+        jsr AvBark
         jmp PromptLine
 
 ; A = the key code that fits the door or container at ItemPtr (ObjRec).

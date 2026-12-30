@@ -278,6 +278,10 @@ OpHp:
         bcc .set
         lda [WP],y
 .set:   ldy #C_HP
+        cmp [WP],y              ; less: "Ouch!" maybe (gcmore.s HurtWP - b1134, Windows' Damage)
+        bcs .nh
+        jsr HurtWP
+.nh:    ldy #C_HP
         cmp [WP],y              ; less than before: the spark (fight2.s)
         php
         sta [WP],y

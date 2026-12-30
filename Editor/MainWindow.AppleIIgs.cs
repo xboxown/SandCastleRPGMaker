@@ -2851,6 +2851,24 @@ public partial class MainWindow
         pack.Words[142] = U6Words.Of(_systemSettings.Ultima6, "PoisonGone");
         if (PlayerCharacter() is { } fullWho) pack.Words[133] = fullWho.Verbose.Get(VerboseKind.CarryFull) is { Count: > 0 } fullLines ? fullLines[0] : ""; // Character Editor > Verbose: Can't carry any more
         pack.Words[^1] = PlayerCharacter()?.Name ?? "Avatar";
+        pack.Words[143] = U6Words.Of(_systemSettings.Ultima6, "SaysLine"); // a character's own line (verbose.s - b1134)
+        {
+            // The characters' own lines (b1134 - Windows' Bark, the Verbose tab): the Avatar's and every placed human's, a set each
+            // (the same lines share one); its Enabled ticks honoured (Get: off, none). Not human: says nothing (no set).
+            var setOf = new Dictionary<string, int>();
+            void Verbose(CharacterDefinition c, int map, int place)
+            {
+                if (!c.IsHuman) return;
+                var set = Enum.GetValues<VerboseKind>().Take(30).Select(k => c.Verbose.Get(k).Where(l => l.Trim().Length > 0).Select(l => pack.NameOf(l.Trim())).ToList()).ToList();
+                if (set.All(l => l.Count == 0)) return;
+                string key = string.Join("|", set.Select(l => string.Join(",", l)));
+                if (!setOf.TryGetValue(key, out int si)) { si = pack.VerboseSets.Count; pack.VerboseSets.Add(set); setOf[key] = si; }
+                pack.VerboseWho.Add((map, place, si));
+            }
+            if (PlayerCharacter() is { } vav) Verbose(vav, 0xFFFF, 0xFFFF);
+            foreach (var vc in _characterDatabase.Characters.Where(c => !c.IsTestPlayer))
+                if (WhereIs(vc.Id.ToString()) is { } vat) Verbose(vc, vat.Map, vat.Index);
+        }
         int Colour(string text, int fallback)
         {
             try { if (text.Length > 0 && ColorConverter.ConvertFromString(text) is Color c) return SuperHiRes.Nearest(pack.Palette, 0xFF000000u | (uint)(c.R << 16 | c.G << 8 | c.B), false); } catch { }
