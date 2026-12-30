@@ -850,7 +850,7 @@ pickcell:
         cmp #12                 ; a liquid poured (overlay 40), Use On (10 - overlay 41): on DROPREC - the character or thing there
         beq .pqo
         cmp #10
-        bne .npo
+        lbne .npo
 .pqo:
         ldx #3
 .pq:    lda OBJREC,x
@@ -879,7 +879,34 @@ pickcell:
 .pqr:   lda VERB
         cmp #10
         bne .pq40
-        lda #<(OV+6)
+        lda KIND                ; Use a thing on a holder: on one of its spots (spots.s SpotUseOn - b1121)
+        cmp #3
+        bne .pqt
+        ldx #3
+.sux:   lda DROPREC,x
+        sta SUHOLD,x
+        lda USEREC,x
+        sta DROPREC,x
+        dex
+        bpl .sux
+        jsr spdropat
+        bcc .sun
+        ldx #3
+.sum:   lda DROPREC,x
+        sta MOVEREC,x
+        dex
+        bpl .sum
+        jsr dropsaid
+        jsr drawview
+        jsr invagain
+        jsr promptline
+        jmp runqueue
+.sun:   ldx #3
+.suq:   lda SUHOLD,x
+        sta DROPREC,x
+        dex
+        bpl .suq
+.pqt:   lda #<(OV+6)
         sta OVTGT
         lda #>(OV+6)
         sta OVTGT+1
@@ -2852,6 +2879,7 @@ spdropat:
 .ty:    sec
         rts
 SPTN:   .word 0
+SUHOLD: .fill 4
 SPMASK: .word 0
 SPI:    .byte 0
 SPJ:    .byte 0
