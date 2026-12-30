@@ -97,7 +97,7 @@ public sealed class AppleIIgsTalk
         /// <summary>Select Item: the objects' names (their numbers in the names) and Object Editor ids.</summary>
         public Func<List<(int Name, int Id)>>? ObjectIds;
         /// <summary>Change Tile: square x, y of the ground floor with tile t -> its IIgs tile on each map that has the square (map, tile).</summary>
-        public Func<int, int, int, List<(int Map, int Tile)>>? TileChange;
+        public Func<int, int, int, int, List<(int Map, int Tile)>>? TileChange; // (x, y, tile, floor - b1127: upper floors too)
         /// <summary>The Commodore 64: a world command's changes, worked out by the packer (their numbers in its table - EXT 66; null: can't be there).</summary>
         public Func<EventCommand, List<int>?>? C64World;
         /// <summary>Can this object be picked up (Object Editor > Portable)? Create Object goes by it (null: yes).</summary>
@@ -2448,9 +2448,9 @@ public sealed class AppleIIgsTalk
                 case EventCommandType.ChangeTile: // EXT 63 TILE x y n (map tile)*n (cmds2.s): the square's new picture, made by the editor
                 {
                     int floorNo = int.TryParse(cmd.Get("Floor"), out int tf) ? tf : 1;
-                    if (!int.TryParse(cmd.Get("X"), out int tx) || !int.TryParse(cmd.Get("Y"), out int ty) || !int.TryParse(cmd.Get("TileIndex").Trim(), out int tileNo) || floorNo != 1
-                        || Extra?.TileChange?.Invoke(tx, ty, tileNo) is not { Count: > 0 } onMaps)
-                    { Unsupported.Add("Change Tile (on the IIgs: a square of the ground floor and a tile number, not a formula)"); break; }
+                    if (!int.TryParse(cmd.Get("X"), out int tx) || !int.TryParse(cmd.Get("Y"), out int ty) || !int.TryParse(cmd.Get("TileIndex").Trim(), out int tileNo)
+                        || Extra?.TileChange?.Invoke(tx, ty, tileNo, floorNo) is not { Count: > 0 } onMaps)
+                    { Unsupported.Add("Change Tile (on the IIgs: a tile number, not a formula - its square is made when the disk is)"); break; }
                     B(Ext); B((int)ExtOp.Tile); W(tx); W(ty); B(Math.Min(onMaps.Count, 16)); foreach (var (tm, tt) in onMaps.Take(16)) { W(tm); W(tt); }
                     break;
                 }

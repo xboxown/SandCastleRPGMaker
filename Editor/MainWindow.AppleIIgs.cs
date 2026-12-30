@@ -1616,9 +1616,29 @@ public partial class MainWindow
                 return (pack.NameOf(name), sprite, IconLookOf(itemLook, file), flags, other);
             },
             Portable = id => !int.TryParse(id, out int poid) || _objectDatabase.Objects.FirstOrDefault(o => o.Id == poid) is not { IsPortable: false },
-            TileChange = (tx, ty, tileNo) =>
+            TileChange = (tx, ty, tileNo, floorNo) =>
             {
                 var made = new List<(int Map, int Tile)>();
+                if (floorNo > 1) // an upper floor (b1127): each world's map of that floor, its square made as Grid makes it
+                {
+                    foreach (var ((fwi, ff), fmap) in floorMap)
+                    {
+                        if (ff != floorNo || fwi >= worldList.Count) continue;
+                        var fw = worldList[fwi];
+                        if (tx < 0 || ty < 0 || tx >= fw.Width || ty >= fw.Height) continue;
+                        var fpaint = fw.LayerForFloor(floorNo);
+                        var fparts = new List<string>();
+                        foreach (var l in fw.Layers.Where(l => l.Floor <= floorNo))
+                        {
+                            int t = ReferenceEquals(l, fpaint) ? tileNo : l.GetTile(tx, ty, fw.Width);
+                            if (t >= 0) fparts.Add(fw.Tileset.SheetNameOf(t) + ":" + TileSheets.Local(t));
+                        }
+                        string fkey = string.Join("|", fparts);
+                        if (tileNo < 0 && !fw.Layers.Where(l => l.Floor == floorNo && !ReferenceEquals(l, fpaint)).Any(l => l.GetTile(tx, ty, fw.Width) >= 0)) fkey += "|#air";
+                        made.Add((fmap, KeyTile(fkey)));
+                    }
+                    return made;
+                }
                 for (int mi = 0; mi < worldList.Count; mi++)
                 {
                     var wm = worldList[mi];
