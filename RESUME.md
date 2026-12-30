@@ -1,6 +1,6 @@
 # RESUME
 
-**Last build: b1125** (2026-12-30) - closing the remaining gaps (user: close them before the Character Kit). DONE: b1125 Avatar own events + By Death + Resurrect Avatar (IIgs/MEGA65; MEGA65 charevqueue lookup bug fixed). LEFT: Cast by others, Change Name from formula, custom stats (Change/Reset Stat), Change Tile upper floors/formula, Attack by the Avatar, Teleport across maps, text formulas, Case on texts, HUD frames >4, Scene Distribute Points, Do Verb no key, Game Data / HUD variants, words CantHold + AQuest. Harness tests: condtest + DEATHTEST/VIDEOTEST/CONDTEST env in H:/_sandcastle_test_temp/iigsreal/Program.cs.
+**Last build: b1127** (2026-12-30) - closing the remaining gaps. DONE: b1125 Avatar own events + By Death + Resurrect Avatar (IIgs/MEGA65), b1126 16 HUD frames IIgs (MEGA65 4: attic full), b1127 Change Tile upper floors; Do Verb checked (no gap). LEFT (bigger): Attack by the Avatar (needs an Avatar target in IIgs/MEGA65 combat), Cast Spell by others (Avatar built into level/mana/reagents), Teleport across maps (characters stay on own map), text formulas / Change Name from formula / Case on texts (runtime text strings), custom stats in Change/Reset Stat, Scene Distribute Points, Change Tile from a formula, Game Data / HUD variants, words CantHold (liquid names) + AQuest (floating text).
  HERE (power cut, lost connection, crash)
 
 This note is updated and pushed with every build. After any interruption, read it first and carry on from **"Now"**.
