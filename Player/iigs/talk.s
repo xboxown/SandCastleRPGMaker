@@ -35,6 +35,7 @@ SetColor:
 ; The next line; at the bottom the text area scrolls up a line.
 NewLine:
         lda LogOn               ; (a line being logged: nothing on the screen)
+        ora >VbFloat            ; (b1138: no text area - as Windows, the words go nowhere; lines float - gcmore.s)
         beq .nl
         rts
 .nl:    jsr CaretHide           ; (sprite.s)
@@ -198,7 +199,10 @@ RestoreRect:
 
 ; Writes the C string at TP as one piece (a word, "you say: "): on the next line if it doesn't fit on this one.
 PrintWord:
-        jsr CaretHide           ; the cursor sprite off while words are written (sprite.s)
+        lda >VbFloat            ; (no text area - b1138)
+        beq .pw
+        rts
+.pw:    jsr CaretHide           ; the cursor sprite off while words are written (sprite.s)
         pha
         lda TP+2
         pha
@@ -284,7 +288,11 @@ SayText:
         jsr LogText
         clc
         rts
-.show:  sty TxtAt
+.show:  lda >VbFloat            ; no text area (b1138): nothing written, nothing waited for (Windows' U6Say)
+        beq .sh
+        clc
+        rts
+.sh:    sty TxtAt
         lda #$FFFF              ; no colour of its own yet ([COLOR=...]: \x03 n ... \x04)
         sta SayCol
 ; (SayGoKey goes on from here: TxtAt the next word)
