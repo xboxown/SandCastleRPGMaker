@@ -902,7 +902,7 @@ public partial class MainWindow
             if (liquidOf.TryGetValue(foodId, out int li)) return li;
             if (_objectDatabase.Objects.FirstOrDefault(o => o.Id == foodId && o.Type == ObjectType.Food) is not { } food || pack.Liquids.Count >= 16) return -1;
             int spell = food.Food.Effects.Any(e => IIgsEffect(e.Kind)) ? ItemSpell(food, food.Food.Effects, false) : 0xFFFF;
-            pack.Liquids.Add((pack.NameOf(food.Name), (food.Food.PutsOutFires ? 1 : 0) | (food.Food.Undrinkable ? 2 : 0), spell));
+            pack.Liquids.Add((pack.NameOf(food.Name.ToLowerInvariant()), /* b1130: as Windows prints it */ (food.Food.PutsOutFires ? 1 : 0) | (food.Food.Undrinkable ? 2 : 0), spell));
             return liquidOf[foodId] = pack.Liquids.Count - 1;
         }
         foreach (var lc in _objectDatabase.Objects.Where(o => o.Type == ObjectType.LiquidContainer)) foreach (var l in lc.Liquid.Liquids) LiquidIndex(l.FoodId);

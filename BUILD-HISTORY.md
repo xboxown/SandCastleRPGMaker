@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1130** (2026-12-30) - Wording matched to Windows: a container that can't take a liquid now says, as Windows does, "jug" can't hold water. (the liquid named, in small letters) instead of '... can't hold that.' - on the Apple IIgs, MEGA65 and the C player (filling, pouring, milking, wells).
 - **b1129** (2026-12-30) - Gap closed - Cast Spell by anyone on the Apple IIgs / MEGA65, as Windows: the caster's own level, magic points and the reagents THEY carry (in bags too, stacks counted whole and taken one by one); not while knocked out, asleep, paralyzed or cursed; with no target it lands on the caster (damage: round the caster). Fixed on the way: the IIgs read Cast's target one byte early (a target given never worked). Tested in both emulators with the Avatar and with a map character casting.
 - **b1128** (2026-12-30) - Gap closed - Attack with the Avatar as the attacker on the Apple IIgs / MEGA65: combat mode goes on, as Windows' AttackCommand (his target is then the Attack verb's, as on Windows' turns). New EXT 66. Tested on the IIgs: 'Begin combat!'.
 - **b1127** (2026-12-30) - Gap closed - Change Tile on upper floors on the Apple IIgs / MEGA65 (was ground floor only): the changed square is made for that floor's own map, as the IIgs builds an upper floor. Still not possible there: a tile number from a formula (each changed square is made when the disk is built).

@@ -1126,6 +1126,13 @@ static int liquid_of(const Used *u) { return u->uid > 0 ? world_thing_liquid(u->
 static void set_liquid(const Used *u, int liquid) { if (u->uid > 0) world_thing_set_liquid(u->uid, liquid); else items_set_liquid(u->item, liquid); }
 
 static void lower(char *s) { for (; *s; s++) if (*s >= 'A' && *s <= 'Z') *s = (char)(*s + 32); }
+/* Windows' "\"jug\" can't hold water." - the liquid named, in small letters (b1130) */
+static void cant_hold_say(cJSON *into, cJSON *liquid)
+{
+    char lq[64], msg[160];
+    snprintf(lq, sizeof lq, "%s", liquid ? str(liquid, "Name") : "that"); lower(lq);
+    snprintf(msg, sizeof msg, "\"%s\" can't hold %s.", str(into, "Name"), lq); say(msg);
+}
 
 static void avatar_say(const char *fmt, const char *name) { char line[160]; snprintf(line, sizeof line, fmt, name); world_bark(0, line, 2500); }
 
@@ -1147,7 +1154,7 @@ static int pour_between(const Used *container, const Used *other)
     if (num(other->def, "Type", -1) == OT_FOOD && flag(get(other->def, "Food"), "IsLiquid"))
     {
         if (liquid_of(container) >= 0) { avatar_say("The %s is full.", name); return 1; }
-        if (!can_hold(container->def, num(other->def, "Id", -1))) { snprintf(line, sizeof line, "\"%s\" can't hold that.", str(container->def, "Name")); say(line); return 1; }
+        if (!can_hold(container->def, num(other->def, "Id", -1))) { cant_hold_say(container->def, other->def); return 1; }
         sound_play(num(get(container->def, "Liquid"), "FillSoundResourceId", -1));
         set_liquid(container, num(other->def, "Id", -1));
         use_up_one(other);
@@ -1161,7 +1168,7 @@ static int pour_between(const Used *container, const Used *other)
     if (full && otherFull) { char on[96]; snprintf(on, sizeof on, "%s", str(other->def, "Name")); lower(on); avatar_say("The %s is full.", on); return 1; }
     const Used *from = full ? container : other, *into = full ? other : container;
     int liquid = liquid_of(from);
-    if (!can_hold(into->def, liquid)) { snprintf(line, sizeof line, "\"%s\" can't hold that.", str(into->def, "Name")); say(line); return 1; }
+    if (!can_hold(into->def, liquid)) { cant_hold_say(into->def, liquid_food(liquid)); return 1; }
     sound_play(num(get(from->def, "Liquid"), "PourSoundResourceId", -1));
     sound_play(num(get(into->def, "Liquid"), "FillSoundResourceId", -1));
     set_liquid(into, liquid);
@@ -1215,7 +1222,7 @@ static void liquid_target(void *context, const GumpsPick *pick)
         {
             /* milked into an empty container (milking.uc) */
             if (!empty) { avatar_say("The %s is full.", name); return; }
-            if (!can_hold(u->def, gives)) { snprintf(line, sizeof line, "\"%s\" can't hold that.", str(u->def, "Name")); say(line); return; }
+            if (!can_hold(u->def, gives)) { cant_hold_say(u->def, liquid_food(gives)); return; }
             if (rnd(10) < 3) world_bark(0, "Hold still...", 2000);
             world_walk_cancel(pick->actor);
             milking = (Milking){ 1, 0, pick->actor, gives, 800, *u };
@@ -1244,7 +1251,7 @@ static void liquid_target(void *context, const GumpsPick *pick)
         {
             /* a source (a well, a trough): filled (useBucketOnWell) */
             if (!empty) { avatar_say("The %s is full.", name); return; }
-            if (!can_hold(u->def, num(source, "Id", -1))) { snprintf(line, sizeof line, "\"%s\" can't hold that.", str(u->def, "Name")); say(line); return; }
+            if (!can_hold(u->def, num(source, "Id", -1))) { cant_hold_say(u->def, source); return; }
             events_object_event(pick->uid, TR_TRADE, -1); /* the well's own script first */
             sound_play(num(settings, "FillSoundResourceId", -1));
             set_liquid(u, num(source, "Id", -1));

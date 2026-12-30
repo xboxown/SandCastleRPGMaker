@@ -256,6 +256,38 @@ canhold:
         rts
 .no:    clc
         rts
+; A = a liquid + 1: {1} its name (b1130 - Windows' "\"jug\" can't hold water."); USEWHO cleared after the words
+cantwho:
+        sec
+        sbc #1
+        pha
+        lda #M_LIQUIDS
+        jsr part
+        pla                     ; 2 + n x 6
+        asl a
+        sta T3
+        asl a
+        clc
+        adc T3
+        clc
+        adc #2
+        taz
+        lda [P32],z
+        pha
+        inz
+        lda [P32],z
+        tax
+        pla
+        ldy #1
+        jsr strof
+        ldx #3
+.c:     lda TP32,x
+        sta WHONAME,x
+        dex
+        bpl .c
+        lda #1
+        sta USEWHO
+        rts
 ; A = a liquid + 1: LQFLAGS, LQSPELL (GAME.DAT's liquids)
 liqinfo:
         sec
@@ -573,8 +605,13 @@ lqfill: sta LQNEW
 .e:     lda LQNEW
         jsr canhold
         bcs .ok
+        lda LQNEW
+        jsr cantwho
         lda #W_LQCANT
-        jmp sayname
+        jsr sayname
+        lda #0
+        sta USEWHO
+        rts
 .ok:    lda SPREC+7             ; its fill sound
         ldx SPREC+8
         jsr sound
@@ -809,9 +846,13 @@ lqtocont:
         tax
         pla
         jsr nameof
+        lda LQL
+        jsr cantwho
         lda #W_LQCANT
         ldx #0
         jsr format
+        lda #0
+        sta USEWHO
         jsr drawview
         jsr promptline
         sec
@@ -891,8 +932,13 @@ lqmilk: sta LQNEW
 .e:     lda LQNEW
         jsr canhold
         bcs .ok
+        lda LQNEW
+        jsr cantwho
         lda #W_LQCANT
-        jmp sayname
+        jsr sayname
+        lda #0
+        sta USEWHO
+        rts
 .ok:    lda #0                  ; "Hold still..." 3 in 10
         ldx #9
         jsr random

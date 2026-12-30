@@ -348,8 +348,11 @@ LqFill:
 .e:     lda LqNew
         jsr LqCanHold
         bcs .ok
+        lda LqNew
+        jsr LqCantWho
         lda #W_LQCANT
         jsr LqSayName
+        stz UseWho
         sec
         rts
 .ok:    lda SpRec+5+2           ; the fill sound
@@ -614,8 +617,11 @@ LqToCont:
         ldy #8
         lda [ItemPtr],y
         jsr NameNumber
+        lda LqL
+        jsr LqCantWho
         lda #W_LQCANT
         jsr Format
+        stz UseWho
         jsr DrawView
         jsr PromptLine
         sec
@@ -705,8 +711,12 @@ LqMilk:
 .e:     lda LqNew
         jsr LqCanHold
         bcs .ok
+        lda LqNew
+        jsr LqCantWho
         lda #W_LQCANT
-        jmp LqSayName
+        jsr LqSayName
+        stz UseWho
+        rts
 .ok:    lda #10                 ; "Hold still..." 3 in 10
         jsr Random
         cmp #3
@@ -834,6 +844,27 @@ LqWP:
 LqSayEmpty:
         lda #W_LQEMPTY
 ; A = a word with {0} = the container's name: said, the prompt.
+; A = a liquid + 1: {1} its name (b1130 - Windows' "\"jug\" can't hold water."); UseWho cleared after the words
+LqCantWho:
+        dec a
+        pha
+        asl a
+        clc
+        adc 1,s
+        asl a
+        tax
+        pla
+        lda LqLiq,x
+        asl a
+        asl a
+        tax
+        lda >NameTab,x
+        sta WhoName
+        lda >NameTab+2,x
+        sta WhoName+2
+        lda #1
+        sta UseWho
+        rts
 LqSayName:
         pha
         lda LqRec               ; (ItemPtr may have moved: RefreshInventory)
