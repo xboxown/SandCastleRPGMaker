@@ -3159,7 +3159,7 @@ public partial class MainWindow
                     break;
                 }
                 case HudPieceKind.MemberName when player is not null && !portraitView:
-                    if (!quiet) pack.Labels.Add((piece.X, piece.Y, LabelColor(piece.TextColor), player.Name));
+                    if (!quiet) pack.Labels.Add((piece.X, piece.Y, LabelColor(piece.TextColor), "\u0001")); // b1132: the Avatar's name as it is now (main.s LabelList - after Change Name too, as Windows)
                     break;
                 case HudPieceKind.Portrait when player is not null: // the portrait view: the member's face
                 {

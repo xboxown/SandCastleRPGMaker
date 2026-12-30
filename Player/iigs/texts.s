@@ -8,6 +8,7 @@ SLOT    = 48
 TEMPS   = 16
 FIRSTKEEP = 17
 SLOTS   = 96                    ; (b692: 128 -> 96 - room in the data bank)
+NAMESLOT0 = 88                  ; slots 88-95: names Change Name makes from a text (b1132 - gcmore.s XtNameV), not for values
 LISTMAX = 64
 GRIDCELL0 = 1024                ; a grid's cells come after the arrays' (16 x 64)
 CELLS   = 2048                  ; (b692: grids 1024 cells, not 2048 - room in the data bank)
@@ -87,7 +88,7 @@ NewTemp:
 ; A = a slot kept (0: none left).
 Alloc:
         ldx #FIRSTKEEP*2
-.l:     cpx #SLOTS*2
+.l:     cpx #NAMESLOT0*2
         bcs .none
         lda FreeMap,x
         beq .got

@@ -72,7 +72,7 @@ public sealed class AppleIIgsTalk
     public const byte End = 0, Say = 1, Ask = 2, Jump = 3, SetV = 4, IfV = 5, Play = 6, Map = 7, Party = 8, Trig = 9, ItemOp = 10, Hit = 11,
         Give = 12, Take = 13, Hp = 14, StatOp = 15, WaitOp = 16, Place = 17, Kill = 18, Sched = 19, Time = 20, Door = 21, Pic = 22, Erase = 23, GameOp = 24, Pay = 25, Sell = 26, More = 27, Ail = 28, Calc = 29, IfX = 30, Haggle = 31, PayV = 32, Music = 33, Volume = 34, Resume = 35, Weather = 36, Vehicle = 37, SayF = 38, Rise = 39, Pick = 40, Input = 41, ListOp = 42, GridOp = 43, Ctl = 44, Act = 45, Fac = 46, Xchg = 47, Ext = 48;
     /// <summary>Op 48 EXT's sub-commands (Player/iigs/ext.s).</summary>
-    private enum ExtOp : byte { Equip = 0, Pose = 1, AttackObject = 2, Animation = 3, Picklock = 4, TakeFromContainer = 5, Follow = 6, Behavior = 7, SleepOnBed = 8, Shake = 9, Fade = 10, Flash = 11, DayNight = 12, Camera = 13, CameraFollow = 14, Look = 15, Name = 16, Resurrect = 17, CreateObject = 18, DeleteObject = 19, DeleteSelf = 20, MoveObject = 21, ObjectLook = 22, Count = 23, Inside = 24, Charges = 25, Equipped = 26, SetBox = 27, AreaFind = 28, AreaDelete = 29, AreaHurt = 30, FindThing = 31, ThingInfo = 32, Combine = 33, Learn = 34, Cast = 35, ResetStat = 36, StopSound = 37, Light = 38, BookText = 39, Log = 40, Keys = 41, HudFrame = 42, Portrait = 43, Style = 44, Scene = 45, Hud = 46, Fight = 47, GiveTo = 48, FacRel = 49, Title = 50, Purse = 51, Cave = 53, Anim = 54, MapView = 55, Eye = 56, AskDir = 57, Verb = 58, Wind = 59, Fire = 60, RunHere = 61, Select = 62, Tile = 63, MoveTo = 64, PicklockThing = 65, CombatOn = 66, TeleOther = 67 }
+    private enum ExtOp : byte { Equip = 0, Pose = 1, AttackObject = 2, Animation = 3, Picklock = 4, TakeFromContainer = 5, Follow = 6, Behavior = 7, SleepOnBed = 8, Shake = 9, Fade = 10, Flash = 11, DayNight = 12, Camera = 13, CameraFollow = 14, Look = 15, Name = 16, Resurrect = 17, CreateObject = 18, DeleteObject = 19, DeleteSelf = 20, MoveObject = 21, ObjectLook = 22, Count = 23, Inside = 24, Charges = 25, Equipped = 26, SetBox = 27, AreaFind = 28, AreaDelete = 29, AreaHurt = 30, FindThing = 31, ThingInfo = 32, Combine = 33, Learn = 34, Cast = 35, ResetStat = 36, StopSound = 37, Light = 38, BookText = 39, Log = 40, Keys = 41, HudFrame = 42, Portrait = 43, Style = 44, Scene = 45, Hud = 46, Fight = 47, GiveTo = 48, FacRel = 49, Title = 50, Purse = 51, Cave = 53, Anim = 54, MapView = 55, Eye = 56, AskDir = 57, Verb = 58, Wind = 59, Fire = 60, RunHere = 61, Select = 62, Tile = 63, MoveTo = 64, PicklockThing = 65, CombatOn = 66, TeleOther = 67, NameV = 68 }
     /// <summary>What the commands need from the game being built (all optional).</summary>
     public sealed class Env
     {
@@ -1433,6 +1433,17 @@ public sealed class AppleIIgsTalk
                 {
                     // EXT 16 NAME who name (ext.s): a name as typed (a {formula} in it: item 45, texts).
                     string newName = cmd.Get("Value").Trim();
+                    bool fromFormula = cmd.Get("ValueMode") == "Formula" && !(newName.StartsWith('"') && newName.EndsWith('"') && newName.Length >= 2 && !newName[1..^1].Contains('"'));
+                    if (Extra?.MoreConditions == true && newName.Length > 0 && (fromFormula || newName.Contains('{')) && WhoCode(cmd.Get("Who"), out int nm, out int nx))
+                    {
+                        // the IIgs / MEGA65 (b1132): a name worked out - a formula, or words with {formulas} (joined) - EXT 68 NAMEV
+                        string f = fromFormula ? newName : string.Join(" + ", System.Text.RegularExpressions.Regex.Split(newName, @"(\{[^{}]+\})")
+                            .Where(part => part.Length > 0).Select(part => part.StartsWith('{') && part.EndsWith('}') ? $"text({part[1..^1]})" : "\"" + part.Replace("\"", "\"\"") + "\""));
+                        int nv = _variable("_NewName");
+                        B(Calc); W(nv); if (!Formula(f, "Change Name")) break;
+                        B(Ext); B((int)ExtOp.NameV); W(nm); W(nx); W(nv);
+                        break;
+                    }
                     if (newName.Contains('{') || newName.Length == 0 || cmd.Get("ValueMode") == "Formula" && !newName.StartsWith('"') || !WhoCode(cmd.Get("Who"), out int m, out int x) || Extra?.NameOf is null)
                     { Unsupported.Add("Change Name (a name from a formula, or someone not on a map)"); break; }
                     B(Ext); B((int)ExtOp.Name); W(m); W(x); W(Extra.NameOf(newName.Trim('"')));

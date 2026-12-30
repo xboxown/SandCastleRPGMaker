@@ -1509,6 +1509,11 @@ ParseTalk:
         dec Count
         bra .nm
 .nmdone:
+        txa                     ; how many names (b1132: Change Name's own names after them - gcmore.s NmInit)
+        lsr a
+        lsr a
+        sta >NameN
+        jsr NmInit
         lda [Ptr]               ; the variables' starting values
         sta Count
         lda #2
@@ -1661,13 +1666,24 @@ LabelList:
         adc #8                  ; the top to the baseline
         pha
         tool $3A04              ; MoveTo
-        lda ItemPtr+2           ; the words: 7 bytes in, a C string
+        ldy #7                  ; (1: the Avatar's name as it is now - its word, Change Name's too: b1132)
+        lda [ItemPtr],y
+        and #$00FF
+        cmp #1
+        bne .lit
+        ldx AvatarW
+        lda WordTab+2,x
+        pha
+        lda WordTab,x
+        pha
+        bra .dr
+.lit:   lda ItemPtr+2           ; the words: 7 bytes in, a C string
         pha
         lda ItemPtr
         clc
         adc #7
         pha
-        tool $A604              ; DrawCString
+.dr:    tool $A604              ; DrawCString
         ldy #6
         lda [ItemPtr],y
         and #$00FF

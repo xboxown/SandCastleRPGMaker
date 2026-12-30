@@ -27,8 +27,9 @@ XtJump:   .dw XtEquip,XtPose,XtAtkObj,XtAnim,XtPick,XtTakeC,XtFollow,XtBehav,XtB
           .dw XtAreaFind,XtAreaDel,XtAreaHurt,XtFindThing,XtThingInfo,XtCombine,XtLearn,XtCast,XtResetStat,XtStopSnd
           .dw XtLight,XtBookText,XtLog,XtKeys,XtHudFrame,XtPortrait,XtStyle,XtScene,XtHud,XtFight,XtGiveTo,XtFacRel,XtTitle,XtPurse
           .dw XtHist,XtCave,XtAnimScene,XtMapViewF,XtEyeF,XtAskDirF,XtVerbF,XtWindF,XtFireF,XtRunHereF,XtSelectF,XtTileF
-          .dw XtMoveF,XtPickV,XtCombatOnF,XtTeleOtherF
-EXT_COUNT = 68
+          .dw XtMoveF,XtPickV,XtCombatOnF,XtTeleOtherF,XtNameVF
+EXT_COUNT = 69
+XtNameVF:  jmp XtNameV          ; EXT 68 NAMEV: Change Name to a text (gcmore.s, b1132)
 XtTeleOtherF: jmp XtTeleOther   ; EXT 67 TELEOTHER: Teleport someone, World given (gcmore.s, b1131)
 XtCombatOnF: jmp XtCombatOn     ; EXT 66 COMBATON: Attack with the Avatar attacking - combat mode on (gcmore.s, b1128)
 XtTileF:    jmp XtTile          ; EXT 63 TILE: Change Tile (cmds2.s)
@@ -1566,6 +1567,7 @@ XtName:
         bcc .done
         jsr AvNameWord
 .done:  jsr HpChanged
+        jsr DrawPanel           ; the name shown now (b1132 - as Windows)
         lda #8
         jmp Next
 

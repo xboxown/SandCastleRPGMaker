@@ -70,7 +70,29 @@ textinit:
         lda #M_NAMES
         ldx #<NAMEP
         ldy #>NAMEP
-        jmp strtab
+        jsr strtab
+        lda STRN+1              ; Change Name's own names (b1132 - overlay 5 xtnamev): 504-511 = text slots 88-95's
+        cmp #>505               ; letters (+1: a length first, as GAME.DAT's), if the game has no more than 504
+        bcc .nm
+        bne .nmo
+        lda STRN
+        cmp #<505
+        bcs .nmo
+.nm:    ldx #0
+.nml:   lda NMPTRS,x
+        sta NAMEP+504*3,x
+        inx
+        cpx #24
+        bcc .nml
+.nmo:   rts
+NMPTRS: .byte (TEXTS+88*48+1) >> 16, >(TEXTS+88*48+1), <(TEXTS+88*48+1)
+        .byte (TEXTS+89*48+1) >> 16, >(TEXTS+89*48+1), <(TEXTS+89*48+1)
+        .byte (TEXTS+90*48+1) >> 16, >(TEXTS+90*48+1), <(TEXTS+90*48+1)
+        .byte (TEXTS+91*48+1) >> 16, >(TEXTS+91*48+1), <(TEXTS+91*48+1)
+        .byte (TEXTS+92*48+1) >> 16, >(TEXTS+92*48+1), <(TEXTS+92*48+1)
+        .byte (TEXTS+93*48+1) >> 16, >(TEXTS+93*48+1), <(TEXTS+93*48+1)
+        .byte (TEXTS+94*48+1) >> 16, >(TEXTS+94*48+1), <(TEXTS+94*48+1)
+        .byte (TEXTS+95*48+1) >> 16, >(TEXTS+95*48+1), <(TEXTS+95*48+1)
 
 ; GAME.DAT's part A (words / names: how many, then each a length, its letters, 0) as a table at X, Y: each a 3-byte address
 strtab: stx STRT
@@ -170,7 +192,11 @@ strof:  sta T6
         lda (STRT),y
         sta TP32
         lda #(GAME >> 24)
-        sta TP32+3
+        ldx TP32+2              ; (below $10: chip RAM - Change Name's own names, the text slots: b1132)
+        cpx #$10
+        bcs .g
+        lda #0
+.g:     sta TP32+3
         rts
 
 ; the colour: A an IIgs number (0-15; $FF the brightest)

@@ -921,3 +921,126 @@ XtTeleOther:
         jmp Next
 .on:    lda #4                  ; on to the PLACE
         jmp Next
+
+; ---- EXT 68 NAMEV who variable (8 bytes) - Change Name to a text worked out (b1132, Windows' ChangeNameCommand with a formula):
+; the name goes into one of 8 slots of its own (texts.s NAMESLOT0-95: saved with the game), shaped as GAME.DAT's names (its
+; length, the letters, 0), name numbers 504-511 (NameTab - so no more than 504 of the game's own). A character renamed this way
+; before keeps its slot; else the next of the 8 in turn.
+XtNameV:
+        jsr ReadWho
+        lda [TalkPtr],y
+        sta >NvVar
+        lda >NameN
+        cmp #505
+        bcc .room
+        brl .done
+.room:  jsr WhoRec
+        bcc .who
+        brl .done
+.who:
+        ldy #C_NAME
+        lda [WP],y
+        sec
+        sbc #504
+        cmp #8
+        bcc .k
+        lda >NvNext
+        inc a
+        sta >NvNext
+        dec a
+        and #7
+.k:     sta >NvK
+        lda >NvVar              ; the variable's text (a number: in figures)
+        asl a
+        tax
+        lda VarTag,x
+        pha
+        lda VarTab,x
+        plx
+        jsr ValText
+        jsr TxtAddr
+        txa
+        sta >NvSrc
+        lda >NvK
+        clc
+        adc #NAMESLOT0
+        jsr TxtAddr
+        txa
+        sta >NvDst
+        tay
+        iny
+        lda >NvSrc
+        tax
+        lda #0
+        sta >NvLen
+        sep #$20
+        .a8
+.c:     lda TextHeap,x
+        sta TextHeap,y
+        beq .e
+        inx
+        iny
+        lda >NvLen
+        inc a
+        sta >NvLen
+        cmp #46
+        bcc .c
+        lda #0
+        sta TextHeap,y
+.e:     rep #$20
+        .a16
+        lda >NvDst
+        tax
+        sep #$20
+        .a8
+        lda >NvLen
+        sta TextHeap,x
+        rep #$20
+        .a16
+        lda >NvK
+        clc
+        adc #504
+        ldy #C_NAME
+        sta [WP],y
+        jsr WPIsAvatar
+        bcc .done
+        jsr AvNameWord
+.done:  jsr HpChanged
+        jsr DrawPanel
+        lda #8
+        jmp Next
+; Names 504-511 = slots 88-95's letters (after the names are read; a load keeps them: the slots are saved)
+NmInit:
+        lda >NameN
+        cmp #505
+        bcs .o
+        ldx #504*4
+        lda #NAMESLOT0
+.l:     pha
+        phx
+        jsr TxtAddr
+        txa
+        clc
+        adc #TextHeap+1
+        plx
+        sta >NameTab,x
+        lda MyBank
+        sta >NameTab+2,x
+        pla
+        inc a
+        inx
+        inx
+        inx
+        inx
+        cpx #512*4
+        bcc .l
+.o:     rts
+        .far
+NameN:  .dw 0
+NvVar:  .dw 0
+NvK:    .dw 0
+NvNext: .dw 0
+NvSrc:  .dw 0
+NvDst:  .dw 0
+NvLen:  .dw 0
+        .near

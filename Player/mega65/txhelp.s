@@ -61,7 +61,7 @@ newtemp:
 
 ; A = a slot kept (0: none left)
 alloc:  ldx #FIRSTKEEP
-.l:     cpx #SLOTS
+.l:     cpx #88                 ; (88-95: Change Name's names - b1132, overlay 5 xtnamev)
         bcs .none
         lda FREEMAP,x
         beq .got

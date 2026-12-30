@@ -7,6 +7,7 @@ LISTMAX = 64
         jmp inputkey            ; +3  a key while typing (MODE 17)
         jmp t_list              ; +6  op 42
         jmp t_grid              ; +9  op 43
+        jmp xtnamev             ; +12 EXT 68 NAMEV: Change Name to a text (b1132)
 
 ; INPUT u8 kind (0 a text, 1 a number), u16 variable, u8 most letters, the words above (C string): the prompt; MODE 17
 t_input:
@@ -1698,3 +1699,90 @@ GPWHO:  .byte 0
 GSRC:   .word 0
 GDST:   .word 0
 GPC:    .word 0
+
+; ---- EXT 68 NAMEV who variable (8 bytes) - Change Name to a text worked out (b1132, the IIgs's gcmore.s XtNameV): into one of
+; 8 slots of its own (88-95, saved with the game), name numbers 504-511 (m65text.s: made if the game has no more than 504).
+xtnamev:
+        ldz #2
+        jsr readwhoz
+        ldz #6
+        jsr tword
+        sta T3
+        stx T4
+        jsr getvar              ; EXA, PTAG
+        lda NAMEP+504*3         ; made?
+        cmp #(TEXTS >> 16)
+        lbne .done
+        jsr whorec
+        lbcs .done
+        ldz #C_NAME+1           ; already one of 504-511: that one
+        lda [WP],z
+        cmp #1
+        bne .new
+        dez
+        lda [WP],z
+        cmp #$f8
+        bcc .new
+        and #7
+        bra .k
+.new:   lda NVNEXT
+        inc NVNEXT
+        and #7
+.k:     sta NVK
+        jsr valtextp            ; its text (a number: in figures)
+        jsr slotptr
+        ldz #0
+        ldx #0
+.c:     lda [TA32],z
+        sta NVBUF,x
+        beq .e
+        inz
+        inx
+        cpx #46
+        bcc .c
+        lda #0
+        sta NVBUF,x
+.e:     stx NVLEN
+        lda NVK
+        clc
+        adc #88
+        jsr slotptr
+        ldz #0
+        lda NVLEN
+        sta [TA32],z
+        ldx #0
+.w:     inz
+        lda NVBUF,x
+        sta [TA32],z
+        beq .wd
+        inx
+        bra .w
+.wd:    ldz #C_NAME
+        lda NVK
+        clc
+        adc #$f8
+        sta [WP],z
+        sta T3
+        inz
+        lda #1
+        sta [WP],z
+        jsr wpisav
+        bcc .done
+        lda T3
+        sta AVNAMEN
+        lda #1
+        sta AVNAMEN+1
+.done:
+        lda #<(OV+0)            ; the panel drawn again: the name shown now (b1132 - as Windows)
+        sta OVTGT
+        lda #>(OV+0)
+        sta OVTGT+1
+        lda #29
+        jsr ovcall
+        lda #8
+        jsr tpcadd
+        jmp runtalk
+NVNEXT: .byte 0
+NVK:    .byte 0
+NVLEN:  .byte 0
+NVBUF:  .fill 48

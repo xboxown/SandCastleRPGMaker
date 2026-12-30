@@ -985,7 +985,8 @@ public sealed class AppleIIgsGamePack
         w.Write((ushort)Labels.Count);
         foreach (var (x, y, color, text) in Labels)
         {
-            var t = Encoding.ASCII.GetBytes(new string(text.Select(ch => ch is >= ' ' and <= '~' ? ch : '?').Take(40).ToArray()));
+            // (a lone \u0001: the Avatar's name as it is now - main.s LabelList, b1132)
+            var t = Encoding.ASCII.GetBytes(text == "\u0001" ? text : new string(text.Select(ch => ch is >= ' ' and <= '~' ? ch : '?').Take(40).ToArray()));
             w.Write((ushort)x); w.Write((ushort)y); w.Write((ushort)color); w.Write((byte)t.Length); w.Write(t); w.Write((byte)0);
         }
         foreach (var r in new[] { PortraitRect, NameRect }) { w.Write((ushort)r.X); w.Write((ushort)r.Y); w.Write((ushort)r.Width); w.Write((ushort)r.Height); }

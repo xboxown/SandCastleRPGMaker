@@ -161,7 +161,14 @@ xtname: jsr readwho2
         sta AVNAMEN
         lda T4
         sta AVNAMEN+1
-.done:  lda #8
+.done:
+        lda #<(OV+0)            ; the panel drawn again: the name shown now (b1132 - as Windows)
+        sta OVTGT
+        lda #>(OV+0)
+        sta OVTGT+1
+        lda #29
+        jsr ovcall
+        lda #8
         jsr tpcadd
         jmp runtalk
 
