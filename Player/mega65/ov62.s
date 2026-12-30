@@ -7,6 +7,8 @@
         jmp avbark              ; +6 A = the situation: the Avatar says a line
         jmp hurtwp              ; +9 WP about to have HWNL / HWNH hit points (less): 1 in 2 "Ouch!" from half to below (Windows' Damage)
         jmp fleebark            ; +12 Q32 starts to run (under 3 HP): the first time, 2 in 3 its scream (Windows' RunAway)
+        jmp floatdraw           ; +15 the floating lines into the view (drawview, no text area - b1139)
+        jmp floatrun            ; +18 the idle loop: a line whose time is up goes (the view drawn again)
 
 W_SAYSLINE = 143
 HWNL = $1150                    ; hurtwp's hit points to be (free RAM - its callers set them)
@@ -280,12 +282,19 @@ vbark:  sta VBK
         sta FMTNAME,x
         dex
         bpl .fn
-        lda #W_SAYSLINE
+        lda VBFLT               ; no text area: over its head instead (b1139 - as Windows)
+        beq .tx
+        lda #0
+        sta USEWHO
+        jsr floatadd
+        jmp .sd
+.tx:    lda #W_SAYSLINE
         ldx #0
         jsr format
         jsr newline             ; (its own line, as the IIgs's)
         lda #0
         sta USEWHO
+.sd:
         lda #1
         sta VBSAID
 .o:     ldx #3
@@ -554,3 +563,210 @@ fleebark:
         bpl .r
 .o:     rts
 VBFW:   .fill 4
+
+; ---- floating lines (a HUD with no text area - b1139, the IIgs's gcmore.s FloatAdd): 4 at most, 3 seconds each, at $1184 -
+; each on, x, y (its square), the words (4: TP32 of FMTNAME), until (FRAMES, 2) - free RAM, kept between overlays
+FLACT = $1183                   ; (free RAM: 1 while any line floats - the core's idle loop asks then)
+floatadd:
+        inc FLNX
+        lda FLNX
+        and #3
+        tax
+        lda FLOFS,x
+        tax
+        jsr wpisav
+        bcc .c
+        lda PX
+        sta FLTB+1,x
+        lda PY
+        sta FLTB+2,x
+        bra .w
+.c:     ldz #0
+        lda [WP],z
+        sta FLTB+1,x
+        ldz #2
+        lda [WP],z
+        sta FLTB+2,x
+.w:     lda FMTNAME
+        sta FLTB+3,x
+        lda FMTNAME+1
+        sta FLTB+4,x
+        lda FMTNAME+2
+        sta FLTB+5,x
+        lda FMTNAME+3
+        sta FLTB+6,x
+        clc
+        lda FRAMES
+        adc #150                ; 3 seconds (50 frames a second)
+        sta FLTB+7,x
+        lda FRAMES+1
+        adc #0
+        sta FLTB+8,x
+        lda #1
+        sta FLTB,x
+        sta FLACT
+        jmp drawview
+FLOFS:  .byte 0, 10, 20, 30
+; into the view: each line over its square, centred (drawch: the hidden view while drawview draws)
+floatdraw:
+        ldy #0
+.l:     ldx FLOFS,y
+        lda FLTB,x
+        bne .on
+        jmp .n
+.on:    sty FLY
+        lda FLTB+1,x            ; its square in the view?
+        sec
+        sbc CVX
+        clc
+        adc HALFC
+        cmp VCL
+        bcc .ix
+        jmp .n0
+.ix:    sta FLC
+        lda FLTB+2,x
+        sec
+        sbc CVY
+        clc
+        adc HALFR
+        cmp VRL
+        bcc .iy
+        jmp .n0
+.iy:    sta FLRW
+        lda FLTB+3,x
+        sta FP32
+        lda FLTB+4,x
+        sta FP32+1
+        lda FLTB+5,x
+        sta FP32+2
+        lda FLTB+6,x
+        sta FP32+3
+        jsr fltwidth            ; FLW: its width in pixels
+        lda FLC                 ; x: the view's left + square x 16 + 8 - width / 2
+        sta PENX
+        lda #0
+        sta PENX+1
+        ldx #4
+.x16:   asl PENX
+        rol PENX+1
+        dex
+        bne .x16
+        clc
+        lda PENX
+        adc VXL
+        sta PENX
+        lda PENX+1
+        adc VXL+1
+        sta PENX+1
+        lda FLW+1
+        lsr a
+        lda FLW
+        ror a
+        sta T5
+        sec
+        lda PENX
+        adc #7                  ; (+8, with the carry)
+        sta PENX
+        bcc .xc
+        inc PENX+1
+.xc:    sec
+        lda PENX
+        sbc T5
+        sta PENX
+        lda PENX+1
+        sbc #0
+        sta PENX+1
+        bpl .xp
+        lda #0
+        sta PENX
+        sta PENX+1
+.xp:    lda FLRW                ; y (the baseline): the view's top + square y x 16 - 2
+        asl a
+        asl a
+        asl a
+        asl a
+        clc
+        adc VYL
+        sec
+        sbc #2
+        bcs .yp
+        lda #8
+.yp:    cmp #8
+        bcs .yq
+        lda #8
+.yq:    sta PENY
+        lda VBFLC               ; its colour ($FF: white)
+        cmp #$ff
+        bne .cl
+        lda #1
+.cl:    jsr setcolor
+        ldz #0
+.ch:    lda [FP32],z
+        beq .n0
+        phz
+        jsr drawch
+        plz
+        inz
+        bra .ch
+.n0:    ldy FLY
+.n:     iny
+        cpy #4
+        bcs .d
+        jmp .l
+.d:     rts
+; FLW = the width of the C string at FP32
+fltwidth:
+        lda #0
+        sta FLW
+        sta FLW+1
+        ldz #0
+.l:     lda [FP32],z
+        beq .d
+        phz
+        jsr chwidth
+        plz
+        clc
+        adc FLW
+        sta FLW
+        bcc .n
+        inc FLW+1
+.n:     inz
+        bra .l
+.d:     rts
+; the idle loop: lines whose time is up go - the view drawn again
+floatrun:
+        lda #0
+        sta FLR
+        ldy #0
+.l:     ldx FLOFS,y
+        lda FLTB,x
+        beq .n
+        sec                     ; now - until: not below 0 - over
+        lda FRAMES
+        sbc FLTB+7,x
+        lda FRAMES+1
+        sbc FLTB+8,x
+        bmi .n
+        lda #0
+        sta FLTB,x
+        inc FLR
+.n:     iny
+        cpy #4
+        bcc .l
+        lda FLTB                ; any still on?
+        ora FLTB+10
+        ora FLTB+20
+        ora FLTB+30
+        bne .on
+        sta FLACT
+.on:    lda FLR
+        beq .o
+        jmp drawview
+.o:     rts
+FLTB:   .fill 40                ; (b1139: its own - $1184 on is written by something else)
+FLNX:   .byte 0
+FLY:    .byte 0
+FLC:    .byte 0                 ; (its square in the view: glyph uses T3 / T4)
+FLRW:   .byte 0
+FLW:    .word 0
+FLR:    .byte 0

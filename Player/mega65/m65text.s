@@ -71,6 +71,13 @@ textinit:
         ldx #<NAMEP
         ldy #>NAMEP
         jsr strtab
+        lda #M_VERBOSE          ; a HUD with no text area (b1139): the words go nowhere, lines float - NOTXT (free RAM)
+        jsr part
+        ldz #2
+        lda [P32],z
+        sta NOTXT
+        lda #0
+        sta $1183
         lda STRN+1              ; Change Name's own names (b1132 - overlay 5 xtnamev): 504-511 = text slots 88-95's
         cmp #>505               ; letters (+1: a length first, as GAME.DAT's), if the game has no more than 504
         bcc .nm
@@ -324,7 +331,10 @@ strwidth:
 
 ; the C string at TP32 as one piece (a word): on the next line if it doesn't fit on this one (talk.s PrintWord)
 printword:
-        jsr strwidth
+        lda NOTXT               ; (no text area - b1139)
+        beq .pw
+        rts
+.pw:    jsr strwidth
         clc                     ; does it end before the area's right edge - 2?
         lda PENX
         adc SWID
@@ -397,6 +407,7 @@ waitkey:
 ; the next line; at the bottom the area scrolls up a line (talk.s NewLine)
 newline:
         lda LOGON               ; (a line being caught: nothing on the screen)
+        ora NOTXT               ; (no text area - b1139: the words go nowhere, as Windows)
         beq .go
         rts
 .go:    inc DBGNL               ; (test counters)
@@ -578,7 +589,11 @@ saytext:
         lda LOGON               ; a line being caught (EXT 40 LOG): into LOGBUF, not on the screen (ext.s LogText)
         beq .show
         jmp logtext
-.show:  lda TXTCOL
+.show:  lda NOTXT               ; no text area (b1139): nothing written, nothing waited for (Windows' U6Say)
+        beq .sh
+        clc
+        rts
+.sh:    lda TXTCOL
         jsr setcolor
 .w:     ldz #0                  ; a word: up to a space, \n, a mark or the end, into WBUF (X letters)
         ldx #0
@@ -668,7 +683,10 @@ printsaid:
 
 ; the prompt on a new line (talk.s PromptLine)
 promptline:
-        lda KITN                ; after each command: Object Kits put down unfolded where they lie (overlay 46 - kit.s KitSettle)
+        lda NOTXT               ; (no text area - b1139: no prompt either)
+        beq .pl
+        rts
+.pl:    lda KITN                ; after each command: Object Kits put down unfolded where they lie (overlay 46 - kit.s KitSettle)
         beq .nk
         lda #<(OV+3)
         sta OVTGT

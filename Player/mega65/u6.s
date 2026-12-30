@@ -1566,7 +1566,17 @@ drawview:
         beq .x
         lda DSCOL
         jsr viewfill
-.x:     jmp present
+.x:     lda NOTXT               ; no text area: the floating lines over it (overlay 62 - b1139)
+        beq .xp
+        lda #0
+        sta OVA
+        lda #<(OV+15)
+        sta OVTGT
+        lda #>(OV+15)
+        sta OVTGT+1
+        lda #62
+        jsr ovcall
+.xp:    jmp present
 
 ; ---- the hidden view (b1049 - the IIgs's VIEWBUF): while drawview draws (VBON), the view goes to VIEW ($8770000, the
 ; framebuffer's order), then present copies its columns onto the screen in one go - nothing half-drawn is ever seen ----
@@ -1848,7 +1858,22 @@ idle:   lda $d011               ; a frame: the raster's top bit falling
         inc FRAMES              ; (vehicles' speed - overlay 26)
         bne .fr
         inc FRAMES+1
-.fr:    jsr MDRV                ; the music a frame on (overlay 58 - b1070)
+.fr:    lda NOTXT               ; floating lines: their times, every 16 frames (overlay 62 - b1139)
+        beq .nf
+        lda FRAMES
+        and #15
+        bne .nf
+        lda $1183               ; (FLACT: any line floating)
+        beq .nf
+        lda #0
+        sta OVA
+        lda #<(OV+18)
+        sta OVTGT
+        lda #>(OV+18)
+        sta OVTGT+1
+        lda #62
+        jsr ovcall
+.nf:    jsr MDRV                ; the music a frame on (overlay 58 - b1070)
         lda DSKERR              ; a disk error: the drive's LED flashes ($D080 bit 6, every 16 frames)
         beq .nde
         lda FRAMES
@@ -4121,6 +4146,7 @@ TILEN:  .word 0                 ; how many tiles (their names: TFLAGS + TILEN + 
 OBJS:   .fill 4
 OBJN:   .word 0
 CHRS:   .fill 4
+NOTXT  = $1182                  ; b1139: a HUD with no text area (free RAM) - floating lines at $1184 (4 x 10), next $11AC
 CHRN:   .word 0
 PX:     .byte 0
 PY:     .byte 0
