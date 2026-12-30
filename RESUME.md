@@ -1,6 +1,6 @@
 # RESUME
 
-**Last build: b1118** (2026-12-29) - LOOP "go 1-8" running (plan in memory parity-loop.md + chat): 1 Play Video -> Animation Scene on IIgs/MEGA65 DONE b1118 (b1117: C64 U5 kept out of new conditions). NEXT 2: Windows U7/U8 things-on-spots (ThingOnIt condition + Get/Drop on a holder), 3 redo command audit per game mode (NotInUltima6 list!), 4 MEGA65 sight + spots Use + tasks #25/#27, 5 C player Use->On what for spots, 6 stacks on spots everywhere, 7 message-text check, 8 report. RULE: never mix U5 and U6 (memory keep-u5-u6-apart).
+**Last build: b1120** (2026-12-30) - LOOP "go 1-8": 1 DONE b1118 (Play Video -> Animation Scene), 2 DONE b1119 (U7/U8 things on it), 3 DONE (audit: IIgs + C player cover every command U6 offers; partial IIgs limits listed in memory parity-loop.md for the report), 4 IN PROGRESS: b1120 MEGA65 line of sight (ov61 lineclear, ov12 seaware) - next MEGA65 Use-to-put-on spots, then old tasks #25 (events ops/formulas check) and #27 (maps/floors + disk-swap screen). Then 5 C player Use->On what, 6 stacks on spots, 7 message texts, 8 report. RULE: never mix U5/U6.
  HERE (power cut, lost connection, crash)
 
 This note is updated and pushed with every build. After any interruption, read it first and carry on from **"Now"**.
