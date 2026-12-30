@@ -1,6 +1,6 @@
 # RESUME
 
-**Last build: b1107** (2026-12-29) - Apple IIgs HUD Party List done (Windows b1106). NEXT: MEGA65 - give the main program more memory (the user asked), then the waiting MEGA65 features (things on spots, hearing/Blind, container looks, sleepers lying down, Party List); then the Character Kit plan + questions (no code first).
+**Last build: b1108** (2026-12-29) - b1107 IIgs HUD Party List; b1108 MEGA65 more memory: m65talk.s + m65expr.s live at $1200 (overlay 58, copied at start; lowsyms.py loop in build_mega65.sh), core 24,320 bytes ($3000-$8EFF); $0800-$10FF also free (tested untouched). NEXT: read the user's answers on the last page of issues.odt, then the waiting MEGA65 features (things on spots, hearing/Blind, container looks, sleepers lying down, Party List); then the Character Kit plan + questions (no code first).
  HERE (power cut, lost connection, crash)
 
 This note is updated and pushed with every build. After any interruption, read it first and carry on from **"Now"**.
