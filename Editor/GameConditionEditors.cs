@@ -184,6 +184,10 @@ internal static class GameConditionFields
             case GameConditionKind.UsedItemOnMap:
                 panel.Children.Add(Note("On the page of a thing something was used on (By Tool Used On It, By Combine Item...): true when that item lies on the map - the very copy used, wherever it lies (no fixed square). Delete Object > The item used on it removes it."));
                 break;
+            case GameConditionKind.ThingOnIt:
+                Item("The thing on it");
+                panel.Children.Add(Note("On an object's own page: true when THIS object has that thing on one of its spots (Object Editor > Things on it) - the meat on the hook. On any other page: true when some placed object has it on. (Any): anything at all on it."));
+                break;
             case GameConditionKind.LastCommandSucceeded:
                 panel.Children.Add(Note("True when the last command that can fail worked: Walk To Location got there, Pickup Item picked it up, Open Door opened it, Give Item gave it, Train trained... False when it was cancelled (no way there, too heavy, locked, not enough money). Put it straight after that command."));
                 break;

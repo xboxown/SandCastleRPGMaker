@@ -134,6 +134,9 @@ public class WorldObject
     /// <summary>A weapon or armour's noise (the user, 2026-12-29): worn or held, its wearer walking is heard this many tiles further
     /// off by anyone who hears (Character Editor > It hears). 0: silent. Ultima 6, 7 and 8.</summary>
     public int NoiseTiles { get; set; }
+    /// <summary>Things on it (the user, 2026-12-29 - a hook with meat on it, a rack with swords): spots on its picture where other things
+    /// sit; Get takes the top one off, Drop / Use puts one on a spot that takes it. Any object type. Empty: nothing sits on it.</summary>
+    public List<ThingSpot> ThingSpots { get; set; } = new();
     /// <summary>A pressure plate: Advance IF > Weight on an object lists only these.</summary>
     public bool IsPressurePlate { get; set; }
     public int DestroyedSoundResourceId { get; set; } = -1;
@@ -353,6 +356,11 @@ public class ObjectInstance : IHasDollState
     /// it (an object's id; -1 none fits) and how hard it is to pick (0: it can't be picked). Null: as its kind in the Object Editor.</summary>
     public int? OwnKeyItemId { get; set; }
     public int? OwnPickLockDifficulty { get; set; }
+    /// <summary>What sits on each of its kind's spots now (an object's id; -1 nothing) - this placed one's own (Map Editor, then play).
+    /// Null: as its kind starts (each spot's Starts With).</summary>
+    public List<int>? OnSpots { get; set; }
+    /// <summary>Each spot's thing now: its own, else its kind's starting ones.</summary>
+    public List<int> SpotsNow(WorldObject kind) => OnSpots is { } own && own.Count == kind.ThingSpots.Count ? own : kind.ThingSpots.Select(s => s.StartsWith).ToList();
 
     /// <summary>Frame shown, for objects whose frames are states (a bed cover).</summary>
     public int FrameRuntime { get; set; }
@@ -497,4 +505,15 @@ public class ObjectDatabase
             while (obj.Bundle.Levels.Count < 8) obj.Bundle.Levels.Add(new SpriteLink());
         }
     }
+}
+
+/// <summary>A spot on an object where a thing sits (WorldObject.ThingSpots): the thing's picture's top-left on the object's picture (its
+/// pixels), what may go there (objects' ids; empty = anything) and what is there when the game starts (-1 nothing).</summary>
+public class ThingSpot
+{
+    public int X { get; set; }
+    public int Y { get; set; }
+    public List<int> Accepts { get; set; } = new();
+    public int StartsWith { get; set; } = -1;
+    public bool Takes(int objectId) => objectId >= 0 && (Accepts.Count == 0 || Accepts.Contains(objectId));
 }

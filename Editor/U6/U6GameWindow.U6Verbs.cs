@@ -365,6 +365,11 @@ public partial class U6GameWindow
             case HudVerb.Get:
                 if (thing is not (PlacedItemInstance or ObjectInstance)) { FinishHudVerb(name, W("NotPossible")); break; }
                 if (!NextTo(_player, cx, cy)) { FinishHudVerb(name, W("OutOfRange")); break; }
+                if (thing is ObjectInstance holder && TopThingOn(holder) is { } onTop) // something on it: that comes off (Things on it - b1104)
+                {
+                    HudAct(name, () => TakeThingOff(holder, Actor), W("Gets", onTop.Name, Actor.Name));
+                    break;
+                }
                 HudAct(name, () => PickUp(Actor, thing), W("Gets", name, Actor.Name));
                 break;
             case HudVerb.Use:

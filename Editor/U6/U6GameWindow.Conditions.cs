@@ -176,6 +176,12 @@ public partial class U6GameWindow
             case GameConditionKind.Destroyed: return HappenedTo("destroyed", c.Item, c);
             case GameConditionKind.Stolen: return HappenedTo("stolen", c.Item, c);
             case GameConditionKind.Used: return HappenedTo("used", c.Item, c);
+            case GameConditionKind.ThingOnIt: // (b1104) this object's spots - or any placed object's
+            {
+                bool Has(ObjectInstance o) => DefinitionOf(o) is { ThingSpots.Count: > 0 } d && o.SpotsNow(d).Any(id => id >= 0 && (c.Item is null || c.Item.ItemId == id));
+                var holder = (_conditionOwner ?? _firingOwner) as ObjectInstance;
+                return holder is not null ? Has(holder) : _map.Objects.Any(o => o.ContainerInstanceId < 0 && Has(o));
+            }
             case GameConditionKind.ExplosiveIgnited: return HappenedTo("ignited", c.Item, c);
             case GameConditionKind.Picklocked: return HappenedTo("picklocked", c.Item, c);
             case GameConditionKind.UnlockedByKey: return HappenedTo("unlockkey", c.Item, c);

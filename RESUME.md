@@ -175,3 +175,8 @@ own contents + lock. (2) Ultima 6 book: breaking / destroyed looks + open / clos
 Settings; Settings windows get the object's own name / weight / price / look first (SyncIntoSettings - a hidden field no longer
 brings back an old value). Harness "x ownlock N".
 b1103: the container items (What's inside / Starts locked / Key / Picklock) moved into AddObjectStateMenuItems (MainWindow.Objects.cs) - the Objects layer's right-click menu had none of them (the user: "it is not there").
+b1104: THINGS ON IT, part 1 (Windows). WorldObject.ThingSpots (ThingSpot X, Y, Accepts, StartsWith), ObjectInstance.OnSpots +
+SpotsNow; triggers ByItemPutOn / ByItemTakenOff; GameConditionKind.ThingOnIt. Object Editor "Things on it" canvas (any type -
+ObjectEditorWindow.ThingSpots.cs); Map Editor right-click "Things on this one". Windows U6 engine U6GameWindow.ThingsOn.cs: Get takes
+the top thing off, drop onto it (Combine.cs) / Use > On what? puts on; drawn on all three Windows engines (ObjectSlotPictures.WrapSpots).
+NEXT: Apple IIgs, MEGA65, C player (+ U7 / U8 Get / put), then the CommandList tutorial (rod, hook, meat).

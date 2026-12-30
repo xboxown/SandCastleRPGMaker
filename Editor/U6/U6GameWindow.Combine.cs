@@ -55,6 +55,13 @@ public partial class U6GameWindow
             StatusText.Text = $"You sow \"{sown.Name}\".";
             return true;
         }
+        // Things on it (b1104): dropped on an object with a free spot that takes it - it goes on the spot.
+        if (owner is ObjectInstance holder && target.ThingSpots.Count > 0 && PayloadIdentity(origin) is (ReferencedItemCategory.Object, int putId) && PutThingOn(holder, putId))
+        {
+            UseUpOne(origin);
+            StatusText.Text = $"\"{PayloadName(origin)}\" is on \"{target.Name}\" now.";
+            return true;
+        }
         if (!HasPagesFor(target, BookTriggerConditionBased.ByCombineItem)) return false;
         if (owner is ObjectInstance placed && !IsReachable(placed)) { Refuse(MousePointerKind.Blocked, CantReachMessage); return true; }
         var (category, itemId) = PayloadIdentity(origin);

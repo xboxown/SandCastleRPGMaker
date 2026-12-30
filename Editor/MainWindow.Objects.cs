@@ -196,6 +196,43 @@ public partial class MainWindow
     /// <summary>A placed object's own starting state in the right-click menu: Facing (chairs, beds), open / closed / locked (doors), lit (lights), each type's own settings, Quantity.</summary>
     private void AddObjectStateMenuItems(ContextMenu menu, WorldObject obj, ObjectInstance existing)
     {
+        if (obj.ThingSpots.Count > 0) // Things on it (b1104): what THIS one starts with on each spot - its kind's, or its own
+        {
+            var onIt = new MenuItem { Header = existing.OnSpots is null ? "Things on this one (its kind's)" : "Things on this one (its own)" };
+            var now = existing.SpotsNow(obj);
+            for (int i = 0; i < obj.ThingSpots.Count; i++)
+            {
+                int spot = i;
+                var spotDef = obj.ThingSpots[i];
+                string NameOf(int id) => id < 0 ? "nothing" : _objectDatabase.Objects.FirstOrDefault(o => o.Id == id)?.Name ?? $"#{id}";
+                var spotMenu = new MenuItem { Header = $"Spot {i + 1}: {NameOf(now[i])}" };
+                var choices = new List<int> { -1 };
+                choices.AddRange(spotDef.Accepts.Count > 0 ? spotDef.Accepts : _objectDatabase.Objects.Where(o => o.Id != obj.Id && o.Type is not (ObjectType.Tile or ObjectType.Roof or ObjectType.Wall)).OrderBy(o => o.Name).Select(o => o.Id));
+                foreach (int id in choices)
+                {
+                    int pick = id;
+                    var item = new MenuItem { Header = NameOf(pick), IsCheckable = true, IsChecked = now[spot] == pick };
+                    item.Click += (_, _) =>
+                    {
+                        var own = existing.SpotsNow(obj).ToList();
+                        own[spot] = pick;
+                        existing.OnSpots = own;
+                        RedrawAfterSettle(existing);
+                        StatusText.Text = $"This \"{obj.Name}\" starts with {NameOf(pick)} on spot {spot + 1} - its own.";
+                    };
+                    spotMenu.Items.Add(item);
+                }
+                onIt.Items.Add(spotMenu);
+            }
+            if (existing.OnSpots is not null)
+            {
+                onIt.Items.Add(new Separator());
+                var back = new MenuItem { Header = "Back to its kind's" };
+                back.Click += (_, _) => { existing.OnSpots = null; RedrawAfterSettle(existing); StatusText.Text = $"This \"{obj.Name}\" starts with its kind's things again."; };
+                onIt.Items.Add(back);
+            }
+            menu.Items.Add(onIt);
+        }
         if (obj.Type == ObjectType.Container) // (b1103: in both right-click menus - the Objects layer's and free placement's)
         {
             // Each placed container its own contents, like a Unity prefab: the kind stays one in the Object Editor (issues.odt 2026-12-29, b1096)
@@ -312,7 +349,7 @@ public partial class MainWindow
         HangsOnWall = source.HangsOnWall, StaysPut = source.StaysPut, BelongsToId = source.BelongsToId,
         // a placed container's own contents and lock go with its copy (b1102)
         IsLockedRuntime = source.IsLockedRuntime, IsMagicLockedRuntime = source.IsMagicLockedRuntime,
-        OwnKeyItemId = source.OwnKeyItemId, OwnPickLockDifficulty = source.OwnPickLockDifficulty,
+        OwnKeyItemId = source.OwnKeyItemId, OwnPickLockDifficulty = source.OwnPickLockDifficulty, OnSpots = source.OnSpots?.ToList(),
         OwnContents = source.OwnContents?.Select(c => new InventoryItemInstance { InstanceId = c.InstanceId, Category = c.Category, ItemId = c.ItemId, Quantity = c.Quantity }).ToList()
     };
 

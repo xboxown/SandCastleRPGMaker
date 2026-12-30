@@ -65,7 +65,9 @@ public enum GameConditionKind
     /// <summary>The item used on it came from someone's things (carried).</summary>
     UsedItemCarried,
     /// <summary>The item used on it lies on the map (one of its placed copies - the very one).</summary>
-    UsedItemOnMap
+    UsedItemOnMap,
+    /// <summary>Things on it (b1104): on an object's own page, that object has the item on one of its spots; elsewhere, any placed object has.</summary>
+    ThingOnIt
 }
 
 /// <summary>One test, with whichever of its settings its kind uses.</summary>
@@ -147,6 +149,7 @@ public static class GameConditions
         GameConditionKind.WeightOnObject => "Weight on an object (a pressure plate)",
         GameConditionKind.UsedItemCarried => "The item used on it is carried",
         GameConditionKind.UsedItemOnMap => "The item used on it lies on the map",
+        GameConditionKind.ThingOnIt => "It has a thing on it (Things on it)",
         _ => kind.ToString()
     };
 

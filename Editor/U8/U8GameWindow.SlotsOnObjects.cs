@@ -15,7 +15,7 @@ public partial class U8GameWindow
 
     private FrameworkElement WithSlotItems(FrameworkElement body, SpriteEntry? sprite, ObjectInstance instance, WorldObject? obj, List<SpriteAnimator>? animators)
     {
-        var shown = ObjectSlotPictures.Wrap(body, sprite, instance, obj, _objects, _sprites, _resources, animators, OwnLookOf);
+        var shown = ObjectSlotPictures.WrapSpots(ObjectSlotPictures.Wrap(body, sprite, instance, obj, _objects, _sprites, _resources, animators, OwnLookOf), sprite, instance, obj, _objects, _sprites); // + things on it (b1104)
         _slotsShown[instance] = ObjectSlotPictures.Signature(instance, _objects);
         return shown;
     }

@@ -71,6 +71,30 @@ internal static class ObjectSlotPictures
         return holder;
     }
 
+    /// <summary>Things on it (WorldObject.ThingSpots - b1104): what sits on each spot, drawn there over the object's picture.</summary>
+    public static FrameworkElement WrapSpots(FrameworkElement body, SpriteEntry? bodySprite, ObjectInstance instance, WorldObject? obj, ObjectDatabase objects, SpriteDatabase sprites)
+    {
+        if (obj is null || obj.ThingSpots.Count == 0 || double.IsNaN(body.Width) || double.IsNaN(body.Height)) return body;
+        var now = instance.SpotsNow(obj);
+        if (now.All(id => id < 0)) return body;
+        var first = DollLook.Frame(bodySprite);
+        double scale = first is null ? 1 : Math.Min(body.Width / Math.Max(1, first.PixelWidth), body.Height / Math.Max(1, first.PixelHeight));
+        double insetX = first is null ? 0 : (body.Width - first.PixelWidth * scale) / 2, insetY = first is null ? 0 : (body.Height - first.PixelHeight * scale) / 2;
+        var holder = new Canvas { Width = body.Width, Height = body.Height, IsHitTestVisible = true };
+        holder.Children.Add(body);
+        for (int i = 0; i < obj.ThingSpots.Count && i < now.Count; i++)
+        {
+            if (objects.Objects.FirstOrDefault(o => o.Id == now[i]) is not { } thing) continue;
+            if (DollLook.Frame(ObjectLooks.Find(sprites, thing.SpriteGroup, thing.SpriteName)) is not { } frame) continue;
+            var picture = new Image { Width = frame.PixelWidth * scale, Height = frame.PixelHeight * scale, Stretch = Stretch.Fill, Source = frame, IsHitTestVisible = false };
+            RenderOptions.SetBitmapScalingMode(picture, BitmapScalingMode.NearestNeighbor);
+            Canvas.SetLeft(picture, insetX + obj.ThingSpots[i].X * scale);
+            Canvas.SetTop(picture, insetY + obj.ThingSpots[i].Y * scale);
+            holder.Children.Add(picture);
+        }
+        return holder;
+    }
+
     /// <summary>The item a click landed on, if it was one drawn on this object's picture.</summary>
     public static Piece? Clicked(DependencyObject? hit, UIElement visual)
     {

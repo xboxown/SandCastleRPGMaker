@@ -75,7 +75,11 @@ public enum BookTriggerConditionBased
     ByUseSelf,
     /// <summary>By Throw Away (the user, 2026-12-29): a container thrown - dropped more than one square from whoever threw it (a vase, a
     /// glass: break it, or not). Ultima 5 to 8.</summary>
-    ByThrowAway
+    ByThrowAway,
+    /// <summary>Something was put on one of its spots (Things on it - b1104).</summary>
+    ByItemPutOn,
+    /// <summary>Something was taken off one of its spots.</summary>
+    ByItemTakenOff
 }
 
 /// <summary>
