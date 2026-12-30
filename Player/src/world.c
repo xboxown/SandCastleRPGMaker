@@ -1437,6 +1437,19 @@ int world_spot_any(int objectId)
     for (int i = 0; i < thingCount; i++) if (!things[i].gone && world_spot_has(things[i].uid, objectId)) return 1;
     return 0;
 }
+/* Some placed holder on this map has a free spot that would take it: 1 (U6GameWindow.ThingsOn.cs SomeSpotTakes - b1122). */
+int world_spot_free_for(int objectId)
+{
+    for (int i = 0; i < thingCount; i++)
+    {
+        Thing *t = &things[i];
+        if (t->gone || t->category != 4) continue;
+        cJSON *kind = object_json_of(t->itemId), *spots = get(kind, "ThingSpots");
+        for (int k = 0; k < cJSON_GetArraySize(spots); k++)
+            if (spot_thing(t, kind, k) < 0 && spot_takes(cJSON_GetArrayItem(spots, k), objectId)) return 1;
+    }
+    return 0;
+}
 /* Get: the top thing off (its id, -1 none). */
 int world_spot_take(int uid)
 {

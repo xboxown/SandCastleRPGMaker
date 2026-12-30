@@ -849,6 +849,33 @@ static void identify(const Target *t)
     }
 }
 
+/* Use a carried thing that fits a spot somewhere: "On what?" - and on that object it goes (U6GameWindow.ThingsOn.cs UseToPutOn - b1122). */
+static Item *putOnItem;
+static cJSON *put_on_def(int id)
+{
+    cJSON *o;
+    cJSON_ArrayForEach(o, get(get(project(), "Objects"), "Objects")) if (num(o, "Id", -2) == id) return o;
+    return NULL;
+}
+static void put_on_target(void *context, const GumpsPick *pick)
+{
+    (void)context;
+    Item *it = putOnItem;
+    putOnItem = NULL;
+    if (!it || !items_alive(it)) return;
+    int id = items_item_id(it);
+    char line[160], name[64];
+    item_label(it, name, sizeof name);
+    if (pick->uid > 0 && world_reachable_thing(pick->uid) && world_spot_put(pick->uid, id))
+    {
+        cJSON *holder = put_on_def(world_thing_object_id(pick->uid));
+        items_use_up_one(it);
+        snprintf(line, sizeof line, "\"%s\" is on \"%s\" now.", name, holder ? str(holder, "Name") : "it");
+        game_log(line);
+    }
+    else game_log("Not possible.");
+}
+
 /* Double-clicking something carried: a container opens; a book or an object - its own By Use events, a light lit or put out. */
 static void use_carried(Item *it)
 {
@@ -860,6 +887,15 @@ static void use_carried(Item *it)
     if (category == CAT_OBJECT && magic_use_carried(it)) return; /* a potion, food, a useable object, a spellbook */
     if (events_fire_item(category, id, TR_USE)) return;
     if (category == CAT_OBJECT && items_use_light(it)) return;
+    if (category == CAT_OBJECT && world_spot_free_for(id)) /* a thing that goes on a spot: "On what?" (b1122) */
+    {
+        char prompt[96], name[64];
+        item_label(it, name, sizeof name);
+        snprintf(prompt, sizeof prompt, "Use \"%s\" on what?", name);
+        putOnItem = it;
+        gumps_choose_target(prompt, put_on_target, &putOnItem);
+        return;
+    }
     if (category == CAT_BOOK) books_read(id); /* no By Use page of its own: it's read */
 }
 
