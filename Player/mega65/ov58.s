@@ -1,4 +1,10 @@
-;@org $2400
+;@org $1200
+; b1108: the MEGA65 main program grows past its window - $1200-$23FF (the system leaves it alone: tested) holds the
+; talk and formulas (m65talk.s, m65expr.s); the music driver stays at $2400. Copied once at the start (u6.s), kept in saves (ov34).
+        .include "m65talk.s"
+        .include "m65expr.s"
+        .fill $2400 - *
+
 ; Sandcastle RPG Maker - MEGA65 Ultima 6 player, overlay 58: THE MUSIC DRIVER (Task E, b1070) - not an overlay of the window: it
 ; lives at $2400 (free once the loader at $2001 has run - overlay 48 +6 copies it there at the start) and is called once a frame
 ; by the core's frame waits (tick, idle). A Sound Composer song (the editor's "SQ" blob, Engine/ComposerSong.cs Mega65Seq) in

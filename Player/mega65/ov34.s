@@ -25,7 +25,7 @@ CKSOFF  = $be800                ; the checksums: image + $BE800 (b1045: the imag
 MAXBLK  = 3048
 CKBLKS  = 24                    ; (the checksums' blocks: 1/1 - 1/24 - b1045)
 REG_N   = 16
-CORELEN = $9E00 - $3000          ; (b1045: all of the core's code and variables - $9400 on hold the position, the map...)
+CORELEN = $9E00 - $1200          ; (b1045: all of the core's code and variables - $9400 on hold the position, the map...)
 
 opsave: jsr savegame
         lda #2
@@ -183,8 +183,8 @@ imgat:  lda #<(INFO+1148)
 buildregions:
         lda #0
         sta REGN
-        lda #$00                ; the core: $3000 - $9DFF (b1045)
-        ldx #$30
+        lda #$00                ; the core: $1200 - $9DFF (b1045; b1108 from $1200 - the talk and formulas there, overlay 58)
+        ldx #$12
         ldy #$00
         jsr reg0
         lda #<(CORELEN / 256)

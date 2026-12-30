@@ -73,11 +73,11 @@ main:   lda #$60                ; the music driver's place ($2400): a lone RTS u
         sta DDST+2
         sta DMBD
         sta DCMD
-        lda #>MDRV
+        lda #$12                ; (b1108: overlay 58 is $1200 - $2BFF: the talk and formulas, then the music driver at $2400)
         sta DDST+1
         lda #0
         sta DCNT
-        lda #$08
+        lda #$1a
         sta DCNT+1
         lda #6
         sta DTRANS
@@ -3501,9 +3501,7 @@ solidat:
         .include "m65disk.s"
         .include "m65text.s"
         .include "m65events.s"
-        .include "m65talk.s"
         .include "m65ext.s"
-        .include "m65expr.s"
         .include "m65cmds.s"
         .include "m65who.s"
         .include "m65cmds2.s"
@@ -3514,6 +3512,7 @@ solidat:
         .include "m65own.s"
         .include "m65maps.s"
         .include "m65swap.s"
+        .include "lowsyms.s"    ; (b1108: m65talk.s and m65expr.s live at $1200 - overlay 58; their addresses, made by lowsyms.py)
 
 TKI:    .byte 0
 KQ:     .byte 0
