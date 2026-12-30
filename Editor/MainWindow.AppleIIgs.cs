@@ -1592,6 +1592,7 @@ public partial class MainWindow
             },
             Names = formulaNames,
             StatByName = StatNamed,
+            MoreConditions = true, // (the IIgs and the MEGA65 - not the Commodore 64's Ultima 5: b1117)
             ObjectFacts = id => _objectDatabase.Objects.FirstOrDefault(o => o.Id == id) is { } of
                 ? ((of.Type == ObjectType.Weapon && of.Weapon.Ammo == WeaponAmmo.Charges) ? Math.Max(0, of.Weapon.Charges) : Math.Max(0, of.Spellbook.U8FocusCharges),
                    of.Type == ObjectType.Trap || (of.Type == ObjectType.Tile && !of.IsSolid) || (of.Type == ObjectType.Tile && of.IsSolid) || of.AllowCellElevation)

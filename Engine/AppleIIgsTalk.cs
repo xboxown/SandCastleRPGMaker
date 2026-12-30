@@ -85,6 +85,9 @@ public sealed class AppleIIgsTalk
         /// <summary>An object kind (by id): the charges a new one has, and whether things on its square rest on it (flat - a trap,
         /// a tile one walks on - or elevating: Windows' ResolveStackInfo). For the Weight On / Item Charges conditions (b1114).</summary>
         public Func<int, (int Charges, bool Flat)>? ObjectFacts;
+        /// <summary>The Apple IIgs / MEGA65 (Ultima 6) only: op 36 kinds 11-17 (gcmore.s, overlay 60). The Commodore 64's Ultima 5
+        /// player has none of them - left false there, those conditions stay "left out" as before (b1117).</summary>
+        public bool MoreConditions;
         /// <summary>"KitPiece:Object:71:0" in the Object Kit copy whose event this is -> its place in the copy's pieces (kit.s KitPieceThing, b905); null: none.</summary>
         public Func<string, int?>? KitPiece;
         /// <summary>Fire Missile: a Projectile object (its id) -> its damage (min, max); null: not a projectile.</summary>
@@ -707,12 +710,12 @@ public sealed class AppleIIgsTalk
                 B(36); B(10);
                 break;
             // b1114 (the parity clean-up): the rest of Windows' TestWorldCondition / .Conditions.cs - op 36 kinds 11-17 (gcmore.s)
-            case GameConditionKind.InParty:
+            case GameConditionKind.InParty when Extra?.MoreConditions == true:
                 if (c.CharacterId == Engine.GameCondition.Anyone) { B(36); B(11); W(0xFFFE); W(0); W(Math.Max(1, c.Number)); }
                 else if (WhoOf(c.CharacterId, out int ipm, out int ipx)) { B(36); B(11); W(ipm); W(ipx); W(0); }
                 else Truth(false);
                 break;
-            case GameConditionKind.CharacterState:
+            case GameConditionKind.CharacterState when Extra?.MoreConditions == true:
             {
                 int state = c.Value switch
                 {
@@ -728,11 +731,11 @@ public sealed class AppleIIgsTalk
                 else Truth(false);
                 break;
             }
-            case GameConditionKind.EnemyNear:
+            case GameConditionKind.EnemyNear when Extra?.MoreConditions == true:
                 if (WhoOf(c.CharacterId, out int enm, out int enx)) { B(36); B(13); W(enm); W(enx); W(Math.Max(1, c.Number)); }
                 else Truth(false);
                 break;
-            case GameConditionKind.ObjectsInArea:
+            case GameConditionKind.ObjectsInArea when Extra?.MoreConditions == true:
                 if (WhoOf(c.CharacterId, out int oam, out int oax))
                 {
                     B(36); B(14); W(oam); W(oax); W(c.Item is { ItemId: >= 0 } ? ItemName(c.Item) : 0xFFFF); W(Math.Max(0, c.Number2)); W(c.On == false ? 1 : 0);
@@ -740,7 +743,7 @@ public sealed class AppleIIgsTalk
                 }
                 else Truth(false);
                 break;
-            case GameConditionKind.ItemCharges:
+            case GameConditionKind.ItemCharges when Extra?.MoreConditions == true:
                 if (c.Item is { ItemId: >= 0 } chIt && WhoOf(c.CharacterId, out int chm, out int chx))
                 {
                     int fresh = chIt.Category == ReferencedItemCategory.Object ? Extra?.ObjectFacts?.Invoke(chIt.ItemId).Charges ?? 0 : 0;
@@ -748,7 +751,7 @@ public sealed class AppleIIgsTalk
                 }
                 else Truth(false);
                 break;
-            case GameConditionKind.WeightOnObject:
+            case GameConditionKind.WeightOnObject when Extra?.MoreConditions == true:
                 if (c.Item is { ItemId: >= 0 } wIt)
                 {
                     bool flat = wIt.Category == ReferencedItemCategory.Object && (Extra?.ObjectFacts?.Invoke(wIt.ItemId).Flat ?? false);
@@ -756,7 +759,7 @@ public sealed class AppleIIgsTalk
                 }
                 else Truth(false);
                 break;
-            case GameConditionKind.ThingOnIt:
+            case GameConditionKind.ThingOnIt when Extra?.MoreConditions == true:
                 B(36); B(17); W(c.Item is { ItemId: >= 0 } ? ItemName(c.Item) : 0xFFFF);
                 break;
             case GameConditionKind.TimeDate:

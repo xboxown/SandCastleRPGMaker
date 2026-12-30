@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1117** (2026-12-29) - Fix (Ultima 5 kept apart): the 7 new Advanced If conditions of b1114 were also being packed into Commodore 64 Ultima 5 games, whose player can't run them (it shares the event compiler with the IIgs). Now only the Apple IIgs and MEGA65 (Ultima 6) get them; on the Commodore 64 they are reported as left out again, as before.
 - **b1116** (2026-12-29) - Parity clean-up 3: the C player (Linux, Macs, Amigas, MorphOS, PS2, PS3) gets It Has A Thing On It, the one Advanced If condition it lacked (its other six were there) - this object's spots, else any holder on the map, as Windows.
 - **b1115** (2026-12-29) - Parity clean-up 2: the MEGA65 now does the same 7 Advanced If conditions as Windows and the IIgs (new overlay 60): In The Party, Character Is, Enemy Nearby, Objects In An Area, Item Charges, Weight On An Object, It Has A Thing On It. Tested in both emulators with a test page: It Has A Thing On It and Objects In An Area answered right on each.
 - **b1114** (2026-12-29) - Parity clean-up 1: the Apple IIgs now does every Advanced If condition Windows does - In The Party, Character Is (knocked out, in combat, dead, controlled, each ailment), Enemy Nearby, Objects In An Area (lit only too), Item Charges, Weight On An Object (flat / elevating things, who stands there - characters' Body weights now in the IIgs's weights), It Has A Thing On It - each as Windows' TestWorldCondition / .Conditions.cs.
