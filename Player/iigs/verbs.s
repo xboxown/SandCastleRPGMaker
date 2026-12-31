@@ -1076,8 +1076,7 @@ GridLook:
         sta ItemPtr
         lda GridRec+2
         sta ItemPtr+2
-        jsr ObjFlags
-        ldy #8
+        ldy #8                  ; (b1145: not ObjFlags here - it took the last map thing looked at - a crowbar, a crate - instead)
         lda [ItemPtr],y
         ldx #26
         jsr ObjEvent
