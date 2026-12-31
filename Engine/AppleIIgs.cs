@@ -919,6 +919,8 @@ public sealed class AppleIIgsGamePack
     public List<(int Map, int Place, int Set)> VerboseWho { get; } = new();
     /// <summary>b1137: the HUD has no text area - the characters' lines float over them (System Settings > Floating Text's colour).</summary>
     public bool FloatLines { get; set; }
+    /// <summary>The floating lines' own font (a QuickDraw font record; empty: the game's font) - b1151.</summary>
+    public byte[] FloatFont { get; set; } = Array.Empty<byte>();
     /// <summary>b1143 theft: owned map things (object, owner's map and place - $FFFF none, faction - $FFFF none), factions allied, each faction's theft penalty.</summary>
     public List<(int Obj, int Map, int Place, int Faction)> Owned { get; } = new();
     public List<(int A, int B)> AllyPairs { get; } = new();
@@ -942,7 +944,7 @@ public sealed class AppleIIgsGamePack
         w.Write(Version);
         w.Write((ushort)0);
         foreach (ushort c in Palette) w.Write(c);
-        var title = Encoding.ASCII.GetBytes(new string(Title.Select(ch => ch is >= ' ' and <= '~' ? ch : '?').Take(60).ToArray()));
+        var title = Encoding.ASCII.GetBytes(new string(RetroText.Plain(Title).Select(ch => ch is >= ' ' and <= '~' ? ch : '?').Take(60).ToArray()));
         w.Write((byte)title.Length); w.Write(title);
         Marks["tiles"] = (int)ms.Position;
         w.Write((ushort)Tiles.Count);
@@ -1007,7 +1009,7 @@ public sealed class AppleIIgsGamePack
         foreach (var (x, y, color, text) in Labels)
         {
             // (a lone \u0001: the Avatar's name as it is now - main.s LabelList, b1132)
-            var t = Encoding.ASCII.GetBytes(text == "\u0001" ? text : new string(text.Select(ch => ch is >= ' ' and <= '~' ? ch : '?').Take(40).ToArray()));
+            var t = Encoding.ASCII.GetBytes(text == "\u0001" ? text : new string(RetroText.Plain(text).Select(ch => ch is >= ' ' and <= '~' ? ch : '?').Take(40).ToArray()));
             w.Write((ushort)x); w.Write((ushort)y); w.Write((ushort)color); w.Write((byte)t.Length); w.Write(t); w.Write((byte)0);
         }
         foreach (var r in new[] { PortraitRect, NameRect }) { w.Write((ushort)r.X); w.Write((ushort)r.Y); w.Write((ushort)r.Width); w.Write((ushort)r.Height); }
@@ -1043,7 +1045,7 @@ public sealed class AppleIIgsGamePack
         w.Write((ushort)Sounds.Count);
         foreach (var (name, rate, data) in Sounds)
         {
-            var n = Encoding.ASCII.GetBytes(new string(name.Select(ch => ch is >= ' ' and <= '~' ? ch : '?').Take(31).ToArray()));
+            var n = Encoding.ASCII.GetBytes(new string(RetroText.Plain(name).Select(ch => ch is >= ' ' and <= '~' ? ch : '?').Take(31).ToArray()));
             w.Write((byte)n.Length); w.Write(n); w.Write((ushort)rate); w.Write(data.Length);
             w.Write((ushort)Math.Clamp(rate * 32 / 1645, 1, 0xFFFF));
             int index = Sounds.FindIndex(x => ReferenceEquals(x.Data, data));
@@ -1141,7 +1143,7 @@ public sealed class AppleIIgsGamePack
         foreach (var v in Vehicles.Take(16))
         {
             int vat = vtext.Count;
-            vtext.AddRange(System.Text.Encoding.ASCII.GetBytes(new string(v.DeedText.Select(ch => ch is >= ' ' and <= '~' ? ch : '?').Take(100).ToArray())));
+            vtext.AddRange(System.Text.Encoding.ASCII.GetBytes(new string(RetroText.Plain(v.DeedText).Select(ch => ch is >= ' ' and <= '~' ? ch : '?').Take(100).ToArray())));
             vtext.Add(0);
             foreach (int n in new[] { v.Map, v.Template, v.Left, v.Top, v.W, v.D, v.Move, v.Ticks, v.Deed, vat, v.SndStart, v.SndMove, v.SndStop }) w.Write((ushort)n);
         }
@@ -1354,7 +1356,7 @@ public sealed class AppleIIgsGamePack
         {
             w.Write((ushort)wp.X); w.Write((ushort)wp.Y); w.Write((ushort)wp.W); w.Write((ushort)wp.H); w.Write((ushort)wp.Color);
             string pat = (wp.Pattern.Trim().Length > 0 ? wp.Pattern : HudPiece.WeightsPattern).Replace("{EMax}", "\u0002").Replace("{IMax}", "\u0004").Replace("{E}", "\u0001").Replace("{I}", "\u0003");
-            var pb = Encoding.ASCII.GetBytes(new string(pat.Select(ch => ch is >= ' ' and <= '~' or '\u0001' or '\u0002' or '\u0003' or '\u0004' ? ch : '?').Take(40).ToArray()));
+            var pb = Encoding.ASCII.GetBytes(new string(RetroText.Plain(pat).Select(ch => ch is >= ' ' and <= '~' or '\u0001' or '\u0002' or '\u0003' or '\u0004' ? ch : '?').Take(40).ToArray()));
             w.Write((byte)pb.Length); w.Write(pb); w.Write((byte)0);
         }
         else w.Write((ushort)0xFFFF);
@@ -1418,6 +1420,8 @@ public sealed class AppleIIgsGamePack
             }
             w.Write((ushort)kb.Length); w.Write(kb.ToArray());
         }
+        Marks["floatfont"] = (int)ms.Position; // (b1151: u16 length, the font record, padded even)
+        w.Write((ushort)FloatFont.Length); w.Write(FloatFont); if ((FloatFont.Length & 1) != 0) w.Write((byte)0);
         Marks["spots"] = (int)ms.Position;
         w.Write((ushort)SpotDefs.Count);
         foreach (var (sn, sps) in SpotDefs)
@@ -1428,7 +1432,7 @@ public sealed class AppleIIgsGamePack
         return ms.ToArray();
     }
 
-    private static byte[] Ascii(string text, int max) => Encoding.ASCII.GetBytes(new string(text.Select(ch => ch is >= ' ' and <= '~' ? ch : ch == '\u2019' ? '\'' : '?').Take(max).ToArray()));
+    private static byte[] Ascii(string text, int max) => Encoding.ASCII.GetBytes(new string(RetroText.Plain(text).Select(ch => ch is >= ' ' and <= '~' ? ch : ch == '\u2019' ? '\'' : '?').Take(max).ToArray()));
 
     /// <summary>Every file of the game but the player: GAME.DAT, then each sound as its own file SND.1, SND.2... (ProDOS type $D8: SND).</summary>
     public List<(string Name, byte FileType, ushort AuxType, byte[] Data)> Files()
@@ -1611,7 +1615,7 @@ public static class AppleIIgsDisks
         return ms.ToArray();
         void Str(string text, int max)
         {
-            var t = Encoding.ASCII.GetBytes(new string(text.Select(ch => ch is >= ' ' and <= '~' ? ch : '?').Take(max).ToArray()));
+            var t = Encoding.ASCII.GetBytes(new string(RetroText.Plain(text).Select(ch => ch is >= ' ' and <= '~' ? ch : '?').Take(max).ToArray()));
             w.Write((byte)t.Length); w.Write(t); w.Write((byte)0);
         }
     }

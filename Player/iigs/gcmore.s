@@ -1523,8 +1523,12 @@ FloatAdd:
         lda #1
         sta >FqLn+12,x
         jmp FloatDraw
-; the floating lines on the screen (after the view is)
+; the floating lines on the screen (after the view is) - in their own font if the game has one (b1151)
 FloatDraw:
+        jsr FfOn
+        jsr FloatDraw0
+        jmp FfOff
+FloatDraw0:
         ldx #0
 .l:     lda >FqLn+12,x
         bne .on
@@ -2468,7 +2472,7 @@ KtParse:
         adc #2
         adc T4
         tay
-        jmp ParseSpots
+        jmp FfParse
 ; A = a name: carry set, Src = its kite's record
 KtFind: sta >KtNm
         lda >KtPtr
@@ -2881,4 +2885,212 @@ KfT:    .dd 0
 KfLeft: .dw 0
         .ds 12
         .ds 32*(KF_N-1)
+        .near
+
+; ---- HUD Panel: Show a member (5), Open a carried bag (6) - b1151, as Windows: EXT HUD 6 act, map, place ($FFFF the Avatar, $FFFE the
+; member shown now), and for 6 the bag's name ($FFFF any bag): that member shown; for 6 the inventory view, the bag open in the grid ----
+XtPanelMore:
+        ldy HlLvY0
+        lda [TalkPtr],y
+        sta >PmMap
+        iny
+        iny
+        lda [TalkPtr],y
+        sta >PmIdx
+        iny
+        iny
+        lda #$FFFF
+        sta >PmBag
+        lda HlLvIdx
+        cmp #6
+        bne .n6
+        lda [TalkPtr],y
+        sta >PmBag
+.n6:    lda >PmMap
+        cmp #$FFFE
+        beq .shown
+        cmp #$FFFF
+        bne .find
+        lda #0
+        bra .set
+.find:  lda #0
+        sta >PmI
+.l:     lda >PmI
+        cmp PartyN
+        bcc .one
+        brl .done               ; (not a member: nothing - as Windows)
+.one:   jsr MemberAt
+        ldy #P_MAP
+        lda [MP],y
+        cmp >PmMap
+        bne .nx
+        ldy #P_IDX
+        lda [MP],y
+        cmp >PmIdx
+        bne .nx
+        lda >PmI
+        inc a
+        bra .set
+.nx:    lda >PmI
+        inc a
+        sta >PmI
+        bra .l
+.set:   sta ViewIdx
+.shown: jsr SetOwner
+        lda HlLvIdx
+        cmp #6
+        beq .bag
+        jsr DrawPanel
+        jsr RefreshInventory
+        brl .done
+.bag:   lda PanelView           ; the inventory view
+        beq .inv
+        jsr ToggleView
+.inv:   lda #0
+        sta >PmI
+.b:     lda >PmI
+        cmp ObjCount
+        bcs .nb
+        jsr ObjAt
+        ldy #6                  ; carried, a bag, this member's
+        lda [ItemPtr],y
+        and #64+128
+        cmp #64+128
+        bne .bn
+        ldy #14
+        lda [ItemPtr],y
+        cmp CurOwner
+        bne .bn
+        lda >PmBag
+        cmp #$FFFF
+        beq .got
+        ldy #8
+        cmp [ItemPtr],y
+        beq .got
+.bn:    lda >PmI
+        inc a
+        sta >PmI
+        bra .b
+.got:   lda >PmI
+        sta OpenBag
+        stz InvSel
+.nb:    jsr DrawPanel
+        jsr RefreshInventory
+.done:  lda HlLvIdx
+        cmp #6
+        beq .l10
+        lda #8
+        jmp Next
+.l10:   lda #10
+        jmp Next
+        .far
+PmMap:  .dw 0
+PmIdx:  .dw 0
+PmBag:  .dw 0
+PmI:    .dw 0
+        .near
+
+; ---- the floating lines' own font (b1151 - System Settings > Floating Text: font and size, as Windows): GAME.DAT's floatfont - u16
+; length, a QuickDraw font record (padded even); none: the game's font ----
+FfParse:
+        tya
+        clc
+        adc Ptr
+        sta Src
+        lda Ptr+2
+        adc #0
+        sta Src+2
+        lda [Src]
+        sta >FfLen
+        lda Src
+        clc
+        adc #2
+        sta >FfPtr
+        lda Src+2
+        adc #0
+        sta >FfPtr+2
+        lda >FfLen
+        inc a
+        and #$FFFE
+        clc
+        adc #2
+        sta T4
+        tya
+        clc
+        adc T4
+        tay
+        jmp ParseSpots
+; switched to it (the font in use kept)
+FfOn:   lda >FfLen
+        bne .go
+        rts
+.go:
+        pha
+        pha
+        tool $9504              ; GetFont
+        pla
+        sta >FfOld
+        pla
+        sta >FfOld+2
+        lda >FfHdl
+        ora >FfHdl+2
+        bne .set
+        pha
+        pha
+        pea 0
+        lda >FfLen
+        pha
+        lda UserId
+        pha
+        pea $C000
+        pea 0
+        pea 0
+        tool $0902              ; NewHandle
+        pla
+        sta >FfHdl
+        pla
+        sta >FfHdl+2
+        bcs .no
+        lda >FfPtr+2
+        pha
+        lda >FfPtr
+        pha
+        lda >FfHdl+2
+        pha
+        lda >FfHdl
+        pha
+        pea 0
+        lda >FfLen
+        pha
+        tool $2802              ; PtrToHand
+.set:   lda >FfHdl+2
+        pha
+        lda >FfHdl
+        pha
+        tool $9404              ; SetFont
+        lda #1
+        sta >FfIn
+.o:     rts
+.no:    lda #0
+        sta >FfHdl
+        sta >FfHdl+2
+        sta >FfLen
+        rts
+; and back to the font it had
+FfOff:  lda >FfIn
+        beq .o
+        lda #0
+        sta >FfIn
+        lda >FfOld+2
+        pha
+        lda >FfOld
+        pha
+        tool $9404              ; SetFont
+.o:     rts
+        .far
+FfLen:  .dw 0
+FfPtr:  .dd 0
+FfHdl:  .dd 0
+FfOld:  .dd 0
+FfIn:   .dw 0
         .near

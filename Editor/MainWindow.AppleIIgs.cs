@@ -442,9 +442,9 @@ public partial class MainWindow
     /// see-through edges trimmed to its ink with a pixel after it, a solid one whole; at most 10 pixels high (LINE_H), shrunk if taller.
     /// None (no frames): the IIgs's own font, as before.
     /// </summary>
-    private byte[] IIgsFont()
+    private byte[] IIgsFont(string? fontName = null, int maxHeight = 10, int wantHeight = 0)
     {
-        if (_spriteDatabase.FindFont(SpriteDatabase.InGameFontName) is not { Frames.Count: > 0 } entry) return Array.Empty<byte>();
+        if (_spriteDatabase.FindFont(fontName ?? SpriteDatabase.InGameFontName) is not { Frames.Count: > 0 } entry) return Array.Empty<byte>();
         var cells = new List<(char Ch, bool[,] Ink, bool Solid)>();
         for (int i = 0; i < entry.Frames.Count; i++)
         {
@@ -467,7 +467,7 @@ public partial class MainWindow
         }
         if (cells.Count == 0 || cells.All(c => !c.Solid && !c.Ink.Cast<bool>().Any(b => b))) return Array.Empty<byte>();
         int cellH = cells.Max(c => c.Ink.GetLength(0));
-        double k = cellH > 10 ? 10.0 / cellH : 1.0;
+        double k = wantHeight > 0 ? wantHeight / (double)cellH : cellH > maxHeight ? maxHeight / (double)cellH : 1.0;
         int height = Math.Max(1, (int)Math.Round(cellH * k));
         var glyphs = new List<AppleIIgsFont.Glyph>();
         int bottom = 0;
@@ -494,6 +494,44 @@ public partial class MainWindow
         }
         int descent = bottom == 0 ? 0 : Math.Clamp(height - 1 - bottom, 0, height / 2);
         return AppleIIgsFont.Build(glyphs, height - descent, descent);
+    }
+
+    /// <summary>The floating lines' own font (b1151 - System Settings > Floating Text: its font and size, as Windows), for the Apple
+    /// IIgs and the MEGA65 alike (a QuickDraw font record - the MEGA65 reads its strike): a Windows font drawn at that size, a sprite
+    /// font (or the game's own) scaled to it. Nothing set: none (the lines use the game's font).</summary>
+    private byte[] FloatFont()
+    {
+        var u6 = _systemSettings.Ultima6;
+        string font = u6.FloatingFont ?? "";
+        int size = u6.FloatingSize;
+        if (font.Length == 0 && size <= 0) return Array.Empty<byte>();
+        int px = Math.Clamp(size > 0 ? size : 10, 6, 24);
+        if (font.StartsWith("std:"))
+        {
+            var face = new System.Windows.Media.Typeface(font[4..]);
+            var glyphs = new List<AppleIIgsFont.Glyph>();
+            int height = px + px / 3, descent = px / 4;
+            for (char ch = ' '; ch <= '~'; ch++)
+            {
+                var ft = new System.Windows.Media.FormattedText(ch.ToString(), System.Globalization.CultureInfo.InvariantCulture, System.Windows.FlowDirection.LeftToRight, face, px, System.Windows.Media.Brushes.White, 1.0);
+                int w = Math.Max(1, (int)Math.Ceiling(ft.WidthIncludingTrailingWhitespace));
+                var dv = new System.Windows.Media.DrawingVisual();
+                using (var dc = dv.RenderOpen()) dc.DrawText(ft, new System.Windows.Point(0, (height - descent) - ft.Baseline));
+                var bmp = new System.Windows.Media.Imaging.RenderTargetBitmap(w, height, 96, 96, System.Windows.Media.PixelFormats.Pbgra32);
+                bmp.Render(dv);
+                var pix = new byte[w * height * 4];
+                bmp.CopyPixels(pix, w * 4, 0);
+                var ink = new bool[height, w];
+                int left = w, right = -1;
+                for (int y = 0; y < height; y++) for (int x = 0; x < w; x++) if (pix[(y * w + x) * 4 + 3] >= 110) { ink[y, x] = true; left = Math.Min(left, x); right = Math.Max(right, x); }
+                if (right < 0) { glyphs.Add(new(ch, new bool[height, 0], Math.Max(2, w))); continue; }
+                var trimmed = new bool[height, right - left + 1];
+                for (int y = 0; y < height; y++) for (int x = left; x <= right; x++) trimmed[y, x - left] = ink[y, x];
+                glyphs.Add(new(ch, trimmed, right - left + 2));
+            }
+            return AppleIIgsFont.Build(glyphs, height - descent, descent);
+        }
+        return IIgsFont(font.Length > 0 ? font : null, 24, px);
     }
 
     /// <summary>A title made as a HUD, as one 320 x 200 picture for the IIgs: its frame, its pictures (their first frame) and its words in
@@ -2546,6 +2584,7 @@ public partial class MainWindow
         }
         foreach (var (px, w, h) in spritePixels) { pack.Sprites.Add((w, h, SuperHiRes.Pack(px, w, h, pack.Palette, spriteZeroIsClear: true))); pack.ArgbSprites.Add((px, w, h)); }
         pack.Font = IIgsFont();
+        pack.FloatFont = FloatFont(); // (b1151: the floating lines' own font and size)
         // Plants', tools', stations' and instruments' records (Engine/AppleIIgs.cs Specials); carried ones get their code too.
         {
             var toolKinds = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);

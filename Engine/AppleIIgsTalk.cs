@@ -292,7 +292,7 @@ public sealed class AppleIIgsTalk
     {
         var talk = new AppleIIgsTalk(_ => 0, null, null, null);
         string words = ColourMarks(text.Replace("\r", "").TrimEnd());
-        var bytes = Encoding.Latin1.GetBytes(new string(words.Select(ch => ch is '\n' or '\u0003' or '\u0004' || ch is >= ' ' and <= '~' ? ch : ch == '’' ? '\'' : ch is '“' or '”' ? '"' : '?').Take(16000).ToArray()));
+        var bytes = Encoding.Latin1.GetBytes(new string(RetroText.Plain(words).Select(ch => ch is '\n' or '\u0003' or '\u0004' || ch is >= ' ' and <= '~' ? ch : ch == '’' ? '\'' : ch is '“' or '”' ? '"' : '?').Take(16000).ToArray()));
         if (bytes.Length > 0) { talk.B(Say); talk.W(bytes.Length); talk._code.AddRange(bytes); talk.B(0); }
         talk.B(End);
         return talk._code.ToArray();
@@ -348,7 +348,7 @@ public sealed class AppleIIgsTalk
     private void SayLine(string text)
     {
         text = ColourMarks(text);
-        var bytes = Encoding.Latin1.GetBytes(new string(text.Select(ch => ch is '\n' or '\u0001' or '\u0002' or '\u0003' or '\u0004' || ch is >= ' ' and <= '~' ? ch : ch == '\u2019' ? '\'' : '?').Take(1000).ToArray()));
+        var bytes = Encoding.Latin1.GetBytes(new string(RetroText.Plain(text).Select(ch => ch is '\n' or '\u0001' or '\u0002' or '\u0003' or '\u0004' || ch is >= ' ' and <= '~' ? ch : ch == '\u2019' ? '\'' : '?').Take(1000).ToArray()));
         if (bytes.Length == 0) return;
         B(Say); W(bytes.Length); _code.AddRange(bytes); B(0);
     }
@@ -437,7 +437,7 @@ public sealed class AppleIIgsTalk
     }
     private void LogPart(string part)
     {
-        var bytes = Encoding.ASCII.GetBytes(new string(part.Select(ch => ch is >= ' ' and <= '~' ? ch : '?').Take(200).ToArray()));
+        var bytes = Encoding.ASCII.GetBytes(new string(RetroText.Plain(part).Select(ch => ch is >= ' ' and <= '~' ? ch : '?').Take(200).ToArray()));
         if (bytes.Length == 0) return;
         B(1); _code.AddRange(bytes); B(0);
     }
@@ -447,7 +447,7 @@ public sealed class AppleIIgsTalk
     /// <summary>SAY words already marked (CompileText's).</summary>
     private void SayLineMarked(string text)
     {
-        var bytes = Encoding.Latin1.GetBytes(new string(text.Select(ch => ch is '\n' or '\u0001' or '\u0002' or '\u0003' or '\u0004' || ch is >= ' ' and <= '~' ? ch : ch == '\u2019' ? '\'' : '?').Take(1000).ToArray()));
+        var bytes = Encoding.Latin1.GetBytes(new string(RetroText.Plain(text).Select(ch => ch is '\n' or '\u0001' or '\u0002' or '\u0003' or '\u0004' || ch is >= ' ' and <= '~' ? ch : ch == '\u2019' ? '\'' : '?').Take(1000).ToArray()));
         if (bytes.Length == 0) return;
         B(Say); W(bytes.Length); _code.AddRange(bytes); B(0);
     }
@@ -531,7 +531,7 @@ public sealed class AppleIIgsTalk
                     foreach (var text in new[] { ShopTexts.Fill(t.HagglePrompt, name, item.Price, money), HagglePrice(t.HaggleTooLow, name, money), HagglePrice(t.HaggleCounter, name, money),
                         HagglePrice(t.HaggleAccept, name, money), HagglePrice(t.HaggleGiveUp, name, money) })
                     {
-                        var bytes = Encoding.ASCII.GetBytes(new string(text.Select(ch => ch is >= ' ' and <= '~' ? ch : '?').Take(120).ToArray()));
+                        var bytes = Encoding.ASCII.GetBytes(new string(RetroText.Plain(text).Select(ch => ch is >= ' ' and <= '~' ? ch : '?').Take(120).ToArray()));
                         _code.AddRange(bytes); B(0);
                     }
                     Fill(accepted, Here);
@@ -815,7 +815,7 @@ public sealed class AppleIIgsTalk
 
     private void TextLiteral(string text)
     {
-        var bytes = Encoding.ASCII.GetBytes(new string(text.Select(ch => ch is >= ' ' and <= '~' ? ch : '?').Take(47).ToArray()));
+        var bytes = Encoding.ASCII.GetBytes(new string(RetroText.Plain(text).Select(ch => ch is >= ' ' and <= '~' ? ch : '?').Take(47).ToArray()));
         B(29); B(bytes.Length); _code.AddRange(bytes);
     }
 
@@ -936,7 +936,7 @@ public sealed class AppleIIgsTalk
     private void SayPart(string part)
     {
         part = ColourMarks(part); // [COLOR=...]
-        var bytes = Encoding.Latin1.GetBytes(new string(part.Select(ch => ch is '\n' or '\u0003' or '\u0004' || ch is >= ' ' and <= '~' ? ch : ch == '\u2019' ? '\'' : '?').Take(400).ToArray()));
+        var bytes = Encoding.Latin1.GetBytes(new string(RetroText.Plain(part).Select(ch => ch is '\n' or '\u0003' or '\u0004' || ch is >= ' ' and <= '~' ? ch : ch == '\u2019' ? '\'' : '?').Take(400).ToArray()));
         if (bytes.Length == 0) return;
         B(1); _code.AddRange(bytes); B(0);
     }
@@ -1000,7 +1000,7 @@ public sealed class AppleIIgsTalk
                     else if (text.Length > 0)
                     {
                         text = ColourMarks(text); // [COLOR=...] (talk.s SayText)
-                        var bytes = Encoding.Latin1.GetBytes(new string(text.Select(ch => ch is '\n' or '\u0001' or '\u0002' or '\u0003' or '\u0004' || ch is >= ' ' and <= '~' ? ch : ch == '’' ? '\'' : '?').Take(1000).ToArray()));
+                        var bytes = Encoding.Latin1.GetBytes(new string(RetroText.Plain(text).Select(ch => ch is '\n' or '\u0001' or '\u0002' or '\u0003' or '\u0004' || ch is >= ' ' and <= '~' ? ch : ch == '’' ? '\'' : '?').Take(1000).ToArray()));
                         B(Say); W(bytes.Length); _code.AddRange(bytes); B(0);
                     }
                     if (choices.Count > 0)
@@ -1042,7 +1042,7 @@ public sealed class AppleIIgsTalk
                     {
                         // A text: compared as Windows does (without case).
                         string t = raw.Length >= 2 && raw[0] == '"' && raw[^1] == '"' ? raw[1..^1] : raw;
-                        var bytes = Encoding.ASCII.GetBytes(new string(t.Select(ch => ch is >= ' ' and <= '~' ? ch : '?').Take(47).ToArray()));
+                        var bytes = Encoding.ASCII.GetBytes(new string(RetroText.Plain(t).Select(ch => ch is >= ' ' and <= '~' ? ch : '?').Take(47).ToArray()));
                         B(IfX); B(2); W(_variable(name)); B(29); B(bytes.Length); _code.AddRange(bytes);
                         B(test switch { 1 => 10, 2 => 12, 3 => 11, 4 => 14, 5 => 13, _ => 9 }); B(0);
                         frames.Push(new Frame { Indent = cmd.IndentLevel, ElseAt = Hole() });
@@ -2108,8 +2108,16 @@ public sealed class AppleIIgsTalk
                 case EventCommandType.U6HudPanel: // (charspr.s XtPanelAct)
                 {
                     int act = cmd.Get("Action") switch { "Show the inventory" => 1, "Show the portrait and stats" => 2, "Switch inventory / stats" => 3, "Close the open bag" => 4,
-                        "Open a carried bag" or "Show a member" => -1, _ => 0 };
-                    if (act < 0) { Unsupported.Add($"HUD Panel ({cmd.Get("Action")}: not on the Apple IIgs yet - Option + a digit shows a member, Use opens a bag)"); break; }
+                        "Show a member" => 5, "Open a carried bag" => 6, _ => 0 };
+                    if (act >= 5) // (b1151 - as Windows: a member shown; a carried bag - by name, or any - open in the grid)
+                    {
+                        int pm = 0xFFFE, px = 0; // (no one named: the member shown now)
+                        if (Extra?.MoreConditions != true || cmd.Get("Who").Trim().Length > 0 && !WhoCode(cmd.Get("Who"), out pm, out px) || act == 5 && cmd.Get("Who").Trim().Length == 0)
+                        { Unsupported.Add($"HUD Panel ({cmd.Get("Action")}: someone not on a map)"); break; }
+                        B(Ext); B((int)ExtOp.Hud); B(6); B(act); W(pm); W(px);
+                        if (act == 6) W(cmd.Get("Bag").Trim() is { Length: > 0 } bagName && Extra?.NameOf?.Invoke(bagName) is int bn and >= 0 ? bn : 0xFFFF);
+                        break;
+                    }
                     B(Ext); B((int)ExtOp.Hud); B(6); B(act);
                     break;
                 }
@@ -2220,7 +2228,7 @@ public sealed class AppleIIgsTalk
                     B(Ext); B((int)ExtOp.Scene); B(9); W(pm); W(pxw); W(Number(cmd.Get("Least"))); W(Math.Max(0, Number(cmd.Get("Most"))));
                     B(cmd.Get("SpendAll") == "False" ? 0 : 1); W(Number(cmd.Get("X"))); W(Number(cmd.Get("Y")));
                     W(cmd.Get("LeftVariable").Trim().Length == 0 ? 0xFFFF : _variable(cmd.Get("LeftVariable"))); B(stats.Count);
-                    foreach (var (n, code) in stats) { B(code); _code.AddRange(Encoding.ASCII.GetBytes(new string(n.Select(ch => ch is >= ' ' and <= '~' ? ch : '?').Take(20).ToArray()))); B(0); }
+                    foreach (var (n, code) in stats) { B(code); _code.AddRange(Encoding.ASCII.GetBytes(new string(RetroText.Plain(n).Select(ch => ch is >= ' ' and <= '~' ? ch : '?').Take(20).ToArray()))); B(0); }
                     Formula(cmd.Get("Points"), "Scene Distribute Points");
                     break;
                 }
@@ -2238,7 +2246,7 @@ public sealed class AppleIIgsTalk
                     else { Formula(cmd.Get("Str"), "Rise A Level"); Formula(cmd.Get("Dex"), "Rise A Level"); Formula(cmd.Get("Int"), "Rise A Level"); }
                     if (hitsDefault) { B(1); W(0); B(0); } else Formula(cmd.Get("Hits"), "Rise A Level");
                     string notReady = shrine ? "" : cmd.Get("NotReady").Trim();
-                    _code.AddRange(Encoding.ASCII.GetBytes(new string(notReady.Select(ch => ch is >= ' ' and <= '~' ? ch : '?').Take(120).ToArray()))); B(0);
+                    _code.AddRange(Encoding.ASCII.GetBytes(new string(RetroText.Plain(notReady).Select(ch => ch is >= ' ' and <= '~' ? ch : '?').Take(120).ToArray()))); B(0);
                     break;
                 }
                 case EventCommandType.U6RunLevelEvent:

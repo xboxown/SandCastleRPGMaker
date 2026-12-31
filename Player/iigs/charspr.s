@@ -206,6 +206,10 @@ MemberKeyEvent:
 ; stats; 3 the other view; 4 the open bag closed.
 XtPanelAct:
         lda HlLvIdx
+        cmp #5                  ; (b1151) 5 a member shown, 6 a carried bag opened (gcmore.s)
+        bcc .old
+        jmp XtPanelMore
+.old:   lda HlLvIdx
         beq .own
         cmp #4
         beq .close

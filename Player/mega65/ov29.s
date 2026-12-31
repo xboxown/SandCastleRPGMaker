@@ -79,9 +79,21 @@ viewmember:
 xtpanelact:
         ldz #3
         lda [TALKW],z
-        beq .flip
-        cmp #4
-        beq .done
+        cmp #5                  ; (b1151) 5 a member shown, 6 a carried bag opened
+        bcc .old
+        jmp panelmore
+.old:   cmp #0
+        bne .n0
+        lda #45                 ; 0: the open bag shut, else the other view (Windows' default)
+        jsr ov8call
+        bcs .done
+        bra .flip
+.n0:    cmp #4                  ; 4: the open bag shut
+        bne .n4
+        lda #45
+        jsr ov8call
+        bra .done
+.n4:    lda [TALKW],z
         cmp #3
         beq .flip
         sec
@@ -621,3 +633,166 @@ SVPY:   .byte 0
 SVFG:   .byte 0
 SN:     .byte 0
 SLEN:   .byte 0
+
+; overlay 8's entry A (carry kept)
+ov8call:
+        sta OVTGT
+        lda #>OV
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #8
+        jmp ovcall
+; ---- HUD Panel: Show a member (5), Open a carried bag (6) - b1151 (the IIgs's gcmore.s XtPanelMore): map, place ($FFFF the
+; Avatar, $FFFE the member shown now), for 6 the bag's name ($FFFF any) ----
+panelmore:
+        ldz #4
+        lda [TALKW],z
+        sta PMMAP
+        inz
+        lda [TALKW],z
+        sta PMMAP+1
+        ldz #6
+        lda [TALKW],z
+        sta PMIDX
+        lda PMMAP+1
+        cmp #$ff
+        bne .find
+        lda PMMAP
+        cmp #$fe
+        beq .shown
+        lda #0                  ; the Avatar
+        bra .set
+.find:  ldx #0
+.l:     cpx PARTYN
+        bcc .one
+        jmp .done               ; (not a member: nothing - as Windows)
+.one:   txa                     ; PARTYP + x * 64
+        sta T3
+        lda #0
+        sta T4
+        ldy #6
+.m:     asl T3
+        rol T4
+        dey
+        bne .m
+        clc
+        lda PARTYP
+        adc T3
+        sta PMP
+        lda PARTYP+1
+        adc T4
+        sta PMP+1
+        lda PARTYP+2
+        adc #0
+        sta PMP+2
+        lda PARTYP+3
+        sta PMP+3
+        ldz #58
+        lda [PMP],z
+        cmp PMMAP
+        bne .nx
+        ldz #60
+        lda [PMP],z
+        cmp PMIDX
+        bne .nx
+        inx
+        txa
+        bra .set
+.nx:    inx
+        bra .l
+.set:   sta VIEWIDX
+.shown: ldz #3
+        lda [TALKW],z
+        cmp #6
+        beq .bag
+        jsr drawpanel
+        lda #6                  ; (the grid: this member's - overlay 8 runs owner.s's ownerrec)
+        jsr ov8call
+        jmp .done
+.bag:   lda PANELVIEW           ; the inventory view
+        beq .inv
+        jsr toggleview
+.inv:   lda #6                  ; (CUROWNER: theirs)
+        jsr ov8call
+        jsr pmobjs0             ; their carried bag - by name, or any
+.b:     lda CNT
+        ora CNT+1
+        beq .nb
+        ldz #6
+        lda [Q32],z
+        and #64+128
+        cmp #64+128
+        bne .bn
+        ldz #14
+        lda [Q32],z
+        cmp CUROWNER
+        bne .bn
+        inz
+        lda [Q32],z
+        cmp CUROWNER+1
+        bne .bn
+        ldz #9
+        lda [TALKW],z
+        cmp #$ff
+        bne .nm
+        dez
+        lda [TALKW],z
+        cmp #$ff
+        beq .got
+.nm:    ldz #8
+        lda [TALKW],z
+        ldz #8
+        cmp [Q32],z
+        bne .bn
+        ldz #9
+        lda [TALKW],z
+        ldz #9
+        cmp [Q32],z
+        beq .got
+.bn:    jsr pmobjnext
+        bra .b
+.got:   ldx #3
+.g:     lda Q32,x
+        sta DROPREC,x
+        dex
+        bpl .g
+        lda #48
+        jsr ov8call
+.nb:
+.done:  ldz #3
+        lda [TALKW],z
+        cmp #6
+        beq .t10
+        lda #8
+        bra .t
+.t10:   lda #10
+.t:     jsr tpcadd
+        jmp runtalk
+PMMAP:  .word 0
+PMIDX:  .byte 0
+PMP     = $a4                   ; (free zero page)
+pmobjs0: ldx #3
+.p:     lda OBJS,x
+        sta Q32,x
+        dex
+        bpl .p
+        lda OBJN
+        sta CNT
+        lda OBJN+1
+        sta CNT+1
+        rts
+pmobjnext:
+        clc
+        lda Q32
+        adc #16
+        sta Q32
+        bcc .c
+        inc Q32+1
+        bne .c
+        inc Q32+2
+.c:     lda CNT
+        bne .d
+        dec CNT+1
+.d:     dec CNT
+        rts

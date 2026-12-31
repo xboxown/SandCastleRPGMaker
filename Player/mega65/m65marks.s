@@ -63,6 +63,7 @@ M_KITS      = 64
 M_SPARK     = 65
 M_THEFT     = 72                ; (b1144: theft - owned things, ally pairs, theft penalties)
 M_KITES    = 73                ; kites (b1147 - overlay 62)
+M_FLOATFONT = 74               ; the floating lines\' own font (b1151 - overlay 62)
 M_VERBOSE   = 71                ; (b1134: the characters' own lines - u16 bytes, u16 who (map, place, set), the sets)
 M_PARTYLIST = 70                ; (b1113: the HUD's Party List - partylist.s, 40 words or one 0)
 M_SPOTS     = 69                ; (b1110: things on it - the holders' spots, spots.s)

@@ -631,6 +631,7 @@ floatadd:
 FLOFS:  .byte 0, 10, 20, 30
 ; into the view: each line over its square, centred (drawch: the hidden view while drawview draws)
 floatdraw:
+        jsr ffload              ; (the floating lines' own font, if the game has one - b1151)
         ldy #0
 .l:     ldx FLOFS,y
         lda FLTB,x
@@ -726,7 +727,7 @@ floatdraw:
 .ch:    lda [FP32],z
         beq .n0
         phz
-        jsr drawch
+        jsr ffch  
         plz
         inz
         bra .ch
@@ -745,7 +746,7 @@ fltwidth:
 .l:     lda [FP32],z
         beq .d
         phz
-        jsr chwidth
+        jsr ffcw   
         plz
         clc
         adc FLW
@@ -2130,3 +2131,321 @@ regfloat:
         sta WP+2
         sta WP+3
         jmp floatadd
+
+; ---- the floating lines' own font (b1151 - System Settings > Floating Text: its font and size, as Windows; the IIgs's gcmore.s
+; FfOn): GAME.DAT's floatfont - u16 length, a QuickDraw font record (IIgs header, then the Mac FONT: first, last ... rowWords, the
+; strike, the location table, the offset / width table) - its glyphs drawn from the strike. None: the game's font (drawch). ----
+FFP     = $a8                   ; (free zero page: a far byte's address)
+ffload: lda #0
+        sta FFON
+        lda #M_FLOATFONT
+        jsr part
+        ldz #0
+        lda [P32],z
+        inz
+        ora [P32],z
+        bne .y
+        rts
+.y:     clc                     ; FFB = the record
+        lda P32
+        adc #2
+        sta FFB
+        lda P32+1
+        adc #0
+        sta FFB+1
+        lda P32+2
+        adc #0
+        sta FFB+2
+        lda P32+3
+        sta FFB+3
+        lda #0                  ; the Mac part: the header's first word x 2
+        sta FO
+        sta FO+1
+        jsr ffrd
+        asl a
+        sta FMAC
+        lda #0
+        rol a
+        sta FMAC+1
+        lda #2                  ; firstChar, lastChar, fRectHeight, ascent, rowWords
+        jsr ffmw
+        sta FFIRST
+        lda #4
+        jsr ffmw
+        sta FLAST
+        lda #14
+        jsr ffmw
+        sta FHGT
+        lda #18
+        jsr ffmw
+        sta FASC
+        lda #24
+        jsr ffmw
+        asl a
+        sta FROWB
+        txa
+        rol a
+        sta FROWB+1
+        clc                     ; the strike: the Mac part + 26
+        lda FMAC
+        adc #26
+        sta FSTR
+        lda FMAC+1
+        adc #0
+        sta FSTR+1
+        lda FSTR                ; the location table: the strike + rows x height
+        sta FLOC
+        lda FSTR+1
+        sta FLOC+1
+        ldx FHGT
+.r:     clc
+        lda FLOC
+        adc FROWB
+        sta FLOC
+        lda FLOC+1
+        adc FROWB+1
+        sta FLOC+1
+        dex
+        bne .r
+        sec                     ; the offset / width table: + (last - first + 3) words
+        lda FLAST
+        sbc FFIRST
+        clc
+        adc #3
+        sta FN3
+        asl a
+        sta T3
+        lda #0
+        rol a
+        sta T4
+        clc
+        lda FLOC
+        adc T3
+        sta FOW
+        lda FLOC+1
+        adc T4
+        sta FOW+1
+        lda #1
+        sta FFON
+        rts
+; A = the Mac part's word at A (low byte; X the high)
+ffmw:   clc
+        adc FMAC
+        sta FO
+        lda FMAC+1
+        adc #0
+        sta FO+1
+; A = the word at FO (X its high byte)
+ffrw:   jsr ffrd
+        pha
+        inc FO
+        bne .n
+        inc FO+1
+.n:     jsr ffrd
+        tax
+        pla
+        rts
+; A = the byte at FFB + FO
+ffrd:   clc
+        lda FFB
+        adc FO
+        sta FFP
+        lda FFB+1
+        adc FO+1
+        sta FFP+1
+        lda FFB+2
+        adc #0
+        sta FFP+2
+        lda FFB+3
+        sta FFP+3
+        ldz #0
+        lda [FFP],z
+        rts
+; FGI = character A's index (the missing glyph's if it isn't in the font)
+ffidx:  cmp FFIRST
+        bcc .m
+        cmp FLAST
+        beq .in
+        bcs .m
+.in:    sec
+        sbc FFIRST
+        sta FGI
+        rts
+.m:     lda FN3
+        sec
+        sbc #3
+        sta FGI
+        rts
+; A = character A's width (the pen's move)
+ffcw:   ldx FFON
+        bne .f
+        jmp chwidth
+.f:     jsr ffidx
+        jsr ffowa               ; (FO = the offset / width entry)
+        jsr ffrw
+        cpx #$ff
+        bne .o
+        cmp #$ff
+        bne .o
+        lda #4
+.o:     rts
+ffowa:  lda FGI
+        asl a
+        sta T3
+        lda #0
+        rol a
+        sta T4
+        clc
+        lda FOW
+        adc T3
+        sta FO
+        lda FOW+1
+        adc T4
+        sta FO+1
+        rts
+; character A drawn at PENX, PENY (the baseline) in FGCOL, the pen moved on
+ffch:   ldx FFON
+        bne .f
+        jmp drawch
+.f:     jsr ffidx
+        lda FGI                 ; its strike columns: location[i] .. location[i + 1]
+        asl a
+        sta T3
+        lda #0
+        rol a
+        sta T4
+        clc
+        lda FLOC
+        adc T3
+        sta FO
+        lda FLOC+1
+        adc T4
+        sta FO+1
+        jsr ffrw
+        sta FCX
+        stx FCX+1
+        inc FO
+        bne .n1
+        inc FO+1
+.n1:    jsr ffrw
+        sec
+        sbc FCX
+        sta FCW
+        jsr ffowa               ; its offset and width (missing: just the pen moved)
+        jsr ffrw
+        sta FADV
+        stx FOFF
+        cpx #$ff
+        bne .draw
+        cmp #$ff
+        bne .draw
+        lda #4
+        sta FADV
+        jmp .mv
+.draw:  lda FGCOL
+        sta PIX
+        lda #0
+        sta FROW
+        sta FRO
+        sta FRO+1
+.row:   lda FROW
+        cmp FHGT
+        lbcs .mv
+        lda #0
+        sta FCOL
+.col:   lda FCOL
+        cmp FCW
+        lbcs .nr
+        clc                     ; its bit: strike + row x rowbytes + (x + col) / 8
+        lda FCX
+        adc FCOL
+        sta T3
+        lda FCX+1
+        adc #0
+        sta T4
+        lda T3
+        and #7
+        tay
+        lsr T4
+        ror T3
+        lsr T4
+        ror T3
+        lsr T4
+        ror T3
+        clc
+        lda FSTR
+        adc FRO
+        sta FO
+        lda FSTR+1
+        adc FRO+1
+        sta FO+1
+        clc
+        lda FO
+        adc T3
+        sta FO
+        lda FO+1
+        adc T4
+        sta FO+1
+        jsr ffrd
+        and FBIT,y
+        beq .nc
+        clc                     ; the pixel: x = pen + offset + col, y = pen - ascent + row
+        lda PENX
+        adc FOFF
+        sta XX
+        lda PENX+1
+        adc #0
+        sta XX+1
+        clc
+        lda XX
+        adc FCOL
+        sta XX
+        bcc .xa
+        inc XX+1
+.xa:    lda PENY
+        sec
+        sbc FASC
+        clc
+        adc FROW
+        sta YY
+        jsr plot
+.nc:    inc FCOL
+        lbra .col
+.nr:    clc
+        lda FRO
+        adc FROWB
+        sta FRO
+        lda FRO+1
+        adc FROWB+1
+        sta FRO+1
+        inc FROW
+        lbra .row
+.mv:    clc
+        lda PENX
+        adc FADV
+        sta PENX
+        bcc .o
+        inc PENX+1
+.o:     rts
+FBIT:   .byte $80,$40,$20,$10,$08,$04,$02,$01
+FFON:   .byte 0
+FFB:    .fill 4
+FO:     .word 0
+FMAC:   .word 0
+FFIRST: .byte 0
+FLAST:  .byte 0
+FHGT:   .byte 0
+FASC:   .byte 0
+FROWB:  .word 0
+FSTR:   .word 0
+FLOC:   .word 0
+FOW:    .word 0
+FN3:    .byte 0
+FGI:    .byte 0
+FCX:    .word 0
+FCW:    .byte 0
+FADV:   .byte 0
+FOFF:   .byte 0
+FROW:   .byte 0
+FCOL:   .byte 0
+FRO:    .word 0
