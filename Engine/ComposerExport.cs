@@ -41,6 +41,7 @@ public static class ComposerExport
 
     public static byte[] Mod(ComposerSong song, int channels)
     {
+        song = song.Resolved(ComposerPlatform.Amiga68k); // (b1150: noise and drums made concrete for the sampled machines)
         channels = channels switch { <= 4 => 4, <= 6 => 6, <= 8 => 8, _ => 16 };
         var ms = new MemoryStream();
         void Str(string s, int len) { var b = new byte[len]; Encoding.ASCII.GetBytes(s.Length > len ? s[..len] : s).CopyTo(b, 0); ms.Write(b); }
@@ -134,7 +135,8 @@ public static class ComposerExport
         var copy = new ComposerInstrument
         {
             Name = inst.Name, Wave = inst.Wave, SamplePath = inst.SamplePath, PulseWidth = inst.PulseWidth, AttackMs = inst.AttackMs, DecayMs = inst.DecayMs,
-            Sustain = inst.Sustain, ReleaseMs = inst.ReleaseMs, Volume = 1, VibratoDepth = 0
+            Sustain = inst.Sustain, ReleaseMs = inst.ReleaseMs, Volume = 1, VibratoDepth = 0,
+            NoiseLengthMs = inst.NoiseLengthMs, Filter = inst.Filter, FilterCutoff = inst.FilterCutoff, FilterEmphasis = inst.FilterEmphasis, NoiseModRate = inst.NoiseModRate, NoiseModDepth = inst.NoiseModDepth
         };
         var one = new ComposerSong { Rows = 8, Bpm = 60, RowsPerBeat = 4, IsEffect = true, Loop = false, Platform = ComposerPlatform.Windows, Instruments = new() { copy }, Mixer = new MixerSettings { ReverbMix = 0, CompressorRatio = 1, Master = 1 },
             Channels = new() { new ComposerChannel { Volume = 1, ReverbSend = 0, Cells = { new ComposerCell { Note = 48, Instrument = 0 } } } } };
@@ -170,6 +172,7 @@ public static class ComposerExport
     /// 16744 Hz - 64 a cycle of C-4, looped while they sustain; the envelope as steps a frame), channels 3-5 on SID 1's voices.</summary>
     public static byte[] Mega65Seq(ComposerSong song)
     {
+        song = song.Resolved(ComposerPlatform.Mega65); // (b1150)
         const int rate = 16744, cycle = 64;
         int channels = Math.Clamp(song.Channels.Count, 1, 5), rows = Math.Clamp(song.Rows, 1, 4096);
         var insts = song.Instruments.Take(32).ToList();
@@ -188,8 +191,9 @@ public static class ComposerExport
             }
             else if (i.Wave == ComposerWave.Noise)
             {
-                var d = new byte[4096];
-                for (int k = 0; k < d.Length; k++) d[k] = (byte)rnd.Next(256);
+                var d = new byte[4096]; // (shaped by its own filter / modulation - b1150)
+                var nt = ComposerSynth.NoiseTable(i, d.Length, d.Length + (int)(i.FilterCutoff * 1000));
+                for (int k = 0; k < d.Length; k++) d[k] = (byte)Math.Clamp(128 + nt[k] * 120, 1, 255);
                 samples.Add((d, false));
             }
             else
@@ -257,6 +261,7 @@ public static class ComposerExport
     /// $5000 - 2 at most; more: a cycle); frequencies for the DOC with 32 oscillators (26320 a second); no zero bytes (one stops the DOC).</summary>
     public static byte[] IigsSeq(ComposerSong song)
     {
+        song = song.Resolved(ComposerPlatform.Iigs); // (b1150)
         const double sr = 894886.0 / 34, shotRate = 16744;
         int channels = Math.Clamp(song.Channels.Count, 1, 5), rows = Math.Clamp(song.Rows, 1, 4096);
         var insts = song.Instruments.Take(16).ToList();
@@ -273,9 +278,10 @@ public static class ComposerExport
                 var d = new byte[4096];
                 float[]? rec = i.Wave == ComposerWave.Sample && i.SamplePath is { Length: > 0 } ? ComposerSynth.SampleLoader?.Invoke(i.SamplePath) : null;
                 double step = ComposerSynth.Rate / shotRate;
+                var nt = rec is null ? ComposerSynth.NoiseTable(i, d.Length, 4096 + shots) : null; // (noise shaped by its own filter / modulation - b1150)
                 for (int k = 0; k < d.Length; k++)
                 {
-                    double v = rec is not null ? (k * step < rec.Length ? rec[(int)(k * step)] : 0) : (rnd.NextDouble() * 2 - 1) * Math.Max(0, 1 - k / 4096.0);
+                    double v = rec is not null ? (k * step < rec.Length ? rec[(int)(k * step)] : 0) : nt![k] * Math.Max(0, 1 - k / 4096.0);
                     d[k] = (byte)Math.Clamp(128 + v * 120, 1, 255);
                 }
                 waves.Add((d, 0x40 + shots * 0x10, 4 << 3, true));

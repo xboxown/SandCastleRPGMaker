@@ -21,12 +21,14 @@ public static class ComposerSynth
         public double SamplePos, SampleStep;
         public int ArpA, ArpB, Tick;
         public double VolSlide;
+        public double Lp, Bp; public long Age; // (noise's filter state, samples since the hit - b1150)
     }
 
     /// <summary>Interleaved left / right.</summary>
     public static short[] Render(ComposerSong song, string? platform = null, double maxSeconds = 300)
     {
         string p = platform ?? song.Platform;
+        song = song.Resolved(p); // (noise and drums made concrete - b1150)
         int max = ComposerPlatform.MaxChannels(p);
         int channels = Math.Min(song.Channels.Count, max);
         double rowSeconds = song.SecondsPerRow;
@@ -160,7 +162,7 @@ public static class ComposerSynth
         if (cell.Volume < 0) v.Vol = 1;
         int note = cell.Note + v.Inst.Transpose;
         v.BaseFreq = v.Freq = ComposerSong.Frequency(note) * Math.Pow(2, v.Inst.Detune / 1200.0);
-        v.Stage = 1; v.Tick = 0;
+        v.Stage = 1; v.Tick = 0; v.Age = 0; v.Lp = v.Bp = 0;
         if (v.Inst.Wave == ComposerWave.Sample && v.Inst.SamplePath is { Length: > 0 } path)
         {
             if (!samples.TryGetValue(path, out var data)) samples[path] = data = LoadSample(path);
@@ -211,9 +213,42 @@ public static class ComposerSynth
                     v.Noise = (v.Noise << 1) | bit;
                     v.NoiseOut = (v.Noise & 0xFF) / 127.5 - 1;
                 }
-                return v.NoiseOut;
+                return NoiseShape(v, inst, v.NoiseOut);
             default: return 0;
         }
+    }
+
+    /// <summary>Noise's own controls (b1150): its length (then it fades), its filter (low / high / band pass, cutoff, emphasis) and its
+    /// modulation (a wobble of loudness and cutoff).</summary>
+    private static double NoiseShape(Voice v, ComposerInstrument inst, double x)
+    {
+        v.Age++;
+        if (inst.NoiseLengthMs > 0 && v.Stage is 1 or 2 or 3 && v.Age > inst.NoiseLengthMs * Rate / 1000) v.Stage = 4;
+        double lfo = inst.NoiseModDepth > 0 ? Math.Sin(2 * Math.PI * inst.NoiseModRate * v.Age / Rate) : 0;
+        if (inst.Filter != NoiseFilter.None)
+        {
+            double cut = Math.Clamp(inst.FilterCutoff * (1 + 0.35 * inst.NoiseModDepth * lfo), 0, 1);
+            double f = 2 * Math.Sin(Math.PI * Math.Min(0.45, 100 * Math.Pow(180, cut) / Rate));
+            double q = 1.9 - 1.75 * Math.Clamp(inst.FilterEmphasis, 0, 1);
+            double hp = x - v.Lp - q * v.Bp;
+            v.Bp += f * hp; v.Lp += f * v.Bp;
+            x = inst.Filter switch { NoiseFilter.LowPass => v.Lp, NoiseFilter.HighPass => hp, _ => v.Bp * 1.6 };
+            x = Math.Clamp(x, -1.5, 1.5);
+        }
+        return x * (1 - 0.5 * inst.NoiseModDepth * (1 + lfo) / 2);
+    }
+
+    /// <summary>A table of noise shaped by the instrument's own controls (filter, emphasis, modulation) - the sampled machines' noise
+    /// (Apple IIgs, MEGA65 wave tables) sounding as the synth's (b1150).</summary>
+    public static double[] NoiseTable(ComposerInstrument inst, int length, int seed = 1)
+    {
+        var v = new Voice { Inst = inst };
+        var rnd = new Random(seed);
+        var t = new double[length];
+        double peak = 1e-6;
+        for (int k = 0; k < length; k++) { t[k] = NoiseShape(v, new ComposerInstrument { Filter = inst.Filter, FilterCutoff = inst.FilterCutoff, FilterEmphasis = inst.FilterEmphasis, NoiseModDepth = inst.NoiseModDepth, NoiseModRate = inst.NoiseModRate }, rnd.NextDouble() * 2 - 1); peak = Math.Max(peak, Math.Abs(t[k])); }
+        for (int k = 0; k < length; k++) t[k] /= peak;
+        return t;
     }
 
     private static double Envelope(Voice v)

@@ -366,7 +366,37 @@ public sealed class SoundComposerWindow : Window
         var wave = new ComboBox { Width = 100, ItemsSource = Enum.GetValues<ComposerWave>(), SelectedItem = inst.Wave, Margin = new Thickness(6, 0, 0, 0) };
         wave.SelectionChanged += (_, _) => { if (wave.SelectedItem is ComposerWave w) { inst.Wave = w; ShowInstruments(); } };
         row.Children.Add(wave);
+        // (b1150) its kind: pitched notes, non-pitched noise (its own controls), or a named drum (each machine's own recipe)
+        var kind = new ComboBox { Width = 100, ItemsSource = Enum.GetValues<ComposerKind>(), SelectedItem = inst.Kind, Margin = new Thickness(6, 0, 0, 0), ToolTip = "Pitched: notes. Noise: hiss, wind, rain, explosions - no notes, its own controls. Percussion: a named drum, made for each machine's chip." };
+        kind.SelectionChanged += (_, _) => { if (kind.SelectedItem is ComposerKind k) { inst.Kind = k; if (k == ComposerKind.Noise) inst.Wave = ComposerWave.Noise; ShowInstrument(); ShowInstruments(); } };
+        row.Children.Add(Label("  Kind")); row.Children.Add(kind);
+        if (inst.Kind == ComposerKind.Percussion)
+        {
+            var drum = new ComboBox { Width = 100, ItemsSource = Enum.GetValues<ComposerDrum>(), SelectedItem = inst.DrumType, Margin = new Thickness(6, 0, 0, 0) };
+            drum.SelectionChanged += (_, _) => { if (drum.SelectedItem is ComposerDrum d) { inst.DrumType = d; ShowInstruments(); } };
+            row.Children.Add(Label("  Drum")); row.Children.Add(drum);
+        }
         _instrumentPanel.Children.Add(row);
+        if (inst.Kind == ComposerKind.Percussion)
+            _instrumentPanel.Children.Add(new TextBlock { Foreground = Brushes.DimGray, TextWrapping = TextWrapping.Wrap, Text = "A drum is made for each machine's own chip (the SID: pulse and triangle drops with its noise; the IIgs, MEGA65 and Amiga: sine drops and filtered noise). Type any note key: it writes a hit." });
+        if (inst.Kind == ComposerKind.Noise || inst.Wave == ComposerWave.Noise)
+        {
+            // noise's own controls - not borrowed from pitch
+            var nrow = new WrapPanel { Margin = new Thickness(0, 3, 0, 0) };
+            var filter = new ComboBox { Width = 90, ItemsSource = Enum.GetValues<NoiseFilter>(), SelectedItem = inst.Filter };
+            filter.SelectionChanged += (_, _) => { if (filter.SelectedItem is NoiseFilter f) inst.Filter = f; };
+            nrow.Children.Add(Label("Noise filter")); nrow.Children.Add(filter);
+            _instrumentPanel.Children.Add(nrow);
+            var nk = new WrapPanel();
+            void NK(string label, double min, double max, double value, Action<double> set) { var k = new Knob(label, min, max, value); k.ValueChanged += v => set(v); nk.Children.Add(k); }
+            NK("Brightness %", 0, 100, inst.Brightness * 100, v => inst.Brightness = v / 100);
+            NK("Length ms", 0, 5000, inst.NoiseLengthMs, v => inst.NoiseLengthMs = v);
+            NK("Cutoff %", 0, 100, inst.FilterCutoff * 100, v => inst.FilterCutoff = v / 100);
+            NK("Emphasis %", 0, 100, inst.FilterEmphasis * 100, v => inst.FilterEmphasis = v / 100);
+            NK("Mod rate Hz", 0, 30, inst.NoiseModRate, v => inst.NoiseModRate = v);
+            NK("Mod depth %", 0, 100, inst.NoiseModDepth * 100, v => inst.NoiseModDepth = v / 100);
+            _instrumentPanel.Children.Add(nk);
+        }
         if (inst.Wave == ComposerWave.Sample)
         {
             var srow = new WrapPanel { Margin = new Thickness(0, 3, 0, 0) };
@@ -452,7 +482,9 @@ public sealed class SoundComposerWindow : Window
                 int note = Math.Clamp((_octave + (hi >= 0 ? 1 : 0)) * 12 + (hi >= 0 ? hi : lo), 0, 107);
                 Remember();
                 var cell = _song.Cell(_channel, _row);
-                cell.Note = note; cell.Instrument = _instrument;
+                // (b1150) a noise or percussion instrument: a hit (no note needed - its drum or its brightness sets the sound)
+                bool hit = _instrument >= 0 && _instrument < _song.Instruments.Count && _song.Instruments[_instrument].Kind != ComposerKind.Pitched;
+                cell.Note = hit ? ComposerSong.Hit : note; cell.Instrument = _instrument;
                 PreviewNote(note);
                 Step();
                 break;
@@ -631,7 +663,7 @@ public sealed class SoundComposerWindow : Window
                     var cell = r < cells.Count ? cells[r] : null;
                     double x = RowNumberWidth + ChannelWidth * c;
                     if (r == _w._row && c == _w._channel) dc.DrawRectangle(new SolidColorBrush(Color.FromRgb(70, 90, 160)), null, new Rect(x, y, ChannelWidth - 2, RowHeight));
-                    string text = cell is null ? "--- -- -- ----" : $"{ComposerSong.NoteName(cell.Note)} {(cell.Instrument >= 0 ? cell.Instrument.ToString("00") : "--")} {(cell.Volume >= 0 ? cell.Volume.ToString("00") : "--")} {EffectText(cell)}";
+                    string text = cell is null ? "--- -- -- ----" : $"{(cell.Note == ComposerSong.Hit ? ComposerSong.HitName(cell.Instrument >= 0 && cell.Instrument < song.Instruments.Count ? song.Instruments[cell.Instrument] : null) : ComposerSong.NoteName(cell.Note))} {(cell.Instrument >= 0 ? cell.Instrument.ToString("00") : "--")} {(cell.Volume >= 0 ? cell.Volume.ToString("00") : "--")} {EffectText(cell)}";
                     dc.DrawText(new FormattedText(text, System.Globalization.CultureInfo.InvariantCulture, FlowDirection.LeftToRight, Mono, 12, c < max ? Brushes.WhiteSmoke : Brushes.DimGray, dpi), new Point(x + 4, y + 1));
                 }
             }

@@ -31,6 +31,8 @@ public sealed class SoundAiPanel : StackPanel
     private readonly Button _download = new() { Margin = new Thickness(0, 4, 0, 0) };
     private readonly ProgressBar _progress = new() { Height = 10, Visibility = Visibility.Collapsed, Maximum = 1 };
     private readonly StackPanel _chat = new();
+    private readonly MelodyAnimation _cartoon = new();   // (waking up / composing, with its progress bar - b1150)
+    private static double _lastWakeSeconds = 25;
     private readonly StackPanel _where = new();
     private readonly TextBlock _whereText = new() { TextWrapping = TextWrapping.Wrap, Foreground = Brushes.DimGray };
     private WaveInEvent? _wave;
@@ -58,6 +60,7 @@ public sealed class SoundAiPanel : StackPanel
         _where.Children.Add(where);
         Children.Add(_where);
         Children.Add(_progress);
+        _chat.Children.Add(_cartoon);
         _chat.Children.Add(_log);
         var row = new DockPanel();
         DockPanel.SetDock(_mic, Dock.Right); DockPanel.SetDock(_send, Dock.Right);
@@ -112,14 +115,33 @@ public sealed class SoundAiPanel : StackPanel
             string key = AiCard.PathOf(_model!) + "|" + platform;
             if (_brain is null || _brainKey != key)
             {
-                Say("Melody", "(waking up on your video card - the first time takes a little while...)");
                 _brain?.Dispose(); _brain = null;
                 string path = AiCard.PathOf(_model!);
-                _brain = await Task.Run(() => new LocalBrain(path, ComposerAiSpec.SystemPrompt(platform)));
+                _cartoon.Start(MelodyAnimation.Mode.Wake);
+                var woke = DateTime.Now;
+                var tick = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(200) };
+                tick.Tick += (_, _) => _cartoon.Progress(Math.Min(0.95, (DateTime.Now - woke).TotalSeconds / _lastWakeSeconds));
+                tick.Start();
+                try { _brain = await Task.Run(() => new LocalBrain(path, ComposerAiSpec.SystemPrompt(platform))); }
+                finally { tick.Stop(); _cartoon.Stop(); }
+                _lastWakeSeconds = Math.Max(3, (DateTime.Now - woke).TotalSeconds);
                 _brainKey = key;
             }
             _log.AppendText("\n\nMelody: ");
-            string answer = await Task.Run(() => _brain.AskAsync(words, piece => Dispatcher.Invoke(() => { if (!piece.Contains('<') && !_inSound) _log.AppendText(piece); else _inSound = true; _log.ScrollToEnd(); })));
+            _cartoon.Start(MelodyAnimation.Mode.Compose);
+            int pieces = 0;
+            string answer;
+            try
+            {
+                answer = await Task.Run(() => _brain.AskAsync(words, piece => Dispatcher.Invoke(() =>
+                {
+                    pieces++;
+                    _cartoon.Progress(Math.Min(0.95, pieces / 420.0)); // (a sound's answer: about 200-450 pieces)
+                    if (!piece.Contains('<') && !_inSound) _log.AppendText(piece); else _inSound = true;
+                    _log.ScrollToEnd();
+                })));
+            }
+            finally { _cartoon.Stop(); }
             _inSound = false;
             var (song, _) = ComposerAiSpec.Read(answer, platform);
             if (song is not null)

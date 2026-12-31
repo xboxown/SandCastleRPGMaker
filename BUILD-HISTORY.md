@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1150** (2026-12-31) - Sound Composer: three kinds of instrument (pitched notes, non-pitched noise with its own controls - brightness, length, filter, cutoff, emphasis, modulation - and named drums with each chip's own recipe), layered freely in one sound; the AI designs with them (hybrid effects); Melody's waking-up and composing cartoons with progress bars; AI answers no longer muddled (compact notes, repaired JSON); old songs unchanged
 - **b1149** (2026-12-31) - The Sound Composer's REAL AI: a local model on the video card (llama.cpp by Vulkan) you talk to - typed or spoken (offline speech) - with a personality, audio only, writing for each machine's sound chip; tiered by the card's memory with a red notice, hidden under 4 GB; same notice in the AI Artist; models downloaded once
 - **b1148** (2026-12-31) - Music on the vertical blank: Apple IIgs heartbeat task at 60 Hz (NTSC only), MEGA65 raster interrupt at 50 Hz (PAL only); the wrong region mutes all sound and says so; IIgs third code segment
 - **b1147** (2026-12-30) - Unease (onlookers of a fight), can't-reach chairs and beds, MEGA65 fear and move aside, live Member Name (the shown member) on IIgs and MEGA65, kites on IIgs and MEGA65, IIgs carried book and carried page fixes (issues.odt p10)

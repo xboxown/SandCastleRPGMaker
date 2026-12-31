@@ -47,6 +47,8 @@ public class ComposerSong
     public static ComposerSong? FromJson(string json) { try { return JsonSerializer.Deserialize<ComposerSong>(json); } catch { return null; } }
 
     public const int NoteOff = -2, Empty = -1;
+    /// <summary>A hit with no note (b1150): a percussion instrument's drum, or a noise instrument's sound at its own brightness.</summary>
+    public const int Hit = -3;
     public static string NoteName(int n) => SidSong.NoteName(n);
     public static double Frequency(int note) => 440.0 * Math.Pow(2, (note - 57) / 12.0); // 57 = A-4
 
@@ -55,6 +57,7 @@ public class ComposerSong
     /// waves and envelope steps, slides kept.</summary>
     public SidSong ToSid()
     {
+        if (Resolved("Commodore 64 (SID)") is var rs && !ReferenceEquals(rs, this)) return rs.ToSid(); // (noise and drums made concrete first - b1150)
         static int Nearest(double[] table, double ms) { int best = 0; for (int k = 1; k < table.Length; k++) if (Math.Abs(table[k] - ms) < Math.Abs(table[best] - ms)) best = k; return best; }
         var sid = new SidSong { Name = Name, IsEffect = IsEffect, Loop = Loop, Rows = Rows, Instruments = new(), Voices = new() };
         sid.FramesPerRow = Math.Clamp((int)Math.Round(50.0 * 60 / (Math.Max(30, Bpm) * Math.Max(1, RowsPerBeat))), 1, 31);
@@ -65,11 +68,93 @@ public class ComposerSong
                 Pulse = i.Wave is ComposerWave.Square or ComposerWave.Sample, PulseWidth = Math.Clamp((int)Math.Round(i.PulseWidth * 4096), 64, 4032),
                 Attack = Nearest(SidAttackMs, i.AttackMs), Decay = Nearest(SidDecayMs, i.DecayMs), Sustain = Math.Clamp((int)Math.Round(i.Sustain * 15), 0, 15), Release = Nearest(SidDecayMs, i.ReleaseMs)
             });
+        for (int k = 0; k < Instruments.Count && k < sid.Instruments.Count; k++) // a noise filter: the SID's own (the chip's one filter - b1150)
+            if (Instruments[k].Wave == ComposerWave.Noise && Instruments[k].Filter != NoiseFilter.None)
+            {
+                sid.Instruments[k].Filter = true;
+                sid.Cutoff = (int)Math.Round(Math.Clamp(Instruments[k].FilterCutoff, 0, 1) * 2047); sid.Resonance = (int)Math.Round(Math.Clamp(Instruments[k].FilterEmphasis, 0, 1) * 15);
+                sid.LowPass = Instruments[k].Filter == NoiseFilter.LowPass; sid.HighPass = Instruments[k].Filter == NoiseFilter.HighPass; sid.BandPass = Instruments[k].Filter == NoiseFilter.BandPass;
+            }
         foreach (var ch in Channels.Take(3))
             sid.Voices.Add(ch.Cells.Select(c => new SidCell { Note = c.Note, Instrument = c.Instrument, Slide = c.Effect == ComposerEffect.Slide ? c.EffectValue : 0 }).ToList());
         while (sid.Voices.Count < 3) sid.Voices.Add(Enumerable.Range(0, Rows).Select(_ => new SidCell()).ToList());
         return sid;
     }
+
+    /// <summary>The tracker's three letters for a hit: the drum's name, or ~~~ for noise.</summary>
+    public static string HitName(ComposerInstrument? i) => i?.Kind == ComposerKind.Percussion ? i.DrumType switch
+    {
+        ComposerDrum.Kick => "KCK", ComposerDrum.Snare => "SNR", ComposerDrum.HiHat => "HHT", ComposerDrum.OpenHat => "OHT", ComposerDrum.Cymbal => "CYM", ComposerDrum.Tom => "TOM", _ => "CLP"
+    } : "~~~";
+
+    /// <summary>A copy with every noise and percussion instrument made concrete (b1150): each drum's recipe (its wave, envelope, the pitch
+    /// it plays and its slide), each hit given that note - what the synth and every machine's exporter (SID, IIgs, MEGA65, Paula) play,
+    /// so all of them sound the same.</summary>
+    public ComposerSong Resolved(string? platform = null)
+    {
+        platform ??= Platform;
+        bool sid = platform is "C64" or "Commodore 64 (SID)";
+        bool sampled = platform is ComposerPlatform.Iigs or ComposerPlatform.Mega65 or ComposerPlatform.Amiga68k or ComposerPlatform.Vampire;
+        if (Instruments.All(i => i.Kind == ComposerKind.Pitched) && Channels.All(c => c.Cells.All(x => x.Note != Hit))) return this;
+        var song = FromJson(ToJson()) ?? this;
+        var hitNote = new int[song.Instruments.Count];
+        var hitFx = new (ComposerEffect Fx, int Value)[song.Instruments.Count];
+        for (int k = 0; k < song.Instruments.Count; k++)
+        {
+            var i = song.Instruments[k];
+            hitNote[k] = 48;
+            if (i.Kind == ComposerKind.Noise)
+            {
+                i.Wave = ComposerWave.Noise;
+                hitNote[k] = 36 + (int)Math.Round(Math.Clamp(i.Brightness, 0, 1) * 60); // (C-3 rumble .. C-8 hiss)
+            }
+            else if (i.Kind == ComposerKind.Percussion)
+            {
+                // each chip's own recipes (b1150): wave, attack/decay/sustain/release (ms), the note hit, its slide, the noise filter
+                var r = DrumRecipe(i.DrumType, sid, sampled);
+                i.Wave = r.Wave; i.AttackMs = r.A; i.DecayMs = r.D; i.Sustain = r.S; i.ReleaseMs = r.R; i.PulseWidth = r.Pulse;
+                i.Filter = r.Filter; i.FilterCutoff = r.Cutoff; i.FilterEmphasis = r.Emphasis;
+                hitNote[k] = r.Note; hitFx[k] = (r.Fx, r.FxValue);
+            }
+            i.Kind = ComposerKind.Pitched; // (concrete now: resolving the copy again changes nothing)
+        }
+        foreach (var ch in song.Channels)
+        {
+            int last = 0;
+            foreach (var c in ch.Cells)
+            {
+                if (c.Instrument >= 0) last = c.Instrument;
+                if (c.Note != Hit) continue;
+                int k = Math.Clamp(c.Instrument >= 0 ? c.Instrument : last, 0, Math.Max(0, song.Instruments.Count - 1));
+                c.Note = k < hitNote.Length ? hitNote[k] : 48;
+                if (c.Instrument < 0) c.Instrument = k;
+                if (c.Effect == ComposerEffect.None && k < hitFx.Length && hitFx[k].Fx != ComposerEffect.None) { c.Effect = hitFx[k].Fx; c.EffectValue = hitFx[k].Value; }
+            }
+        }
+        return song;
+    }
+
+    /// <summary>A drum made for a machine (b1150 - percussion is chip-specific): the C64's SID - pulse and triangle drops and its noise
+    /// (its filter is the whole chip's); the sampled machines (Apple IIgs, MEGA65, Amiga) - sine drops and filtered noise as samples;
+    /// the modern ones - the same, fuller.</summary>
+    public static (ComposerWave Wave, double A, double D, double S, double R, double Pulse, int Note, ComposerEffect Fx, int FxValue, NoiseFilter Filter, double Cutoff, double Emphasis)
+        DrumRecipe(ComposerDrum drum, bool sid, bool sampled) => (drum, sid) switch
+    {
+        (ComposerDrum.Kick, true) => (ComposerWave.Square, 0, 90, 0, 30, 0.5, 40, ComposerEffect.Slide, -14, NoiseFilter.None, 0.7, 0.2),
+        (ComposerDrum.Snare, true) => (ComposerWave.Noise, 0, 140, 0, 60, 0.5, 72, ComposerEffect.None, 0, NoiseFilter.None, 0.7, 0.2),
+        (ComposerDrum.HiHat, true) => (ComposerWave.Noise, 0, 30, 0, 20, 0.5, 100, ComposerEffect.None, 0, NoiseFilter.None, 0.7, 0.2),
+        (ComposerDrum.OpenHat, true) => (ComposerWave.Noise, 0, 240, 0.1, 120, 0.5, 100, ComposerEffect.None, 0, NoiseFilter.None, 0.7, 0.2),
+        (ComposerDrum.Cymbal, true) => (ComposerWave.Noise, 0, 750, 0.15, 400, 0.5, 104, ComposerEffect.None, 0, NoiseFilter.None, 0.7, 0.2),
+        (ComposerDrum.Tom, true) => (ComposerWave.Triangle, 0, 200, 0, 60, 0.5, 45, ComposerEffect.Slide, -7, NoiseFilter.None, 0.7, 0.2),
+        (ComposerDrum.Clap, true) => (ComposerWave.Noise, 0, 80, 0, 40, 0.5, 80, ComposerEffect.None, 0, NoiseFilter.None, 0.7, 0.2),
+        (ComposerDrum.Kick, false) => (ComposerWave.Sine, 0, sampled ? 130 : 160, 0, 50, 0.5, 38, ComposerEffect.Slide, -16, NoiseFilter.None, 0.7, 0.2),
+        (ComposerDrum.Snare, false) => (ComposerWave.Noise, 0, 160, 0, 70, 0.5, 72, ComposerEffect.None, 0, NoiseFilter.BandPass, 0.62, 0.35),
+        (ComposerDrum.HiHat, false) => (ComposerWave.Noise, 0, 35, 0, 25, 0.5, 100, ComposerEffect.None, 0, NoiseFilter.HighPass, 0.8, 0.2),
+        (ComposerDrum.OpenHat, false) => (ComposerWave.Noise, 0, 280, 0.1, 150, 0.5, 100, ComposerEffect.None, 0, NoiseFilter.HighPass, 0.78, 0.2),
+        (ComposerDrum.Cymbal, false) => (ComposerWave.Noise, 0, 1100, 0.2, 700, 0.5, 104, ComposerEffect.None, 0, NoiseFilter.HighPass, 0.72, 0.4),
+        (ComposerDrum.Tom, false) => (ComposerWave.Sine, 0, 240, 0, 80, 0.5, 47, ComposerEffect.Slide, -6, NoiseFilter.None, 0.7, 0.2),
+        _ => (ComposerWave.Noise, 0, 90, 0, 40, 0.5, 80, ComposerEffect.None, 0, NoiseFilter.BandPass, 0.6, 0.5)
+    };
 
     public static ComposerSong FromSid(SidSong sid)
     {
@@ -133,10 +218,33 @@ public class ComposerCell
 
 public enum ComposerWave { Square, Saw, Triangle, Sine, Noise, Sample }
 
+/// <summary>What an instrument is (b1150 - musical notes, non-pitched sounds and percussion kept apart): Pitched plays notes (C4, D4...);
+/// Noise is a non-pitched sound (hiss, wind, rain, explosions) - a hit needs no note, its Brightness sets how bright or deep; Percussion
+/// is a named drum (its Drum) made for each machine's chip from its recipe.</summary>
+public enum ComposerKind { Pitched, Noise, Percussion }
+public enum ComposerDrum { Kick, Snare, HiHat, OpenHat, Cymbal, Tom, Clap }
+/// <summary>A noise instrument's own filter (b1150).</summary>
+public enum NoiseFilter { None, LowPass, HighPass, BandPass }
+
 public class ComposerInstrument
 {
     public string Name { get; set; } = "Instrument";
     public ComposerWave Wave { get; set; } = ComposerWave.Square;
+    public ComposerKind Kind { get; set; } = ComposerKind.Pitched;
+    public ComposerDrum DrumType { get; set; } = ComposerDrum.Kick;
+    /// <summary>A noise instrument's brightness, 0 (deep rumble) - 1 (bright hiss).</summary>
+    public double Brightness { get; set; } = 0.5;
+    // ---- noise's own controls (b1150 - not borrowed from pitch): any instrument whose wave is noise ----
+    /// <summary>How long a hit sounds before it fades (ms; 0 - as long as it is held).</summary>
+    public double NoiseLengthMs { get; set; }
+    public NoiseFilter Filter { get; set; } = NoiseFilter.None;
+    /// <summary>The filter's frequency, 0 (100 Hz) - 1 (18 kHz).</summary>
+    public double FilterCutoff { get; set; } = 0.7;
+    /// <summary>Frequency emphasis (the filter's resonance), 0-1.</summary>
+    public double FilterEmphasis { get; set; } = 0.2;
+    /// <summary>Modulation: a wobble of the loudness and the filter - its speed (Hz) and depth (0-1).</summary>
+    public double NoiseModRate { get; set; } = 4;
+    public double NoiseModDepth { get; set; }
     /// <summary>A recorded sound (WAV) when Wave is Sample - a Paula / SAGA / IIgs / MEGA65 sample; its pitch is C-4.</summary>
     public string? SamplePath { get; set; }
     public double PulseWidth { get; set; } = 0.5;

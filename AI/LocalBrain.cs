@@ -171,7 +171,7 @@ public sealed class LocalBrain : IDisposable
     public async Task<string> AskAsync(string words, Action<string>? piece = null, CancellationToken cancel = default)
     {
         var sb = new StringBuilder();
-        var inference = new InferenceParams { MaxTokens = 900, AntiPrompts = new List<string> { "<|im_end|>", "<|endoftext|>" }, SamplingPipeline = new DefaultSamplingPipeline { Temperature = 0.7f } };
+        var inference = new InferenceParams { MaxTokens = 3000, AntiPrompts = new List<string> { "<|im_end|>", "<|endoftext|>" }, SamplingPipeline = new DefaultSamplingPipeline { Temperature = 0.7f } };
         await foreach (var t in _session.ChatAsync(new ChatHistory.Message(AuthorRole.User, words), inference, cancel))
         {
             sb.Append(t);

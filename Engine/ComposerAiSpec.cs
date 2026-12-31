@@ -36,35 +36,39 @@ HOW TO ANSWER: always start with one or two friendly sentences in your own words
 request is vague, just ask ONE short question instead (how long? what mood? a loop or a one-shot?). When you make the sound, add it after
 your words as JSON between <sound> and </sound>. Design each sound fresh for what was asked - never copy the example.
 
-SOUND DESIGN RECIPES (ideas, adapt them):
-- animal or voice sounds (bark, growl, roar, meow): a saw or square note with a quick downward slide, short attack, plus a noise hit on
-  another channel at the same moment; a bark is 1-3 short notes (2-3 rows each) with a gap; low notes (A2-E3) for big animals.
-- hits, explosions, footsteps, doors: noise with fast attack and decay; deeper = lower notes; a creak = a triangle or square note with a
-  slow vibrato and a slide.
-- magic, pickups, power-ups: square or triangle arpeggios going up (fx arpeggio 47 or 37), high notes (C5-C6).
-- lasers, zaps: square with a long downward slide from a high note.
-- music: a lead melody, a bass line an octave or two lower, drums as noise (short decay) on beats, chords by arpeggio on chips.
+THREE KINDS OF INSTRUMENT - use the right one, and LAYER them (each on its own channel, on the same rows) for rich effects:
+- ""kind"":""pitched"" - plays notes (C4, D4...): melodies, bass, chords, tones, the body of a sound.
+- ""kind"":""noise"" - non-pitched sound (hiss, wind, rain, fire, explosions, static, breath). It has ITS OWN controls, not notes:
+  ""brightness"" 0-1 (deep rumble .. bright hiss), ""length"" ms (0 = while held), ""filter"" none/lowpass/highpass/bandpass,
+  ""cutoff"" 0-1, ""emphasis"" 0-1 (frequency emphasis), ""modRate"" Hz and ""modDepth"" 0-1 (wobble: wind gusts, rain swells).
+  Its cells use ""hit"" instead of a note.
+- ""kind"":""percussion"" with ""drum"": kick, snare, hihat, openhat, cymbal, tom or clap - a drum made the right way for this machine's
+  chip. Its cells use ""hit"".
+HYBRID SOUND EXAMPLES: a snake hiss = noise (highpass, bright, long, a little modDepth) + a quiet low triangle sliding down underneath;
+thunder = noise (lowpass, deep, long) + a low pitched rumble; a dog bark = a saw note sliding down + a short bandpass noise hit;
+an explosion = noise (lowpass, cutoff falling via volslide) + a kick. Music = pitched lead + pitched bass + percussion drums.
 
-THE JSON SHAPE (this example is a laser zap - yours will differ):
+THE JSON SHAPE (this example is a laser zap with a noise crackle - yours will differ). Each cell is ONE short string: ""row note inst vol""
+and optionally ""fx fxv"" at the end (note can be ""hit"" for noise/percussion, or ""off""):
 <sound>{{""name"":""Laser zap"",""effect"":true,""bpm"":160,""rowsPerBeat"":4,""rows"":6,""loop"":false,
-""instruments"":[{{""name"":""zap"",""wave"":""square"",""pulse"":0.3,""attack"":1,""decay"":120,""sustain"":0.2,""release"":40,""volume"":0.8,""vibratoDepth"":0,""vibratoRate"":5}}],
-""channels"":[{{""name"":""Zap"",""cells"":[{{""row"":0,""note"":""C6"",""inst"":0,""vol"":60,""fx"":""slide"",""fxv"":-24}},{{""row"":4,""note"":""off""}}]}}]}}</sound>
-RULES: every row that makes a sound needs a real note name (C4, F#3, Bb5 - even for noise: the note sets its pitch). ""off"" only stops a
-note that is already playing. wave: square, saw, triangle, sine, noise. vol 0-64. fx: none, slide (fxv semitones, + up or - down),
-vibrato, arpeggio (fxv 47 = +4 and +7), volslide, cut. attack/decay/release in milliseconds; sustain and volume 0-1. At most
-{ComposerPlatform.MaxChannels(platform)} channels. A sound effect: effect true, loop false, 4-16 rows. Music: effect false, loop true,
-32-64 rows, melody + bass + drums when there is room. Rows not listed are empty.";
+""instruments"":[{{""name"":""zap"",""kind"":""pitched"",""wave"":""square"",""pulse"":0.3,""attack"":1,""decay"":120,""sustain"":0.2,""release"":40,""volume"":0.8}},
+{{""name"":""crackle"",""kind"":""noise"",""brightness"":0.8,""length"":90,""filter"":""highpass"",""cutoff"":0.7,""emphasis"":0.3,""volume"":0.5}}],
+""channels"":[{{""name"":""Zap"",""cells"":[""0 C6 0 60 slide -24"",""4 off""]}},{{""name"":""Crackle"",""cells"":[""0 hit 1 40""]}}]}}</sound>
+RULES: pitched cells need a real note name (C4, F#3, Bb5). ""off"" only stops a note already playing. wave (pitched): square, saw,
+triangle, sine. vol 0-64. fx: slide (fxv semitones, + up or - down), vibrato, arpeggio (fxv 47 = +4 and +7), volslide, cut.
+attack/decay/release in milliseconds; sustain and volume 0-1. At most {ComposerPlatform.MaxChannels(platform)} channels. A sound effect:
+effect true, loop false, 4-16 rows. Music: effect false, loop true, 32 rows (64 at most). Always finish with </sound>.";
 
     /// <summary>The &lt;sound&gt; JSON in an answer made into a song for the platform (null: none or unreadable), and the answer's words
     /// without it.</summary>
     public static (ComposerSong? Song, string Words) Read(string answer, string platform)
     {
-        var m = Regex.Match(answer, @"<sound>(.*?)</sound>", RegexOptions.Singleline);
+        var m = Regex.Match(answer, @"<sound>(.*?)(</sound>|$)", RegexOptions.Singleline); // (cut off before </sound>: repaired - b1150)
         string words = Regex.Replace(answer, @"<sound>.*?(</sound>|$)", "", RegexOptions.Singleline).Trim();
         if (!m.Success) return (null, words);
         // a refusal ("I only do sound", "I don't write code") keeps the user's song - a sound tacked on then isn't wanted
         if (Regex.IsMatch(words, @"\b(I'm sorry|I am sorry|I can only|I only (do|create|make)|I don't (write|do|handle)|I can't (write|do|help with))\b", RegexOptions.IgnoreCase)) return (null, words);
-        try { return (Build(m.Groups[1].Value, platform), words); }
+        try { return (Build(Repair(m.Groups[1].Value.Trim().Trim('`')), platform), words); }
         catch { return (null, words); }
     }
 
@@ -98,6 +102,23 @@ vibrato, arpeggio (fxv 47 = +4 and +7), volslide, cut. attack/decay/release in m
                     Volume = Math.Clamp(Dbl(i, "volume") ?? 0.8, 0, 1),
                     VibratoDepth = Math.Clamp(Dbl(i, "vibratoDepth") ?? 0, 0, 2), VibratoRate = Math.Clamp(Dbl(i, "vibratoRate") ?? 5, 0, 20)
                 });
+                // (b1150) the three kinds; noise's own controls; the drum
+                var made = song.Instruments[^1];
+                string kind = (Str(i, "kind") ?? (wave == ComposerWave.Noise ? "noise" : "pitched")).ToLowerInvariant();
+                made.Kind = kind.StartsWith("perc") || kind == "drum" ? ComposerKind.Percussion : kind == "noise" ? ComposerKind.Noise : ComposerKind.Pitched;
+                if (made.Kind == ComposerKind.Noise) made.Wave = ComposerWave.Noise;
+                made.DrumType = (Str(i, "drum") ?? "kick").ToLowerInvariant().Replace("-", "").Replace(" ", "") switch
+                {
+                    "snare" => ComposerDrum.Snare, "hihat" or "hat" or "closedhat" => ComposerDrum.HiHat, "openhat" or "openhihat" => ComposerDrum.OpenHat,
+                    "cymbal" or "crash" or "ride" => ComposerDrum.Cymbal, "tom" => ComposerDrum.Tom, "clap" => ComposerDrum.Clap, _ => ComposerDrum.Kick
+                };
+                made.Brightness = Math.Clamp(Dbl(i, "brightness") ?? 0.5, 0, 1);
+                made.NoiseLengthMs = Math.Clamp(Dbl(i, "length") ?? 0, 0, 20000);
+                made.Filter = (Str(i, "filter") ?? "none").ToLowerInvariant().Replace(" ", "") switch { "lowpass" or "low" => NoiseFilter.LowPass, "highpass" or "high" => NoiseFilter.HighPass, "bandpass" or "band" => NoiseFilter.BandPass, _ => NoiseFilter.None };
+                made.FilterCutoff = Math.Clamp(Dbl(i, "cutoff") ?? 0.7, 0, 1);
+                made.FilterEmphasis = Math.Clamp(Dbl(i, "emphasis") ?? 0.2, 0, 1);
+                made.NoiseModRate = Math.Clamp(Dbl(i, "modRate") ?? 4, 0, 30);
+                made.NoiseModDepth = Math.Clamp(Dbl(i, "modDepth") ?? 0, 0, 1);
             }
         if (song.Instruments.Count == 0) song.Instruments.Add(ComposerInstrument.Lead());
         int max = sid ? 3 : ComposerPlatform.MaxChannels(platform);
@@ -109,11 +130,12 @@ vibrato, arpeggio (fxv 47 = +4 and +7), volslide, cut. attack/decay/release in m
                 if (c.TryGetProperty("cells", out var cells) && cells.ValueKind == JsonValueKind.Array)
                     foreach (var cell in cells.EnumerateArray())
                     {
+                        if (cell.ValueKind == JsonValueKind.String) { Compact(cell.GetString() ?? "", ch, song); continue; }
                         int row = Int(cell, "row") ?? -1;
                         if (row < 0 || row >= song.Rows) continue;
                         var target = ch.Cells[row];
                         string? note = Str(cell, "note");
-                        if (note is not null) target.Note = note.Equals("off", StringComparison.OrdinalIgnoreCase) ? ComposerSong.NoteOff : NoteOf(note);
+                        if (note is not null) target.Note = note.Equals("off", StringComparison.OrdinalIgnoreCase) ? ComposerSong.NoteOff : note.Equals("hit", StringComparison.OrdinalIgnoreCase) ? ComposerSong.Hit : NoteOf(note);
                         if (Int(cell, "inst") is int ii) target.Instrument = Math.Clamp(ii, 0, song.Instruments.Count - 1);
                         else if (target.Note >= 0) target.Instrument = 0;
                         if (Int(cell, "vol") is int v) target.Volume = Math.Clamp(v, 0, 64);
@@ -123,8 +145,70 @@ vibrato, arpeggio (fxv 47 = +4 and +7), volslide, cut. attack/decay/release in m
                 song.Channels.Add(ch);
             }
         if (song.Channels.Count == 0) throw new InvalidDataException("no channels");
-        if (!song.Channels.Any(c => c.Cells.Any(x => x.Note >= 0))) throw new InvalidDataException("no notes - it would be silent");
+        // every volume 0 (a model's slip - it would be silent): the instruments' own volumes instead
+        var all = song.Channels.SelectMany(c => c.Cells).Where(x => x.Note >= 0 || x.Note == ComposerSong.Hit).ToList();
+        if (all.Count > 0 && all.All(x => x.Volume == 0)) foreach (var x in all) x.Volume = -1;
+        if (!song.Channels.Any(c => c.Cells.Any(x => x.Note >= 0 || x.Note == ComposerSong.Hit))) throw new InvalidDataException("no notes - it would be silent");
         return song;
+    }
+
+    /// <summary>A compact cell: "row note inst vol [fx fxv]" ("4 off").</summary>
+    private static void Compact(string text, ComposerChannel ch, ComposerSong song)
+    {
+        var p = text.Split(new[] { ' ', ',', ':' }, StringSplitOptions.RemoveEmptyEntries);
+        if (p.Length < 2 || !int.TryParse(p[0], out int row) || row < 0 || row >= song.Rows) return;
+        var c = ch.Cells[row];
+        if (DrumOf(p[1]) is { } drum) // ("12 kick 1 60": a drum's name where the note goes - a hit on that drum)
+        {
+            int at = song.Instruments.FindIndex(i => i.Kind == ComposerKind.Percussion && i.DrumType == drum);
+            if (at < 0) { song.Instruments.Add(new ComposerInstrument { Name = drum.ToString(), Kind = ComposerKind.Percussion, DrumType = drum, Volume = 0.8 }); at = song.Instruments.Count - 1; }
+            c.Note = ComposerSong.Hit; c.Instrument = at;
+            if (p.Length > 3 && int.TryParse(p[3], out int dv)) c.Volume = Math.Clamp(dv, 0, 64);
+            return;
+        }
+        c.Note = p[1].Equals("off", StringComparison.OrdinalIgnoreCase) ? ComposerSong.NoteOff : p[1].Equals("hit", StringComparison.OrdinalIgnoreCase) || p[1] == "~" ? ComposerSong.Hit : NoteOf(p[1]);
+        if (p.Length > 2 && int.TryParse(p[2], out int ii)) c.Instrument = Math.Clamp(ii, 0, song.Instruments.Count - 1);
+        else if (c.Note >= 0 || c.Note == ComposerSong.Hit) c.Instrument = 0;
+        if (p.Length > 3 && int.TryParse(p[3], out int v)) c.Volume = Math.Clamp(v, 0, 64);
+        if (p.Length > 4)
+        {
+            c.Effect = p[4].ToLowerInvariant() switch { "slide" => ComposerEffect.Slide, "vibrato" => ComposerEffect.Vibrato, "arpeggio" => ComposerEffect.Arpeggio, "volslide" => ComposerEffect.VolumeSlide, "cut" => ComposerEffect.Cut, _ => ComposerEffect.None };
+            if (p.Length > 5 && int.TryParse(p[5], out int fv)) c.EffectValue = fv;
+        }
+    }
+
+    private static ComposerDrum? DrumOf(string word) => word.ToLowerInvariant().Replace("-", "") switch
+    {
+        "kick" or "bassdrum" or "bd" => ComposerDrum.Kick, "snare" or "sd" => ComposerDrum.Snare, "hihat" or "hat" or "hh" => ComposerDrum.HiHat,
+        "openhat" or "oh" => ComposerDrum.OpenHat, "cymbal" or "crash" or "ride" => ComposerDrum.Cymbal, "tom" => ComposerDrum.Tom, "clap" => ComposerDrum.Clap, _ => null
+    };
+
+    /// <summary>JSON cut off part way (the answer ran out): the last whole item kept, its brackets closed.</summary>
+    public static string Repair(string json)
+    {
+        json = Regex.Replace(json, @"^json\s*", "", RegexOptions.IgnoreCase);
+        // a model's usual slips (b1150): a missing comma before the next "key": or between }{ / ][, a comma before a closing bracket
+        json = Regex.Replace(json, @"([\]\}""0-9eE])(\s*)(""[A-Za-z_]+""\s*:)", "$1,$2$3");
+        json = Regex.Replace(json, @"\}(\s*)\{", "},$1{");
+        json = Regex.Replace(json, @"\](\s*)\[", "],$1[");
+        json = Regex.Replace(json, @",(\s*[\]\}])", "$1");
+        try { using var _ = JsonDocument.Parse(json, new JsonDocumentOptions { AllowTrailingCommas = true }); return json; } catch { }
+        for (int cut = json.Length; cut > 0; cut--)
+        {
+            char k = json[cut - 1];
+            if (k != '}' && k != ']' && k != '"') continue;
+            string head = json[..cut];
+            var stack = new Stack<char>(); bool str = false, esc = false;
+            foreach (char ch in head)
+            {
+                if (str) { if (esc) esc = false; else if (ch == '\\') esc = true; else if (ch == '"') str = false; continue; }
+                if (ch == '"') str = true; else if (ch is '{' or '[') stack.Push(ch); else if (ch is '}' or ']' && stack.Count > 0) stack.Pop();
+            }
+            if (str) continue;
+            string fixedUp = head + string.Concat(stack.Select(o => o == '{' ? '}' : ']'));
+            try { using var _ = JsonDocument.Parse(fixedUp, new JsonDocumentOptions { AllowTrailingCommas = true }); return fixedUp; } catch { }
+        }
+        return json;
     }
 
     /// <summary>"C4" = 48 (as the Sound Composer's notes: octave x 12 + the note; -1 unknown).</summary>
