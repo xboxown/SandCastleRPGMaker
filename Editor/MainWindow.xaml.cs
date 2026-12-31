@@ -910,6 +910,15 @@ public partial class MainWindow : Window
     /// <summary>Loads a project from its .msrp (and the .sdbx files beside it) - used by File > Open and by a built standalone game. False if it couldn't be opened (the reason was already shown).</summary>
     private bool LoadProjectFromPath(string msrpPath)
     {
+        // the Security Officer (b1152): one editor per project - this one takes it, or it stays shut (a built game only reads: no lock)
+        if (DataFolderOverride is null && !SecurityOfficer.TryTake(msrpPath, this)) return false;
+        bool opened = false;
+        try { opened = LoadProjectFromPath0(msrpPath); return opened; }
+        finally { if (!opened && DataFolderOverride is null) SecurityOfficer.Release(); }
+    }
+
+    private bool LoadProjectFromPath0(string msrpPath)
+    {
         try
         {
             var payload = ProjectFiles.LoadManifest(msrpPath);
@@ -1096,6 +1105,8 @@ public partial class MainWindow : Window
     private bool SaveProject()
     {
         if (_currentProjectFilePath is null || _currentProjectId is null || _currentProjectFolder is null) return false;
+        if (!SecurityOfficer.Guarded) // (b1152: its lock file is gone and couldn't be made again - no saving unguarded)
+        { MessageBox.Show(this, "The Security Officer can't guard this project right now: its lock file next to the project is gone and couldn't be made again (is the folder still there, and not read-only?).\n\nNothing was saved. It tries again every 30 seconds - try saving again in a moment.", "Security Officer", MessageBoxButton.OK, MessageBoxImage.Warning); return false; }
 
         try
         {

@@ -138,6 +138,7 @@ public static class ProjectUpgrader
         {
             var c = o.Container ?? new ContainerData();
             c.Id = o.Id; c.Name = o.Name; c.SpriteGroup = o.SpriteGroup; c.SpriteName = o.SpriteName; c.EventPages = o.EventPages;
+            CopyShared(o, c); // (b1152: the Object Editor's own Solid / Portable / weight / price - they were left at the old settings)
             if (containers.Containers.All(x => x.Id != c.Id)) containers.Containers.Add(c);
             back[o.Id] = ReferencedItemCategory.Container;
         }
@@ -145,6 +146,7 @@ public static class ProjectUpgrader
         {
             var b = o.Book ?? new BookData();
             b.Id = o.Id; b.Name = o.Name; b.SpriteGroup = o.SpriteGroup; b.SpriteName = o.SpriteName; b.EventPages = o.EventPages;
+            CopyShared(o, b); // (b1152)
             if (books.Books.All(x => x.Id != b.Id)) books.Books.Add(b);
             back[o.Id] = ReferencedItemCategory.Book;
         }
@@ -258,6 +260,14 @@ public static class ProjectUpgrader
         Weight = p.Weight, Price = p.Price, BelongToId = p.BelongToId, FactionId = p.FactionId,
         IsSolid = p.IsSolid, IsStackable = p.IsStackable, IsPortable = p.CanBePicked
     };
+
+    /// <summary>The object's settings the Object Editor shows for every kind (b1152 - the user: a bookshelf set Solid could be walked
+    /// onto: Downgrade kept the container's old, pre-merge settings) - made the container's / book's for the engines.</summary>
+    private static void CopyShared(WorldObject o, PlaceableItemBase p)
+    {
+        p.IsSolid = o.IsSolid; p.CanBePicked = o.IsPortable; p.IsStackable = o.IsStackable;
+        p.Weight = (float)o.Weight; p.Price = o.Price; p.BelongToId = o.BelongToId; p.FactionId = o.FactionId;
+    }
 
     private static void CopyFloor(PlacedItemInstance from, ObjectInstance to)
     {

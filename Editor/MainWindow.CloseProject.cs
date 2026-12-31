@@ -37,6 +37,7 @@ public partial class MainWindow
     /// <summary>The editor as it starts: no project, nothing of the last one left anywhere.</summary>
     private void ResetToNoProject()
     {
+        SecurityOfficer.Release(); // (the project let go: its lock file goes - b1152)
         // Every window still open on its data (Character Editor, Object Editor, Sprite Editor...).
         foreach (var window in OwnedWindows.Cast<Window>().ToList()) window.Close();
 

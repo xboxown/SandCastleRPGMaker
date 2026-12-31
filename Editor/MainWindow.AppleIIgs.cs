@@ -1048,6 +1048,16 @@ public partial class MainWindow
             if (depth > 4) return;
             foreach (var thing in things)
             {
+                if (thing.Category == ReferencedItemCategory.Book) // (b1152: a book in a bookshelf - it was left out, so Look spilled nothing)
+                {
+                    var bookIn = _bookDatabase.Books.FirstOrDefault(bk => bk.Id == thing.ItemId);
+                    string? bookInFile = DollLook.ItemSprite(ReferencedItemCategory.Book, thing.ItemId, _objectDatabase, _bookDatabase, _containerDatabase, _spriteDatabase)?.Frames.FirstOrDefault()?.FilePath;
+                    int bookInLook = SpriteOf(bookInFile);
+                    if (bookInLook < 0) continue;
+                    objects.Add((0xFFFF, 0xFFFF, bookInLook, 256 | ((bookIn?.CanBePicked ?? true) ? 2 : 0) | ((bookIn?.IsSolid ?? false) ? 1 : 0),
+                        pack.NameOf(bookIn?.Name ?? "book"), 0xC000 | Math.Min(TextOf(thing.ItemId), 1023), IconOf(bookInFile), container));
+                    continue;
+                }
                 if (thing.Category is not (ReferencedItemCategory.Object or ReferencedItemCategory.Container)) continue;
                 var look = DollLook.ItemSprite(thing.Category, thing.ItemId, _objectDatabase, _bookDatabase, _containerDatabase, _spriteDatabase);
                 string? file = look?.Frames.FirstOrDefault()?.FilePath;

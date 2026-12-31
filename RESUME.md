@@ -245,3 +245,6 @@ Done: IIgs carried book tested in KEGS (reads its own words); RetroText.Plain (b
 Not verified: MEGA65 fear / move aside / unease / chairs / kite in play (test staging could not place things on that copy's map).
 Harness: needs System.Text.Json 11.0.1 + NAudio packages now (LLamaSharp brought STJ 11 into the editor).
 Next: project lock (two editors on one .msrp - memory project-lock), then the Character Kit after the user's testing.
+
+## b1152 (2026-12-31) - committed + installed
+Security Officer (Editor/SecurityOfficer.cs, hooks in LoadProjectFromPath / ResetToNoProject / SaveProject); ProjectUpgrader.CopyShared (Object Editor solid/portable/weight/price to downgraded containers/books); IIgs AddContents takes books. Next: Character Kit (after the user tests).
