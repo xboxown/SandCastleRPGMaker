@@ -1278,7 +1278,8 @@ DrawView:
         stz SprAnimSeen         ; (sprite.s)
         stz CvI
         stz Row
-.row:   stz Col
+.row:   jsr SeqRun              ; (a Sound Composer sound's notes kept on time while the view is drawn - b1146)
+        stz Col
 .col:   ldx CvI
         lda CoverTab,x
         and #$00FF

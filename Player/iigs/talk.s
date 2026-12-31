@@ -202,7 +202,8 @@ PrintWord:
         lda >VbFloat            ; (no text area - b1138)
         beq .pw
         rts
-.pw:    jsr CaretHide           ; the cursor sprite off while words are written (sprite.s)
+.pw:    jsr SeqRun              ; (a sound's notes on time while words are written - b1146)
+        jsr CaretHide           ; the cursor sprite off while words are written (sprite.s)
         pha
         lda TP+2
         pha

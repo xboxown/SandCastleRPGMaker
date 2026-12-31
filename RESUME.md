@@ -210,3 +210,9 @@ MEGA65 (room first), then the Character Kit plan.
 ## IN PROGRESS (2026-12-30): behaviour audit -> build all (user: "do them all")
 Missing on IIgs/MEGA65 vs Windows U6: 1 theft (+H_STOLEN history), 2 heard noise, 3 uneasy, 4 kites + outdoors-only, 5 status outline, 6 hit flash (red outline / red screen), 7 can't-sit message + bark, 8 MEGA65 move aside, 9 MEGA65 fear running, 10 MEGA65 Member Name in inventory view. Custom-stat lock DONE b1142.
 THEFT design (Windows U6GameWindow.Combat.cs CheckTheft/Theft/AttackPlayer/StartHounding): owner = placed BelongsToId, else object/container definition owner (OwnerOf / ObjectOwner: char + faction), things in an owned container = container's. Theft: chunk (16x16 squares) change resets warnings; witness = nearest non-party, up, sympathetic (owner, same faction, or ally of the faction), <=12, sees the Avatar, facing it or hounding; none -> nearest sympathetic 1 in 2 HeardNoise(7). Witness: faction relationship -= TheftPenalty (FactionModel), faces Avatar, hounds (follow ~3, give up past 20), warnings++; warnings <= its TheftWarning lines (not human: 3) -> line [warnings-1] (in order); else CallForHelp(5) + AttackPlayer(includeSelf): up to 3 sympathetic seeing within 20 attack.
+
+## QUEUED (user, 2026-12-30): sound drivers on the vertical-blank interrupt, like the Amiga
+- Apple IIgs: the Sound Composer note driver (seq.s SeqRun/SeqTick) driven by the 60 Hz NTSC VBL (heartbeat / VBL interrupt), not the main loop.
+- MEGA65: its music driver (overlay 58, MDRV - now called from the idle loop's frame count) on a 50 Hz PAL raster interrupt.
+- Fixed to the machine's frame rate on purpose (as Amiga PAL games on NTSC): the MEGA65 build expects PAL 50, the IIgs NTSC 60.
+- Then remove the b1146 stop-gap (SeqRun called from DrawView rows and PrintWord).
