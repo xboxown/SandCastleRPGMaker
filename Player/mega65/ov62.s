@@ -9,6 +9,8 @@
         jmp fleebark            ; +12 Q32 starts to run (under 3 HP): the first time, 2 in 3 its scream (Windows' RunAway)
         jmp floatdraw           ; +15 the floating lines into the view (drawview, no text area - b1139)
         jmp floatrun            ; +18 the idle loop: a line whose time is up goes (the view drawn again)
+        jmp thpre               ; +21 Get, before: whose is FP32? ("stolen" kept) - theft (b1144)
+        jmp thpost              ; +24 Get, after: seen taking what isn't ours?
 
 W_SAYSLINE = 143
 HWNL = $1150                    ; hurtwp's hit points to be (free RAM - its callers set them)
@@ -173,7 +175,9 @@ vbark:  sta VBK
         dec VBN+1
 .w2:    dec VBN
         jmp .w
-.got:   ldz #4                  ; its set: the count's place + it
+.got:   lda #0                  ; (a set found: VBT its lines for the situation - theft's count)
+        sta VBT
+        ldz #4                  ; its set: the count's place + it
         lda [P32],z
         sta T3
         inz
@@ -223,6 +227,16 @@ vbark:  sta VBK
         bne .has
         jmp .o
 .has:   sta VBT                 ; how many: one of them (screaming in fear: the first, 3 in 4 - Windows)
+        lda VBCNT               ; (b1144: only how many - theft's warnings)
+        beq .nc
+        jmp .o
+.nc:    lda VBFORCE             ; (b1144: this one - theft's warnings, in order)
+        cmp #$ff
+        beq .nf
+        cmp VBT
+        bcc .pk
+        jmp .o
+.nf:    lda VBT
         lda VBK
         cmp #4
         bne .r
@@ -488,6 +502,8 @@ hurtwp: lda EXA                 ; (EXA, EXC kept: the caller's)
         rts
 
 VBK:    .byte 0
+VBCNT:  .byte 0
+VBFORCE: .byte $ff
 VBFLT:  .byte 0
 VBFLC:  .byte 0
 VBSAID: .byte 0
@@ -770,3 +786,631 @@ FLC:    .byte 0                 ; (its square in the view: glyph uses T3 / T4)
 FLRW:   .byte 0
 FLW:    .word 0
 FLR:    .byte 0
+
+; ---- theft (b1144 - the IIgs's gcmore.s Theft; Windows' CheckTheft / Theft / AttackPlayer) ----
+; GAME.DAT M_THEFT: u16 bytes; u16 owned (object, owner's map, place, faction - $FFFF none); u16 ally pairs; u16 penalties.
+thpre:  lda #0
+        sta THON
+        ldx #3
+.s:     lda FP32,x
+        sta THFP,x
+        dex
+        bpl .s
+        lda #4                  ; up through its bags (4 deep)
+        sta THD
+.up:    jsr thindex             ; THO = FP32's number
+        jsr thfind
+        bcs .own
+        ldz #7                  ; inside: its bag (+14)
+        lda [FP32],z
+        and #1
+        beq .o
+        dec THD
+        beq .o
+        ldz #14
+        lda [FP32],z
+        sta T3
+        inz
+        lda [FP32],z
+        sta T4
+        ldx #4
+.x16:   asl T3
+        rol T4
+        dex
+        bne .x16
+        clc
+        lda OBJS
+        adc T3
+        sta FP32
+        lda OBJS+1
+        adc T4
+        sta FP32+1
+        lda OBJS+2
+        adc #0
+        sta FP32+2
+        lda OBJS+3
+        sta FP32+3
+        bra .up
+.own:   lda #1
+        sta THON
+        ldx #3
+.r:     lda THFP,x
+        sta FP32,x
+        dex
+        bpl .r
+        lda #2                  ; "stolen" (history - H_STOLEN): its name
+        sta HSK
+        ldz #8
+        lda [FP32],z
+        sta HSA
+        inz
+        lda [FP32],z
+        sta HSA+1
+        lda #0
+        sta HSB
+        sta HSB+1
+        jsr histrec
+.o:     ldx #3
+.r2:    lda THFP,x
+        sta FP32,x
+        dex
+        bpl .r2
+        rts
+; THO = (FP32 - OBJS) / 16
+thindex:
+        sec
+        lda FP32
+        sbc OBJS
+        sta T3
+        lda FP32+1
+        sbc OBJS+1
+        sta T4
+        lda FP32+2
+        sbc OBJS+2
+        sta T5
+        ldx #4
+.d:     lsr T5
+        ror T4
+        ror T3
+        dex
+        bne .d
+        lda T3
+        sta THO
+        lda T4
+        sta THO+1
+        rts
+; carry set: object THO owned - THMAP, THPLC, THFAC (P32 at the owned count after)
+thfind: lda #M_THEFT
+        jsr part
+        lda #2
+        jsr p32add
+        ldz #0
+        lda [P32],z
+        sta THN
+        inz
+        lda [P32],z
+        sta THN+1
+        lda #2
+        jsr p32add
+.l:     lda THN
+        ora THN+1
+        beq .no
+        ldz #0
+        lda [P32],z
+        cmp THO
+        bne .n
+        inz
+        lda [P32],z
+        cmp THO+1
+        bne .n
+        ldz #2
+        lda [P32],z
+        sta THMAP
+        ldz #4
+        lda [P32],z
+        sta THPLC
+        inz
+        lda [P32],z
+        sta THPLC+1
+        ldz #6
+        lda [P32],z
+        sta THFAC
+        inz
+        lda [P32],z
+        sta THFAC+1
+        sec
+        rts
+.n:     lda #8
+        jsr p32add
+        lda THN
+        bne .d
+        dec THN+1
+.d:     dec THN
+        bra .l
+.no:    clc
+        rts
+; Get, after: a theft if it was owned
+thpost: lda THON
+        bne .t
+        rts
+.t:     lda #0
+        sta THON
+        lda PX                  ; Exult's chunk (16 x 16) changed: the warnings start again
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        cmp THCX
+        bne .ch
+        lda PY
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        cmp THCY
+        beq .sc
+.ch:    lda PX
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        sta THCX
+        lda PY
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        sta THCY
+        lda #0
+        sta THWARN
+.sc:    lda #$ff
+        sta THWIT
+        sta THNEAR
+        lda #99
+        sta THWD
+        sta THND
+        lda #13
+        sta THMAX
+        lda #0
+        sta THI
+.l:     lda THI
+        cmp CHRN
+        bcs .scd
+        jsr threc
+        jsr thsym
+        bcc .nx
+        lda THDIST
+        cmp THND
+        bcs .nn
+        sta THND
+        lda THI
+        sta THNEAR
+.nn:    jsr thfacing
+        bcc .nx
+        lda THDIST
+        cmp THWD
+        bcs .nx
+        sta THWD
+        lda THI
+        sta THWIT
+.nx:    inc THI
+        bra .l
+.scd:   lda THWIT
+        cmp #$ff
+        bne .seen
+        lda THNEAR              ; not seen: 1 in 2 the nearest heard something
+        cmp #$ff
+        beq .o
+        lda #0
+        ldx #1
+        jsr rnd
+        bne .o
+        lda THNEAR
+        sta THI
+        jsr threc
+        jsr newline
+        lda #7
+        jsr vbark
+.o:     rts
+.seen:  lda THFAC+1             ; its faction thinks less of the Avatar
+        cmp #$ff
+        beq .nf
+        jsr thpenalty
+.nf:    jsr newline
+        lda THWIT
+        sta THI
+        jsr threc
+        jsr thface
+        lda #<(OV+21)           ; it follows the Avatar (overlay 12)
+        sta OVTGT
+        lda #>(OV+21)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #12
+        jsr ovcall
+        inc THWARN
+        lda #1                  ; its warnings: how many (no lines at all: 3; its set, none for this: none)
+        sta VBCNT
+        lda #$ff
+        sta VBT
+        lda #6
+        jsr vbark
+        lda #0
+        sta VBCNT
+        lda VBT
+        cmp #$ff
+        bne .hl
+        lda #3
+        sta VBT
+.hl:    lda THWARN
+        cmp VBT
+        beq .w
+        bcs .atk
+.w:     sec
+        sbc #1
+        sta VBFORCE
+        lda #6
+        jsr vbark
+        lda #$ff
+        sta VBFORCE
+        rts
+.atk:   lda #5                  ; all warned: it calls for help; it and up to 2 more of its side attack (within 20)
+        jsr vbark
+        jmp thattack
+; WP = this map's character THI
+threc:  lda THI
+        sta T3
+        lda #0
+        sta T4
+        ldx #6
+.x:     asl T3
+        rol T4
+        dex
+        bne .x
+        clc
+        lda CHRS
+        adc T3
+        sta WP
+        lda CHRS+1
+        adc T4
+        sta WP+1
+        lda CHRS+2
+        adc #0
+        sta WP+2
+        lda CHRS+3
+        sta WP+3
+        rts
+; carry set: WP up, on the owner's side, within THMAX, sees the Avatar - THDIST
+thsym:  ldz #6                  ; dead, gone, asleep, knocked out
+        lda [WP],z
+        and #4+8+16+32
+        beq .up
+        jmp .no
+.up:    ldz #0
+        lda [WP],z
+        sec
+        sbc PX
+        bcs .ax
+        eor #$ff
+        adc #1
+.ax:    sta THDIST
+        ldz #2
+        lda [WP],z
+        sec
+        sbc PY
+        bcs .ay
+        eor #$ff
+        adc #1
+.ay:    cmp THDIST
+        bcc .dd
+        sta THDIST
+.dd:    lda THDIST
+        cmp THMAX
+        bcc .in
+        jmp .no
+.in:    lda CURBITS             ; the owner itself?
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        cmp THMAP
+        bne .fa
+        lda THPLC+1
+        bne .fa
+        lda THI
+        cmp THPLC
+        beq .sees
+.fa:    lda THFAC+1
+        cmp #$ff
+        beq .no
+        ldz #C_NAME             ; its faction (overlay 21)
+        lda [WP],z
+        sta $1152
+        inz
+        lda [WP],z
+        sta $1153
+        lda #<(OV+9)
+        sta OVTGT
+        lda #>(OV+9)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #21
+        jsr ovcall
+        bcc .no
+        lda $1154
+        cmp THFAC
+        bne .al
+        lda $1155
+        cmp THFAC+1
+        beq .sees
+.al:    jsr thally
+        bcc .no
+.sees:  lda PX                  ; nothing between it and the Avatar (overlay 61)
+        sta LCX0
+        lda PY
+        sta LCY0
+        ldz #0
+        lda [WP],z
+        sta LCX1
+        ldz #2
+        lda [WP],z
+        sta LCY1
+        lda #30
+        sta LCMAX
+        lda #0
+        sta LCSND
+        lda #<OV
+        sta OVTGT
+        lda #>OV
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #61
+        jsr ovcall
+        bcs .no
+        sec
+        rts
+.no:    clc
+        rts
+; carry set: faction $1154 and THFAC are allies (GAME.DAT's pairs)
+thally: jsr thfind0
+        ldz #0
+        lda [P32],z
+        sta THN
+        inz
+        lda [P32],z
+        sta THN+1
+        lda #2
+        jsr p32add
+.l:     lda THN
+        ora THN+1
+        beq .no
+        ldz #0
+        lda [P32],z
+        cmp $1154
+        bne .n
+        inz
+        lda [P32],z
+        cmp $1155
+        bne .n
+        ldz #2
+        lda [P32],z
+        cmp THFAC
+        bne .n
+        inz
+        lda [P32],z
+        cmp THFAC+1
+        bne .n
+        sec
+        rts
+.n:     lda #4
+        jsr p32add
+        lda THN
+        bne .d
+        dec THN+1
+.d:     dec THN
+        bra .l
+.no:    clc
+        rts
+; P32 = the ally pairs' count (past the owned things)
+thfind0:
+        lda #M_THEFT
+        jsr part
+        lda #2
+        jsr p32add
+        ldz #0
+        lda [P32],z
+        sta T3
+        inz
+        lda [P32],z
+        sta T4
+        ldx #3                  ; x 8 + 2
+.m:     asl T3
+        rol T4
+        dex
+        bne .m
+        lda #2
+        jsr p32add
+        clc
+        lda P32
+        adc T3
+        sta P32
+        lda P32+1
+        adc T4
+        sta P32+1
+        bcc .o
+        inc P32+2
+.o:     rts
+; carry set: WP faces the Avatar (S 0, N 1, E 2, W 3) or follows someone already (overlay 12)
+thfacing:
+        lda #<(OV+24)
+        sta OVTGT
+        lda #>(OV+24)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #12
+        jsr ovcall
+        bcs .y
+        jsr thtoward
+        ldz #8
+        cmp [WP],z
+        beq .y
+        clc
+        rts
+.y:     sec
+        rts
+; A = the way from WP to the Avatar
+thtoward:
+        lda PX
+        sec
+        ldz #0
+        sbc [WP],z
+        sta THDX
+        bpl .px
+        eor #$ff
+        clc
+        adc #1
+.px:    sta THT
+        lda PY
+        sec
+        ldz #2
+        sbc [WP],z
+        sta THDY
+        bpl .py
+        eor #$ff
+        clc
+        adc #1
+.py:    cmp THT
+        bcs .v
+        lda THDX
+        bmi .w
+        lda #2
+        rts
+.w:     lda #3
+        rts
+.v:     lda THDY
+        bmi .nn
+        lda #0
+        rts
+.nn:    lda #1
+        rts
+thface: jsr thtoward
+        ldz #8
+        sta [WP],z
+        rts
+; THFAC's relationship less its theft penalty (overlay 21)
+thpenalty:
+        jsr thfind0             ; past the ally pairs
+        ldz #0
+        lda [P32],z
+        sta T3
+        inz
+        lda [P32],z
+        sta T4
+        asl T3
+        rol T4
+        asl T3
+        rol T4
+        lda #2
+        jsr p32add
+        clc
+        lda P32
+        adc T3
+        sta P32
+        lda P32+1
+        adc T4
+        sta P32+1
+        bcc .c
+        inc P32+2
+.c:     ldz #0
+        lda [P32],z
+        sta THN
+        inz
+        lda [P32],z
+        sta THN+1
+        lda #2
+        jsr p32add
+.l:     lda THN
+        ora THN+1
+        beq .o
+        ldz #0
+        lda [P32],z
+        cmp THFAC
+        bne .n
+        inz
+        lda [P32],z
+        cmp THFAC+1
+        bne .n
+        ldz #2
+        lda [P32],z
+        sta $1156
+        lda THFAC
+        sta $1154
+        lda THFAC+1
+        sta $1155
+        lda #<(OV+12)
+        sta OVTGT
+        lda #>(OV+12)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #21
+        jmp ovcall
+.n:     lda #4
+        jsr p32add
+        lda THN
+        bne .d
+        dec THN+1
+.d:     dec THN
+        bra .l
+.o:     rts
+; the witness and up to 2 more of its side (within 20, seeing the Avatar) turn on the Avatar
+thattack:
+        lda #21
+        sta THMAX
+        lda #3
+        sta THT
+        lda #0
+        sta THI
+.l:     lda THI
+        cmp CHRN
+        bcs .o
+        jsr threc
+        lda THI
+        cmp THWIT
+        beq .y
+        jsr thsym
+        bcc .n
+.y:     ldz #6                  ; hostile now
+        lda [WP],z
+        ora #2
+        sta [WP],z
+        dec THT
+        beq .o
+.n:     inc THI
+        bra .l
+.o:     rts
+THON:   .byte 0
+THD:    .byte 0
+THFP:   .fill 4
+THO:    .word 0
+THN:    .word 0
+THMAP:  .byte 0
+THPLC:  .word 0
+THFAC:  .word 0
+THCX:   .byte $ff
+THCY:   .byte $ff
+THWARN: .byte 0
+THWIT:  .byte 0
+THNEAR: .byte 0
+THWD:   .byte 0
+THND:   .byte 0
+THMAX:  .byte 13
+THI:    .byte 0
+THDIST: .byte 0
+THT:    .byte 0
+THDX:   .byte 0
+THDY:   .byte 0

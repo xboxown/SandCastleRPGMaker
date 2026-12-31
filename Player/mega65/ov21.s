@@ -11,6 +11,8 @@
         jmp t_fac               ; +0 op 46
         jmp xtfacrel            ; +3 EXT 49 FACREL
         jmp fwscan              ; +6 each other world turn: factions at war (facwar.s FwScan)
+        jmp thname              ; +9 theft (b1144): name at $1152 -> its faction at $1154 (carry set)
+        jmp thpenal             ; +12 theft: faction $1154's relationship less $1156 (its bands: who turns hostile)
 
 fcload: lda FCREADY
         beq .go
@@ -764,3 +766,35 @@ FTA:    .word 0
 FTT:    .word 0
 FWOV:   .fill FW_OV*6
 FWTAB:  .fill FW_N*6
+
+; ---- theft (b1144 - overlay 62 thpost) ----
+thname: lda $1152
+        sta FCT
+        lda $1153
+        sta FCT+1
+        jsr facofname
+        bcc .o
+        sta $1154
+        sty $1155
+        sec
+.o:     rts
+thpenal:
+        lda $1154
+        ldy $1155
+        jsr facplace
+        bcc .o
+        lda FCFAC+2,x
+        sec
+        sbc $1156
+        bcs .p
+        lda #0
+.p:     sta FCFAC+2,x
+        lda $1154
+        sta FCF
+        lda $1155
+        sta FCF+1
+        lda #0
+        sta FCNM
+        sta FCNM+1
+        jsr facrefresh
+.o:     rts

@@ -2894,7 +2894,6 @@ public partial class MainWindow
         pack.FloatLines = design.First(HudPieceKind.TextArea) is null; // no text area: the lines float (b1137 - as Windows)
         pack.FloatColor = Colour(_systemSettings.Ultima6.FloatingColor, 0xFFFF);
         foreach (var (oo, oid, ofc) in ownedRaw) { var oat = oid >= 0 ? WhereIs(oid.ToString()) : null; pack.Owned.Add((oo, oat?.Map ?? 0xFFFF, oat?.Index ?? 0xFFFF, ofc)); }
-        if (Environment.GetEnvironmentVariable("SANDCASTLE_DEBUG_THEFT") == "1") Console.WriteLine($"theft pack: raw {ownedRaw.Count}, owned {string.Join(" ", pack.Owned)}");
         foreach (var fa in _factionDatabase.Factions) // theft (b1143): allies of a faction stand by it; each faction's theft penalty
         {
             pack.TheftPenalties.Add((fa.Id, Math.Clamp(fa.TheftPenalty, 0, 100)));

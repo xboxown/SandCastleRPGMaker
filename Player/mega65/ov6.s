@@ -1032,7 +1032,15 @@ pickcell:
         bcs .light
         jsr newline
         jmp promptline
-.light: jsr objflags            ; carried now (the Avatar's): off the map (no map bits, no slot)
+.light: lda #<(OV+21)           ; whose is it? (theft - overlay 62, b1144)
+        sta OVTGT
+        lda #>(OV+21)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #62
+        jsr ovcall
+        jsr objflags            ; carried now (the Avatar's): off the map (no map bits, no slot)
         ora #64
         sta [FP32],z
         inz
@@ -1076,6 +1084,14 @@ pickcell:
         jsr format
         jsr drawview
         jsr invagain
+        lda #<(OV+24)           ; seen taking what isn't ours? (overlay 62 - b1144)
+        sta OVTGT
+        lda #>(OV+24)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #62
+        jsr ovcall
         jsr promptline
         jmp runqueue
 .np:    lda #9                  ; Not possible.

@@ -14,6 +14,8 @@ S_KEY  = 56
         jmp xtfollow            ; +12 EXT 6 FOLLOW
         jmp actstep             ; +15 the character DROPREC: a step toward ACTGX, ACTGY (carry set: it moved)
         jmp turnworld           ; +18 a fight's world turn by points (turns.s TurnWorld): carry set if anyone moved
+        jmp thhound             ; +21 theft (b1144): WP follows the Avatar (hounding)
+        jmp thfollows           ; +24 theft: carry set if WP follows someone already
 
 ; ---- Ultima 6's turns in a fight (turns.s, Nuvie): each character gets its Dexterity in points every Avatar turn and acts once
 ; for each Avatar's Dexterity of them (the rest kept - no more than its own and a turn's worth); the world goes round while
@@ -2011,3 +2013,33 @@ NSX:    .byte $ff
 NSY:    .byte $ff
 NSF:    .word 0
 NSC:    .word 0
+
+; ---- theft (b1144 - overlay 62 thpost) ----
+thfollows:
+        ldx #3
+.c:     lda WP,x
+        sta FLF,x
+        dex
+        bpl .c
+        jmp flfind
+thhound:
+        jsr thfollows
+        bcs .o
+        cpx #$ff
+        beq .o
+        lda WP
+        sta FLTAB,x
+        lda WP+1
+        sta FLTAB+1,x
+        lda WP+2
+        sta FLTAB+2,x
+        lda WP+3
+        sta FLTAB+3,x
+        lda #<AVREC
+        sta FLTAB+4,x
+        lda #>AVREC
+        sta FLTAB+5,x
+        lda #0
+        sta FLTAB+6,x
+        sta FLTAB+7,x
+.o:     rts
