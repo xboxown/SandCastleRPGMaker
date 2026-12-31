@@ -67,7 +67,18 @@ DocRam: php
 
 ; ---- starting and stopping ----
 ; the song at SndBlock (its address, long) on generator PlayGen (loops PlayLoop, volume MVol): carry set if it is a song
-SeqStart:
+SeqStart:                       ; (b1148: interrupts held off - the vertical blank plays the notes)
+        php
+        sei
+        jsr SeqStart0
+        bcs .c
+        plp
+        clc
+        rts
+.c:     plp
+        sec
+        rts
+SeqStart0:
         lda SndBlock+2
         sta Ptr+2
         lda SndBlock
@@ -173,6 +184,12 @@ SeqStart:
 
 ; every channel quiet
 SeqStop:
+        php
+        sei
+        jsr SeqStop0
+        plp
+        rts
+SeqStop0:
         stz SqOn
         ldx #SQ_OSC
 .o:     lda #1                  ; halted
@@ -191,7 +208,10 @@ SeqStop:
         rts
 
 ; ---- a moment of play (TimeGoesOn) ----
-SeqRun: lda SqOn
+SeqRun: lda >VqOn               ; (b1148: the vertical blank plays it - vbl.s)
+        beq .nv
+        rts
+.nv:    lda SqOn
         bne .on
         rts
 .on:    lda MVol                ; (the music's volume - its fades)
@@ -230,6 +250,27 @@ SeqRun: lda SqOn
         pla
         sta Ptr
         rts
+
+; the vertical blank's tick (vbl.s - b1148): a 60th of a second of the song
+SeqBeat:
+        lda SqOn
+        beq .x
+        lda MVol
+        sta SqVol
+        lda Ptr
+        pha
+        lda Ptr+2
+        pha
+        lda SqP
+        sta Ptr
+        lda SqP+2
+        sta Ptr+2
+        jsr SeqTick
+        pla
+        sta Ptr+2
+        pla
+        sta Ptr
+.x:     rts
 
 SeqTick:
         dec SqLeft

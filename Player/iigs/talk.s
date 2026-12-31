@@ -202,7 +202,7 @@ PrintWord:
         lda >VbFloat            ; (no text area - b1138)
         beq .pw
         rts
-.pw:    jsr SeqRun              ; (a sound's notes on time while words are written - b1146)
+.pw:
         jsr CaretHide           ; the cursor sprite off while words are written (sprite.s)
         pha
         lda TP+2
@@ -276,6 +276,7 @@ PrintSaid:
 
 ; The prompt on a new line.
 PromptLine:
+        jsr VqSay               ; on a PAL machine, at the first prompt: "Wrong region ... Audio muted." (vbl.s - b1148)
         jsr KitSettle           ; an Object Kit put down (or not taken): its body unfolded where it lies (kit.s)
         jsr NewLine
         lda #Prompt

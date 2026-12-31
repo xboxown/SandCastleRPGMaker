@@ -244,7 +244,9 @@ resumenow:
         lda #1                  ; (the combat music too: the map's own sound again - overlay 55)
         sta MUSRSM
         rts
-musoff: jsr MDRV+6              ; a song's driver stopped too
+musoff: sei                     ; a song's driver stopped too (held off the raster interrupt - b1148)
+        jsr MDRV+6
+        cli
         lda #0
         sta $d730
         sta $d750
@@ -264,7 +266,10 @@ playsnd:
         sta SLOOP
 ; SNDN at SNDV, SKIND 0 a sound effect / 1 music, SLOOP looping
 playany:
-        lda #0                  ; the table: $87C0000
+        lda REGBAD              ; (an NTSC machine: no sound at all - b1148)
+        beq .rg
+        rts
+.rg:    lda #0                  ; the table: $87C0000
         sta Q32
         sta Q32+1
         lda #$7c
@@ -371,7 +376,9 @@ playany:
         lsr a
         lsr a
         sta MDRV+9
+        sei                     ; (the raster interrupt plays it - b1148)
         jsr MDRV+3
+        cli
         lda MDRV+11
         beq .nn                 ; (not a song: the recording, as before)
         rts

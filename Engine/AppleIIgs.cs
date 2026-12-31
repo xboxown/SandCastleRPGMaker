@@ -569,6 +569,8 @@ public sealed class AppleIIgsGamePack
         "\"{0}\" is already up.", // 145: kites (Windows' U6GameWindow.Kite.cs - b1147)
         "\"{0}\" can only be used outdoors.", // 146
         "\"{0}\" takes to the air.", // 147
+        "Wrong region: made for NTSC (60 Hz). Audio muted.", // 148: the IIgs on PAL (vbl.s - b1148)
+        "Wrong region: made for PAL (50 Hz). Audio muted.", // 149: the MEGA65 on NTSC (b1148)
         "Avatar" }; // the last: the Avatar's name
     public static readonly string[] WordIds = { "YouSay", "Bye", "NoHelp", "FunnyNoResponse", "Talk", "Nothing", "TalkSelf", "YouSee", "Gets", "NotPossible", "OutOfRange", "Look", "Get", "Use", "Locked", "Drop", "WhatPlace", "Drops",
         "Move", "Searching", "SearchNothing", "QuitAsk", "Saved", "Loaded", "NoSave",

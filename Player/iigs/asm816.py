@@ -210,8 +210,8 @@ class Assembler:
         lines = self.read(path)
         for self.pass_no in range(1, 10):
             self.changed = False
-            self.outs = {1: bytearray(), 2: bytearray(), 3: bytearray(), 4: bytearray()}
-            self.rels = {1: [], 2: [], 3: [], 4: []}
+            self.outs = {1: bytearray(), 2: bytearray(), 3: bytearray(), 4: bytearray(), 5: bytearray()}
+            self.rels = {1: [], 2: [], 3: [], 4: [], 5: []}
             self.codesec = 1
             self.fardata = False
             self.section(1)
@@ -227,7 +227,7 @@ class Assembler:
         """Each routine called from the other code segment: its stub at the end of its own segment - jsr it, then rtl."""
         for target in sorted(self.far):
             v = self.symbols.get(target)
-            sec = v.reloc if v is not None and v.reloc in (1, 3) else 1
+            sec = v.reloc if v is not None and v.reloc in (1, 3, 5) else 1
             self.section(sec)
             self.define('__far_' + target, Val(len(self.out), sec))
             self.emit(0x20)
@@ -277,8 +277,8 @@ class Assembler:
                 if op in ('.a8', '.a16', '.i8', '.i16'):
                     self.statement(code.strip(), scope, n)
                     continue
-                if op in ('.code1', '.code2'):
-                    self.codesec = 1 if op == '.code1' else 3
+                if op in ('.code1', '.code2', '.code3'):
+                    self.codesec = 1 if op == '.code1' else 3 if op == '.code2' else 5
                     self.section(self.codesec)
                     continue
                 if op in ('.far', '.near'):
@@ -367,7 +367,7 @@ class Assembler:
         modes = OPS[op]
         mode, v, v2 = self.mode(op, modes, args, scope, n)
         target = args.strip()
-        if (op in ('jsr', 'jmp') and mode == 'abs' and v.reloc in (1, 3) and v.reloc != self.sec and not v.fn
+        if (op in ('jsr', 'jmp') and mode == 'abs' and v.reloc in (1, 3, 5) and v.reloc != self.sec and not v.fn
                 and re.match(r'^[A-Za-z_]\w*$', target) and target in self.symbols and self.symbols[target].reloc == v.reloc):
             # Into the other code segment (a routine already placed): jsl its stub there (jsr routine / rtl); a jmp (a tail call) then returns.
             if target not in self.far: self.far.add(target); self.changed = True
@@ -555,6 +555,10 @@ def omf_file(outs, rels, stack_size=0x1000):
     if outs.get(4):  # the far data segment (.far)
         segs += omf_segment(4, 0x0001, 'data2', omf_body(4, outs[4], rels[4]), len(outs[4]))
         n = 5
+    if outs.get(5):  # the third code segment (.code3 - b1148): segment 5 (so the far data must be there too)
+        if not outs.get(4): segs += omf_segment(4, 0x0001, 'data2', omf_body(4, b'\0', []), 1)
+        segs += omf_segment(5, 0x0000, 'main3', omf_body(5, outs[5], rels[5]), len(outs[5]))
+        n = 6
     # The direct page / stack segment (KIND $12): zeroes, a page-aligned bank-0 block the loader gives the program.
     ds = bytes([0xF1]) + struct.pack('<I', stack_size) + b'\0'
     return segs + omf_segment(n, 0x0012, '~Direct', ds, stack_size, banksize=0, align=0)
@@ -573,7 +577,7 @@ def main(argv):
         outs, rels = asm.assemble(src)
     except AsmError as e:
         print('error:', e); return 1
-    for k, what in ((1, 'code'), (2, 'data'), (3, 'second code segment'), (4, 'far data')):
+    for k, what in ((1, 'code'), (2, 'data'), (3, 'second code segment'), (4, 'far data'), (5, 'third code segment')):
         if len(outs[k]) > 0xFFFF:
             print(f'error: the program\'s {what} is {len(outs[k])} bytes - a segment holds 64 KB'); return 1
     try:
@@ -585,8 +589,8 @@ def main(argv):
     if lst:
         with open(lst, 'w') as f:
             for name, v in sorted(asm.symbols.items(), key=lambda kv: (kv[1].reloc, kv[1].v)):
-                f.write(f'{v.v:06X} {"R" if v.reloc == 1 else "D" if v.reloc == 2 else "S" if v.reloc == 3 else "F" if v.reloc == 4 else " "} {name}\n')
-    print(f'{out}: {len(outs[1])} bytes of code, {len(outs[3])} in the second code segment, {len(outs[2])} of data, {len(outs[4])} of far data, {len(rels[1]) + len(rels[2]) + len(rels[3]) + len(rels[4])} relocations')
+                f.write(f'{v.v:06X} {"R" if v.reloc == 1 else "D" if v.reloc == 2 else "S" if v.reloc == 3 else "F" if v.reloc == 4 else "T" if v.reloc == 5 else " "} {name}\n')
+    print(f'{out}: {len(outs[1])} bytes of code, {len(outs[3])} in the second code segment, {len(outs[5])} in the third, {len(outs[2])} of data, {len(outs[4])} of far data, {len(rels[1]) + len(rels[2]) + len(rels[3]) + len(rels[4]) + len(rels[5])} relocations')
     return 0
 
 if __name__ == '__main__':

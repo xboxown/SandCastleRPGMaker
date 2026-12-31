@@ -227,3 +227,7 @@ User said "ultima 6 for mega65 is really bad now" - asked what they see (install
 
 Also in b1147: IIgs carried book read the wrong text (A lost over NewLine/RefreshInventory) and carried Use page cut its <more> wait (stz Mode after ObjEvent) - fixed, deed tested in KEGS. MEGA65 hudname keeps the text pen + $b0.
 Queued: Sound Composer REAL AI (GPU, audio-only, conversational; U5-U8 all platforms) - ask which local model first. Then the VBL sound drivers.
+
+## b1148 (2026-12-31) - committed + installed
+Music on the vertical blank. IIgs: vbl.s (third code segment .code3 - asm816 learnt it): VqMeasure counts GetTick over one ReadTimeHex second (<55: PAL), SetHeartBeat task VqTask -> VqHandler -> SeqBeat every VBL; DelHeartBeat in Quit; PAL: SndCount 0 + word 148 at the first PromptLine. MEGA65: u6.s irqinit ($D06F bit 7 NTSC -> REGBAD), raster IRQ line 250 via $0314 chained -> MDRV; tick/idle no longer call MDRV; ov24 playany refuses on REGBAD, song start/stop under sei; word 149 from idle (regsay; float via ov62 +42). Tested: KEGS NTSC (song rows advance by the heartbeat), forced PAL (message, no song), xemu PAL (IRQ counter runs), forced NTSC (message).
+Next: the Sound Composer REAL AI (memory sound-composer-ai) - ask which local model first; then native sound formats (IIgs .snd, MEGA65) in the sound editor.

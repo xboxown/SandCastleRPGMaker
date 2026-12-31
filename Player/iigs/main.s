@@ -307,6 +307,7 @@ start:
         jsr Alert
         jmp Quit
 .occ:
+        jsr VblInstall          ; the music on the vertical blank - NTSC only (vbl.s - b1148)
         jsr ApplySchedules      ; everyone to their period's activity (schedule.s)
         jsr PreloadSwapSound
         tool $9004              ; HideCursor
@@ -650,6 +651,7 @@ Quit:
         pha
         tool $1002
 .noocc:
+        jsr VblRemove           ; (the heartbeat task off first - vbl.s)
         pea 0
         lda SSRef+2
         pha
@@ -1278,7 +1280,7 @@ DrawView:
         stz SprAnimSeen         ; (sprite.s)
         stz CvI
         stz Row
-.row:   jsr SeqRun              ; (a Sound Composer sound's notes kept on time while the view is drawn - b1146)
+.row:
         stz Col
 .col:   ldx CvI
         lda CoverTab,x
@@ -2865,6 +2867,8 @@ TryMove:
         .include "fight.s"
         .include "turns.s"
         .include "facwar.s"
+        .code3                  ; the third code segment (b1148)
+        .include "vbl.s"        ; the music on the vertical blank (b1148)
         .include "sprite.s"
         .include "charspr.s"
         .include "qty.s"

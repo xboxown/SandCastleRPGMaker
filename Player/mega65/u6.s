@@ -82,6 +82,7 @@ main:   lda #$60                ; the music driver's place ($2400): a lone RTS u
         lda #6
         sta DTRANS
         jsr dmago
+        jsr irqinit             ; the music on the raster interrupt - PAL only (b1148)
         jsr video
         jsr palette
         jsr screen
@@ -1856,7 +1857,8 @@ viewfill:
         rts
 ; nothing pressed (the IIgs's IdleTurn): a frame counted; half a second - the people's turn (overlay 12); five seconds - a
 ; game minute (every 3 hours: the schedules). Not while a scene is up or anything waits.
-idle:   lda $d011               ; a frame: the raster's top bit falling
+idle:   jsr regsay              ; (an NTSC machine: "Wrong region ... Audio muted." once - b1148)
+        lda $d011               ; a frame: the raster's top bit falling
         and #$80
         tax
         eor RASTB
@@ -1898,7 +1900,7 @@ idle:   lda $d011               ; a frame: the raster's top bit falling
         sta OVTGT+1
         lda #62
         jsr ovcall
-.nk:    jsr MDRV                ; the music a frame on (overlay 58 - b1070)
+.nk:
         lda DSKERR              ; a disk error: the drive's LED flashes ($D080 bit 6, every 16 frames)
         beq .nde
         lda FRAMES
@@ -2244,12 +2246,77 @@ people: clc
 
 MDRV   = $2400                  ; the music driver (overlay 58 +0 a frame, +3 start, +6 stop)
 
+; ---- THE MUSIC ON THE RASTER INTERRUPT (b1148 - the user: "like the Amiga, it marries the vertical blank"): the song driver
+; (overlay 58 at MDRV) a frame on each time the raster reaches line 250 - 50 times a second, however busy the game is - then the
+; KERNAL's own interrupt as before ($0314 chained). This engine is for PAL (50 Hz) MEGA65s only, no exception: on NTSC ($D06F
+; bit 7) no sound at all (overlay 24 refuses every one) and "Wrong region ... Audio muted." at the first prompt.
+irqinit:
+        lda $d06f
+        bpl .pal
+        lda #1
+        sta REGBAD
+        rts
+.pal:   sei
+        lda $0314
+        sta OLDIRQ
+        lda $0315
+        sta OLDIRQ+1
+        lda #<musirq
+        sta $0314
+        lda #>musirq
+        sta $0315
+        lda #250
+        sta $d012
+        lda $d011
+        and #$7f
+        sta $d011
+        lda $d01a
+        ora #1
+        sta $d01a
+        lda #$0f
+        sta $d019
+        cli
+        rts
+musirq: lda $d019
+        and #1
+        beq .ch
+        sta $d019
+        phz
+        jsr MDRV
+        plz
+.ch:    jmp (OLDIRQ)
+OLDIRQ: .word 0
+REGBAD: .byte 0
+REGSAID: .byte 0
+; once nothing waits (idle): on an NTSC machine the words, once (no text area: floating over the Avatar)
+regsay: lda REGBAD
+        beq .o
+        lda REGSAID
+        bne .o
+        inc REGSAID
+        lda NOTXT
+        beq .txt
+        lda #<(OV+42)
+        sta OVTGT
+        lda #>(OV+42)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #62
+        jmp ovcall
+.txt:   jsr newline
+        lda #149
+        ldx #0
+        jsr format
+        jmp promptline
+.o:     rts
+
 ; a tick (a frame: the raster at the screen's bottom once more - the VIC's own register, $D012 / $D011 bit 7)
 tick:   lda $d011
         bpl tick
 .w:     lda $d011
         bmi .w
-        jmp MDRV                ; the music a frame on (overlay 58 - b1070)
+        rts                     ; (the music: the raster interrupt's now - b1148)
 
 ; the map cell (MX, MY): X = its low byte, A = its high byte (bits 13-15 marks)
 cellat: lda MY                  ; CELLS + (MY x width + MX) x 2

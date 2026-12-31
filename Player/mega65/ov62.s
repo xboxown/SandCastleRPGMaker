@@ -16,6 +16,7 @@
         jmp aside               ; +33 the Avatar steps onto NX, NY where a character stands: it steps aside, else they swap (b1147)
         jmp kiteuse             ; +36 Use on the kite OBJREC (OVA 1: carried): carry set if it was a kite (b1147)
         jmp kiterun             ; +39 every other frame: the kites in flight
+        jmp regfloat            ; +42 "Wrong region ... Audio muted." floating over the Avatar (b1148)
 
 W_SAYSLINE = 143
 HWNL = $1150                    ; hurtwp's hit points to be (free RAM - its callers set them)
@@ -2109,3 +2110,23 @@ KFR0:   .fill 4
 KFR1:   .fill 4
 KFR2:   .fill 4
 KFR3:   .fill 4
+
+; ---- the wrong region's words over the Avatar (no text area - b1148)
+regfloat:
+        lda #149
+        ldx #0
+        ldy #0
+        jsr strof
+        ldx #3
+.c:     lda TP32,x
+        sta FMTNAME,x
+        dex
+        bpl .c
+        lda #<AVREC
+        sta WP
+        lda #>AVREC
+        sta WP+1
+        lda #0
+        sta WP+2
+        sta WP+3
+        jmp floatadd
