@@ -490,8 +490,17 @@ loop:   jsr deadwait            ; the Avatar dead, his death events over: a key 
         jsr ovcall
         jmp loop
 .try2:  jsr mayenter
+        bcs .go
+        lda #<(OV+33)           ; a character there: it steps aside, or they swap (overlay 62 - moves.s AsideForAvatar, b1147)
+        sta OVTGT
+        lda #>(OV+33)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #62
+        jsr ovcall
         lbcc .stay
-        lda PX
+.go:    lda PX
         sta OLDX
         lda PY
         sta OLDY
@@ -1873,7 +1882,23 @@ idle:   lda $d011               ; a frame: the raster's top bit falling
         sta OVTGT+1
         lda #62
         jsr ovcall
-.nf:    jsr MDRV                ; the music a frame on (overlay 58 - b1070)
+.nf:    lda FRAMES              ; kites in flight: every other frame (overlay 62 +39 - b1147)
+        and #1
+        bne .nk
+        lda KFON
+        ora KFON+1
+        ora KFON+2
+        ora KFON+3
+        beq .nk
+        lda #0
+        sta OVA
+        lda #<(OV+39)
+        sta OVTGT
+        lda #>(OV+39)
+        sta OVTGT+1
+        lda #62
+        jsr ovcall
+.nk:    jsr MDRV                ; the music a frame on (overlay 58 - b1070)
         lda DSKERR              ; a disk error: the drive's LED flashes ($D080 bit 6, every 16 frames)
         beq .nde
         lda FRAMES
@@ -2422,7 +2447,10 @@ drawobjects:
         ldz #5
         lda [Q32],z
         sta SPR+1
+        jsr kiteraise           ; a kite up: drawn up and left by its height (b1147)
         jsr drawspr
+        lda #0
+        sta KRAISE
         jsr spdraw              ; the things on it, on its picture (spots.s SpotsDraw - b1110)
         lda COL                 ; a stack: how many under it (qty.s QtyDrawMap)
         asl a
@@ -3085,6 +3113,35 @@ unseen: lda SIGHTON
 
 ; ---- a sprite (SPR) standing on view cell (COL, ROW): its bottom middle on the cell's (main.s DrawSprite), clipped to the view,
 ; colour 0 see-through ----
+; KRAISE = the height of the kite Q32 if it is up (KFON / KFP / KFH: overlay 62's flights - b1147)
+kiteraise:
+        ldx #0
+.l:     lda KFON,x
+        beq .n
+        txa
+        asl a
+        asl a
+        tay
+        lda KFP,y
+        cmp Q32
+        bne .n
+        lda KFP+1,y
+        cmp Q32+1
+        bne .n
+        lda KFP+2,y
+        cmp Q32+2
+        bne .n
+        lda KFH,x
+        sta KRAISE
+        rts
+.n:     inx
+        cpx #4
+        bcc .l
+        rts
+KFON:   .fill 4
+KFP:    .fill 16
+KFH:    .fill 4
+KRAISE: .byte 0
 drawspr:
         jsr sprsetup
         jmp drawspr2
@@ -3193,7 +3250,23 @@ drawspr2:
         lda Y0+1
         sbc #0
         sta Y0+1
-        lda SPFRC               ; a thing on a spot: its corner given (spdraw); else this corner kept (a holder's - b1110)
+        lda KRAISE              ; a kite up (b1147): up and left by its height
+        beq .nkr
+        sec
+        lda X0
+        sbc KRAISE
+        sta X0
+        lda X0+1
+        sbc #0
+        sta X0+1
+        sec
+        lda Y0
+        sbc KRAISE
+        sta Y0
+        lda Y0+1
+        sbc #0
+        sta Y0+1
+.nkr:   lda SPFRC               ; a thing on a spot: its corner given (spdraw); else this corner kept (a holder's - b1110)
         beq .spk
         lda SPFX
         sta X0

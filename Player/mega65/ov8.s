@@ -295,6 +295,7 @@ hudlive:
         lda #1                  ; (the Party List over it again - overlay 59, b1113)
         sta PLDIRTY
         jsr liveall
+        jsr hudname             ; the HUD's Member Name: the shown member's (b1147)
         jmp invdraw
 liveall:
         lda #0
@@ -3199,3 +3200,84 @@ nwentry:
         sta NWRES
         stx NWRES+1
         rts
+
+; ---- the HUD's Member Name (b1147 - Windows' MemberName: the shown member's name, as it is now) - INFO + 1160: x, y, colour, on ----
+hudname:
+        ldx #3                  ; ($b0: the portrait view's IP32 too - kept)
+.k:     lda WTUP,x
+        sta HNKEEP,x
+        dex
+        bpl .k
+        lda PENX                ; (the text's pen and colour kept, as ov29 penkeep)
+        sta HNPEN
+        lda PENX+1
+        sta HNPEN+1
+        lda PENY
+        sta HNPEN+2
+        lda FGCOL
+        sta HNPEN+3
+        jsr hudname0
+        lda HNPEN
+        sta PENX
+        lda HNPEN+1
+        sta PENX+1
+        lda HNPEN+2
+        sta PENY
+        lda HNPEN+3
+        sta FGCOL
+        ldx #3
+.r:     lda HNKEEP,x
+        sta WTUP,x
+        dex
+        bpl .r
+        rts
+HNKEEP: .fill 4
+HNPEN:  .fill 4
+hudname0:
+        lda #<(INFO+1160)
+        sta WTUP
+        lda #>(INFO+1160)
+        sta WTUP+1
+        lda #((INFO >> 16) & 255)
+        sta WTUP+2
+        lda #(INFO >> 24)
+        sta WTUP+3
+        ldz #5
+        lda [WTUP],z
+        beq .o
+        jsr ownerrec            ; GR32: the shown member
+        ldx #3
+.w:     lda GR32,x
+        sta WP,x
+        dex
+        bpl .w
+        jsr wpname              ; WHONAME
+        ldz #0
+        lda [WTUP],z
+        sta PENX
+        inz
+        lda [WTUP],z
+        sta PENX+1
+        inz
+        lda [WTUP],z
+        clc
+        adc #7
+        sta PENY
+        ldz #4
+        lda [WTUP],z
+        jsr setcolor
+        ldx #3
+.f:     lda WHONAME,x
+        sta TP32,x
+        dex
+        bpl .f
+        ldz #0
+.c:     lda [TP32],z
+        beq .o
+        phz
+        jsr drawch
+        plz
+        inz
+        cpz #40
+        bcc .c
+.o:     rts

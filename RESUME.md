@@ -216,3 +216,14 @@ THEFT design (Windows U6GameWindow.Combat.cs CheckTheft/Theft/AttackPlayer/Start
 - MEGA65: its music driver (overlay 58, MDRV - now called from the idle loop's frame count) on a 50 Hz PAL raster interrupt.
 - Fixed to the machine's frame rate on purpose (as Amiga PAL games on NTSC): the MEGA65 build expects PAL 50, the IIgs NTSC 60.
 - Then remove the b1146 stop-gap (SeqRun called from DrawView rows and PrintWord).
+
+## b1147 (2026-12-30) - committed + installed at the user's word
+Done in the working copy (b1147, uncommitted): Unease (IIgs gcmore UneasyRun, MEGA65 ov62 +27), can't-reach seats (word 144; IIgs ChairUse/SeatReach, MEGA65 ov6 chairuse),
+MEGA65 fear (ov20 +24 FEARTAB, ov12 fearrun), MEGA65 move aside (ov62 +33, core .try2), Member Name live = shown member (IIgs LblName, MEGA65 ov8 hudname, INFO+1160),
+kites (words 145-147, "kites" section after theft; IIgs gcmore KiteUse/KiteRun/KiteRaise - TESTED in KEGS; MEGA65 ov62 +36/+39, core kiteraise/KFON - builds, boots, not yet seen flying).
+Status outline: Windows U6 has none (n/a). Hit flash: Hit Spark already on both.
+Next: MEGA65 kite test (keys), then the VBL sound drivers (IIgs 60 Hz NTSC only, MEGA65 50 Hz PAL only; wrong region -> "wrong region, audio muted" in the text area or floating), remove b1146 stop-gap.
+User said "ultima 6 for mega65 is really bad now" - asked what they see (installed build is still b1146).
+
+Also in b1147: IIgs carried book read the wrong text (A lost over NewLine/RefreshInventory) and carried Use page cut its <more> wait (stz Mode after ObjEvent) - fixed, deed tested in KEGS. MEGA65 hudname keeps the text pen + $b0.
+Queued: Sound Composer REAL AI (GPU, audio-only, conversational; U5-U8 all platforms) - ask which local model first. Then the VBL sound drivers.

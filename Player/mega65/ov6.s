@@ -273,7 +273,23 @@ gridpicked:
         jsr ownthing
         lda #T_USED
         jsr objevqueue
-        bcc .uon
+        bcs .ogo
+        ldx #3                  ; a kite: up it goes (overlay 62 - b1147)
+.kd1:   lda OBJREC,x
+        sta DROPREC,x
+        dex
+        bpl .kd1
+        lda #<(OV+36)
+        sta OVTGT
+        lda #>(OV+36)
+        sta OVTGT+1
+        lda #1
+        sta OVA
+        lda #62
+        jsr ovcall
+        bcs .kgo
+        jmp .uon
+.kgo:   rts
 .ogo:
         jsr promptline
         jmp runqueue
@@ -1142,7 +1158,22 @@ pickcell:
         jsr ownthing
         lda #T_USED
         jsr objevqueue
+        bcs .sgo
+        ldx #3                  ; a kite: up it goes (overlay 62 - b1147)
+.kd2:   lda OBJREC,x
+        sta DROPREC,x
+        dex
+        bpl .kd2
+        lda #<(OV+36)
+        sta OVTGT
+        lda #>(OV+36)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #62
+        jsr ovcall
         bcc .nown
+        rts
 .sgo:   jmp runqueue
 .nown:  ldx #3                  ; a vehicle's controls or seat (overlay 26)
 .vh:    lda OBJREC,x
@@ -1159,7 +1190,10 @@ pickcell:
         jsr ovcall
         bcc .nveh
         rts
-.nveh:  ldx #3                  ; a special thing: a wand, potion, sextant, clock, map (overlay 36)
+.nveh:  jsr chairuse             ; a chair: onto it - or "You can't get to ... from here." (b1147)
+        bcc .nchr2
+        rts
+.nchr2: ldx #3                  ; a special thing: a wand, potion, sextant, clock, map (overlay 36)
 .sp:    lda OBJREC,x
         sta DROPREC,x
         dex
@@ -2922,3 +2956,73 @@ SPMASK: .word 0
 SPI:    .byte 0
 SPJ:    .byte 0
 SPO:    .byte 0
+
+; ---- a chair used (b1147 - Windows' CantReachSeat; the IIgs's gcmore.s ChairUse): Other $FFF0 + its way. Someone on it: "You
+; can't get to "chair" from here." and the Avatar's Can't Sit line; else a step onto it (whoever stands still on it sits). Carry set.
+W_CANTSEAT = 144
+chairuse:
+        jsr objflags            ; (FP32: the thing)
+        ldz #11
+        lda [FP32],z
+        cmp #$ff
+        bne .no
+        dez
+        lda [FP32],z
+        and #$f0
+        cmp #$f0
+        beq .ch
+.no:    clc
+        rts
+.ch:    ldz #0                  ; its square
+        lda [FP32],z
+        sta CURX
+        ldz #2
+        lda [FP32],z
+        sta CURY
+        jsr chrat               ; someone on it
+        bcs .cant
+        lda PX                  ; a step onto it
+        sta OLDX
+        lda PY
+        sta OLDY
+        lda CURX
+        sta PX
+        lda CURY
+        sta PY
+        lda #<OV
+        sta OVTGT
+        lda #>OV
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #44
+        jsr ovcall
+        jsr drawview
+        jsr promptline
+        sec
+        rts
+.cant:  jsr objflags
+        ldz #8
+        lda [FP32],z
+        pha
+        inz
+        lda [FP32],z
+        tax
+        pla
+        jsr namenumber
+        jsr newline
+        lda #W_CANTSEAT
+        ldx #0
+        jsr format
+        jsr newline
+        lda #16                 ; Can't Sit (overlay 62)
+        sta OVA
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #62
+        jsr ovcall
+        jsr promptline
+        sec
+        rts

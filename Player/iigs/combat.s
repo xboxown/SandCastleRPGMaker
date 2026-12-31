@@ -308,6 +308,7 @@ TimeGoesOn:
         jsr DsRun
         jsr MusicRun            ; (music.s)
         jsr SeqRun              ; a song's notes (seq.s)
+        jsr KiteRun             ; kites in flight (gcmore.s - b1147)
 .o:     rts
 
 ; Nothing pressed: out of combat mode, a turn every half second.
@@ -376,6 +377,7 @@ WorldTurn:
         beq .alive
         rts
 .alive: inc FwTick              ; (facwar.s: who looks round this turn)
+        jsr UneasyRun           ; onlookers of a fight speak up (gcmore.s - b1147)
         jsr NoiseTurn           ; is the party heard walking? (senses.s)
         jsr JnRules             ; joining rules: multiply, fuse (join.s)
         lda PX

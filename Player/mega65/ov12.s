@@ -293,7 +293,17 @@ chrnext:
 
 ; everyone's turn: each one (alive, on the map, not asleep) by its schedule. Carry set if anyone moved.
 worldturn:
+        jsr fighton             ; a fight on: its onlookers may speak up (overlay 62 - b1147)
+        bcc .nu
+        lda #<(OV+27)
+        sta OVTGT
+        lda #>(OV+27)
+        sta OVTGT+1
         lda #0
+        sta OVA
+        lda #62
+        jsr ovcall
+.nu:    lda #0
         sta MOVED
         jsr chrfirst
 .c:     lda CNT4
@@ -309,7 +319,13 @@ worldturn:
         bne .n
         jsr tumay               ; in a fight: only with a turn's worth of points (turns.s)
         bcc .n
-        jsr fightturn           ; fighting someone (Fight - EXT 47): its turn
+        jsr fearrun             ; afraid (Fear): it runs from the Avatar (b1147)
+        bcc .naf
+        lda FTMOVED
+        beq .n
+        inc MOVED
+        bra .n
+.naf:   jsr fightturn           ; fighting someone (Fight - EXT 47): its turn
         bcc .nf
         lda FTMOVED
         beq .n
@@ -2043,3 +2059,58 @@ thhound:
         sta FLTAB+6,x
         sta FLTAB+7,x
 .o:     rts
+
+; Q32 afraid (overlay 20 +24)? Its scream the first time (overlay 62), a step the other way from the Avatar. Carry set: its turn.
+fearrun:
+        lda #0
+        sta FTMOVED
+        ldx #3
+.s:     lda WP,x
+        sta FRWP,x
+        lda Q32,x
+        sta WP,x
+        dex
+        bpl .s
+        lda #<(OV+24)
+        sta OVTGT
+        lda #>(OV+24)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #20
+        jsr ovcall
+        php
+        ldx #3
+.r:     lda FRWP,x
+        sta WP,x
+        dex
+        bpl .r
+        plp
+        bcs .af
+        rts
+.af:    lda #<(OV+12)           ; its scream, the first time it runs
+        sta OVTGT
+        lda #>(OV+12)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #62
+        jsr ovcall
+        ldz #0                  ; the goal: the other way from the Avatar
+        lda [Q32],z
+        asl a
+        sec
+        sbc PX
+        sta GX
+        ldz #2
+        lda [Q32],z
+        asl a
+        sec
+        sbc PY
+        sta GY
+        jsr steptogoal
+        bcc .st
+        inc FTMOVED
+.st:    sec
+        rts
+FRWP:   .fill 4

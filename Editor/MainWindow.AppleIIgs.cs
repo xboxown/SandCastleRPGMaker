@@ -2804,6 +2804,21 @@ public partial class MainWindow
         foreach (var holderKind in _objectDatabase.Objects.Where(o => o.ThingSpots.Count > 0).Take(32))
             pack.SpotDefs.Add((pack.NameOf(holderKind.Name), holderKind.ThingSpots.Take(8).Select(s => (s.X, s.Y,
                 s.Accepts.Take(8).Select(id => _objectDatabase.Objects.FirstOrDefault(o => o.Id == id)?.Name).Where(nm => nm is not null).Select(nm => pack.NameOf(nm!)).ToList())).ToList()));
+        // Kites (b1147 - U6GameWindow.Kite.cs): their flight's pictures (the look's frames, as Windows' FrameRuntime), timing and heights
+        foreach (var kd in _objectDatabase.Objects.Where(o => o.Type == ObjectType.Kite).Take(16))
+        {
+            var k = kd.Kite;
+            var look = ObjectLooks.SpriteFor(kd, new ObjectState(false, false, false, false, 1, SpriteDirection.South), _spriteDatabase);
+            var fr = look?.Frames.Select(f => SpriteOf(f.FilePath)).ToList() ?? new List<int>();
+            if (fr.Count == 0 || fr[0] < 0) continue;
+            List<int> Run(int a, int b) { var l = new List<int>(); for (int i = Math.Max(0, a); i <= Math.Max(a, b) && l.Count < 8; i++) { int s = fr[Math.Clamp(i, 0, fr.Count - 1)]; l.Add(s < 0 ? fr[0] : s); } if (l.Count == 0) l.Add(fr[0]); return l; }
+            var rise = Run(k.RiseFirstFrame, k.RiseLastFrame); var fly = Run(k.FlyFirstFrame, k.FlyLastFrame); var land = Run(k.LandFirstFrame, k.LandLastFrame);
+            int frameMs = Math.Max(20, k.FrameMilliseconds);
+            int lifts = Math.Min(Math.Max(1, k.FlyFloors) * MapFloors.LiftsPerFloor, 15), raise = lifts * 4; // (Windows: up to its floors; 60 pixels at most here)
+            pack.Kites.Add((pack.NameOf(kd.Name), k.SoundResourceId >= 0 && soundIndex.TryGetValue(k.SoundResourceId, out int ksn) ? ksn : 0xFFFF, k.OutdoorsOnly ? 1 : 0,
+                Math.Clamp((int)Math.Round(frameMs * 60 / 1000.0), 1, 255), Math.Clamp(Math.Max(0, k.FlySeconds) * 1000 / frameMs, 0, 30000), fr[0], rise, fly, land,
+                Enumerable.Range(0, rise.Count).Select(i => raise * i / rise.Count).ToList(), Enumerable.Range(0, land.Count).Select(i => raise - raise * i / land.Count).ToList()));
+        }
         pack.Objects.AddRange(objects);
         foreach (var (so, sq) in stackCounts.OrderBy(kv => kv.Key)) pack.Quantities.Add((so, sq));
         // What stacks and how many in one stack (Get joins a carried stack - Windows TryCombineIntoContents / MostInStack).

@@ -565,6 +565,10 @@ public sealed class AppleIIgsGamePack
         "Out of ammo.", // 140: a sling with no stones (missile.s)
         "{0} is poisoned!", "{0} feels the poison wear off.", // 141-142: poisoned / over (ailments.s - b1089)
         "{1}: \"{0}\"", // 143: a character's own line (Character Editor > Verbose - System Settings' SaysLine; verbose.s, b1134)
+        "You can't get to \"{0}\" from here.", // 144: a chair or bed out of reach (Windows' CantReachSeat - b1147)
+        "\"{0}\" is already up.", // 145: kites (Windows' U6GameWindow.Kite.cs - b1147)
+        "\"{0}\" can only be used outdoors.", // 146
+        "\"{0}\" takes to the air.", // 147
         "Avatar" }; // the last: the Avatar's name
     public static readonly string[] WordIds = { "YouSay", "Bye", "NoHelp", "FunnyNoResponse", "Talk", "Nothing", "TalkSelf", "YouSee", "Gets", "NotPossible", "OutOfRange", "Look", "Get", "Use", "Locked", "Drop", "WhatPlace", "Drops",
         "Move", "Searching", "SearchNothing", "QuitAsk", "Saved", "Loaded", "NoSave",
@@ -758,6 +762,10 @@ public sealed class AppleIIgsGamePack
     public List<(int Name, int Liquid)> LiquidSources { get; } = new();
     /// <summary>Who gives a liquid (a cow): its name, the liquid, the milking sound ($FFFF none), its bark after (a name, $FFFF none) - version 71.</summary>
     public List<(int Name, int Liquid, int Sound, int Bark)> LiquidGivers { get; } = new();
+    /// <summary>Kites (b1147 - Windows' U6GameWindow.Kite.cs; Player/iigs/kite.s): by name - its sound, 1 outdoors only, ticks a frame (60ths),
+    /// the fly phase's frame steps, its look on the ground, the rise / fly / land pictures (8 each at most) and the height (pixels up and
+    /// left, as Windows' lifts x 4) at each rise and land frame.</summary>
+    public List<(int Name, int Sound, int Flags, int FrameTicks, int FlySteps, int Ground, List<int> Rise, List<int> Fly, List<int> Land, List<int> RiseH, List<int> LandH)> Kites { get; } = new();
     /// <summary>Things that can be broken (break.s): name, hit points, defense, destroyed sound, flags (1 a container: its things fall out).</summary>
     public List<(int Name, int Hp, int Defense, int Sound, int Flags)> Breakables { get; } = new();
     /// <summary>
@@ -1394,6 +1402,19 @@ public sealed class AppleIIgsGamePack
             tw.Write((ushort)AllyPairs.Count); foreach (var (a, b) in AllyPairs) { tw.Write((ushort)a); tw.Write((ushort)b); }
             tw.Write((ushort)TheftPenalties.Count); foreach (var (f, pn) in TheftPenalties) { tw.Write((ushort)f); tw.Write((ushort)pn); }
             w.Write((ushort)tb.Length); w.Write(tb.ToArray());
+        }
+        Marks["kites"] = (int)ms.Position; // (100 bytes each: see Kites - b1147)
+        {
+            using var kb = new MemoryStream(); using var kw = new BinaryWriter(kb);
+            kw.Write((ushort)Math.Min(Kites.Count, 16));
+            foreach (var k in Kites.Take(16))
+            {
+                foreach (int v in new[] { k.Name, k.Sound, k.Flags, k.FrameTicks, k.FlySteps, k.Ground, k.Rise.Count, k.Fly.Count, k.Land.Count }) kw.Write((ushort)v);
+                foreach (var list in new[] { k.Rise, k.Fly, k.Land, k.RiseH, k.LandH })
+                    for (int i = 0; i < 8; i++) kw.Write((ushort)(i < list.Count ? list[i] : 0));
+                kw.Write((ushort)Math.Max(1, k.FrameTicks * 5 / 6)); // (the MEGA65's 50ths)
+            }
+            w.Write((ushort)kb.Length); w.Write(kb.ToArray());
         }
         Marks["spots"] = (int)ms.Position;
         w.Write((ushort)SpotDefs.Count);

@@ -518,7 +518,14 @@ PickCell:
         jsr ObjEvent
         bcc .noev
         rts
-.noev:  jsr LeverUse            ; a lever, switch or button (lever.s)
+.noev:  lda #0                  ; a kite: up it goes (gcmore.s - b1147)
+        jsr KiteUse
+        bcc .nkt
+        rts
+.nkt:   jsr ChairUse            ; a chair: onto it to sit - or "You can't get to ... from here." (gcmore.s - b1147)
+        bcc .nchr2
+        rts
+.nchr2: jsr LeverUse            ; a lever, switch or button (lever.s)
         bcc .nlv
         rts
 .nlv:   jsr SpecUse             ; a plant, a crafting station, an instrument (crafting.s)
@@ -1081,9 +1088,17 @@ GridLook:
         ldx #26
         jsr ObjEvent
         bcc .nslf
+        rts                     ; (b1147: no stz Mode after - it cut its page's <more> wait: a carried deed's words stopped half way)
+.nslf:  lda GridRec
+        sta ItemPtr
+        lda GridRec+2
+        sta ItemPtr+2
+        lda #1                  ; a kite carried: it goes up from the Avatar's feet (gcmore.s - b1147)
+        jsr KiteUse
+        bcc .nkt
         stz Mode
         rts
-.nslf:  lda GridRec
+.nkt:   lda GridRec
         sta ItemPtr
         lda GridRec+2
         sta ItemPtr+2
@@ -1121,9 +1136,11 @@ GridLook:
         jsr IsText
         bcc .wear
         and #$03FF
+        pha                     ; (b1147: NewLine / RefreshInventory lost it - a carried book read the lost note's words)
         jsr NewLine
         stz Mode
         jsr RefreshInventory
+        pla
         jmp ReadText
 .wear:  jmp WearUse
 .bag:   ldy #6

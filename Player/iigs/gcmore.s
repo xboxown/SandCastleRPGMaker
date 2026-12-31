@@ -1672,7 +1672,7 @@ ThParse:
         adc #2
         adc T4
         tay
-        jmp ParseSpots
+        jmp KtParse             ; then the kites (b1147)
 ; Get, before taking the thing at index A (ItemPtr it): whose is it? (an owned bag's things: the bag's) ThOn 1, and "stolen" kept
 ThPre:
         sta >ThObj
@@ -2185,4 +2185,700 @@ ThT:    .dw 0
 ThDx:   .dw 0
 ThDy:   .dw 0
 ThMax:  .dw 13
+        .near
+
+; ---- Not feeling safe (b1147 - Windows' MaybeFeelUneasy): a fight on, an onlooker near the Avatar who isn't in it (not hostile,
+; up, sees the Avatar) - each turn (half a second) its wait counts down; at 0, 1 in 3 it says one of its Uneasy lines and waits 30
+; seconds, else it looks again in a second. UnCd: each character's wait (this map's - a new map starts them again).
+UneasyRun:
+        jsr FightOn
+        bcs .f
+        rts
+.f:     lda WP
+        pha
+        lda WP+2
+        pha
+        lda CurMap
+        jsr MapOff
+        lda MapTab+MT_CC,x
+        cmp #64
+        bcc .n
+        lda #64
+.n:     sta >UnN
+        lda #0
+        sta >UnI
+.l:     lda >UnI
+        cmp >UnN
+        bcc .one
+        brl .o
+.one:   tax
+        sep #$20
+        .a8
+        lda >UnCd,x
+        beq .z
+        dec a
+        sta >UnCd,x
+        rep #$20
+        .a16
+        brl .nx
+.z:     rep #$20
+        .a16
+        lda >UnI                ; its record
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        clc
+        adc ChrPtr
+        sta WP
+        lda ChrPtr+2
+        adc #0
+        sta WP+2
+        ldy #C_FLAGS            ; in the fight (hostile), dead, gone, asleep, knocked out: not an onlooker
+        lda [WP],y
+        and #2+4+8+16+32
+        bne .wait1
+        lda [WP]                ; near the Avatar (10), and nothing between them
+        sec
+        sbc PX
+        bpl .ax
+        eor #$FFFF
+        inc a
+.ax:    cmp #11
+        bcs .wait1
+        ldy #2
+        lda [WP],y
+        sec
+        sbc PY
+        bpl .ay
+        eor #$FFFF
+        inc a
+.ay:    cmp #11
+        bcs .wait1
+        lda CurX
+        pha
+        lda CurY
+        pha
+        lda [WP]
+        sta CurX
+        ldy #2
+        lda [WP],y
+        sta CurY
+        jsr LineClear
+        pla
+        sta CurY
+        pla
+        sta CurX
+        bcs .wait1
+        lda #3                  ; 1 in 3
+        jsr Random
+        cmp #0
+        bne .wait1
+        lda #10                 ; Uneasy
+        jsr VBark
+        bcc .wait1
+        lda #60                 ; said: 30 seconds
+        bra .set
+.wait1: lda #2                  ; a second
+.set:   pha
+        lda >UnI
+        tax
+        pla
+        sep #$20
+        .a8
+        sta >UnCd,x
+        rep #$20
+        .a16
+.nx:    lda >UnI
+        inc a
+        sta >UnI
+        brl .l
+.o:     pla
+        sta WP+2
+        pla
+        sta WP
+        rts
+; a new map: everyone's wait from 0
+UneasyForget:
+        ldx #62
+        lda #0
+.c:     sta >UnCd,x
+        dex
+        dex
+        bpl .c
+        rts
+        .far
+UnCd:   .ds 64
+UnN:    .dw 0
+UnI:    .dw 0
+        .near
+
+; ---- Chairs and beds out of reach (b1147 - Windows' CantReachSeat): the words, and the Avatar's own Can't Sit line ----
+W_CANTSEAT = 144
+; Use on a chair (ItemPtr; Other $FFF0 + its way): onto it - whoever stands still on a chair sits (sit.s). Someone on it, or not
+; got there: "You can't get to "chair" from here." Carry set if a chair.
+ChairUse:
+        ldy #10
+        lda [ItemPtr],y
+        and #$FFF0
+        cmp #$FFF0
+        beq .ch
+        clc
+        rts
+.ch:    lda ItemPtr
+        sta >BdThe
+        lda ItemPtr+2
+        sta >BdThe+2
+        lda [ItemPtr]
+        sta AcA
+        sta >BdCx
+        ldy #2
+        lda [ItemPtr],y
+        sta AcB
+        sta >BdCy
+        ldx AcA                 ; someone on it already
+        ldy AcB
+        jsr OccAt
+        lda [Ptr]
+        and #$0006
+        bne .cant
+        lda #AvRec              ; onto it
+        sta WP
+        lda MyBank
+        sta WP+2
+        lda PX
+        sta AvRec
+        lda PY
+        sta AvRec+2
+        stz AcNear
+        jsr AcGo
+        jsr DrawView
+        lda PX
+        cmp >BdCx
+        bne .cant
+        lda PY
+        cmp >BdCy
+        bne .cant
+        jsr PromptLine
+        sec
+        rts
+.cant:  jsr CantSeat
+        sec
+        rts
+; after a bed's walk up (AcA0, AcB the bed): carry set (and the words said) if not beside it
+SeatReach:
+        lda PX
+        sec
+        sbc >BdCx
+        bpl .x
+        eor #$FFFF
+        inc a
+.x:     cmp #2
+        bcs .far
+        lda PY
+        sec
+        sbc >BdCy
+        bpl .y
+        eor #$FFFF
+        inc a
+.y:     cmp #2
+        bcs .far
+        clc
+        rts
+.far:   jsr CantSeat
+        sec
+        rts
+; "You can't get to "{0}" from here." (BdThe its name), and the Avatar's Can't Sit line
+CantSeat:
+        lda >BdThe
+        sta ItemPtr
+        lda >BdThe+2
+        sta ItemPtr+2
+        ldy #8
+        lda [ItemPtr],y
+        jsr NameNumber
+        jsr NewLine
+        lda #W_CANTSEAT
+        jsr Format
+        lda #16                 ; Can't Sit
+        jsr AvBark
+        jmp PromptLine
+        .far
+BdThe:  .dd 0
+BdCx:   .dw 0
+BdCy:   .dw 0
+        .near
+
+; ---- the HUD's Member Name (b1147 - Windows' MemberName: the shown member's name): FmtName = the Avatar's word (as it is now -
+; Change Name's too), or the shown member's name ----
+LblName:
+        lda ItemPtr
+        pha
+        lda ItemPtr+2
+        pha
+        lda ViewIdx
+        beq .av
+        dec a
+        jsr MemberAt
+        ldy #C_NAME
+        lda [MP],y
+        jsr NameNumber
+        bra .o
+.av:    ldx AvatarW
+        lda WordTab,x
+        sta FmtName
+        lda WordTab+2,x
+        sta FmtName+2
+.o:     pla
+        sta ItemPtr+2
+        pla
+        sta ItemPtr
+        rts
+
+; ---- Kites (b1147 - Windows' U6GameWindow.Kite.cs): Use - "is already up." if flying; outdoors only - "can only be used outdoors."
+; and the user's Outdoors Only line; from the pack it goes up from the Avatar's feet; its sound, "takes to the air.", then its rise
+; frames (climbing), its fly frames round and round for its time, its land frames (coming down), its ground look again. While up
+; it is drawn up and left by its height (Windows: its lifts x 4). GAME.DAT's kites (100 bytes each): name, sound, flags (1 outdoors
+; only), ticks a frame, fly steps, ground look, rise / fly / land counts, rise[8], fly[8], land[8], rise heights[8], land heights[8].
+W_KUP   = 145
+W_KOUT  = 146
+W_KAIR  = 147
+KF_N    = 4                     ; flights at once
+KtParse:
+        tya
+        clc
+        adc Ptr
+        sta Src
+        lda Ptr+2
+        adc #0
+        sta Src+2
+        lda [Src]
+        sta T4
+        lda Src
+        clc
+        adc #2
+        sta >KtPtr
+        lda Src+2
+        adc #0
+        sta >KtPtr+2
+        tya
+        clc
+        adc #2
+        adc T4
+        tay
+        jmp ParseSpots
+; A = a name: carry set, Src = its kite's record
+KtFind: sta >KtNm
+        lda >KtPtr
+        ora >KtPtr+2
+        beq .no
+        lda >KtPtr
+        sta Src
+        lda >KtPtr+2
+        sta Src+2
+        lda [Src]
+        sta >KtI
+        inc Src
+        inc Src
+.l:     lda >KtI
+        beq .no
+        lda [Src]
+        cmp >KtNm
+        beq .y
+        lda Src
+        clc
+        adc #100
+        sta Src
+        lda Src+2
+        adc #0
+        sta Src+2
+        lda >KtI
+        dec a
+        sta >KtI
+        bra .l
+.y:     sec
+        rts
+.no:    clc
+        rts
+; X = the flight of ItemPtr (carry set), else clear
+KtFly:  ldx #0
+.l:     lda >KfOn,x
+        beq .n
+        lda >KfP,x
+        cmp ItemPtr
+        bne .n
+        lda >KfP+2,x
+        cmp ItemPtr+2
+        beq .y
+.n:     txa
+        clc
+        adc #32
+        tax
+        cpx #KF_N*32
+        bcc .l
+        clc
+        rts
+.y:     sec
+        rts
+; Use (ItemPtr; A = 1 carried): carry set if it was a kite
+KiteUse:
+        sta >KtCar
+        ldy #8
+        lda [ItemPtr],y
+        jsr KtFind
+        bcs .k
+        clc
+        rts
+.k:     lda Src
+        sta >KtD
+        lda Src+2
+        sta >KtD+2
+        jsr KtFly
+        bcc .nup
+        lda #W_KUP
+        brl .say
+.nup:   ldy #4                  ; outdoors only: not under a roof (nor it, where it lies)
+        lda [Src],y
+        and #1
+        beq .out
+        jsr UnderRoof
+        bcs .cant
+        lda >KtCar
+        bne .out
+        lda PX
+        pha
+        lda PY
+        pha
+        lda [ItemPtr]
+        sta PX
+        ldy #2
+        lda [ItemPtr],y
+        sta PY
+        jsr UnderRoof
+        pla
+        sta PY
+        pla
+        sta PX
+        bcc .out
+.cant:  ldy #8
+        lda [ItemPtr],y
+        jsr NameNumber
+        jsr NewLine
+        lda #W_KOUT
+        jsr Format
+        lda #17                 ; Outdoors Only
+        jsr AvBark
+        jsr PromptLine
+        sec
+        rts
+.out:   lda >KtCar              ; out of the pack: on the ground at the Avatar's feet
+        beq .pl
+        lda PX
+        sta [ItemPtr]
+        ldy #2
+        lda PY
+        sta [ItemPtr],y
+        ldy #14
+        lda #$FFFF
+        sta [ItemPtr],y
+        ldy #6
+        lda [ItemPtr],y
+        and #$0EBF
+        ora CurBits
+        sta [ItemPtr],y
+        lda ItemPtr             ; (RefreshInventory moves ItemPtr)
+        pha
+        lda ItemPtr+2
+        pha
+        jsr RefreshInventory
+        pla
+        sta ItemPtr+2
+        pla
+        sta ItemPtr
+.pl:    ldx #0                  ; a free flight
+.f:     lda >KfOn,x
+        beq .got
+        txa
+        clc
+        adc #32
+        tax
+        cpx #KF_N*32
+        bcc .f
+        ldx #0
+.got:   lda #1
+        sta >KfOn,x
+        lda ItemPtr
+        sta >KfP,x
+        lda ItemPtr+2
+        sta >KfP+2,x
+        lda >KtD
+        sta >KfD,x
+        lda #0
+        sta >KfPh,x
+        sta >KfK,x
+        sta >KfH,x
+        phx
+        pha
+        pha
+        tool $2503              ; GetTick
+        pla
+        plx
+        stx T4
+        plx
+        sta >KfT,x
+        lda T4
+        sta >KfT+2,x
+        lda >KtD                ; its first rise frame
+        sta Src
+        lda >KtD+2
+        sta Src+2
+        ldy #18
+        lda [Src],y
+        ldy #4
+        sta [ItemPtr],y
+        lda >KtD
+        sta Src
+        ldy #2                  ; its sound
+        lda [Src],y
+        cmp #$FFFF
+        beq .ns
+        ldx ItemPtr
+        phx
+        ldx ItemPtr+2
+        phx
+        ldx #255
+        jsr PlaySound
+        plx
+        stx ItemPtr+2
+        plx
+        stx ItemPtr
+.ns:    lda #W_KAIR
+.say:   pha
+        ldy #8
+        lda [ItemPtr],y
+        jsr NameNumber
+        jsr NewLine
+        pla
+        jsr Format
+        jsr DrawView
+        jsr PromptLine
+        sec
+        rts
+; every idle turn: each flight a frame on for each of its ticks gone by
+KiteRun:
+        lda >KfOn
+        ora >KfOn+32
+        ora >KfOn+64
+        ora >KfOn+96
+        bne .go
+        rts
+.go:    lda ItemPtr
+        pha
+        lda ItemPtr+2
+        pha
+        pha
+        pha
+        tool $2503
+        pla
+        sta >KtNowL
+        pla
+        sta >KtNowH
+        lda #0
+        sta >KtDirty
+        ldx #0
+.l:     lda >KfOn,x
+        beq .nx
+        lda >KfP,x
+        sta ItemPtr
+        lda >KfP+2,x
+        sta ItemPtr+2
+        ldy #6                  ; got, gone or carried: no more a flight (Windows: off the map)
+        lda [ItemPtr],y
+        and #32+64+256
+        beq .on
+        lda #0
+        sta >KfOn,x
+        bra .nx
+.on:    lda >KfD,x
+        sta Src
+        lda >KtPtr+2
+        sta Src+2
+.t:     lda >KtNowL             ; a frame's ticks gone by?
+        sec
+        sbc >KfT,x
+        sta T4
+        lda >KtNowH
+        sbc >KfT+2,x
+        bmi .nx
+        bne .st
+        ldy #6
+        lda T4
+        cmp [Src],y
+        bcc .nx
+.st:    ldy #6                  ; the next frame's time
+        lda >KfT,x
+        clc
+        adc [Src],y
+        sta >KfT,x
+        lda >KfT+2,x
+        adc #0
+        sta >KfT+2,x
+        jsr KtStep
+        lda #1
+        sta >KtDirty
+        lda >KfOn,x
+        bne .t
+.nx:    txa
+        clc
+        adc #32
+        tax
+        cpx #KF_N*32
+        bcs .ld
+        brl .l
+.ld:    pla
+        sta ItemPtr+2
+        pla
+        sta ItemPtr
+        lda >KtDirty
+        beq .o
+        jsr DrawView
+.o:     rts
+; flight X a frame on (Src its kite, ItemPtr it)
+KtStep: lda >KfPh,x
+        bne .nr
+        brl .rise
+.nr:    cmp #1
+        bne .nf
+        brl .fly
+.nf:
+        lda >KfK,x              ; coming down
+        inc a
+        sta >KfK,x
+        ldy #16
+        cmp [Src],y
+        bcc .lf
+        lda #0                  ; down: its ground look, an ordinary thing again
+        sta >KfOn,x
+        sta >KfH,x
+        ldy #10
+        lda [Src],y
+        ldy #4
+        sta [ItemPtr],y
+        rts
+.lf:    asl a                   ; land[k], its height
+        clc
+        adc #50
+        jsr KtPic
+        lda >KfK,x
+        asl a
+        clc
+        adc #82
+        tay
+        lda [Src],y
+        sta >KfH,x
+        rts
+.rise:  lda >KfK,x
+        inc a
+        sta >KfK,x
+        ldy #12
+        cmp [Src],y
+        bcs .up
+        asl a
+        clc
+        adc #18
+        jsr KtPic
+        lda >KfK,x
+        asl a
+        clc
+        adc #66
+        tay
+        lda [Src],y
+        sta >KfH,x
+        rts
+.up:    lda #1                  ; up: flying, its time
+        sta >KfPh,x
+        lda #0
+        sta >KfK,x
+        ldy #8
+        lda [Src],y
+        sta >KfLeft,x
+        beq .down
+        ldy #34
+        lda [Src],y
+        ldy #4
+        sta [ItemPtr],y
+        ldy #82                 ; (its whole height: the first land frame's)
+        lda [Src],y
+        sta >KfH,x
+        rts
+.fly:   lda >KfLeft,x
+        dec a
+        sta >KfLeft,x
+        beq .down
+        lda >KfK,x
+        inc a
+        ldy #14
+        cmp [Src],y
+        bcc .fk
+        lda #0
+.fk:    sta >KfK,x
+        asl a
+        clc
+        adc #34
+        jmp KtPic
+.down:  lda #2
+        sta >KfPh,x
+        lda #0
+        sta >KfK,x
+        lda #50
+        jsr KtPic
+        ldy #82
+        lda [Src],y
+        sta >KfH,x
+        rts
+; its picture: the word at offset A of its kite
+KtPic:  tay
+        lda [Src],y
+        ldy #4
+        sta [ItemPtr],y
+        rts
+; drawing a thing (ItemPtr): a kite up - CellX, CellY up and left by its height
+KiteRaise:
+        lda >KfOn
+        ora >KfOn+32
+        ora >KfOn+64
+        ora >KfOn+96
+        beq .o
+        jsr KtFly
+        bcc .o
+        lda CellX
+        sec
+        sbc >KfH,x
+        sta CellX
+        lda CellY
+        sec
+        sbc >KfH,x
+        sta CellY
+.o:     rts
+        .far
+KtPtr:  .dd 0
+KtD:    .dd 0
+KtNm:   .dw 0
+KtI:    .dw 0
+KtCar:  .dw 0
+KtNowL: .dw 0
+KtNowH: .dw 0
+KtDirty: .dw 0
+KfOn:   .dw 0                   ; a flight: 32 bytes
+KfP:    .dd 0
+KfD:    .dw 0
+KfPh:   .dw 0
+KfK:    .dw 0
+KfH:    .dw 0
+KfT:    .dd 0
+KfLeft: .dw 0
+        .ds 12
+        .ds 32*(KF_N-1)
         .near

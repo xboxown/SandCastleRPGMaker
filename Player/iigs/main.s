@@ -1673,10 +1673,10 @@ LabelList:
         and #$00FF
         cmp #1
         bne .lit
-        ldx AvatarW
-        lda WordTab+2,x
+        jsr LblName             ; the shown member's name, as Windows' MemberName (gcmore.s - b1147)
+        lda FmtName+2
         pha
-        lda WordTab,x
+        lda FmtName
         pha
         bra .dr
 .lit:   lda ItemPtr+2           ; the words: 7 bytes in, a C string
@@ -1870,6 +1870,7 @@ DrawObjects:
         ldy #4
         lda [ItemPtr],y
         sta SprId
+        jsr KiteRaise           ; a kite up: drawn up and left by its height (gcmore.s - b1147)
         jsr DrawSprite          ; (a stack on the map: only its look - how many shows in the inventory; b852)
         jsr SpotsDraw           ; the things on its spots (spots.s - b1104)
 .n:     lda DoI

@@ -11,6 +11,11 @@
         jmp floatrun            ; +18 the idle loop: a line whose time is up goes (the view drawn again)
         jmp thpre               ; +21 Get, before: whose is FP32? ("stolen" kept) - theft (b1144)
         jmp thpost              ; +24 Get, after: seen taking what isn't ours?
+        jmp uneasyrun           ; +27 a fight on: onlookers near the Avatar may say an Uneasy line (b1147)
+        jmp chairstub           ; +30 (kept)
+        jmp aside               ; +33 the Avatar steps onto NX, NY where a character stands: it steps aside, else they swap (b1147)
+        jmp kiteuse             ; +36 Use on the kite OBJREC (OVA 1: carried): carry set if it was a kite (b1147)
+        jmp kiterun             ; +39 every other frame: the kites in flight
 
 W_SAYSLINE = 143
 HWNL = $1150                    ; hurtwp's hit points to be (free RAM - its callers set them)
@@ -1414,3 +1419,693 @@ THDIST: .byte 0
 THT:    .byte 0
 THDX:   .byte 0
 THDY:   .byte 0
+
+; ---- Not feeling safe (b1147 - the IIgs's gcmore.s UneasyRun): each world turn (half a second) with a fight on, an onlooker near
+; the Avatar (not hostile, up, within 10, nothing between) whose wait is over: 1 in 3 an Uneasy line, then 30 s; else 1 s.
+uneasyrun:
+        ldx #3
+.s:     lda WP,x
+        sta UNWP,x
+        dex
+        bpl .s
+        lda CHRN
+        cmp #64
+        bcc .n
+        lda #64
+.n:     sta UNN
+        lda #0
+        sta THI
+.l:     lda THI
+        cmp UNN
+        bcc .one
+        jmp .o
+.one:   tax
+        lda UNCD,x
+        beq .z
+        dec UNCD,x
+        jmp .nx
+.z:     jsr threc               ; WP = character THI
+        ldz #6
+        lda [WP],z
+        and #2+4+8+16+32
+        bne .w1
+        ldz #0
+        lda [WP],z
+        sec
+        sbc PX
+        bcs .ax
+        eor #$ff
+        adc #1
+.ax:    cmp #11
+        bcs .w1
+        ldz #2
+        lda [WP],z
+        sec
+        sbc PY
+        bcs .ay
+        eor #$ff
+        adc #1
+.ay:    cmp #11
+        bcs .w1
+        lda PX
+        sta LCX0
+        lda PY
+        sta LCY0
+        ldz #0
+        lda [WP],z
+        sta LCX1
+        ldz #2
+        lda [WP],z
+        sta LCY1
+        lda #30
+        sta LCMAX
+        lda #0
+        sta LCSND
+        lda #<OV
+        sta OVTGT
+        lda #>OV
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #61
+        jsr ovcall
+        bcs .w1
+        lda #0
+        ldx #2
+        jsr rnd
+        bne .w1
+        lda #10                 ; Uneasy
+        jsr vbark
+        bcc .w1
+        lda #60
+        bra .set
+.w1:    lda #2
+.set:   ldx THI
+        sta UNCD,x
+.nx:    inc THI
+        jmp .l
+.o:     ldx #3
+.r:     lda UNWP,x
+        sta WP,x
+        dex
+        bpl .r
+        rts
+UNCD:   .fill 64
+UNN:    .byte 0
+UNWP:   .fill 4
+
+chairstub:
+        clc
+        rts
+; ---- stepping aside (b1147 - the IIgs's moves.s AsideForAvatar, Windows' MoveAside / Exult's move_aside): the character at NX,
+; NY - not hostile, dead, gone, asleep, knocked out, nor asleep or paralysed - tries the cells at right angles to the Avatar's
+; heading (one side, the other), then the diagonals; nowhere to go: onto the Avatar's cell. Carry set: the cell is free now.
+aside:  lda RIDEON
+        bne .no
+        lda #0
+        sta THI
+.f:     lda THI                 ; who stands there
+        cmp CHRN
+        bcs .no
+        jsr threc
+        ldz #0
+        lda [WP],z
+        cmp NX
+        bne .fn
+        ldz #2
+        lda [WP],z
+        cmp NY
+        bne .fn
+        ldz #6
+        lda [WP],z
+        and #2+4+8+16+32
+        bne .no
+        bra .got
+.fn:    inc THI
+        bra .f
+.no:    clc
+        rts
+.got:   lda #<(OV+21)           ; asleep or paralysed: no
+        sta OVTGT
+        lda #>(OV+21)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #20
+        jsr ovcall
+        and #2+4
+        bne .no
+        lda NX                  ; the heading
+        sec
+        sbc PX
+        sta ASDX
+        lda NY
+        sec
+        sbc PY
+        sta ASDY
+        lda #0                  ; (-dy, dx)
+        sec
+        sbc ASDY
+        sta ASTX
+        lda ASDX
+        sta ASTY
+        jsr astry
+        bcs .moved
+        lda ASDY                ; (dy, -dx)
+        sta ASTX
+        lda #0
+        sec
+        sbc ASDX
+        sta ASTY
+        jsr astry
+        bcs .moved
+        ldx #0
+.d:     lda ASDIAG,x
+        sta ASTX
+        lda ASDIAG+1,x
+        sta ASTY
+        phx
+        jsr astry
+        plx
+        bcs .moved
+        inx
+        inx
+        cpx #8
+        bcc .d
+        ldz #0                  ; nowhere: they swap
+        lda PX
+        sta [WP],z
+        ldz #2
+        lda PY
+        sta [WP],z
+.moved: sec
+        rts
+; the character WP from NX, NY by (ASTX, ASTY) if the cell may be walked onto (as the Avatar's own check, from where it stands)
+astry:  lda ASTX
+        ora ASTY
+        beq .n
+        lda PX
+        pha
+        lda PY
+        pha
+        lda NX
+        pha
+        lda NY
+        pha
+        lda NX
+        sta PX
+        clc
+        adc ASTX
+        sta NX
+        lda NY
+        sta PY
+        clc
+        adc ASTY
+        sta NY
+        jsr mayenter
+        bcc .back
+        ldz #0
+        lda NX
+        sta [WP],z
+        ldz #2
+        lda NY
+        sta [WP],z
+        sec
+.back:  php
+        pla
+        sta ASP
+        pla
+        sta NY
+        pla
+        sta NX
+        pla
+        sta PY
+        pla
+        sta PX
+        lda ASP
+        pha
+        plp
+        rts
+.n:     clc
+        rts
+ASDIAG: .byte 1,1, 1,$ff, $ff,1, $ff,$ff
+ASDX:   .byte 0
+ASDY:   .byte 0
+ASTX:   .byte 0
+ASTY:   .byte 0
+ASP:    .byte 0
+
+; ---- Kites (b1147 - the IIgs's gcmore.s KiteUse / KiteRun, Windows' U6GameWindow.Kite.cs). GAME.DAT's kites: u16 length, u16 count,
+; 100 bytes each - name, sound, flags (1 outdoors only), 60ths a frame, fly steps, ground look, rise / fly / land counts, rise[8],
+; fly[8], land[8], rise heights[8], land heights[8], 50ths a frame. The flights: the core's KFON / KFP (DROPREC) / KFH (height).
+W_KUP   = 145
+W_KOUT  = 146
+W_KAIR  = 147
+; KR32 = kite A's record ([FP32] name A/X... here: the name in KTNM): carry set if found
+ktfind: lda #M_KITES
+        jsr part
+        ldz #2
+        lda [P32],z
+        sta KTI
+        clc
+        lda P32
+        adc #4
+        sta KR32
+        lda P32+1
+        adc #0
+        sta KR32+1
+        lda P32+2
+        adc #0
+        sta KR32+2
+        lda P32+3
+        sta KR32+3
+.l:     lda KTI
+        beq .no
+        ldz #0
+        lda [KR32],z
+        cmp KTNM
+        bne .n
+        inz
+        lda [KR32],z
+        cmp KTNM+1
+        beq .y
+.n:     clc
+        lda KR32
+        adc #100
+        sta KR32
+        bcc .c
+        inc KR32+1
+        bne .c
+        inc KR32+2
+.c:     dec KTI
+        bra .l
+.y:     sec
+        rts
+.no:    clc
+        rts
+; X = the flight of DROPREC (carry set)
+ktfly:  ldx #0
+.l:     lda KFON,x
+        beq .n
+        txa
+        asl a
+        asl a
+        tay
+        lda KFP,y
+        cmp DROPREC
+        bne .n
+        lda KFP+1,y
+        cmp DROPREC+1
+        bne .n
+        lda KFP+2,y
+        cmp DROPREC+2
+        beq .y
+.n:     inx
+        cpx #4
+        bcc .l
+        clc
+        rts
+.y:     sec
+        rts
+kitefp: ldx #3
+.f:     lda DROPREC,x
+        sta FP32,x
+        dex
+        bpl .f
+        rts
+kiteuse:
+        lda OVA
+        sta KTCAR
+        jsr kitefp
+        ldz #8
+        lda [FP32],z
+        sta KTNM
+        inz
+        lda [FP32],z
+        sta KTNM+1
+        jsr ktfind
+        bcs .k
+        clc
+        rts
+.k:     jsr ktfly
+        bcc .nup
+        lda #W_KUP
+        jmp ktsay
+.nup:   ldz #4                  ; outdoors only: neither the Avatar nor it (where it lies) under a roof
+        lda [KR32],z
+        and #1
+        beq .out
+        jsr roofq
+        bcs .cant
+        lda KTCAR
+        bne .out
+        lda PX
+        pha
+        lda PY
+        pha
+        jsr kitefp
+        ldz #0
+        lda [FP32],z
+        sta PX
+        ldz #2
+        lda [FP32],z
+        sta PY
+        jsr roofq
+        pla
+        sta PY
+        pla
+        sta PX
+        bcc .out
+.cant:  jsr kitefp
+        jsr ktname
+        lda #W_KOUT
+        ldx #0
+        jsr format
+        jsr newline
+        lda #17                 ; Outdoors Only
+        jsr avbark
+        jsr promptline
+        sec
+        rts
+.out:   jsr kitefp
+        lda KTCAR               ; out of the pack: on the ground at the Avatar's feet
+        beq .pl
+        ldz #0
+        lda PX
+        sta [FP32],z
+        inz
+        lda #0
+        sta [FP32],z
+        ldz #2
+        lda PY
+        sta [FP32],z
+        inz
+        lda #0
+        sta [FP32],z
+        ldz #14
+        lda #$ff
+        sta [FP32],z
+        inz
+        sta [FP32],z
+        ldz #6
+        lda [FP32],z
+        and #$bf
+        sta [FP32],z
+        inz
+        lda [FP32],z
+        and #$0e
+        ora CURBITS
+        sta [FP32],z
+        lda #<(OV+6)            ; the grid drawn again (overlay 8)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #8
+        jsr ovcall
+        jsr kitefp
+.pl:    ldx #0                  ; a free flight
+.f:     lda KFON,x
+        beq .got
+        inx
+        cpx #4
+        bcc .f
+        ldx #0
+.got:   lda #1
+        sta KFON,x
+        lda #0
+        sta KFH,x
+        sta KFPH,x
+        sta KFK,x
+        lda KR32
+        sta KFR0,x
+        lda KR32+1
+        sta KFR1,x
+        lda KR32+2
+        sta KFR2,x
+        lda KR32+3
+        sta KFR3,x
+        ldz #98
+        lda [KR32],z
+        sta KFCD,x
+        txa
+        asl a
+        asl a
+        tay
+        lda DROPREC
+        sta KFP,y
+        lda DROPREC+1
+        sta KFP+1,y
+        lda DROPREC+2
+        sta KFP+2,y
+        lda DROPREC+3
+        sta KFP+3,y
+        ldz #18                 ; its first rise frame
+        jsr ktpic
+        ldz #2                  ; its sound
+        lda [KR32],z
+        pha
+        inz
+        lda [KR32],z
+        tax
+        pla
+        cpx #$ff
+        beq .ns
+        sta SREQ
+        stx SREQ+1
+        lda #<(OV+18)
+        sta OVTGT
+        lda #>(OV+18)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #24
+        jsr ovcall
+.ns:    lda #W_KAIR
+ktsay:  pha
+        jsr kitefp
+        jsr ktname
+        pla
+        ldx #0
+        jsr format
+        jsr newline
+        jsr drawview
+        jsr promptline
+        sec
+        rts
+ktname: jsr newline
+        ldz #8
+        lda [FP32],z
+        pha
+        inz
+        lda [FP32],z
+        tax
+        pla
+        cmp #$ff                ; (ov6.s namenumber)
+        bne .n
+        cpx #$ff
+        bne .n
+        lda #5
+        ldx #0
+        ldy #0
+        jsr strof
+        bra .t
+.n:     ldy #1
+        jsr strof
+.t:     ldx #3
+.c:     lda TP32,x
+        sta FMTNAME,x
+        dex
+        bpl .c
+        rts
+roofq:  lda #<(OV+12)
+        sta OVTGT
+        lda #>(OV+12)
+        sta OVTGT+1
+        lda #0
+        sta OVA
+        lda #36
+        jmp ovcall
+; its picture: the word at offset Z of its kite (KR32) into the thing FP32
+ktpic:  lda [KR32],z
+        pha
+        inz
+        lda [KR32],z
+        ldz #5
+        sta [FP32],z
+        pla
+        dez
+        sta [FP32],z
+        rts
+; every other frame: each flight's countdown; a frame on at 0
+kiterun:
+        lda #0
+        sta KTDIRTY
+        ldx #0
+.l:     lda KFON,x
+        beq .nx
+        txa                     ; FP32 = it, KR32 = its kite
+        asl a
+        asl a
+        tay
+        lda KFP,y
+        sta FP32
+        lda KFP+1,y
+        sta FP32+1
+        lda KFP+2,y
+        sta FP32+2
+        lda KFP+3,y
+        sta FP32+3
+        lda KFR0,x
+        sta KR32
+        lda KFR1,x
+        sta KR32+1
+        lda KFR2,x
+        sta KR32+2
+
+        lda KFR3,x
+        sta KR32+3
+        ldz #6                  ; got, gone or carried: no more a flight
+        lda [FP32],z
+        and #32+64
+        bne .off
+        inz
+        lda [FP32],z
+        and #1
+        beq .on
+.off:   lda #0
+        sta KFON,x
+        sta KFH,x
+        bra .nx
+.on:    lda KFCD,x
+        sec
+        sbc #2
+        sta KFCD,x
+        beq .st
+        bcs .nx
+.st:    ldz #98
+        lda [KR32],z
+        clc
+        adc KFCD,x
+        sta KFCD,x
+        beq .st
+        bmi .st
+        jsr ktstep
+        lda #1
+        sta KTDIRTY
+.nx:    inx
+        cpx #4
+        bcc .l
+        lda KTDIRTY
+        beq .o
+        jsr drawview
+.o:     rts
+; flight X a frame on
+ktstep: lda KFPH,x
+        beq .rise
+        cmp #1
+        lbeq .fly
+        inc KFK,x               ; coming down
+        lda KFK,x
+        ldz #16
+        cmp [KR32],z
+        bcc .lf
+        lda #0                  ; down: its ground look
+        sta KFON,x
+        sta KFH,x
+        ldz #10
+        jmp ktpic
+.lf:    asl a
+        clc
+        adc #50
+        taz
+        jsr ktpic
+        lda KFK,x
+        asl a
+        clc
+        adc #82
+        taz
+        lda [KR32],z
+        sta KFH,x
+        rts
+.rise:  inc KFK,x
+        lda KFK,x
+        ldz #12
+        cmp [KR32],z
+        bcs .up
+        asl a
+        clc
+        adc #18
+        taz
+        jsr ktpic
+        lda KFK,x
+        asl a
+        clc
+        adc #66
+        taz
+        lda [KR32],z
+        sta KFH,x
+        rts
+.up:    lda #1
+        sta KFPH,x
+        lda #0
+        sta KFK,x
+        ldz #8
+        lda [KR32],z
+        sta KFLL,x
+        inz
+        lda [KR32],z
+        sta KFLH,x
+        ora KFLL,x
+        beq .down
+        ldz #34
+        jsr ktpic
+        ldz #82
+        lda [KR32],z
+        sta KFH,x
+        rts
+.fly:   lda KFLL,x
+        bne .dl
+        dec KFLH,x
+.dl:    dec KFLL,x
+        lda KFLL,x
+        ora KFLH,x
+        beq .down
+        inc KFK,x
+        lda KFK,x
+        ldz #14
+        cmp [KR32],z
+        bcc .fk
+        lda #0
+        sta KFK,x
+.fk:    lda KFK,x
+        asl a
+        clc
+        adc #34
+        taz
+        jmp ktpic
+.down:  lda #2
+        sta KFPH,x
+        lda #0
+        sta KFK,x
+        ldz #50
+        jsr ktpic
+        ldz #82
+        lda [KR32],z
+        sta KFH,x
+        rts
+KR32   = $a0                    ; (free zero page - b1147)
+KTI:    .byte 0
+KTNM:   .word 0
+KTCAR:  .byte 0
+KTDIRTY: .byte 0
+KFPH:   .fill 4
+KFK:    .fill 4
+KFCD:   .fill 4
+KFLL:   .fill 4
+KFLH:   .fill 4
+KFR0:   .fill 4
+KFR1:   .fill 4
+KFR2:   .fill 4
+KFR3:   .fill 4

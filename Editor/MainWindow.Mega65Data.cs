@@ -17,7 +17,7 @@ public partial class MainWindow
     /// <summary>GAME.DAT's parts, in this order, their offsets at INFO + 800 (4 bytes each; the IIgs writer's Marks).</summary>
     public static readonly string[] M2MarkOrder = { "tiles", "map", "avatar", "sprites", "font", "objects", "characters", "hud", "words",
         "names", "variables", "talks", "sounds", "swap", "events", "avatarstats", "schedules",
-        "levelling", "start", "slots", "spells", "books", "items", "summons", "codes", "charevents", "objevents", "ambient", "music", "weather", "vehicles", "levels", "charids", "textvars", "dials", "specials", "eggs", "bodies", "wraps", "traps", "lights", "levers", "modes", "tempzones", "doors", "joiners", "wornmagic", "responses", "hands", "factions", "money", "liquids", "breakables", "spellsys", "texts", "daynight", "colours", "live", "facwar", "panelwords", "title", "qty", "weights", "weapons", "kits", "spark", "slotrules", "boxlooks", "hear", "spots", "partylist", "verbose", "theft"};
+        "levelling", "start", "slots", "spells", "books", "items", "summons", "codes", "charevents", "objevents", "ambient", "music", "weather", "vehicles", "levels", "charids", "textvars", "dials", "specials", "eggs", "bodies", "wraps", "traps", "lights", "levers", "modes", "tempzones", "doors", "joiners", "wornmagic", "responses", "hands", "factions", "money", "liquids", "breakables", "spellsys", "texts", "daynight", "colours", "live", "facwar", "panelwords", "title", "qty", "weights", "weapons", "kits", "spark", "slotrules", "boxlooks", "hear", "spots", "partylist", "verbose", "theft", "kites"};
 
     /// <summary>An Apple IIgs key code (AppleIIgsTalk.IIgsKeyCode) as the MEGA65's ($D610): the arrows, Escape, Delete its own;
     /// letters in lower case; 0 none (the player's own key for that action).</summary>
@@ -111,6 +111,8 @@ public partial class MainWindow
         W16(1032, pack.TextArea.X & ~7); W16(1034, pack.TextArea.Y); W16(1036, pack.TextArea.Width); W16(1038, pack.TextArea.Height);
         W16(1040, pack.StartX); W16(1042, pack.StartY);
         W16(1044, avatarFirst); W16(1046, avatar.Count); W16(1048, hud is null ? 0 : 1);
+        // the HUD's Member Name (b1147): drawn live - the shown member's name, as Windows (Player/mega65/ov8.s hudname): x, y, colour, 1
+        foreach (var lb in pack.Labels.Where(l => l.Text == "\u0001").Take(1)) { W16(1160, lb.X); W16(1162, lb.Y); info[1164] = (byte)(lb.Color is >= 0 and < 16 ? lb.Color : 16); info[1165] = 1; }
         // Animated tiles (INFO + 4096 - b1050, was 3584: room for 48 only - count, then 12 bytes each - the tile, frames, 4 frames' tiles - the first its spare copy) and
         // animated sprites (INFO + 3400: count, then 8 bytes each - the sprite, its first other frame, frames - bit 15 once - and
         // ticks a frame; at most 20) - Player/mega65/ov48.s (b1028)

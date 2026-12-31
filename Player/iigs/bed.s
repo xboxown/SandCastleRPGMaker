@@ -24,7 +24,16 @@ BedUse:
         lda #W_PUTDOWN
         jsr PrintSaid
         jmp BdEnd
-.laid:  lda [ItemPtr]           ; up to it
+.laid:  lda ItemPtr              ; (the bed, for "can't get to it" - b1147)
+        sta >BdThe
+        lda ItemPtr+2
+        sta >BdThe+2
+        lda [ItemPtr]
+        sta >BdCx
+        ldy #2
+        lda [ItemPtr],y
+        sta >BdCy
+        lda [ItemPtr]           ; up to it
         sta AcA
         sta AcA0
         ldy #2
@@ -40,7 +49,10 @@ BedUse:
         sta AvRec+2
         jsr AcBeside            ; (acts.s)
         jsr DrawView
-        jsr FoesNear            ; (stats.s)
+        jsr SeatReach           ; not got beside it: "You can't get to ... from here." (gcmore.s - b1147)
+        bcc .rch
+        jmp BdEnd
+.rch:   jsr FoesNear            ; (stats.s)
         bcc .calm
         lda #W_FOESREST
         jsr PrintSaid

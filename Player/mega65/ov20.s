@@ -18,7 +18,7 @@ W_YOUPROTECTED = 138
 W_YOUINVISIBLE = 139
 T_AILMENT = 11
 AIL_N = 10                      ; (10 x 24 = 240: an 8-bit index)
-        jmp ailrun              ; +0 every half second: the times, poison's hurts
+        jmp ailrun0             ; +0 every half second: the times, poison's hurts (and fear's - b1147)
         jmp t_ail               ; +3 op 28 AIL
         jmp ailspell            ; +6 a spell's effect EFK (kind) on WP: carry set if it was an ailment's
         jmp ailon               ; +9 WP gets ailment A (a trap's)
@@ -26,6 +26,7 @@ AIL_N = 10                      ; (10 x 24 = 240: an 8-bit index)
         jmp ailclear            ; +15 WP's ailments all gone (Heal Fully - b1046)
         jmp plshown             ; +18 A = the ailment WP shows in the Party List (the oldest still on; 0 none - b1113)
         jmp ailsofwp            ; +21 A = WP's ailments' bits (overlay 60's Character Is - b1115)
+        jmp afraid              ; +24 carry set: WP is afraid (Fear - it runs from the Avatar: b1147)
 
 reveal: ldy #0
 .l:     cpy #AIL_N*24
@@ -471,11 +472,14 @@ ailspell:
         lda #A_PARA
         jmp offy
 .k29:   cmp #29
-        bne .no
+        bne .k30
         lda #A_CHARM
         jsr ailon
         sec
         rts
+.k30:   cmp #30                 ; Fear (b1147 - the IIgs's A_FEAR): it runs from the Avatar for its seconds (else 30)
+        bne .no
+        jmp fearon
 .no:    clc
         rts
 offy:   jsr ailoff
@@ -617,3 +621,92 @@ ailsofwp:
         rts
 .h:     lda AILTAB+4,y
         rts
+
+; ---- Fear (b1147 - the IIgs's A_FEAR, Windows' Fear effect): 8 afraid at most, each its record and half seconds left ----
+ailrun0:
+        ldx #0
+.l:     lda FEARTAB+4,x
+        ora FEARTAB+5,x
+        beq .n
+        lda FEARTAB+4,x
+        bne .d
+        dec FEARTAB+5,x
+.d:     dec FEARTAB+4,x
+.n:     txa
+        clc
+        adc #6
+        tax
+        cpx #48
+        bcc .l
+        jmp ailrun
+; WP afraid for ESECS seconds (0: 30)
+fearon: jsr fearfind
+        bcs .set
+        ldx #0                  ; a free one (its time over)
+.f:     lda FEARTAB+4,x
+        ora FEARTAB+5,x
+        beq .set
+        txa
+        clc
+        adc #6
+        tax
+        cpx #48
+        bcc .f
+        ldx #0
+.set:   lda WP
+        sta FEARTAB,x
+        lda WP+1
+        sta FEARTAB+1,x
+        lda WP+2
+        sta FEARTAB+2,x
+        lda WP+3
+        sta FEARTAB+3,x
+        lda ESECS
+        ora ESECS+1
+        bne .s
+        lda #60
+        sta FEARTAB+4,x
+        lda #0
+        sta FEARTAB+5,x
+        sec
+        rts
+.s:     lda ESECS
+        asl a
+        sta FEARTAB+4,x
+        lda ESECS+1
+        rol a
+        sta FEARTAB+5,x
+        sec
+        rts
+; carry set, X its place: WP in the table
+fearfind:
+        ldx #0
+.l:     lda FEARTAB,x
+        cmp WP
+        bne .n
+        lda FEARTAB+1,x
+        cmp WP+1
+        bne .n
+        lda FEARTAB+2,x
+        cmp WP+2
+        bne .n
+        sec
+        rts
+.n:     txa
+        clc
+        adc #6
+        tax
+        cpx #48
+        bcc .l
+        clc
+        rts
+afraid: jsr fearfind
+        bcc .o
+        lda FEARTAB+4,x
+        ora FEARTAB+5,x
+        bne .y
+        clc
+        rts
+.y:     sec
+.o:     rts
+FEARTAB: .fill 48
