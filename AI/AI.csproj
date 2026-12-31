@@ -11,7 +11,11 @@
     <AssemblyName>SandcastleRpgMaker.AI</AssemblyName>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="LLamaSharp" Version="1.1.2" />
+    <PackageReference Include="LLamaSharp.Backend.Vulkan.Windows" Version="1.1.2" />
     <PackageReference Include="Microsoft.ML.OnnxRuntime.DirectML" Version="1.24.4" />
+    <PackageReference Include="Whisper.net" Version="1.9.6" />
+    <PackageReference Include="Whisper.net.Runtime.Vulkan" Version="1.9.6" />
   </ItemGroup>
 
 </Project>

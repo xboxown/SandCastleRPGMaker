@@ -90,7 +90,16 @@ public class AiArtistWindow : Window
         var root = new Grid { Margin = new Thickness(8) };
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(330) });
         root.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        Content = root;
+        // the video card's level, in red (b1149 - the user: the same rule as the Sound Composer's AI); under 4 GB the art AI is hidden
+        var (aiCard, aiMb) = SandcastleRpgMaker.AI.AiCard.Best();
+        var aiTier = SandcastleRpgMaker.AI.AiCard.TierOf(aiMb);
+        var aiNotice = new TextBlock { Text = SandcastleRpgMaker.AI.AiCard.Notice(aiCard, aiMb, aiTier), Foreground = Brushes.Red, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(8, 6, 8, 0) };
+        var outer = new DockPanel();
+        DockPanel.SetDock(aiNotice, Dock.Top);
+        outer.Children.Add(aiNotice);
+        outer.Children.Add(root);
+        Content = outer;
+        if (aiTier == SandcastleRpgMaker.AI.AiTier.Disabled) root.Visibility = Visibility.Collapsed;
 
         // ---- left: what to draw and how ----
         var left = new StackPanel { Margin = new Thickness(0, 0, 10, 0) };

@@ -101,11 +101,15 @@ public sealed class SoundComposerWindow : Window
         right.Children.Add(instButtons);
         right.Children.Add(_instrumentList);
         right.Children.Add(new ScrollViewer { Content = _instrumentPanel, MaxHeight = 210, VerticalScrollBarVisibility = ScrollBarVisibility.Auto });
-        right.Children.Add(Header("The composer (AI) - tell it what you want"));
-        _ask.Text = "a heroic overworld theme in D major, 120 bpm";
-        right.Children.Add(_ask);
-        right.Children.Add(Button("Compose it", Compose));
-        right.Children.Add(_answer);
+        // the REAL AI (b1149): a local model on the video card - talked to, typed or spoken; hidden under 4 GB (its red notice says why)
+        right.Children.Add(new SoundAiPanel(() => Platform, song =>
+        {
+            Remember();
+            song.Name = song.Name is { Length: > 0 } ? song.Name : _song.Name;
+            _song = song;
+            _row = 0; _channel = 0;
+            SongToControls();
+        }));
         DockPanel.SetDock(right, Dock.Right);
         root.Children.Add(right);
 

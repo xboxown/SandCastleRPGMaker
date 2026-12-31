@@ -82,19 +82,19 @@ public sealed class SidComposerWindow : Window
         DockPanel.SetDock(top, Dock.Top);
         root.Children.Add(top);
 
-        // the bottom: the composer to talk to
+        // the bottom: the REAL AI (b1149) - a local model on the video card, talked to (typed or spoken), writing for the SID;
+        // hidden under 4 GB (its red notice says why)
         var ai = new StackPanel { Margin = new Thickness(0, 6, 0, 0) };
-        ai.Children.Add(new TextBlock { Text = "Ask the composer - in your own words (\"a heroic overworld theme, fast, with drums\", \"a sad lament in D minor, 8 bars\", \"a laser sound\", \"a coin pickup\"):", FontWeight = FontWeights.SemiBold });
-        var askRow = new DockPanel();
-        var compose = new Button { Content = "Compose", Padding = new Thickness(12, 4, 12, 4), Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top };
-        compose.Click += async (_, _) => await AskComposer();
-        var undo = new Button { Content = "Undo", Padding = new Thickness(8, 4, 8, 4), Margin = new Thickness(6, 0, 0, 0), VerticalAlignment = VerticalAlignment.Top, ToolTip = "The song before the composer's" };
+        var undo = new Button { Content = "Undo the AI's song", Padding = new Thickness(8, 2, 8, 2), HorizontalAlignment = HorizontalAlignment.Left, ToolTip = "The song before the AI's" };
         undo.Click += (_, _) => { if (_undo is not null) { _song = _undo; _undo = null; SongToControls(); } };
-        DockPanel.SetDock(undo, Dock.Right); DockPanel.SetDock(compose, Dock.Right);
-        askRow.Children.Add(undo); askRow.Children.Add(compose); askRow.Children.Add(_ask);
-        ai.Children.Add(askRow);
-        ai.Children.Add(_busy);
-        ai.Children.Add(_answer);
+        ai.Children.Add(new SoundAiPanel(() => "Commodore 64 (SID)", song =>
+        {
+            _undo = _song;
+            _song = song.ToSid(); _entry = null; _row = 0;
+            SongToControls();
+            Play(0);
+        }));
+        ai.Children.Add(undo);
         DockPanel.SetDock(ai, Dock.Bottom);
         root.Children.Add(ai);
 

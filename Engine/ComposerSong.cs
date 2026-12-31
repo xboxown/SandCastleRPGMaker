@@ -51,6 +51,26 @@ public class ComposerSong
     public static double Frequency(int note) => 440.0 * Math.Pow(2, (note - 57) / 12.0); // 57 = A-4
 
     /// <summary>A C64 composer's song (or the AI's) as a song of this format: its three voices as the first channels.</summary>
+    /// <summary>A song made back into the C64's SID song (b1149 - the AI's sounds in the SID Composer): 3 voices, the nearest SID
+    /// waves and envelope steps, slides kept.</summary>
+    public SidSong ToSid()
+    {
+        static int Nearest(double[] table, double ms) { int best = 0; for (int k = 1; k < table.Length; k++) if (Math.Abs(table[k] - ms) < Math.Abs(table[best] - ms)) best = k; return best; }
+        var sid = new SidSong { Name = Name, IsEffect = IsEffect, Loop = Loop, Rows = Rows, Instruments = new(), Voices = new() };
+        sid.FramesPerRow = Math.Clamp((int)Math.Round(50.0 * 60 / (Math.Max(30, Bpm) * Math.Max(1, RowsPerBeat))), 1, 31);
+        foreach (var i in Instruments)
+            sid.Instruments.Add(new SidInstrument
+            {
+                Name = i.Name, Noise = i.Wave == ComposerWave.Noise, Saw = i.Wave == ComposerWave.Saw, Triangle = i.Wave is ComposerWave.Triangle or ComposerWave.Sine,
+                Pulse = i.Wave is ComposerWave.Square or ComposerWave.Sample, PulseWidth = Math.Clamp((int)Math.Round(i.PulseWidth * 4096), 64, 4032),
+                Attack = Nearest(SidAttackMs, i.AttackMs), Decay = Nearest(SidDecayMs, i.DecayMs), Sustain = Math.Clamp((int)Math.Round(i.Sustain * 15), 0, 15), Release = Nearest(SidDecayMs, i.ReleaseMs)
+            });
+        foreach (var ch in Channels.Take(3))
+            sid.Voices.Add(ch.Cells.Select(c => new SidCell { Note = c.Note, Instrument = c.Instrument, Slide = c.Effect == ComposerEffect.Slide ? c.EffectValue : 0 }).ToList());
+        while (sid.Voices.Count < 3) sid.Voices.Add(Enumerable.Range(0, Rows).Select(_ => new SidCell()).ToList());
+        return sid;
+    }
+
     public static ComposerSong FromSid(SidSong sid)
     {
         var song = new ComposerSong { Name = sid.Name, IsEffect = sid.IsEffect, Loop = sid.Loop, Rows = sid.Rows, Instruments = new(), Channels = new() };

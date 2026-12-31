@@ -35,4 +35,10 @@
     <Using Remove="System.Windows.Forms" />
   </ItemGroup>
 
+  <!-- b1149: the AIs' native libraries for other systems (Linux, macOS, ARM) are never used by this Windows editor - removed after
+       each build (the players' own Runtimes\<machine> folders are not touched). -->
+  <Target Name="TrimForeignAiRuntimes" AfterTargets="Build">
+    <RemoveDir Directories="$(OutDir)runtimes\linux-x64;$(OutDir)runtimes\linux-musl-x64;$(OutDir)runtimes\linux-arm64;$(OutDir)runtimes\linux-arm;$(OutDir)runtimes\osx-x64;$(OutDir)runtimes\osx-arm64;$(OutDir)runtimes\osx;$(OutDir)runtimes\win-arm64;$(OutDir)runtimes\vulkan\linux-x64;$(OutDir)runtimes\vulkan\linux-arm64" />
+  </Target>
+
 </Project>
