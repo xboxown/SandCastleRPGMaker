@@ -909,6 +909,10 @@ public sealed class AppleIIgsGamePack
     public List<(int Map, int Place, int Set)> VerboseWho { get; } = new();
     /// <summary>b1137: the HUD has no text area - the characters' lines float over them (System Settings > Floating Text's colour).</summary>
     public bool FloatLines { get; set; }
+    /// <summary>b1143 theft: owned map things (object, owner's map and place - $FFFF none, faction - $FFFF none), factions allied, each faction's theft penalty.</summary>
+    public List<(int Obj, int Map, int Place, int Faction)> Owned { get; } = new();
+    public List<(int A, int B)> AllyPairs { get; } = new();
+    public List<(int Faction, int Penalty)> TheftPenalties { get; } = new();
     public int FloatColor { get; set; } = 0xFFFF;
 
     /// <summary>Where Write put each part of GAME.DAT (the MEGA65 player reads its parts by these - Player/mega65/PORT.md).</summary>
@@ -1379,6 +1383,17 @@ public sealed class AppleIIgsGamePack
             foreach (var (vm, vi, vs) in VerboseWho) { vw.Write((ushort)vm); vw.Write((ushort)vi); vw.Write((ushort)(head + offsets[vs])); }
             vw.Write(sb.ToArray());
             w.Write((ushort)vb.Length); w.Write(vb.ToArray());
+        }
+        // b1143: theft (gcmore.s Theft - Windows' CheckTheft): u16 bytes after it; u16 owned things, each u16 object, u16 owner's map,
+        // u16 place ($FFFF none), u16 faction ($FFFF none); u16 ally pairs, each u16 faction, u16 faction; u16 factions, each id, theft penalty
+        Marks["theft"] = (int)ms.Position;
+        {
+            using var tb = new MemoryStream(); using var tw = new BinaryWriter(tb);
+            tw.Write((ushort)Owned.Count);
+            foreach (var (o, om, op, of) in Owned) { tw.Write((ushort)(_objectPlace is { } pl && o >= 0 && o < pl.Length ? pl[o] : o)); tw.Write((ushort)om); tw.Write((ushort)op); tw.Write((ushort)of); }
+            tw.Write((ushort)AllyPairs.Count); foreach (var (a, b) in AllyPairs) { tw.Write((ushort)a); tw.Write((ushort)b); }
+            tw.Write((ushort)TheftPenalties.Count); foreach (var (f, pn) in TheftPenalties) { tw.Write((ushort)f); tw.Write((ushort)pn); }
+            w.Write((ushort)tb.Length); w.Write(tb.ToArray());
         }
         Marks["spots"] = (int)ms.Position;
         w.Write((ushort)SpotDefs.Count);

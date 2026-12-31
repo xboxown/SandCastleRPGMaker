@@ -1078,6 +1078,20 @@ public partial class MainWindow
             if (!kitPieces.TryGetValue((map, body), out var k)) kitPieces[(map, body)] = k = (world, new List<(int, int, int)>());
             k.Pieces.Add((obj, x, y));
         }
+        var ownedRaw = new List<(int Obj, int OwnerId, int Faction)>();
+        // Theft (b1143 - Windows' ObjectOwner / OwnerById): whose a placed thing is - its own Belongs to, else its object's owner or
+        // faction; never the party's. Null: free to take.
+        (int OwnerId, int Faction)? OwnerFor(ObjectInstance inst)
+        {
+            var od = _objectDatabase.Objects.FirstOrDefault(o => o.Id == inst.ObjectId);
+            var avatar = PlayerCharacter();
+            int ownerId = inst.BelongsToId >= 0 ? inst.BelongsToId : od?.BelongToId ?? -1;
+            var owner = ownerId >= 0 ? _characterDatabase.Characters.FirstOrDefault(c => c.Id == ownerId) : null;
+            if (owner is not null && (owner == avatar || owner.IsTestPlayer || owner.IsInParty)) return null;
+            int faction = owner?.FactionId >= 0 ? owner!.FactionId : inst.BelongsToId >= 0 ? -1 : od?.FactionId ?? -1;
+            if (owner is null && (faction < 0 || faction == avatar?.FactionId)) return null;
+                    return (owner?.Id ?? -1, faction >= 0 ? faction : 0xFFFF);
+        }
         void AddMapObjects(MapData world, int bits, int floor = 1)
         {
             foreach (var instance in world.Objects.Where(o => o.ContainerInstanceId < 0))
@@ -1168,6 +1182,7 @@ public partial class MainWindow
               finally
               {
                 if (objects.Count > objAt && instance.InstanceId > 0) instanceAt[(world, instance.InstanceId)] = objAt;
+                if (objects.Count > objAt && OwnerFor(instance) is { } own) ownedRaw.Add((objAt, own.OwnerId, own.Faction)); // theft (b1143)
                 if (objects.Count > objAt && _objectDatabase.Objects.FirstOrDefault(o => o.Id == instance.ObjectId) is { ThingSpots.Count: > 0 } holderDef)
                 {
                     var onNow = instance.SpotsNow(holderDef);
@@ -2878,6 +2893,13 @@ public partial class MainWindow
         pack.KeywordColor = Colour(_systemSettings.Ultima6.KeywordColor, 0xFFFF);
         pack.FloatLines = design.First(HudPieceKind.TextArea) is null; // no text area: the lines float (b1137 - as Windows)
         pack.FloatColor = Colour(_systemSettings.Ultima6.FloatingColor, 0xFFFF);
+        foreach (var (oo, oid, ofc) in ownedRaw) { var oat = oid >= 0 ? WhereIs(oid.ToString()) : null; pack.Owned.Add((oo, oat?.Map ?? 0xFFFF, oat?.Index ?? 0xFFFF, ofc)); }
+        if (Environment.GetEnvironmentVariable("SANDCASTLE_DEBUG_THEFT") == "1") Console.WriteLine($"theft pack: raw {ownedRaw.Count}, owned {string.Join(" ", pack.Owned)}");
+        foreach (var fa in _factionDatabase.Factions) // theft (b1143): allies of a faction stand by it; each faction's theft penalty
+        {
+            pack.TheftPenalties.Add((fa.Id, Math.Clamp(fa.TheftPenalty, 0, 100)));
+            foreach (var fb in _factionDatabase.Factions) if (fa.Id != fb.Id && _factionDatabase.BehaviorToward(fa.Id, fb.Id) == FactionBehavior.Ally) pack.AllyPairs.Add((fa.Id, fb.Id));
+        }
         // The crosshairs (System Settings > Mouse Pointers): the verbs' cursor on the map (issues.odt 2026-12-04: it never showed).
         if (MousePointerCatalog.Resolve(_spriteDatabase, _systemSettings.MousePointers.U8Arrows.GetValueOrDefault("U6.Crosshair"))?.Frames.FirstOrDefault()?.FilePath is { } crossFile
             && SpriteOf(crossFile) is int crossSprite and >= 0) pack.CrossSprite = crossSprite;

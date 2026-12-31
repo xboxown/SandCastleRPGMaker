@@ -443,6 +443,9 @@ PickCell:
         jmp PromptLine
 .light: lda MvWIdx
         jsr ObjAt
+        lda MvWIdx              ; whose is it? (theft - gcmore.s, b1143)
+        sta >ThObj0
+        jsr ThPre
         lda QtyJoinTo           ; joining a stack: its count added, this one gone
         cmp #$FFFF
         beq .own
@@ -470,6 +473,7 @@ PickCell:
         jsr Format
         jsr DrawView
         jsr RefreshInventory
+        jsr ThPost              ; seen taking what isn't ours? (gcmore.s - b1143)
         jmp PromptLine
 .use:   cmp #VERB_USE
         beq .usego

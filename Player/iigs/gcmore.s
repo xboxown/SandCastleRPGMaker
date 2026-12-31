@@ -1079,7 +1079,7 @@ VbParse:
         adc #2
         adc T4
         tay
-        jmp ParseSpots
+        jmp ThParse             ; theft's facts, then things on it (b1143)
 ; A = the situation (VerboseKind 0-29), WP = who: one of its lines, "Name: \"words\"" (word 143) - if it has any for that, is up
 ; (not dead, not knocked out) and, not the Avatar or a member, on the screen. WP, Y kept.
 VBark:
@@ -1183,7 +1183,9 @@ VBark:
         dec a
         sta >VbN
         bra .w
-.got:   iny
+.got:   lda #0                  ; (a set found: VbT its lines for the situation)
+        sta >VbT
+        iny
         iny
         iny
         iny
@@ -1214,6 +1216,16 @@ VBark:
         iny
         tya
         sta >VbY
+        lda >VbCnt              ; (b1143: only how many - theft's warnings)
+        beq .nc
+        brl .o
+.nc:    lda >VbForce            ; (b1143: this one - theft's warnings, in order)
+        cmp #$FFFF
+        beq .nf
+        cmp >VbT
+        bcc .pk
+        brl .o
+.nf:
         lda >VbKind
         cmp #4
         bne .r
@@ -1322,6 +1334,8 @@ VbT:    .dw 0
 VbY:    .dw 0
 VbLine: .dw 0
 VbSaid: .dw 0
+VbCnt:  .dw 0
+VbForce: .dw $FFFF
 VbFloat: .dw 0
 VbFlCol: .dw 0
 VbNew:  .dw 0
@@ -1631,4 +1645,544 @@ FqNx:   .dw 0
 FqX:    .dw 0
 FqY:    .dw 0
 FqW:    .dw 0
+        .near
+
+; ---- Theft (b1143 - Windows' CheckTheft / Theft / AttackPlayer, Exult's Game_window::theft) ----
+; GAME.DAT (Ptr + Y): u16 bytes after it; u16 owned things (object, owner's map, place, faction - $FFFF none); u16 ally pairs
+; (faction, faction); u16 factions (id, theft penalty). ThPtr = the owned things' count.
+ThParse:
+        tya
+        clc
+        adc Ptr
+        sta Src
+        lda Ptr+2
+        adc #0
+        sta Src+2
+        lda [Src]
+        sta T4
+        lda Src
+        clc
+        adc #2
+        sta >ThPtr
+        lda Src+2
+        adc #0
+        sta >ThPtr+2
+        tya
+        clc
+        adc #2
+        adc T4
+        tay
+        jmp ParseSpots
+; Get, before taking the thing at index A (ItemPtr it): whose is it? (an owned bag's things: the bag's) ThOn 1, and "stolen" kept
+ThPre:
+        sta >ThObj
+        lda #0
+        sta >ThOn
+        lda #4                  ; up through its bags (4 deep)
+        sta >ThD
+.up:    jsr ThFind
+        bcs .own
+        ldy #6
+        lda [ItemPtr],y
+        and #256                ; inside: its bag (+14)
+        beq .o
+        lda >ThD
+        dec a
+        sta >ThD
+        beq .o
+        ldy #14
+        lda [ItemPtr],y
+        sta >ThObj
+        jsr ObjAt
+        bra .up
+.own:   lda #1
+        sta >ThOn
+        lda >ThObj0
+        jsr ObjAt               ; (ItemPtr: the thing taken again)
+        lda #H_STOLEN
+        jsr HistItem
+.o:     lda >ThObj0
+        jmp ObjAt
+; carry set: object ThObj is owned - ThMap, ThPlc, ThFac
+ThFind:
+        lda >ThPtr
+        sta Src
+        lda >ThPtr+2
+        sta Src+2
+        ora Src
+        beq .no
+        lda [Src]
+        tax
+        ldy #2
+.l:     cpx #0
+        beq .no
+        lda [Src],y
+        cmp >ThObj
+        beq .y
+        iny
+        iny
+        iny
+        iny
+        iny
+        iny
+        iny
+        iny
+        dex
+        bra .l
+.y:     iny
+        iny
+        lda [Src],y
+        sta >ThMap
+        iny
+        iny
+        lda [Src],y
+        sta >ThPlc
+        iny
+        iny
+        lda [Src],y
+        sta >ThFac
+        sec
+        rts
+.no:    clc
+        rts
+; Get, after: a theft if it was owned
+ThPost:
+        lda >ThOn
+        bne .t
+        rts
+.t:     lda #0
+        sta >ThOn
+        lda PX                  ; Exult's chunk (16 x 16 squares) changed: the warnings start again
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        cmp >ThCx
+        bne .ch
+        lda PY
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        cmp >ThCy
+        beq .sc
+.ch:    lda PX
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        sta >ThCx
+        lda PY
+        lsr a
+        lsr a
+        lsr a
+        lsr a
+        sta >ThCy
+        lda #0
+        sta >ThWarn
+.sc:    lda #13                 ; (within 12)
+        sta >ThMax
+        lda #$FFFF              ; who saw it (nearest facing), who is nearest (sympathetic)
+        sta >ThWit
+        sta >ThNear
+        lda #99
+        sta >ThWD
+        sta >ThND
+        lda CurMap
+        jsr MapOff
+        lda MapTab+MT_CC,x
+        sta >ThN
+        lda #0
+        sta >ThI
+.l:     lda >ThI
+        cmp >ThN
+        bcc .one
+        brl .scd
+.one:   jsr ThRec               ; WP = character ThI
+        jsr ThSym               ; up, sympathetic, within 12, sees the Avatar: carry set, ThDist
+        bcc .nx
+        lda >ThDist
+        cmp >ThND
+        bcs .nn
+        sta >ThND
+        lda >ThI
+        sta >ThNear
+.nn:    jsr ThFacing            ; facing the Avatar, or hounding it
+        bcc .nx
+        lda >ThDist
+        cmp >ThWD
+        bcs .nx
+        sta >ThWD
+        lda >ThI
+        sta >ThWit
+.nx:    lda >ThI
+        inc a
+        sta >ThI
+        bra .l
+.scd:   lda >ThWit
+        cmp #$FFFF
+        bne .seen
+        lda >ThNear             ; not seen: 1 in 2 the nearest heard something
+        cmp #$FFFF
+        beq .o
+        lda #2
+        jsr Random
+        cmp #0
+        bne .o
+        lda >ThNear
+        sta >ThI
+        jsr ThRec
+        jsr NewLine             ; (its own line, after "gets ...")
+        lda #7
+        jsr VBark
+.o:     rts
+.seen:  lda >ThFac              ; its faction thinks less of the Avatar (its theft penalty)
+        cmp #$FFFF
+        beq .nf
+        jsr ThPenalty
+.nf:    jsr NewLine             ; (its own line, after "gets ...")
+        lda >ThWit
+        sta >ThI
+        jsr ThRec
+        jsr ThFace              ; it turns to the Avatar, and follows it (hounding)
+        jsr ThHound
+        lda >ThWarn
+        inc a
+        sta >ThWarn
+        lda #1                  ; its warnings: how many lines (no lines of its own at all: 3; its set, none for this: none)
+        sta >VbCnt
+        lda #$FFFF
+        sta >VbT
+        lda #6
+        jsr VBark
+        lda #0
+        sta >VbCnt
+        lda >VbT
+        cmp #$FFFF
+        bne .hl
+        lda #3
+        sta >VbT
+.hl:    lda >ThWarn
+        cmp >VbT
+        beq .w
+        bcs .atk
+.w:     dec a                   ; this warning: its line, in order
+        sta >VbForce
+        lda #6
+        jsr VBark
+        lda #$FFFF
+        sta >VbForce
+        rts
+.atk:   lda #5                  ; all warned: it calls for help, and it and up to 2 more on its side attack (within 20)
+        jsr VBark
+        jmp ThAttack
+; WP = this map's character ThI
+ThRec:  lda >ThI
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        clc
+        adc ChrPtr
+        sta WP
+        lda ChrPtr+2
+        adc #0
+        sta WP+2
+        rts
+; carry set: WP is up, on the owner's side (the owner, its faction, an ally of it), within ThMax (12) and sees the Avatar - ThDist
+ThSym:  ldy #C_FLAGS
+        lda [WP],y
+        and #4+8+16+32          ; dead, gone (in the party), asleep, knocked out
+        beq .lb0
+        brl .no
+.lb0:
+        lda [WP]                ; how far (the longer way)
+        sec
+        sbc PX
+        bpl .ax
+        eor #$FFFF
+        inc a
+.ax:    sta >ThDist
+        ldy #2
+        lda [WP],y
+        sec
+        sbc PY
+        bpl .ay
+        eor #$FFFF
+        inc a
+.ay:    cmp >ThDist
+        bcc .dd
+        sta >ThDist
+.dd:    lda >ThDist
+        cmp >ThMax
+        bcs .no
+        lda >ThMap              ; the owner itself?
+        cmp CurMap
+        bne .fa
+        lda >ThI
+        cmp >ThPlc
+        beq .sees
+.fa:    lda >ThFac
+        cmp #$FFFF
+        beq .no
+        ldy #C_NAME
+        lda [WP],y
+        jsr FacOfName
+        bcc .no
+        cmp >ThFac
+        beq .sees
+        jsr ThAlly
+        bcc .no
+.sees:  lda CurX                ; nothing between it and the Avatar
+        pha
+        lda CurY
+        pha
+        lda [WP]
+        sta CurX
+        ldy #2
+        lda [WP],y
+        sta CurY
+        jsr LineClear
+        pla
+        sta CurY
+        pla
+        sta CurX
+        bcs .no
+        sec
+        rts
+.no:    clc
+        rts
+; carry set: factions A and ThFac are allies
+ThAlly: sta >ThT
+        lda >ThPtr
+        sta Src
+        lda >ThPtr+2
+        sta Src+2
+        lda [Src]               ; past the owned things
+        asl a
+        asl a
+        asl a
+        clc
+        adc #2
+        tay
+        lda [Src],y
+        tax
+        iny
+        iny
+.l:     cpx #0
+        beq .no
+        lda [Src],y
+        cmp >ThT
+        bne .n
+        iny
+        iny
+        lda [Src],y
+        dey
+        dey
+        cmp >ThFac
+        beq .y
+.n:     iny
+        iny
+        iny
+        iny
+        dex
+        bra .l
+.y:     sec
+        rts
+.no:    clc
+        rts
+; carry set: WP faces the Avatar (S 0, N 1, E 2, W 3 - the longer way) or follows it
+ThFacing:
+        lda WP
+        sta FlF
+        lda WP+2
+        sta FlF+2
+        jsr FlFind
+        cpx #$FFFF
+        beq .f
+        lda FlTab+2,x
+        beq .f
+        lda FlTab,x
+        cmp FlF
+        bne .f
+        sec                     ; hounding already
+        rts
+.f:     jsr ThToward
+        ldy #8
+        cmp [WP],y
+        beq .y
+        clc
+        rts
+.y:     sec
+        rts
+; A = the way from WP to the Avatar
+ThToward:
+        lda PX
+        sec
+        sbc [WP]
+        sta >ThDx
+        bpl .px
+        eor #$FFFF
+        inc a
+.px:    sta >ThT
+        ldy #2
+        lda PY
+        sec
+        sbc [WP],y
+        sta >ThDy
+        bpl .py
+        eor #$FFFF
+        inc a
+.py:    cmp >ThT
+        bcs .v
+        lda >ThDx               ; across: east or west
+        bmi .w
+        lda #2
+        rts
+.w:     lda #3
+        rts
+.v:     lda >ThDy               ; up or down: south or north
+        bmi .n
+        lda #0
+        rts
+.n:     lda #1
+        rts
+; WP turns to the Avatar
+ThFace: jsr ThToward
+        ldy #8
+        sta [WP],y
+        rts
+; WP follows the Avatar (Hound_schedule - the follow table, ext.s)
+ThHound:
+        lda WP
+        sta FlF
+        lda WP+2
+        sta FlF+2
+        jsr FlFind
+        cpx #$FFFF
+        beq .o
+        lda FlF
+        sta FlTab,x
+        lda FlF+2
+        sta FlTab+2,x
+        lda #AvRec
+        sta FlTab+4,x
+        lda MyBank
+        sta FlTab+6,x
+.o:     rts
+; faction ThFac's relationship to the Avatar's less its theft penalty (bands: who turns hostile - fac.s)
+ThPenalty:
+        lda >ThPtr
+        sta Src
+        lda >ThPtr+2
+        sta Src+2
+        lda [Src]               ; past the owned things and the ally pairs
+        asl a
+        asl a
+        asl a
+        clc
+        adc #2
+        tay
+        lda [Src],y
+        asl a
+        asl a
+        sta >ThT
+        tya
+        clc
+        adc #2
+        adc >ThT
+        tay
+        lda [Src],y
+        tax
+        iny
+        iny
+.l:     cpx #0
+        beq .o
+        lda [Src],y
+        cmp >ThFac
+        beq .got
+        iny
+        iny
+        iny
+        iny
+        dex
+        bra .l
+.got:   iny
+        iny
+        lda [Src],y
+        sta >ThT
+        lda >ThFac
+        jsr FacPlace
+        bcc .o
+        lda FcFac+2,x
+        sec
+        sbc >ThT
+        bpl .p
+        lda #0
+.p:     sta FcFac+2,x
+        lda >ThFac
+        sta FcF
+        stz FcNm
+        jsr FacRefresh
+.o:     rts
+; the witness and up to 2 more on its side (within 20, seeing the Avatar) turn on the Avatar
+ThAttack:
+        lda #21                 ; (within 20)
+        sta >ThMax
+        lda #3
+        sta >ThT
+        lda #0
+        sta >ThI
+.l:     lda >ThI
+        cmp >ThN
+        bcs .o
+        jsr ThRec
+        jsr ThSym20
+        bcc .n
+        ldy #C_FLAGS            ; hostile now
+        lda [WP],y
+        ora #2
+        sta [WP],y
+        lda >ThT
+        dec a
+        sta >ThT
+        beq .o
+.n:     lda >ThI
+        inc a
+        sta >ThI
+        bra .l
+.o:     rts
+; ThSym within 20 (the witness itself: on its side)
+ThSym20:
+        lda >ThI
+        cmp >ThWit
+        beq .y
+        jmp ThSym
+.y:     sec
+        rts
+        .far
+ThPtr:  .dd 0
+ThObj:  .dw 0
+ThObj0: .dw 0
+ThOn:   .dw 0
+ThD:    .dw 0
+ThMap:  .dw 0
+ThPlc:  .dw 0
+ThFac:  .dw 0
+ThCx:   .dw $FFFF
+ThCy:   .dw $FFFF
+ThWarn: .dw 0
+ThWit:  .dw 0
+ThNear: .dw 0
+ThWD:   .dw 0
+ThND:   .dw 0
+ThN:    .dw 0
+ThI:    .dw 0
+ThDist: .dw 0
+ThT:    .dw 0
+ThDx:   .dw 0
+ThDy:   .dw 0
+ThMax:  .dw 13
         .near
