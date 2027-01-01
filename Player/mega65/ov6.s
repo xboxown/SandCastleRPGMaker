@@ -750,7 +750,28 @@ chrat:  ldx #3
         dec CNT2+1
 .d:     dec CNT2
         bra .l
-.no:    clc
+.no:    lda CURX                ; a Character Kit creature's body there: its leader (overlay 63 +6 - b1178)
+        sta MX
+        lda #0
+        sta MX+1
+        sta MY+1
+        lda CURY
+        sta MY
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #63
+        jsr ovcall
+        bcc .no2
+        ldx #3
+.wp:    lda WP,x
+        sta FP32,x
+        dex
+        bpl .wp
+        sec
+        rts
+.no2:   clc
         rts
 
 ; carry set: the cursor is beside the Avatar (or on it)

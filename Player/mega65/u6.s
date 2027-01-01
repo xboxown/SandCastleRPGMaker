@@ -490,7 +490,22 @@ loop:   jsr deadwait            ; the Avatar dead, his death events over: a key 
         lda #26
         jsr ovcall
         jmp loop
-.try2:  jsr mayenter
+.try2:  lda NX                  ; a Character Kit creature's body there: in the way (overlay 63 +6 - b1178)
+        sta MX
+        lda #0
+        sta MX+1
+        sta MY+1
+        lda NY
+        sta MY
+        lda #<(OV+6)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #63
+        jsr ovcall
+        bcc .try3
+        jmp loop
+.try3:  jsr mayenter
         bcs .go
         lda #<(OV+33)           ; a character there: it steps aside, or they swap (overlay 62 - moves.s AsideForAvatar, b1147)
         sta OVTGT
