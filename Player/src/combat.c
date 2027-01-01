@@ -1261,7 +1261,7 @@ void combat_player_target(int actor)
     if (actor <= 0 || dead(actor)) return;
     int finishing = unconscious(actor);
     char line[160];
-    if (finishing && !wielded(0, NULL))
+    if (finishing && !wielded(0, NULL) && !(u6_on() && !u6_is_u5())) /* Ultima 6 (the Apple IIgs, the reference): bare hands finish them too - the weapon rule is Ultima 7's, kept for Ultima 5 (b1176) */
     {
         snprintf(line, sizeof line, "%s is unconscious - you need a weapon in hand to finish them off.", name_of(actor));
         game_log(line);
@@ -1305,7 +1305,7 @@ static void update_player(double ms)
         return;
     }
     if (!combatMode || playerTarget < 0) return;
-    if (dead(playerTarget) || !same_floor(0, playerTarget) || (unconscious(playerTarget) && !(playerFinishesOff && wielded(0, NULL)))) { playerTarget = -1; playerFinishesOff = 0; return; }
+    if (dead(playerTarget) || !same_floor(0, playerTarget) || (unconscious(playerTarget) && !(playerFinishesOff && (wielded(0, NULL) || (u6_on() && !u6_is_u5()))))) { playerTarget = -1; playerFinishesOff = 0; return; }
     if (incapacitated(0)) return;
     if ((playerStrikeMs -= ms) > 0) return;
     playerStrikeMs = STD_DELAY;

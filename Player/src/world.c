@@ -3653,6 +3653,27 @@ static void creatures_draw(uint32_t ms, int cx, int cy, int *count)
         }
     }
 }
+/* Change Movement (b1176): how an actor gets about from now on - 0 land, 1 sea, 2 air (flies: it rises), 3 stationary, 4 ghost */
+void world_actor_set_movement(int actor, int kind)
+{
+    if (actor <= 0 || actor > npcCount) return;
+    Actor *a = &npcs[actor - 1];
+    if (kind == 2 && a->movement != 2) { a->groundMovement = a->movement; a->flyPrefer = 10; }
+    a->movement = kind;
+}
+/* Grow / Shorten / Set Length (b1176): a Character Kit creature's body (its leader actor): longer fills in as it moves, shorter loses its tail now */
+int world_creature_length(int actor, int delta, int setTo)
+{
+    int i = creature_of(actor - 1);
+    if (i < 0) return 0;
+    Creature *k = &creatures[i];
+    int len = setTo >= 0 ? setTo : k->len + delta;
+    k->len = len < 0 ? 0 : len > 16 ? 16 : len;
+    if (k->n > k->len) k->n = k->len;
+    return 1;
+}
+/* a creature's body segments now (-1: not a creature) - Advanced If > Creature: how long its body is (b1176) */
+int world_creature_segments(int actor) { int i = actor > 0 ? creature_of(actor - 1) : -1; return i < 0 ? -1 : creatures[i].n; }
 /* a body square: its leader's index in npcs (-1 none) - blocks the way, a blow there is a blow to it */
 int world_creature_at(int x, int y)
 {

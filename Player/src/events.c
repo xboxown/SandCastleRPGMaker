@@ -730,6 +730,8 @@ static int branch_true(const Cmd *c)
 static Run *functionRun; /* whose event a formula is worked out for (below) */
 
 /* "Player", "Activator" (whoever set it off; the player when nobody), or a character's id: the actor (-1 when not here). */
+static int eventsActor = -1;
+int events_actor(void) { return eventsActor; }
 static int actor_for(const Run *r, const char *who)
 {
     if (strcmp(who, "Player") == 0) return 0;
@@ -1876,6 +1878,7 @@ static int execute(Run *r, const Cmd *c)
 #ifdef SANDCASTLE_NETLOG
     ps3dbg_event = (int)c->type;
 #endif
+    eventsActor = r->activator; /* (Advanced If's creature tests: the creature running this event - b1176) */
     switch (c->type)
     {
         case C_U6RunEventHere:
@@ -2240,6 +2243,30 @@ static int execute(Run *r, const Cmd *c)
             schedules_until(actor, hours > 0 && strcmp(behavior, "Resume") ? total_minutes() + (long)(hours * 60 + 0.5) : 0);
             return 1;
         }
+        case C_ChangeMovement: /* how a character gets about, changed in play (b1176 - Windows ChangeMovementCommand) */
+        {
+            const char *who = param(c, "Who");
+            int actor = actor_for(r, who);
+            if (actor < 0 && who[0]) for (int a = 1; a < world_actor_count(); a++) if (world_actor_character(a) == atoi(who)) { actor = a; break; }
+            const char *m = param(c, "Movement");
+            int kind = !strcmp(m, "Sea") ? 1 : !strcmp(m, "Air") ? 2 : !strcmp(m, "Stationary") ? 3 : !strcmp(m, "Ghost") ? 4 : 0;
+            if (actor > 0) world_actor_set_movement(actor, kind); else lastResult = 0;
+            return 1;
+        }
+        case C_KitGrow: case C_KitShorten: case C_KitSetLength: /* a Character Kit creature's body (the creature running the event) */
+        {
+            int actor = r->activator;
+            int amount = param(c, "Amount")[0] ? atoi(param(c, "Amount")) : 1;
+            if (amount < 1) amount = 1;
+            int ok = 0;
+            if (c->type == C_KitSetLength) ok = world_creature_length(actor, 0, atoi(param(c, "Length")));
+            else if (strcmp(param(c, "What"), "A part")) ok = world_creature_length(actor, c->type == C_KitGrow ? amount : -amount, -1);
+            lastResult = ok;
+            return 1;
+        }
+        case C_KitStepToward: case C_KitStepAway: case C_KitHidePart: case C_KitShowPart: case C_KitSetAi: case C_KitTint: case C_KitPullPush: case C_KitFaceTarget: case C_KitStrike:
+            lastResult = 0; /* (glued parts and these creature commands: the Windows engines only so far) */
+            return 1;
         case C_PlaceCharacter:
         {
             const char *who = param(c, "Who");

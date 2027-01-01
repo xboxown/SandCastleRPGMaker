@@ -127,6 +127,9 @@ int world_spot_put_at(int x, int y, int objectId); /* on whichever object on tha
 int world_thing_count(void);
 int world_thing_uid_at(int i);
 const char *world_actor_name(int actor);
+void world_actor_set_movement(int actor, int kind); /* Change Movement (b1176) */
+int world_creature_length(int actor, int delta, int setTo); /* Character Kit Grow / Shorten / Set Length (b1176) */
+int world_creature_segments(int actor);
 int world_add_actor(cJSON *character, int x, int y, int onFloor);
 int world_body_of(int characterId);
 int world_thing_open(int uid);

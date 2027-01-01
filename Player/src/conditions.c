@@ -204,6 +204,20 @@ static int test(cJSON *c, const char *evaluatingEvent)
         case 34: return events_last_result();
         case 41: return events_used_where() == 1; /* the item used on it is carried (b1065) */
         case 42: return events_used_where() == 2; /* the item used on it lies on the map */
+        case 44: case 45: case 46: case 47: case 48: /* the Character Kit creature running the event (b1176 - U6GameWindow.KitCommands.cs KitCondition) */
+        {
+            int me = events_actor();
+            if (me <= 0) return 0;
+            int mx, my, mf, px, py, pf; world_actor_cell(me, &mx, &my, &mf); world_player_cell(&px, &py, &pf);
+            int far_ = abs(mx - px) > abs(my - py) ? abs(mx - px) : abs(my - py);
+            if (kind == 44) return compare(far_, num(c, "Comparison", 0), num(c, "Number", 1));
+            if (kind == 45) { int hp = 0, id = world_actor_character(me), mxh = vitals_max_hp(id); vitals_hp(id, &hp); return compare(mxh > 0 ? hp * 100 / mxh : 0, num(c, "Comparison", 0), num(c, "Number", 1)); }
+            if (kind == 46) return compare(0, num(c, "Comparison", 0), num(c, "Number", 1)); /* (glued parts: the Windows engines only so far) */
+            if (kind == 47) return compare(world_creature_segments(me) < 0 ? 0 : world_creature_segments(me), num(c, "Comparison", 0), num(c, "Number", 1));
+            return far_ <= (num(c, "Number", 1) < 1 ? 1 : num(c, "Number", 1)) && world_square_seen(mx, my);
+        }
+        case 49: /* Random chance (percent) */
+            return rand() % 100 < num(c, "Number", 0);
         case 43: /* It has a thing on it (b1104 - U6GameWindow.Conditions.cs): this object's spots, or any placed holder's */
         {
             int want = category == 4 ? itemId : -1, self = events_self_thing();

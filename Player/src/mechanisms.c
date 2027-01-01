@@ -1223,7 +1223,7 @@ static void liquid_target(void *context, const GumpsPick *pick)
             /* milked into an empty container (milking.uc) */
             if (!empty) { avatar_say("The %s is full.", name); return; }
             if (!can_hold(u->def, gives)) { cant_hold_say(u->def, liquid_food(gives)); return; }
-            if (rnd(10) < 3) world_bark(0, "Hold still...", 2000);
+            if (rnd(10) < 3) { if (u6_on() && !u6_is_u5()) u6_say("Hold still..."); else world_bark(0, "Hold still...", 2000); } /* (Ultima 6: the text area - b1176) */
             world_walk_cancel(pick->actor);
             milking = (Milking){ 1, 0, pick->actor, gives, 800, *u };
             sound_play(num(npc, "GivesLiquidSoundResourceId", -1));
@@ -1342,7 +1342,7 @@ static void mech_work_update(double ms)
                 {
                     int others[64], n = 0;
                     for (int a = 1; a < world_actor_count() && n < 64; a++) if (alive(a) && in_party(a) && human(a) && !vitals_incapacitated(world_actor_character(a))) others[n++] = a;
-                    if (n) world_bark(others[rnd(n)], "Don't we have a quest?", 3000);
+                    if (n) { if (u6_on() && !u6_is_u5()) { char q[160]; snprintf(q, sizeof q, "%s: Don't we have a quest?", world_actor_name(others[rnd(n)])); u6_say(q); } else world_bark(others[rnd(n)], "Don't we have a quest?", 3000); }
                 }
                 char ln[96], lq[96];
                 snprintf(lq, sizeof lq, "%s", str(liquid_food(milking.liquid), "Name")); lower(lq);

@@ -260,6 +260,19 @@ enum Command
     C_U6FireMissile = 252,
     C_U6HudPanel = 253,
     C_U6WizardEye = 254,
+    C_KitGrow = 255,
+    C_KitShorten = 256,
+    C_KitSetLength = 257,
+    C_KitStepToward = 258,
+    C_KitStepAway = 259,
+    C_KitHidePart = 260,
+    C_KitShowPart = 261,
+    C_KitSetAi = 262,
+    C_KitTint = 263,
+    C_KitPullPush = 264,
+    C_KitFaceTarget = 265,
+    C_KitStrike = 266,
+    C_ChangeMovement = 267,
     C_COUNT
 };
 
@@ -457,6 +470,19 @@ static const char *const COMMAND_NAMES[] =
     "U6 Title Action",
     "U6 Enter Cave", "U6 Play Anim Scene", "U6 Ask Direction", "U6 Dungeon Wall", "U6 Run Event Here", "U6 Do Verb", "U6 Say Text",
     "U6 Show Map View", "U6 Set Wind", "U6 Fire Missile", "U6 HUD Panel", "U6 Wizard Eye",
+    "Grow",
+    "Shorten",
+    "Set Length",
+    "Step Toward",
+    "Step Away",
+    "Hide Part",
+    "Show Part",
+    "Set AI",
+    "Tint Creature",
+    "Pull / Push Target",
+    "Turn To Face",
+    "Attack With Part",
+    "Change Movement",
 };
 
 #endif
