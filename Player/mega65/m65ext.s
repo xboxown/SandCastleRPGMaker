@@ -10,7 +10,10 @@ t_ext:  ldz #1                  ; the sub-command: 52 HIST here; the others in t
         jmp xthist
 .t:     ldx #1                  ; Last command succeeded: so, unless it fails
         stx LASTOK
-        cmp #69
+        cmp #69                 ; EXT 69 CHMOVE: Change Movement (b1177)
+        bne .t2
+        jmp xtchmove
+.t2:    cmp #69
         bcs .xs
         tax
         lda EXTOV,x
@@ -28,6 +31,30 @@ EXTOV:  .byte $08, $0b, $0e, $0b, $0e, $0d, $0c, $0d, $17, $0b, $0b, $0b, $0f, $
         .byte $0d, $11, $11, $00, $18, $10, $12, $02, $0d, $0b, $0d, $0d, $02, $08, $0c, $00, $15, $1f, $00, $ff, $0d, $20, $21, $21, $0d, $0d, $0d, $07, $0d, $08, $0d, $0d, $0e, $1e, $1e, $05
 EXTEN:  .byte 21, 12, 3, 9, 9, 15, 12, 3, 12, 0, 3, 6, 3, 15, 18, 0, 3, 6, 0, 3, 6, 9, 12, 0, 3, 18, 24, 6, 9, 12, 21, 15, 18
         .byte 30, 9, 12, 48, 3, 3, 3, 0, 42, 21, 6, 45, 3, 3, 9, 45, 3, 9, 42, 0, 36, 0, 0, 3, 21, 12, 39, 0, 9, 27, 0, 27, 12, 24, 27, 12
+
+; EXT 69 CHMOVE map idx kind (8 bytes): Change Movement - its flags' sea / air bits (byte 7: $10 sea, $20 air; 0 land, 1 sea, 2 air)
+xtchmove:
+        jsr readwho2
+        ldz #6
+        jsr tword
+        sta T5
+        jsr whorec
+        bcs .o
+        ldz #7
+        lda [WP],z
+        and #$cf
+        ldx T5
+        cpx #1
+        bne .a
+        ora #$10
+        bra .s
+.a:     cpx #2
+        bne .s
+        ora #$20
+.s:     sta [WP],z
+.o:     lda #8
+        jsr tpcadd
+        jmp runtalk
 
 ; EXT 52 HIST kind a b (7 bytes): something happened (an event's page starting: Event executed 16, Event page executed 17)
 xthist: ldz #2
@@ -198,7 +225,7 @@ extskip:
 .go:    jsr tpcadd
         jmp runtalk
 .end:   jmp endtalk
-EXTLEN: .byte 9, 0, 11, 0, 8, 12, 11, 7, 2, 8, 6, 5, 3, 9, 6, 10, 8, 14, 17, 8, 2, 12, 11, 15, 13, 13, 0, 20, 18, 18, 17, 15, 12, 28, 4, 8, 7, 4, 14, 7, 3, 7, 3, 8, 23, 0, 0, 10, 16, 10, 4, 3, 7, 8, 6, 6, 6, 11, 3, 5, 20, 6, 0, 0, 13, 8, 0, 0, 0, 0, 0, 0
+EXTLEN: .byte 9, 0, 11, 0, 8, 12, 11, 7, 2, 8, 6, 5, 3, 9, 6, 10, 8, 14, 17, 8, 2, 12, 11, 15, 13, 13, 0, 20, 18, 18, 17, 15, 12, 28, 4, 8, 7, 4, 14, 7, 3, 7, 3, 8, 23, 0, 0, 10, 16, 10, 4, 3, 7, 8, 6, 6, 6, 11, 3, 5, 20, 6, 0, 0, 13, 8, 0, 0, 0, 8, 0, 0
 HUDLEN: .byte 5, 6, 4, 0, 5, 5, 4, 4
 
 ; Z (from TALKW) past the formula there (expr.s's codes and their lengths), without working it out

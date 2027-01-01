@@ -27,8 +27,9 @@ XtJump:   .dw XtEquip,XtPose,XtAtkObj,XtAnim,XtPick,XtTakeC,XtFollow,XtBehav,XtB
           .dw XtAreaFind,XtAreaDel,XtAreaHurt,XtFindThing,XtThingInfo,XtCombine,XtLearn,XtCast,XtResetStat,XtStopSnd
           .dw XtLight,XtBookText,XtLog,XtKeys,XtHudFrame,XtPortrait,XtStyle,XtScene,XtHud,XtFight,XtGiveTo,XtFacRel,XtTitle,XtPurse
           .dw XtHist,XtCave,XtAnimScene,XtMapViewF,XtEyeF,XtAskDirF,XtVerbF,XtWindF,XtFireF,XtRunHereF,XtSelectF,XtTileF
-          .dw XtMoveF,XtPickV,XtCombatOnF,XtTeleOtherF,XtNameVF
-EXT_COUNT = 69
+          .dw XtMoveF,XtPickV,XtCombatOnF,XtTeleOtherF,XtNameVF,XtChMoveF
+EXT_COUNT = 70
+XtChMoveF: jmp XtChMove         ; EXT 69 CHMOVE: Change Movement (creature.s, b1177)
 XtNameVF:  jmp XtNameV          ; EXT 68 NAMEV: Change Name to a text (gcmore.s, b1132)
 XtTeleOtherF: jmp XtTeleOther   ; EXT 67 TELEOTHER: Teleport someone, World given (gcmore.s, b1131)
 XtCombatOnF: jmp XtCombatOn     ; EXT 66 COMBATON: Attack with the Avatar attacking - combat mode on (gcmore.s, b1128)

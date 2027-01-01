@@ -660,6 +660,29 @@ KcSide:
 .n:     lda #1
         rts
 
+; EXT 69 CHMOVE map idx kind (8 bytes): Change Movement (Windows ChangeMovementCommand) - its flags' sea / air bits ($1000 / $2000;
+; 0 land, 1 sea, 2 air, 3 stationary, 4 ghost - the last two: on foot here)
+XtChMove:
+        jsr ReadWho
+        lda [TalkPtr],y
+        sta KcQX
+        jsr WhoRec
+        bcs .o
+        ldy #C_FLAGS
+        lda [WP],y
+        and #$CFFF
+        ldx KcQX
+        cpx #1
+        bne .a
+        ora #$1000
+        bra .s
+.a:     cpx #2
+        bne .s
+        ora #$2000
+.s:     sta [WP],y
+.o:     lda #8
+        jmp Next
+
 KcI:    .dw 0
 KcK:    .dw 0
 KcT:    .dw 0

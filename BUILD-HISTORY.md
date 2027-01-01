@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1177** (2027-01-01) - Apple IIgs + MEGA65: Change Movement (EXT 69 CHMOVE - land, sea, air); the MEGA65 steps over it cleanly
 - **b1176** (2027-01-01) - C player (all platforms): Ultima 6 finishes off the knocked out bare-handed; Hold still / Don't we have a quest in the text area; Change Movement; Character Kit Grow / Shorten / Set Length; Advanced If creature tests (distance, health %, length, sees, random chance)
 - **b1175** (2027-01-01) - Ultima 7 and Ultima 8 engines: Character Kit creatures (trail bodies, glued parts, grower, event pages, the Character Kit commands and conditions, solid bodies, blows to parts); Ultima 8 draws them in its diamond view
 - **b1174** (2027-01-01) - C player (Linux, Mac, Amiga, MorphOS, PS2, PS3): Character Kit trail creatures - the body follows the leader's trail (squares between filled), pieces by their neighbours, the head facing away from its neck; the body is in the way and a click on it picks its leader
