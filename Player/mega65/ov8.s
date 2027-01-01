@@ -640,6 +640,7 @@ namewt: sta WTNM
         stx WTNM+1
         lda #0
         sta WTBAG
+        sta WTCAP
         lda #M_WRAPS
         jsr part
         ldz #0                  ; past the wraps (2 bytes each)
@@ -682,6 +683,9 @@ namewt: sta WTNM
         ldz #4
         lda [P32],z
         sta WTBAG
+        inz
+        lda [P32],z
+        sta WTCAP               ; (a bag's cells - the open bag's grid scrolls to them, b1167)
         ldz #3
         lda [P32],z
         tax
@@ -1424,7 +1428,9 @@ invgrid:
         cmp IGH
         bne .ry
 .things:
+        jsr bagscroll           ; a long open bag: which rows show (b1167, as Windows CarriedScroll)
         lda #0
+        sta VIDX
         sta ICOL
         lda IGX
         sta CX
@@ -1446,11 +1452,16 @@ invgrid:
 .l:     lda ICNT
         ora ICNT+1
         bne .one
+        jsr bagarrows
         lda IGPULSE
         bne .px
         jmp showworn
 .px:    rts
 .one:   jsr listed              ; in the grid: carried loose by the shown member, or in the open bag
+        bcc .n
+        lda VIDX                ; (scrolled: the rows above are not shown)
+        inc VIDX
+        cmp BAGFIRST
         bcc .n
         jsr cellthing
         inc ICELLS
@@ -1491,7 +1502,8 @@ invgrid:
         dec ICNT+1
 .d:     dec ICNT
         lbra .l
-.x:     lda IGPULSE
+.x:     jsr bagarrows
+        lda IGPULSE
         bne .px2
         jmp showworn
 .px2:   rts
@@ -1661,7 +1673,7 @@ invkey: cmp #27
         bne .k2
         lda GVERB
         cmp #VERB_DROP
-        beq .o
+        lbeq .o
         lda #0
         sta MODE
         jsr invdraw
@@ -1689,7 +1701,10 @@ invkey: cmp #27
         beq .sub
         rts
 .add:   stx T3
-        lda INVSEL              ; from the Character Sprite (the open bag - charspr.s): back to the first cell
+        jsr bagdown             ; down past the bottom row of a long bag: it scrolls (b1167)
+        bcc .ad0
+        rts
+.ad0:   lda INVSEL              ; from the Character Sprite (the open bag - charspr.s): back to the first cell
         cmp #$ff
         bne .ad2
         lda #0
@@ -1703,7 +1718,10 @@ invkey: cmp #27
         sta INVSEL
         bra .draw
 .sub:   stx T3
-        lda INVSEL              ; (on the Character Sprite already: nothing)
+        jsr bagup               ; up past the top row of a long bag: it scrolls (b1167)
+        bcc .sb0
+        rts
+.sb0:   lda INVSEL              ; (on the Character Sprite already: nothing)
         cmp #$ff
         beq .o
         sec
@@ -1757,7 +1775,9 @@ invkey: cmp #27
         ldx #0
         jsr format
         jmp promptline
-.has:   jsr nthcarried
+.has:   clc                     ; (a scrolled bag: the rows above first)
+        adc BAGFIRST
+        jsr nthcarried
 .has2:  lda GVERB
         cmp #VERB_SELECT
         bne .hs
@@ -1878,6 +1898,18 @@ bagtoggle:
         sec
         rts
 OPENBAG: .word $ffff
+BAGTOP:  .byte 0                ; a long bag: the first row shown (b1167)
+BAGLAST: .byte 0                ;   the last it can be
+BAGFIRST: .byte 0               ;   BAGTOP x IGC
+BAGTOT:  .byte 0                ;   its cells
+BAGOF:   .word $ffff            ;   the bag they are for
+VIDX:    .byte 0
+WTCAP:   .byte 0
+BAGCOL:  .byte 0
+BAGCNT:  .byte 0
+BAGAY:   .byte 0
+BAGI:    .byte 0
+BAGDN:   .byte 0
 bagclose:
         lda OPENBAG
         and OPENBAG+1
@@ -1949,6 +1981,278 @@ slotrule:
 SRN:    .byte 0
 SRI:    .byte 0
 
+; ---- a long open bag scrolls (b1167 - the IIgs's bagscroll.s; Windows U6GameWindow.U6Things.cs CarriedTotal / CarriedScroll):
+; its cells - the grid's, its own (the Container Editor's Across x Down, the weights table's 6th byte), or what it holds,
+; whichever is most (64 at most); the cursor past the top / bottom row scrolls a row; small yellow arrows in the grid's corner.
+bagscroll:
+        lda IGMAX
+        sta BAGTOT
+        lda OPENBAG
+        cmp BAGOF
+        bne .new
+        lda OPENBAG+1
+        cmp BAGOF+1
+        beq .same
+.new:   lda OPENBAG
+        sta BAGOF
+        lda OPENBAG+1
+        sta BAGOF+1
+        lda #0
+        sta BAGTOP
+.same:  lda OPENBAG+1
+        cmp #$ff
+        bne .bag
+        lda #0
+        sta BAGTOP
+        sta BAGLAST
+        sta BAGFIRST
+        rts
+.bag:   ldx #3                  ; its record: OBJS + OPENBAG x 16
+.p:     lda OBJS,x
+        sta Q32,x
+        dex
+        bpl .p
+        lda OPENBAG
+        sta T3
+        lda OPENBAG+1
+        sta T4
+        ldx #4
+.m:     asl T3
+        rol T4
+        dex
+        bne .m
+        clc
+        lda Q32
+        adc T3
+        sta Q32
+        lda Q32+1
+        adc T4
+        sta Q32+1
+        bcc .nm
+        inc Q32+2
+.nm:    ldz #8
+        lda [Q32],z
+        pha
+        inz
+        lda [Q32],z
+        tax
+        pla
+        jsr namewt
+        lda WTCAP
+        cmp BAGTOT
+        bcc .c1
+        sta BAGTOT
+.c1:    lda #0                  ; what it holds
+        sta BAGCNT
+        ldx #3
+.p2:    lda OBJS,x
+        sta Q32,x
+        dex
+        bpl .p2
+        lda OBJN
+        sta ICNT
+        lda OBJN+1
+        sta ICNT+1
+.cl:    lda ICNT
+        ora ICNT+1
+        beq .cd
+        jsr listed
+        bcc .cn
+        inc BAGCNT
+.cn:    clc
+        lda Q32
+        adc #16
+        sta Q32
+        bcc .cc
+        inc Q32+1
+        bne .cc
+        inc Q32+2
+.cc:    lda ICNT
+        bne .cc2
+        dec ICNT+1
+.cc2:   dec ICNT
+        bra .cl
+.cd:    lda BAGCNT
+        cmp BAGTOT
+        bcc .c3
+        sta BAGTOT
+.c3:    lda BAGTOT
+        cmp #65
+        bcc .c4
+        lda #64
+        sta BAGTOT
+.c4:    lda BAGTOT              ; rows: (cells + cols - 1) / cols, less the grid's
+        clc
+        adc IGC
+        sec
+        sbc #1
+        ldx #0
+.dv:    cmp IGC
+        bcc .dd
+        sec
+        sbc IGC
+        inx
+        bra .dv
+.dd:    txa
+        sec
+        sbc IGR
+        bcs .l0
+        lda #0
+.l0:    sta BAGLAST
+        lda BAGTOP
+        cmp BAGLAST
+        bcc .t0
+        lda BAGLAST
+        sta BAGTOP
+.t0:    lda #0                  ; the first cell shown
+        ldx BAGTOP
+.ml:    cpx #0
+        beq .md
+        clc
+        adc IGC
+        dex
+        bra .ml
+.md:    sta BAGFIRST
+        rts
+; down past the bottom row (T3 = IGC: a row): carry set - scrolled (drawn again, the cursor where it is)
+bagdown:
+        lda T3
+        cmp IGC
+        bne .no
+        lda OPENBAG+1
+        cmp #$ff
+        beq .no
+        lda INVSEL
+        cmp IGMAX
+        bcs .no
+        clc
+        adc IGC
+        cmp IGMAX
+        bcc .no                 ; (not the bottom row)
+        lda BAGTOP
+        cmp BAGLAST
+        bcs .end
+        inc BAGTOP
+        jsr invdraw
+        jsr invcursor
+        sec
+        rts
+.end:   lda BAGLAST             ; the end of a long bag: it stays there
+        beq .no
+        sec
+        rts
+.no:    clc
+        rts
+; up past the top row: carry set - scrolled
+bagup:  lda T3
+        cmp IGC
+        bne .no
+        lda OPENBAG+1
+        cmp #$ff
+        beq .no
+        lda INVSEL
+        cmp IGC
+        bcs .no                 ; (not the top row)
+        lda BAGTOP
+        beq .no
+        dec BAGTOP
+        jsr invdraw
+        jsr invcursor
+        sec
+        rts
+.no:    clc
+        rts
+; the arrows: 6 wide, 3 tall, in the grid's right corner - up at its top (more above), down at its bottom (more below)
+bagarrows:
+        lda OPENBAG+1
+        cmp #$ff
+        beq .out
+        lda KWCOL               ; (the HUD's keyword colour - overlay 8 has no room to look for a yellow)
+        sta BAGCOL
+        lda BAGTOP
+        beq .dn
+        clc
+        lda IGY
+        adc #1
+        sta BAGAY
+        lda #0
+        sta BAGDN
+        jsr bagtri
+.dn:    lda BAGTOP
+        cmp BAGLAST
+        bcs .out
+        clc
+        lda IGY
+        adc IGH
+        sec
+        sbc #4
+        sta BAGAY
+        lda #1
+        sta BAGDN
+        jsr bagtri
+.out:   rts
+bagtri: lda #0
+        sta BAGI
+.r:     lda BAGI                ; this row's half width less one: up 0 1 2, down 2 1 0
+        ldx BAGDN
+        beq .u
+        eor #$ff
+        clc
+        adc #3
+.u:     sta T5
+        lda #0
+        sta IX
+.x:     lda IX                  ; columns 0-5: right half col - 3 <= w, left half 2 - col <= w
+        cmp #3
+        bcc .lf
+        sec
+        sbc #3
+        cmp T5
+        beq .on
+        bcc .on
+        bra .nx
+.lf:    lda #2
+        sec
+        sbc IX
+        cmp T5
+        beq .on
+        bcs .nx
+.on:    clc                     ; XX = IGX + IGW - 8 + col, YY = BAGAY + row
+        lda IGX
+        adc IGW
+        sta XX
+        lda IGX+1
+        adc IGW+1
+        sta XX+1
+        sec
+        lda XX
+        sbc #8
+        sta XX
+        bcs .xa
+        dec XX+1
+.xa:    clc
+        lda XX
+        adc IX
+        sta XX
+        bcc .xb
+        inc XX+1
+.xb:    clc
+        lda BAGAY
+        adc BAGI
+        sta YY
+        jsr hudpix              ; (the pixel's place on the screen: L32)
+        ldz #0
+        lda BAGCOL
+        sta [L32],z
+.nx:    inc IX
+        lda IX
+        cmp #6
+        bne .x
+        inc BAGI
+        lda BAGI
+        cmp #3
+        lbne .r
+        rts
 nthcarried:
         sta T5
         ldx #3
