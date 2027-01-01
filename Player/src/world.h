@@ -130,6 +130,8 @@ const char *world_actor_name(int actor);
 void world_actor_set_movement(int actor, int kind); /* Change Movement (b1176) */
 int world_creature_length(int actor, int delta, int setTo); /* Character Kit Grow / Shorten / Set Length (b1176) */
 int world_creature_segments(int actor);
+void world_kit_fire_character(int characterId, int trigger); /* a Character Kit creature's event pages for this trigger (b1179) */
+void world_kit_hp_changed(int characterId, int before, int after);
 int world_add_actor(cJSON *character, int x, int y, int onFloor);
 int world_body_of(int characterId);
 int world_thing_open(int uid);

@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1179** (2027-01-01) - C player (all platforms): Character Kit event pages - When it appears, Each turn, On killed, On hit, On health below, On healed, On sees / loses target - run as the creature
 - **b1178** (2027-01-01) - MEGA65: a Character Kit creature's body is in the Avatar's way, and picking its body (Look, Attack...) picks its leader
 - **b1177** (2027-01-01) - Apple IIgs + MEGA65: Change Movement (EXT 69 CHMOVE - land, sea, air); the MEGA65 steps over it cleanly
 - **b1176** (2027-01-01) - C player (all platforms): Ultima 6 finishes off the knocked out bare-handed; Hold still / Don't we have a quest in the text area; Change Movement; Character Kit Grow / Shorten / Set Length; Advanced If creature tests (distance, health %, length, sees, random chance)

@@ -3566,6 +3566,7 @@ double worldDrawMs[6]; static double worldMark; /* testing: the ground, the floo
 /* ---- Character Kit trail creatures (b1174 - Windows U6GameWindow.Kit.cs, the IIgs's creature.s): a leader whose body follows the
    path it took, like the Snake game - its pieces' pictures by their neighbours (straights, corners, the tail by the side it joins),
    the head facing away from its neck. Built from each placed character's Kit (Character Editor / Tools > Character Kits). ---- */
+static void kit_fire(int npc, int trigger, int value);
 typedef struct Creature { int npc, len, n, laid, hx, hy, cx[16], cy[16]; const Sprite *look[18]; } Creature;
 static Creature creatures[16]; static int creatureCount; static const Actor *creaturesFor; static int creaturesForCount;
 static const Sprite *kit_look(cJSON *looks, const char *name)
@@ -3587,12 +3588,56 @@ static void creatures_build(void)
         if (!kit || !cJSON_IsTrue(get(kit, "Enabled")) || num(kit, "TrailLength", 0) <= 0) continue;
         Creature *k = &creatures[creatureCount++];
         memset(k, 0, sizeof *k);
+        kit_fire(i, 0, -1); /* When it appears */
         k->npc = i; k->len = (int)num(kit, "TrailLength", 0); if (k->len > 16) k->len = 16;
         cJSON *looks = get(kit, "TrailLooks");
         for (int j = 0; j < 18; j++) k->look[j] = kit_look(looks, names[j]);
     }
 }
 static int creature_of(int npc) { for (int i = 0; i < creatureCount; i++) if (creatures[i].npc == npc) return i; return -1; }
+/* ---- its event pages (b1179 - Windows U6GameWindow.Kit.cs KitFire): a trigger (KitTrigger: 0 Create, 1 Each turn, 2 On killed, 5 On hit,
+   6 On health below, 7 On sees target, 8 On loses target, 9 On strikes, 11 On stuck, 14/15 ailment gained/cured, 16 On healed,
+   17 On protected), then its commands run as the creature ---- */
+static cJSON *kit_of_character(int characterId)
+{
+    cJSON *o;
+    cJSON_ArrayForEach(o, get(get(get(gameJson, "Project"), "Characters"), "Characters")) if (num(o, "Id", -2) == characterId) return get(o, "Kit");
+    return NULL;
+}
+static int kitFiring;
+static void kit_fire(int npc, int trigger, int value)
+{
+    if (npc < 0 || npc >= npcCount || kitFiring > 4) return;
+    cJSON *kit = kit_of_character(npcs[npc].characterId), *page;
+    if (!kit || !cJSON_IsTrue(get(kit, "Enabled"))) return;
+    cJSON_ArrayForEach(page, get(kit, "Events"))
+    {
+        if (num(page, "Trigger", -1) != trigger || num(page, "Part", -1) != -1) continue;
+        if (trigger == 6 && value >= 0 && value != num(page, "Value", 50)) continue; /* (On health below: the page whose line was crossed) */
+        cJSON *cmds = get(page, "Commands");
+        if (!cmds || !cJSON_GetArraySize(cmds)) continue;
+        kitFiring++;
+        events_run_commands(cmds, npc + 1);
+        kitFiring--;
+    }
+}
+void world_kit_fire_character(int characterId, int trigger)
+{
+    for (int i = 0; i < npcCount; i++) if (npcs[i].characterId == characterId) { kit_fire(i, trigger, -1); return; }
+}
+void world_kit_hp_changed(int characterId, int before, int after)
+{
+    int npc = -1;
+    for (int i = 0; i < npcCount; i++) if (npcs[i].characterId == characterId) { npc = i; break; }
+    if (npc < 0) return;
+    cJSON *kit = kit_of_character(characterId), *page;
+    if (!kit || !cJSON_IsTrue(get(kit, "Enabled"))) return;
+    if (after > before) { kit_fire(npc, 16, -1); return; }
+    kit_fire(npc, 5, -1);
+    int mx = vitals_max_hp(characterId); if (mx <= 0) mx = 1;
+    cJSON_ArrayForEach(page, get(kit, "Events"))
+        if (num(page, "Trigger", -1) == 6) { int v = (int)num(page, "Value", 50); if (before * 100 / mx >= v && after * 100 / mx < v) kit_fire(npc, 6, v); }
+}
 static void creature_step(Creature *k, int x, int y)
 {
     for (int j = k->n < k->len ? k->n : k->len - 1; j > 0; j--) { k->cx[j] = k->cx[j - 1]; k->cy[j] = k->cy[j - 1]; }
@@ -3600,9 +3645,33 @@ static void creature_step(Creature *k, int x, int y)
     k->hx = x; k->hy = y;
 }
 /* each drawing: the bodies follow (the first time: laid straight behind the leader; squares skipped between two drawings filled) */
+static uint32_t kitClockMs; static int kitTurns, kitSees[16];
 static void creatures_update(void)
 {
     if (creaturesFor != npcs || creaturesForCount != npcCount) creatures_build();
+    uint32_t now = platform_ticks();
+    if (!kitClockMs) kitClockMs = now;
+    while (now - kitClockMs >= 1000) /* Each turn: once a second of play (Value: every that many) */
+    {
+        kitClockMs += 1000; kitTurns++;
+        for (int i = 0; i < creatureCount; i++)
+        {
+            cJSON *kit = kit_of_character(npcs[creatures[i].npc].characterId), *page;
+            cJSON_ArrayForEach(page, get(kit, "Events"))
+                if (num(page, "Trigger", -1) == 1) { int v = (int)num(page, "Value", 1); if (v <= 1 || kitTurns % v == 0) { kitFiring++; events_run_commands(get(page, "Commands"), creatures[i].npc + 1); kitFiring--; } }
+        }
+    }
+    for (int i = 0; i < creatureCount; i++) /* On sees / loses target: the main character within its range, in sight */
+    {
+        cJSON *kit = kit_of_character(npcs[creatures[i].npc].characterId), *page; int range = 0;
+        cJSON_ArrayForEach(page, get(kit, "Events")) if (num(page, "Trigger", -1) == 7 || num(page, "Trigger", -1) == 8) range = (int)num(page, "Value", 8);
+        if (range <= 0) continue;
+        int hx = (int)floor(npcs[creatures[i].npc].px / tileW), hy = (int)floor(npcs[creatures[i].npc].py / tileH);
+        int px = (int)floor(player.px / tileW), py = (int)floor(player.py / tileH);
+        int far_ = abs(hx - px) > abs(hy - py) ? abs(hx - px) : abs(hy - py);
+        int sees = far_ <= range && world_square_seen(hx, hy);
+        if (sees != kitSees[i]) { kitSees[i] = sees; kit_fire(creatures[i].npc, sees ? 7 : 8, -1); }
+    }
     for (int i = 0; i < creatureCount; i++)
     {
         Creature *k = &creatures[i]; const Actor *a = &npcs[k->npc];

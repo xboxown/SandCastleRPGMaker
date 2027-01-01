@@ -121,7 +121,12 @@ int vitals_max_hp(int characterId)
     int v = 0;
     return stat_of(characterId, K_STRENGTH, &v) ? v : 0;
 }
-void vitals_set_hp(int characterId, int hp) { set_stat_of(characterId, K_HITS, hp); }
+void vitals_set_hp(int characterId, int hp)
+{
+    int before = hp; stat_of(characterId, K_HITS, &before);
+    set_stat_of(characterId, K_HITS, hp);
+    if (before != hp) world_kit_hp_changed(characterId, before, hp); /* a Character Kit creature: On Hit / On Health Below / On Healed (b1179) */
+}
 
 static Vital *vital_of(int characterId)
 {
@@ -276,6 +281,7 @@ static void die(int characterId, const char *cause)
     if (!v || v->dead) return;
     if (u8_on()) { u8_control_back_on_death(characterId); v = vital_of(characterId); if (!v || v->dead) return; } /* Crusader: the main character is controlled again first */
     if (flag(character_json(characterId), "Immortal")) { knock_out(characterId); return; }
+    world_kit_fire_character(characterId, 2); /* a Character Kit creature: On Killed, before its body goes (b1179) */
     char key[32];
     snprintf(key, sizeof key, "killed:%d", world_character_source(characterId)); conditions_record(key); /* Character killed */
     conditions_record("killed:*");
