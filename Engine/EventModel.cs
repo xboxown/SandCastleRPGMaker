@@ -166,7 +166,9 @@ public enum EventCommandType
     // ---- Ultima 6's Wizard Eye: an eye the player moves through walls (issues.odt 2026-12-14) ----
     U6WizardEye,
     // ---- Character Kit creatures (b1159): the creature running the event (its leader) ----
-    KitGrow, KitShorten, KitSetLength, KitStepToward, KitStepAway, KitHidePart, KitShowPart, KitSetAi, KitTint, KitPullPush, KitFaceTarget, KitStrike
+    KitGrow, KitShorten, KitSetLength, KitStepToward, KitStepAway, KitHidePart, KitShowPart, KitSetAi, KitTint, KitPullPush, KitFaceTarget, KitStrike,
+    // ---- any character: walks, swims, flies... changed in play (b1161) ----
+    ChangeMovement
 }
 
 /// <summary>

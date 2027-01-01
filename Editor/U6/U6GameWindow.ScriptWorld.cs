@@ -198,6 +198,7 @@ public partial class U6GameWindow
         mapCharacter.Visual = BuildCharacterVisual(mapCharacter);
         GameCanvas.Children.Add(mapCharacter.Visual);
         PositionCharacterVisual(mapCharacter);
+        if (character.Kit is { Enabled: true } && !_kitPartOf.ContainsKey(character)) BuildCreatureBodyFor(mapCharacter); // a Character Kit creature placed in play: its body and parts too (b1161)
         if (!character.IsInParty) UpdateSchedule(mapCharacter, _clock.Period, 0);
         return mapCharacter;
     }

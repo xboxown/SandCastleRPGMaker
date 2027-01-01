@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1161** (2026-12-31) - Change Movement command (Land, Sea, Air, Stationary, Ghost in play; kit parts follow); Character Kit creatures placed in play get their body and parts; On stuck trigger (and On bumps into something); Only hurt by enforced; tutorials updated + Tutorial 4 (a dragon that flies off when stuck)
 - **b1160** (2026-12-31) - Character Kits: solid-block creatures (dragon-like) step only where every glued part's square is free and turn only where the turned shape fits; stuck, path finding keeps looking for a way out; new trail segments take the creature's tint
 - **b1159** (2026-12-31) - Character Kit commands (new tab): Grow, Shorten, Set Length, Step Toward (seek food: the nearest character named...), Step Away, Turn To Face, Attack With Part, Pull / Push Target, Hide Part, Show Part, Set AI, Tint Creature; Advanced If: creature's distance, health %, parts, length, sees the main character, random chance; Events-only AI
 - **b1158** (2026-12-31) - Character Kits: glued parts in the game (each its own copy of its character; stays beside and turns with the leader, does not move, or roams within reach; its own AI replaced - strikes only on its own turn; hidden until near + On part emerges; blows shared to the leader, the rest its own; On part destroyed, a heart kills its leader; leader's death ends all; grower adds parts in time; combined creatures start with every part's hit points)

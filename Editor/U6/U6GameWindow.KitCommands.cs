@@ -28,6 +28,7 @@ public partial class U6GameWindow
         h[EventCommandType.KitShowPart] = c => KitHideShow(c, hide: false);
         h[EventCommandType.KitSetAi] = KitSetAiCommand;
         h[EventCommandType.KitTint] = KitTintCommand;
+        h[EventCommandType.ChangeMovement] = ChangeMovementCommand;
     }
 
     /// <summary>The creature this event is about: the one running it (or, a part running it, its leader).</summary>
@@ -240,6 +241,21 @@ public partial class U6GameWindow
             default:
                 foreach (var e in all) e.Effect = Glow();
                 break;
+        }
+        return true;
+    }
+
+    /// <summary>Change Movement: a character walks, swims, flies... from now on (its body, parts and health kept); a flier goes up, a lander comes down.</summary>
+    private bool ChangeMovementCommand(EventCommand c)
+    {
+        if (CharacterDefinitionFor(c.Get("Who")) is not { } who || !Enum.TryParse<MovementKind>(c.Get("Movement"), out var kind)) return false;
+        who.Movement = kind;
+        if (MapCharacterOf(who) is { } mc)
+        {
+            mc.Lift = kind == MovementKind.Air ? CruiseLift(mc) : StandingLiftOnFloor(CharacterFootprint(mc), mc.Placement.Floor, mc.Placement);
+            PositionCharacterVisual(mc);
+            if (_creatureBodies.FirstOrDefault(b => b.Leader == mc) is { } kb)
+                foreach (var (pm, _) in kb.Parts) { pm.Character.Movement = kind; pm.Lift = mc.Lift; PositionCharacterVisual(pm); } // (its parts fly with it)
         }
         return true;
     }

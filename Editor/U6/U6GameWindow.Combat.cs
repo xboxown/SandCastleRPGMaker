@@ -305,6 +305,7 @@ public partial class U6GameWindow
         {
             var (tx, ty) = CellOf(target);
             var path = FindPath(mapCharacter, (tx, ty));
+            if (path is not { Count: > 0 } && me.Kit is { Enabled: true }) { KitFire(me, KitTrigger.OnStuck); KitFire(me, KitTrigger.OnCollide); } // a Character Kit creature with no way to its target (b1161)
             if (path is { Count: > 0 })
             {
                 npc.Failures = 0;

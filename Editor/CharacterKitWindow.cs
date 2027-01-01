@@ -290,7 +290,7 @@ public sealed class CharacterKitWindow : Window
         KitTrigger.Create => "When it appears", KitTrigger.EachTurn => "Each turn", KitTrigger.OnKilled => "On killed",
         KitTrigger.OnLeaderDestroyed => "On leader destroyed", KitTrigger.OnPartDestroyed => "On part destroyed", KitTrigger.OnHit => "On hit",
         KitTrigger.OnHealthBelow => "On health below", KitTrigger.OnSeesTarget => "On sees target", KitTrigger.OnLosesTarget => "On loses target",
-        KitTrigger.OnStrikes => "On strikes", KitTrigger.OnCollide => "On bumps into something", KitTrigger.OnPartGrown => "On part grown",
+        KitTrigger.OnStrikes => "On strikes", KitTrigger.OnCollide => "On bumps into something", KitTrigger.OnStuck => "On stuck (no way to its target)", KitTrigger.OnPartGrown => "On part grown",
         KitTrigger.OnPartEmerges => "On part emerges", KitTrigger.OnAilmentGained => "On ailment gained", KitTrigger.OnAilmentCured => "On ailment cured",
         KitTrigger.OnHealed => "On healed", KitTrigger.OnProtected => "On protected", _ => t.ToString()
     };

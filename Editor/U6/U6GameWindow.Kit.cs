@@ -37,30 +37,34 @@ public partial class U6GameWindow
     {
         foreach (var kb in _creatureBodies) { foreach (var im in kb.Images) GameCanvas.Children.Remove(im); if (kb.HeadImage is not null) GameCanvas.Children.Remove(kb.HeadImage); if (kb.Leader.Visual is not null) kb.Leader.Visual.Opacity = 1; }
         _creatureBodies.Clear();
-        foreach (var mc in _mapCharacters.ToList()) // (its parts join the list as it goes)
+        foreach (var mc in _mapCharacters.ToList()) BuildCreatureBodyFor(mc); // (its parts join the list as it goes)
+    }
+
+    /// <summary>One kit creature glued together on the map - at the start, or placed in play (Place Character: it comes with its body and parts - b1161).</summary>
+    private void BuildCreatureBodyFor(MapCharacter mc)
+    {
+        if (_creatureBodies.Any(b => b.Leader == mc) || _kitPartOf.ContainsKey(mc.Character)) return;
+        var kit = mc.Character.Kit;
+        if (kit is null || !kit.Enabled || IsDead(mc.Character)) return;
+        var kb = new CreatureBody { Leader = mc, Head = CellOf(mc.Character) };
+        var (bx, by) = mc.Facing switch { SpriteDirection.North => (0, 1), SpriteDirection.East => (-1, 0), SpriteDirection.West => (1, 0), _ => (0, -1) }; // behind it
+        kb.Cells.AddRange(LayTrail(mc, kb.Head, (bx, by), kit.TrailLength)); // (free squares only, curling round - the rest grows as it moves)
+        kb.Length = kit.TrailLength;
+        for (int i = 0; i < kb.Cells.Count; i++) { var im = new Image { Width = _tileWidth, Height = _tileHeight, IsHitTestVisible = false }; RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.NearestNeighbor); kb.Images.Add(im); GameCanvas.Children.Add(im); }
+        if (HasTrailHead(kit))
         {
-            var kit = mc.Character.Kit;
-            if (kit is null || !kit.Enabled || IsDead(mc.Character)) continue;
-            var kb = new CreatureBody { Leader = mc, Head = CellOf(mc.Character) };
-            var (bx, by) = mc.Facing switch { SpriteDirection.North => (0, 1), SpriteDirection.East => (-1, 0), SpriteDirection.West => (1, 0), _ => (0, -1) }; // behind it
-            kb.Cells.AddRange(LayTrail(mc, kb.Head, (bx, by), kit.TrailLength)); // (free squares only, curling round - the rest grows as it moves)
-            kb.Length = kit.TrailLength;
-            for (int i = 0; i < kb.Cells.Count; i++) { var im = new Image { Width = _tileWidth, Height = _tileHeight, IsHitTestVisible = false }; RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.NearestNeighbor); kb.Images.Add(im); GameCanvas.Children.Add(im); }
-            if (HasTrailHead(kit))
-            {
-                kb.HeadImage = new Image { Width = _tileWidth, Height = _tileHeight, IsHitTestVisible = false };
-                RenderOptions.SetBitmapScalingMode(kb.HeadImage, BitmapScalingMode.NearestNeighbor);
-                GameCanvas.Children.Add(kb.HeadImage);
-                if (mc.Visual is not null) mc.Visual.Opacity = 0; // (the head picture shows instead - the character stays, clickable)
-            }
-            _creatureBodies.Add(kb);
-            kb.LaidFacing = mc.Facing;
-            foreach (var kind in kit.PartKinds.Where(p => p.Movement != KitPartMovement.FollowsTrail)) AddKitPart(kb, kind, null);
-            if (HitsStat() is { } hitsStat && CreaturePartsAdd(mc.Character, hitsStat.Id) is int more and > 0 && GetHp(mc.Character) is int hpNow && hpNow > 0 && !_kitStartedWhole.Contains(mc.Character))
-            { mc.Character.StatValues[hitsStat.Id] = (hpNow + more).ToString(); _kitStartedWhole.Add(mc.Character); } // Combined: it starts with every part's hit points (head 20 + tail 40... = one monster)
-            KitFire(mc.Character, KitTrigger.Create);
-            DrawCreature(kb);
+            kb.HeadImage = new Image { Width = _tileWidth, Height = _tileHeight, IsHitTestVisible = false };
+            RenderOptions.SetBitmapScalingMode(kb.HeadImage, BitmapScalingMode.NearestNeighbor);
+            GameCanvas.Children.Add(kb.HeadImage);
+            if (mc.Visual is not null) mc.Visual.Opacity = 0; // (the head picture shows instead - the character stays, clickable)
         }
+        _creatureBodies.Add(kb);
+        kb.LaidFacing = mc.Facing;
+        foreach (var kind in kit.PartKinds.Where(p => p.Movement != KitPartMovement.FollowsTrail)) AddKitPart(kb, kind, null);
+        if (HitsStat() is { } hitsStat && CreaturePartsAdd(mc.Character, hitsStat.Id) is int more and > 0 && GetHp(mc.Character) is int hpNow && hpNow > 0 && !_kitStartedWhole.Contains(mc.Character))
+        { mc.Character.StatValues[hitsStat.Id] = (hpNow + more).ToString(); _kitStartedWhole.Add(mc.Character); } // Combined: it starts with every part's hit points (head 20 + tail 40... = one monster)
+        KitFire(mc.Character, KitTrigger.Create);
+        DrawCreature(kb);
     }
 
     private static bool HasTrailHead(CharacterKitSettings kit) => kit.TrailLooks.HeadNorth.SpriteName.Length > 0 || kit.TrailLooks.HeadEast.SpriteName.Length > 0;
@@ -376,6 +380,7 @@ public partial class U6GameWindow
     {
         if (!IsKitPart(part, out var kb, out var kind)) return amount;
         var leader = kb.Leader.Character;
+        if (kind.OnlyHurtByDamage.Count > 0 && !kind.OnlyHurtByDamage.Contains(_hitType)) return 0; // "only hurt by" (fire only, magic only...): this blow does nothing (b1161)
         int toLeader = amount * Math.Clamp(kind.DamageToLeader, 0, 100) / 100;
         KitFire(leader, KitTrigger.OnHit, part: leader.Kit.PartKinds.IndexOf(kind));
         if (toLeader > 0 && !IsDead(leader)) Damage(leader, toLeader, cause);

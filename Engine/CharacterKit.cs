@@ -144,7 +144,7 @@ public enum KitTrigger
     // life
     Create, EachTurn, OnKilled, OnLeaderDestroyed, OnPartDestroyed,
     // fighting
-    OnHit, OnHealthBelow, OnSeesTarget, OnLosesTarget, OnStrikes, OnCollide,
+    OnHit, OnHealthBelow, OnSeesTarget, OnLosesTarget, OnStrikes, OnCollide, OnStuck,
     // the body
     OnPartGrown, OnPartEmerges,
     // conditions and care
