@@ -148,6 +148,7 @@ public partial class U6GameWindow
     private void Damage(CharacterDefinition character, int amount, string cause)
     {
         if (amount <= 0 || IsDead(character) || GetHp(character) is not int hp) return;
+        if (_kitPartOf.Count > 0 && (amount = KitPartWounded(character, amount, cause)) <= 0) return; // a Character Kit part: its share to its leader, the rest its own (b1158)
         if (NeedsSpecialWound(character) && !_specialWound) return; // only its weapon or spell hurts it (Character Editor > Health)
         if (WithstoodDeath(character, hp - amount)) return; // Withstand Death (their .Toughness.cs)
         FlashHit(character, amount, hp); // Exult's red outline (or, badly hurt, the red screen)
@@ -169,6 +170,7 @@ public partial class U6GameWindow
         if (vitals.Dead) return;
         if (character.Immortal) { SoakLog($"immortal: {character.Name} isn't killed, hp {GetHp(character)}"); KnockOut(character); return; }
         KitFire(character, KitTrigger.OnKilled); // (a Character Kit creature: before its body goes - b1154)
+        if (_kitPartOf.Count > 0) KitPartDied(character); // (a glued part: On Part Destroyed, a heart takes its leader - b1158)
         Record($"killed:{character.Id}"); // Character killed (U6GameWindow.Conditions.cs)
         Record("killed:*");
         StandUp(character);

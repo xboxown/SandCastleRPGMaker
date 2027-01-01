@@ -22,6 +22,10 @@ public partial class U6GameWindow
         public int Length; // how long it is now (grows to it as it moves; Grow / Shorten commands change it)
         public readonly List<(int X, int Y)> Cells = new();
         public readonly List<Image> Images = new();
+        /// <summary>Its glued parts on the map (each a character of its own: wings, pods, tentacles) and their kinds.</summary>
+        public readonly List<(MapCharacter Mc, KitPartKind Kind)> Parts = new();
+        public SpriteDirection LaidFacing;
+        public double GrowMs;
         public Image? HeadImage;
         public double StrikeMs;
     }
@@ -33,7 +37,7 @@ public partial class U6GameWindow
     {
         foreach (var kb in _creatureBodies) { foreach (var im in kb.Images) GameCanvas.Children.Remove(im); if (kb.HeadImage is not null) GameCanvas.Children.Remove(kb.HeadImage); if (kb.Leader.Visual is not null) kb.Leader.Visual.Opacity = 1; }
         _creatureBodies.Clear();
-        foreach (var mc in _mapCharacters)
+        foreach (var mc in _mapCharacters.ToList()) // (its parts join the list as it goes)
         {
             var kit = mc.Character.Kit;
             if (kit is null || !kit.Enabled || IsDead(mc.Character)) continue;
@@ -50,6 +54,10 @@ public partial class U6GameWindow
                 if (mc.Visual is not null) mc.Visual.Opacity = 0; // (the head picture shows instead - the character stays, clickable)
             }
             _creatureBodies.Add(kb);
+            kb.LaidFacing = mc.Facing;
+            foreach (var kind in kit.PartKinds.Where(p => p.Movement != KitPartMovement.FollowsTrail)) AddKitPart(kb, kind, null);
+            if (HitsStat() is { } hitsStat && CreaturePartsAdd(mc.Character, hitsStat.Id) is int more and > 0 && GetHp(mc.Character) is int hpNow && hpNow > 0 && !_kitStartedWhole.Contains(mc.Character))
+            { mc.Character.StatValues[hitsStat.Id] = (hpNow + more).ToString(); _kitStartedWhole.Add(mc.Character); } // Combined: it starts with every part's hit points (head 20 + tail 40... = one monster)
             KitFire(mc.Character, KitTrigger.Create);
             DrawCreature(kb);
         }
@@ -69,6 +77,8 @@ public partial class U6GameWindow
             {
                 if (kit.LeaderDeathEndsAll || !_mapCharacters.Contains(kb.Leader))
                 {
+                    foreach (var (pm, _) in kb.Parts.ToList()) { KitFire(pm.Character, KitTrigger.OnLeaderDestroyed); if (!IsDead(pm.Character)) Die(pm.Character, "its leader's death"); }
+                    kb.Parts.Clear();
                     foreach (var im in kb.Images) GameCanvas.Children.Remove(im);
                     if (kb.HeadImage is not null) GameCanvas.Children.Remove(kb.HeadImage);
                     if (kb.Leader.Visual is not null) kb.Leader.Visual.Opacity = 1;
@@ -85,6 +95,7 @@ public partial class U6GameWindow
                 while (kb.Images.Count > kb.Cells.Count) { GameCanvas.Children.Remove(kb.Images[^1]); kb.Images.RemoveAt(kb.Images.Count - 1); }
                 kb.Head = now;
             }
+            UpdateKitParts(kb, elapsedMs);
             if (kb.StrikeMs > 0) kb.StrikeMs -= elapsedMs;
             DrawCreature(kb);
         }
@@ -223,6 +234,143 @@ public partial class U6GameWindow
         Go(head, behind);
         if (best.Count < length) { var first = best.Count; foreach (var d in new[] { (0, 1), (1, 0), (-1, 0), (0, -1) }) { if (best.Count >= length) break; path.Clear(); used.Clear(); used.Add(head); tries = 0; var keep = best; best = new(); Go(head, d); if (best.Count <= keep.Count) best = keep; } }
         return best;
+    }
+
+    // ---------------- glued parts (b1158) ----------------
+
+    private readonly HashSet<CharacterDefinition> _kitStartedWhole = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<CharacterDefinition, (CreatureBody Body, KitPartKind Kind)> _kitPartOf = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>A glued part onto the map: its own copy of its character (its own health), at its place beside the leader (turned the way
+    /// the leader faces) or, grown, on a free square. Its own AI no longer applies (the leader runs it - KitPartHolds).</summary>
+    private MapCharacter? AddKitPart(CreatureBody kb, KitPartKind kind, (int X, int Y)? at)
+    {
+        var def = _characters?.Characters.FirstOrDefault(c => c.Id == kind.CharacterId);
+        if (def is null || def.IsTestPlayer) return null;
+        int hx = (int)(kb.Leader.PixelX / _tileWidth), hy = (int)(kb.Leader.PixelY / _tileHeight); // (its own spot - at the start the cell lookup isn't ready yet)
+        var (ox, oy) = KitRotate(kind.OffsetX, kind.OffsetY, kb.Leader.Facing);
+        var cell = at ?? (hx + ox, hy + oy);
+        if (!KitSquareOpen(kb.Leader, cell)) return null;
+        var copy = CopyOfCharacter(def);
+        copy.FactionId = kb.Leader.Character.FactionId; // (one creature: one side)
+        copy.Schedules = new(); copy.ScheduleRules = new(); // (its own day no longer applies: the leader runs it)
+        var placement = new PlacedCharacter { Id = 800000 + _kitPartOf.Count, CharacterId = def.Id, X = cell.X, Y = cell.Y, Floor = kb.Leader.Placement.Floor, Facing = kb.Leader.Facing };
+        var pm = BringOntoMap(copy, placement);
+        StopWalking(pm); Teleport(pm, cell); PositionCharacterVisual(pm);
+        kb.Parts.Add((pm, kind));
+        _kitPartOf[copy] = (kb, kind);
+        if (kind.HiddenUntilWithin > 0 && pm.Visual is not null) pm.Visual.Opacity = 0;
+        return pm;
+    }
+
+    private static (int X, int Y) KitRotate(int ox, int oy, SpriteDirection facing) => facing switch
+    {
+        SpriteDirection.North => (-ox, -oy), SpriteDirection.East => (-oy, ox), SpriteDirection.West => (oy, -ox), _ => (ox, oy)
+    };
+
+    /// <summary>A square a part may go to: inside, one the leader could stand on, nobody else there, not the creature's own body.</summary>
+    private bool KitSquareOpen(MapCharacter leader, (int X, int Y) c)
+    {
+        if (!InsideMap(c.X, c.Y)) return false;
+        if (_mapCharacters.Any(o => !IsDead(o.Character) && CellOf(o.Character) == c)) return false;
+        if (_creatureBodies.Any(b => b.Cells.Contains(c))) return false;
+        return CanStandAt(leader, c, leader.Lift, WorldBodiesForPathing(leader), out _);
+    }
+
+    private bool IsKitPart(CharacterDefinition who, out CreatureBody body, out KitPartKind kind)
+    {
+        if (_kitPartOf.TryGetValue(who, out var v)) { body = v.Body; kind = v.Kind; return true; }
+        body = null!; kind = null!; return false;
+    }
+
+    /// <summary>The leader runs its parts: beside ones go where it goes, turning with it (the whole shape moving as one); hidden ones
+    /// come out when someone is near (On Part Emerges); free ones stay within their reach; the grower adds new ones in time.</summary>
+    private void UpdateKitParts(CreatureBody kb, double elapsedMs)
+    {
+        var kit = kb.Leader.Character.Kit;
+        var (hx, hy) = CellOf(kb.Leader.Character);
+        foreach (var (pm, kind) in kb.Parts.ToList())
+        {
+            if (IsDead(pm.Character) || !_mapCharacters.Contains(pm)) { kb.Parts.Remove((pm, kind)); continue; }
+            if (kind.Movement == KitPartMovement.StaysBeside)
+            {
+                var (ox, oy) = KitRotate(kind.OffsetX, kind.OffsetY, kb.Leader.Facing);
+                var want = (hx + ox, hy + oy);
+                if (CellOf(pm.Character) != want && (KitSquareOpen(kb.Leader, want) || kit.Room == KitRoom.Trail))
+                {
+                    StopWalking(pm);
+                    Teleport(pm, want);
+                    pm.Facing = kb.Leader.Facing;
+                    PositionCharacterVisual(pm);
+                }
+            }
+            else if (kind.Movement == KitPartMovement.Free && kind.Reach > 0)
+            {
+                var (px, py) = CellOf(pm.Character);
+                if (Math.Max(Math.Abs(px - hx), Math.Abs(py - hy)) > kind.Reach && pm.Npc.Path is null && FindPath(pm, (hx, hy)) is { Count: > 0 } back) StartPath(pm, back);
+            }
+            if (kind.HiddenUntilWithin > 0 && pm.Visual is not null)
+            {
+                var (px, py) = CellOf(pm.Character); var (ax, ay) = CellOf(_player);
+                bool near = Math.Max(Math.Abs(px - ax), Math.Abs(py - ay)) <= kind.HiddenUntilWithin;
+                if (near && pm.Visual.Opacity == 0) { pm.Visual.Opacity = 1; KitFire(kb.Leader.Character, KitTrigger.OnPartEmerges, part: kit.PartKinds.IndexOf(kind)); }
+                else if (!near && pm.Visual.Opacity > 0 && kind.HidesAgainAfter > 0) pm.Visual.Opacity = 0;
+            }
+        }
+        var g = kit.Grower;
+        if (g.Enabled && kit.PartKinds.Count > 0)
+        {
+            kb.GrowMs += elapsedMs;
+            if (kb.GrowMs >= Math.Max(1, g.EveryTurns) * 1000)
+            {
+                kb.GrowMs = 0;
+                if (kb.Parts.Count < g.Most)
+                {
+                    int total = kit.PartKinds.Sum(p => Math.Max(0, p.GrowWeight));
+                    var kind = kit.PartKinds[0];
+                    if (total > 0) { int r = Rng.Next(total); foreach (var p in kit.PartKinds) { r -= Math.Max(0, p.GrowWeight); if (r < 0) { kind = p; break; } } }
+                    var spots = new List<(int X, int Y)>();
+                    for (int dy = -g.Radius; dy <= g.Radius; dy++) for (int dx = -g.Radius; dx <= g.Radius; dx++)
+                        if ((dx, dy) != (0, 0) && KitSquareOpen(kb.Leader, (hx + dx, hy + dy)) && (!g.OnlyOnSpots || KitGrowSpot((hx + dx, hy + dy)))) spots.Add((hx + dx, hy + dy));
+                    if (spots.Count > 0 && AddKitPart(kb, kind, spots[Rng.Next(spots.Count)]) is not null)
+                        KitFire(kb.Leader.Character, KitTrigger.OnPartGrown, part: kit.PartKinds.IndexOf(kind));
+                }
+            }
+        }
+    }
+
+    /// <summary>"Only on spot cells": a square the author marked - a map event named "grow" (or "spot") standing there.</summary>
+    private bool KitGrowSpot((int X, int Y) c) => _map.Events.Any(e => e.X == c.X && e.Y == c.Y && (e.Name.Contains("grow", StringComparison.OrdinalIgnoreCase) || e.Name.Contains("spot", StringComparison.OrdinalIgnoreCase)));
+
+    /// <summary>A blow to a glued part: its share to the leader (On Part Hit); what's left for the part's own hit points (0: none - it has none of its own).</summary>
+    private int KitPartWounded(CharacterDefinition part, int amount, string cause)
+    {
+        if (!IsKitPart(part, out var kb, out var kind)) return amount;
+        var leader = kb.Leader.Character;
+        int toLeader = amount * Math.Clamp(kind.DamageToLeader, 0, 100) / 100;
+        KitFire(leader, KitTrigger.OnHit, part: leader.Kit.PartKinds.IndexOf(kind));
+        if (toLeader > 0 && !IsDead(leader)) Damage(leader, toLeader, cause);
+        var rule = kind.StatRule == KitStatRule.AsCreature ? leader.Kit.StatRule : kind.StatRule;
+        return kind.OwnHitPoints || rule == KitStatRule.Separate ? Math.Max(0, amount - toLeader) : 0;
+    }
+
+    /// <summary>A glued part destroyed: On Part Destroyed - and the leader with it if that's its rule (a heart).</summary>
+    private void KitPartDied(CharacterDefinition part)
+    {
+        if (!IsKitPart(part, out var kb, out var kind)) return;
+        _kitPartOf.Remove(part);
+        var leader = kb.Leader.Character;
+        KitFire(leader, KitTrigger.OnPartDestroyed, part: leader.Kit.PartKinds.IndexOf(kind));
+        if (kind.LeaderDiesWithIt && !IsDead(leader)) Die(leader, "its heart destroyed");
+    }
+
+    /// <summary>A glued part's own turn: it never walks after a foe (the leader moves it), and strikes only if it "strikes on its own turn" - and isn't hidden.</summary>
+    private bool KitPartHolds(MapCharacter mc, bool inReach)
+    {
+        if (!IsKitPart(mc.Character, out _, out var kind)) return false;
+        if (kind.HiddenUntilWithin > 0 && mc.Visual is { Opacity: 0 }) return true;
+        if (!kind.AttacksOnOwnTurn) return true;
+        return !inReach && kind.Movement != KitPartMovement.Free;
     }
 
     // ---------------- its event pages (b1154) ----------------

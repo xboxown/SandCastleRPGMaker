@@ -297,6 +297,7 @@ public partial class U6GameWindow
         }
 
         // start_strike: out of reach -> approach_foe, walking the whole way (Approach_actor_action), not a few steps at a time.
+        if (_kitPartOf.Count > 0 && KitPartHolds(mapCharacter, npcInReach)) return; // a Character Kit part: the leader moves it; it strikes only on its own turn (b1158)
         if (!npcInReach && me.Kit is { Enabled: true, Room: KitRoom.Rooted }) return; // a Character Kit creature rooted to the spot (a vine): it waits for them to come near (b1156)
         if (!npcInReach)
         {
