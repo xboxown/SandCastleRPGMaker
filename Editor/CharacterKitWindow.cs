@@ -65,6 +65,16 @@ public sealed class CharacterKitWindow : Window
             ToolTip = "Deletes the leader and every character made for it (its body, its parts) - a part character another creature also uses is kept" };
         delete.Click += (_, _) => DeleteCreature();
         left.Children.Add(delete);
+        left.Children.Add(new TextBlock { Text = "Creature kind (a guide for each):", FontWeight = FontWeights.Bold, Margin = new Thickness(0, 16, 0, 2) });
+        var kinds = new ComboBox { ItemsSource = CreatureKinds.All.Select(k => $"{k.Name}  -  {k.Examples}").ToList(), SelectedIndex = 0, ToolTip = "Twelve of the most common kinds. The Kit isn't limited to them - they are starting points." };
+        left.Children.Add(kinds);
+        var guide = new Button { Content = "Show the guide...", Margin = new Thickness(0, 4, 0, 0) };
+        guide.Click += (_, _) =>
+        {
+            var kind = CreatureKinds.All[Math.Max(0, kinds.SelectedIndex)];
+            CreatureKinds.ShowGuide(this, kind, _creature is null ? null : () => { kind.Apply(_creature.Kit); Show(); MessageBox.Show(this, $"\"{_creature.Name}\" is set up as a {kind.Name}. Its suggested event pages are added (empty: the guide says what to put in them). Add its parts, pick its pictures, and place it.", Title); });
+        };
+        left.Children.Add(guide);
         left.Children.Add(new TextBlock { Text = "Examples (built with the Kit):", FontWeight = FontWeights.Bold, Margin = new Thickness(0, 16, 0, 2) });
         var folder = new ComboBox { ItemsSource = _sprites.Groups.Select(g => g.Name).ToList() };
         folder.SelectedItem = _sprites.Groups.FirstOrDefault(g => g.Name.Replace(" ", "").Contains("snake", StringComparison.OrdinalIgnoreCase) || g.Name.Contains("Nake", StringComparison.OrdinalIgnoreCase) || g.Name.Contains("serpent", StringComparison.OrdinalIgnoreCase))?.Name;
@@ -233,6 +243,7 @@ public sealed class CharacterKitWindow : Window
         {
             var box = new GroupBox { Header = $"{Nice(page.Trigger)}{(page.Part >= 0 && page.Part < kit.PartKinds.Count ? " - part: " + kit.PartKinds[page.Part].Name : "")}  ({page.Commands.Count} commands)", Margin = new Thickness(0, 6, 0, 0) };
             var p = new StackPanel();
+            if (page.Note.Length > 0) p.Children.Add(Note("Suggested: " + page.Note));
             p.Children.Add(Choice("When", page.Trigger, v => page.Trigger = v));
             var parts = new List<ComboBoxItem> { new() { Content = "the whole creature", Tag = -1 } };
             for (int i = 0; i < kit.PartKinds.Count; i++) parts.Add(new ComboBoxItem { Content = kit.PartKinds[i].Name, Tag = i });
