@@ -702,6 +702,10 @@ public sealed class AppleIIgsGamePack
     /// <summary>A bag's cells by its name (Container Editor: Across x Down - less the bag's own cell with no Character Sprite, as
     /// U6GameWindow.U6Things.cs CarriedTotal): in the weights table's third word, its top byte - the open bag's grid scrolls to them (b1167).</summary>
     public Dictionary<int, int> BagCells { get; } = new();
+    /// <summary>Character Kit trail creatures (b1171 - creature.s): each its leader (map, place in the map's characters), its body's
+    /// segments, and its 18 pictures' sprites ($FFFF none) - heads N E S W, bites N E S W, tails N E S W, straights up-down /
+    /// left-right, corners NE NW SE SW.</summary>
+    public List<(int Map, int Place, int Length, int[] Sprites)> Creatures { get; } = new();
     /// <summary>The Avatar's four looks as sprites (south, north, east, west): solo mode draws the Avatar as a member.</summary>
     public int AvatarSprite { get; set; }
     /// <summary>Walking looks (version 72, walk.s): the Avatar's first Walking sprite ($FFFF none); each character name's (south, north, east, west).</summary>
@@ -1425,6 +1429,13 @@ public sealed class AppleIIgsGamePack
         }
         Marks["floatfont"] = (int)ms.Position; // (b1151: u16 length, the font record, padded even)
         w.Write((ushort)FloatFont.Length); w.Write(FloatFont); if ((FloatFont.Length & 1) != 0) w.Write((byte)0);
+        Marks["creatures"] = (int)ms.Position; // (b1171: u16 bytes after it; u16 how many; each u16 map, place, length, 18 sprites)
+        {
+            using var cb = new MemoryStream(); using var cw = new BinaryWriter(cb);
+            cw.Write((ushort)Math.Min(Creatures.Count, 8));
+            foreach (var (cm, cp, cl, cs) in Creatures.Take(8)) { cw.Write((ushort)cm); cw.Write((ushort)cp); cw.Write((ushort)Math.Clamp(cl, 0, 16)); for (int k = 0; k < 18; k++) cw.Write((ushort)(k < cs.Length && cs[k] >= 0 ? cs[k] : 0xFFFF)); }
+            w.Write((ushort)cb.Length); w.Write(cb.ToArray());
+        }
         Marks["spots"] = (int)ms.Position;
         w.Write((ushort)SpotDefs.Count);
         foreach (var (sn, sps) in SpotDefs)

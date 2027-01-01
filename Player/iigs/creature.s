@@ -1,0 +1,552 @@
+; Sandcastle RPG Maker - Apple IIgs player: Character Kit trail creatures (b1171 - Windows U6GameWindow.Kit.cs): a leader (a placed
+; character) whose body follows the path it took, like the Snake game - its pieces' pictures by their neighbours (straights, corners,
+; the tail by the side it joins), the head facing away from its neck. GAME.DAT's creatures section (after the floating-text font):
+; u16 how many; each u16 map, u16 place (in that map's characters), u16 segments, 18 sprites (heads N E S W, bites N E S W, tails
+; N E S W, straights up-down / left-right, corners NE NW SE SW; $FFFF none). The bodies: KcTab (far), 72 bytes each - laid the
+; first time the leader is seen, straight behind it.
+
+CR_SIZE  = 42
+CT_SIZE  = 72
+CT_ON    = 0                    ; laid out
+CT_HX    = 2                    ; the head's square as last seen
+CT_HY    = 4
+CT_N     = 6                    ; segments now
+CT_CELLS = 8                    ; each x, y
+
+; Ptr + Y = the section: KcPtr its count; Y past it (gcmore.s FfParse, then ParseSpots).
+KcParse:
+        tya
+        clc
+        adc Ptr
+        sta Src
+        lda Ptr+2
+        adc #0
+        sta Src+2
+        lda Src
+        clc
+        adc #2
+        sta >KcPtr
+        lda Src+2
+        adc #0
+        sta >KcPtr+2
+        lda [Src]               ; its length
+        sta T4
+        lda >KcPtr
+        sta Src
+        lda >KcPtr+2
+        sta Src+2
+        lda [Src]
+        cmp #9
+        bcc .n
+        lda #0
+.n:     sta >KcN
+        lda #0                  ; every body laid out afresh
+        ldx #0
+.z:     sta >KcTab,x
+        inx
+        inx
+        cpx #8*CT_SIZE
+        bcc .z
+        tya
+        clc
+        adc #2
+        clc
+        adc T4
+        tay
+        rts
+
+; Creature KcI: its entry copied to KcEnt (far), KcT = its KcTab offset; carry set if it is on this map: KcL = its leader's record,
+; KcLX, KcLY its square, KcLF its flags, KcLFace its facing. (SvPtr borrowed - save.s only - and put back.)
+KcOf:
+        lda SvPtr
+        sta KcSv
+        lda SvPtr+2
+        sta KcSv+2
+        lda >KcPtr
+        clc
+        adc #2
+        sta SvPtr
+        lda >KcPtr+2
+        adc #0
+        sta SvPtr+2
+        ldx KcI
+.e:     cpx #0
+        beq .got
+        lda SvPtr
+        clc
+        adc #CR_SIZE
+        sta SvPtr
+        bcc .e1
+        inc SvPtr+2
+.e1:    dex
+        bra .e
+.got:   ldy #0                  ; the entry
+.cp:    lda [SvPtr],y
+        tyx
+        sta >KcEnt,x
+        iny
+        iny
+        cpy #CR_SIZE
+        bcc .cp
+        lda KcI                 ; x 72
+        asl a
+        asl a
+        asl a
+        sta KcT
+        asl a
+        asl a
+        asl a
+        clc
+        adc KcT
+        sta KcT
+        lda >KcEnt              ; its map
+        cmp CurMap
+        bne .no
+        lda >KcEnt+2            ; its place
+        cmp ChrCount
+        bcs .no
+        asl a                   ; x 64
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        clc
+        adc ChrPtr
+        sta KcL
+        sta SvPtr
+        lda ChrPtr+2
+        adc #0
+        sta KcL+2
+        sta SvPtr+2
+        lda [SvPtr]
+        sta KcLX
+        ldy #2
+        lda [SvPtr],y
+        sta KcLY
+        ldy #6
+        lda [SvPtr],y
+        sta KcLF
+        ldy #8
+        lda [SvPtr],y
+        sta KcLFace
+        jsr .back
+        sec
+        rts
+.no:    jsr .back
+        clc
+        rts
+.back:  lda KcSv
+        sta SvPtr
+        lda KcSv+2
+        sta SvPtr+2
+        rts
+
+; Before the characters are drawn: each creature's body follows its leader (a new square: the old head joins the body, the tail
+; end goes past its length); the first time, laid straight behind it.
+KcUpdate:
+        stz KcI
+.l:     lda KcI
+        cmp >KcN
+        bcc .go
+        rts
+.go:    jsr KcOf
+        bcc .nx
+        lda >KcEnt+4            ; its length
+        sta KcLen
+        lda KcLX                ; the leader's square
+        sta KcX
+        lda KcLY
+        sta KcY
+        ldx KcT
+        lda >KcTab+CT_ON,x
+        bne .on
+        jsr KcLay
+        bra .nx
+.on:    lda KcX
+        cmp >KcTab+CT_HX,x
+        bne .mv
+        lda KcY
+        cmp >KcTab+CT_HY,x
+        beq .nx
+.mv:    jsr KcFill              ; (more than a square since last time: the squares between too)
+        jsr KcStep
+.nx:    inc KcI
+        bra .l
+
+; laid straight behind it (its facing at +8: 0 south, 1 north, 2 east, 3 west - behind: the other way)
+KcLay:
+        ldx KcT
+        lda #1
+        sta >KcTab+CT_ON,x
+        lda KcX
+        sta >KcTab+CT_HX,x
+        lda KcY
+        sta >KcTab+CT_HY,x
+        lda KcLen
+        sta >KcTab+CT_N,x
+        stz KcDX
+        stz KcDY
+        lda KcLFace
+        and #3
+        beq .s
+        cmp #1
+        beq .nn
+        cmp #2
+        beq .e
+        lda #1                  ; facing west: behind is east
+        sta KcDX
+        bra .go
+.e:     lda #$FFFF
+        sta KcDX
+        bra .go
+.nn:    lda #1                  ; facing north: behind is south
+        sta KcDY
+        bra .go
+.s:     lda #$FFFF              ; facing south: behind is north
+        sta KcDY
+.go:    lda KcX
+        sta KcPX
+        lda KcY
+        sta KcPY
+        ldy #0                  ; cell k at KcTab + CT_CELLS + 4k
+        txa
+        clc
+        adc #CT_CELLS
+        tax
+.c:     cpy KcLen
+        bcs .d
+        lda KcPX
+        clc
+        adc KcDX
+        sta KcPX
+        sta >KcTab,x
+        lda KcPY
+        clc
+        adc KcDY
+        sta KcPY
+        sta >KcTab+2,x
+        inx
+        inx
+        inx
+        inx
+        iny
+        bra .c
+.d:     rts
+
+; the leader more than a square from its old head (moved twice between two drawings): a step to each square between first,
+; across then down, so the neck never leaves a gap (Windows UpdateCreatureBodies)
+KcFill:
+        lda KcX
+        sta KcGX
+        lda KcY
+        sta KcGY
+        ldx KcT
+        lda >KcTab+CT_HX,x
+        sta KcX
+        lda >KcTab+CT_HY,x
+        sta KcY
+        lda #8
+        sta KcGuard
+.l:     lda KcGX                ; |dx| + |dy|
+        sec
+        sbc KcX
+        bpl .a1
+        eor #$FFFF
+        inc a
+.a1:    sta KcD
+        lda KcGY
+        sec
+        sbc KcY
+        bpl .a2
+        eor #$FFFF
+        inc a
+.a2:    clc
+        adc KcD
+        cmp #2
+        bcc .done
+        dec KcGuard
+        beq .done
+        lda KcX                 ; one square nearer: across first
+        cmp KcGX
+        beq .dy
+        bcc .xr
+        dec KcX
+        bra .st
+.xr:    inc KcX
+        bra .st
+.dy:    lda KcY
+        cmp KcGY
+        bcc .yd
+        dec KcY
+        bra .st
+.yd:    inc KcY
+.st:    jsr KcStep
+        bra .l
+.done:  lda KcGX
+        sta KcX
+        lda KcGY
+        sta KcY
+        rts
+
+; a step: the cells one place down (the last one goes), the old head first, the head its new square (squares skipped between are
+; not filled here - the IIgs moves a square at a time)
+KcStep:
+        ldx KcT
+        lda KcLen               ; the last cell's offset: CT_CELLS + 4 (len - 1)
+        beq .h
+        dec a
+        asl a
+        asl a
+        clc
+        adc #CT_CELLS
+        clc
+        adc KcT
+        tax
+        ldy KcLen
+.sh:    dey
+        beq .first
+        lda >KcTab-4,x
+        sta >KcTab,x
+        lda >KcTab-2,x
+        sta >KcTab+2,x
+        dex
+        dex
+        dex
+        dex
+        bra .sh
+.first: ldx KcT
+        lda >KcTab+CT_HX,x
+        sta >KcTab+CT_CELLS,x
+        lda >KcTab+CT_HY,x
+        sta >KcTab+CT_CELLS+2,x
+.h:     ldx KcT
+        lda KcX
+        sta >KcTab+CT_HX,x
+        lda KcY
+        sta >KcTab+CT_HY,x
+        rts
+
+; DrawCharacters, a character's look in A: a creature's leader - its head picture facing away from its neck instead (A kept else)
+KcHeadLook:
+        sta KcSave
+        lda >KcN
+        bne .any
+        rts                     ; (none: A as it was)
+.any:   stz KcI
+.l:     lda KcI
+        cmp >KcN
+        bcc .one
+        brl .keep
+.one:   jsr KcOf
+        bcc .nx
+        lda KcL
+        cmp ItemPtr
+        bne .nx
+        lda KcL+2
+        cmp ItemPtr+2
+        bne .nx
+        ldx KcT
+        lda >KcTab+CT_ON,x
+        beq .keep
+        lda >KcTab+CT_N,x
+        beq .keep
+        lda >KcTab+CT_HX,x      ; away from the neck (cell 0)
+        sta KcPX
+        lda >KcTab+CT_HY,x
+        sta KcPY
+        lda >KcTab+CT_CELLS,x
+        sta KcX
+        lda >KcTab+CT_CELLS+2,x
+        sta KcY
+        ldy #6                  ; 0 N 1 E 2 S 3 W: sprite 6 + 2 dir
+        lda KcPX
+        cmp KcX
+        beq .v
+        bmi .w
+        ldy #8                  ; east
+        bra .pic
+.w:     ldy #12                 ; west
+        bra .pic
+.v:     lda KcPY
+        cmp KcY
+        bmi .nrt
+        ldy #10                 ; south
+        bra .pic
+.nrt:   ldy #6                  ; north
+.pic:   tyx
+        lda >KcEnt,x
+        cmp #$FFFF
+        beq .keep
+        rts
+.nx:    inc KcI
+        brl .l
+.keep:  lda KcSave
+        rts
+
+; After the characters: every creature's body on this map, its pieces by their neighbours.
+KcDraw:
+        stz KcI
+.l:     lda KcI
+        cmp >KcN
+        bcc .go
+        rts
+.go:    jsr KcOf
+        bcc .nx
+        lda KcLF                ; (a dead leader: no body)
+        and #4
+        bne .nx
+        ldx KcT
+        lda >KcTab+CT_ON,x
+        beq .nx
+        lda >KcTab+CT_N,x
+        sta KcLen
+        stz KcK
+.k:     lda KcK
+        cmp KcLen
+        bcs .nx
+        jsr KcPiece
+        inc KcK
+        bra .k
+.nx:    inc KcI
+        bra .l
+; piece KcK: its square, the one before (the head for the first), the one after (none: the tail)
+KcPiece:
+        lda KcK                 ; its offset
+        asl a
+        asl a
+        clc
+        adc #CT_CELLS
+        clc
+        adc KcT
+        tax
+        lda >KcTab,x
+        sta KcX
+        lda >KcTab+2,x
+        sta KcY
+        lda KcK
+        bne .pp
+        ldx KcT
+        lda >KcTab+CT_HX,x
+        sta KcPX
+        lda >KcTab+CT_HY,x
+        sta KcPY
+        bra .pd
+.pp:    lda >KcTab-4,x
+        sta KcPX
+        lda >KcTab-2,x
+        sta KcPY
+.pd:    lda KcPX                ; the side toward the one before: N 1 S 2 E 4 W 8
+        ldy KcPY
+        jsr KcSide
+        sta KcSp
+        lda KcK
+        inc a
+        cmp KcLen
+        bcc .mid
+        lda KcSp                ; the tail: by the side it joins - N 1 -> 8, E 4 -> 9, S 2 -> 10, W 8 -> 11
+        ldy #0
+        cmp #1
+        beq .tl
+        ldy #2
+        cmp #4
+        beq .tl
+        ldy #4
+        cmp #2
+        beq .tl
+        ldy #6
+.tl:    tya
+        clc
+        adc #22                 ; (sprites from byte 6: tail N = 6 + 2 x 8)
+        tay
+        bra .put
+.mid:   lda KcK                 ; the one after
+        inc a
+        asl a
+        asl a
+        clc
+        adc #CT_CELLS
+        clc
+        adc KcT
+        tax
+        lda >KcTab,x
+        pha
+        lda >KcTab+2,x
+        tay
+        pla
+        jsr KcSide
+        ora KcSp                ; the pair: NS 3, EW 12, NE 5, NW 9, SE 6, SW 10
+        ldy #30                 ; straight up-down (sprite 12)
+        cmp #3
+        beq .put
+        ldy #32                 ; left-right
+        cmp #12
+        beq .put
+        ldy #34                 ; NE
+        cmp #5
+        beq .put
+        ldy #36                 ; NW
+        cmp #9
+        beq .put
+        ldy #38                 ; SE
+        cmp #6
+        beq .put
+        ldy #40                 ; SW
+.put:   tyx
+        lda >KcEnt,x
+        cmp #$FFFF
+        beq .out
+        sta KcSp
+        ldx KcX
+        ldy KcY
+        jsr CellOnScreen
+        bcc .out
+        lda KcSp
+        sta SprId
+        jsr DrawSprite
+.out:   rts
+; A, Y = a square next to KcX, KcY: which side it is - N 1, S 2, E 4, W 8
+KcSide:
+        cmp KcX
+        beq .v
+        bmi .w
+        lda #4
+        rts
+.w:     lda #8
+        rts
+.v:     tya
+        cmp KcY
+        bmi .n
+        lda #2
+        rts
+.n:     lda #1
+        rts
+
+KcI:    .dw 0
+KcK:    .dw 0
+KcT:    .dw 0
+KcL:    .dd 0
+KcSv:   .dd 0
+KcLX:   .dw 0
+KcLY:   .dw 0
+KcLF:   .dw 0
+KcLFace: .dw 0
+KcLen:  .dw 0
+KcX:    .dw 0
+KcY:    .dw 0
+KcPX:   .dw 0
+KcPY:   .dw 0
+KcDX:   .dw 0
+KcDY:   .dw 0
+KcSp:   .dw 0
+KcSave: .dw 0
+KcGX:   .dw 0
+KcGY:   .dw 0
+KcD:    .dw 0
+KcGuard: .dw 0
+        .far
+KcPtr:  .dd 0
+KcN:    .dw 0
+KcTab:  .ds 8*CT_SIZE
+KcEnt:  .ds CR_SIZE
+        .near

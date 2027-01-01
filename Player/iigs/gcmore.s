@@ -3019,6 +3019,7 @@ FfParse:
         clc
         adc T4
         tay
+        jsr KcParse             ; Character Kit creatures (creature.s - b1171)
         jmp ParseSpots
 ; switched to it (the font in use kept)
 FfOn:   lda >FfLen

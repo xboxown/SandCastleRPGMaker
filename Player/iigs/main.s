@@ -1884,6 +1884,7 @@ DrawObjects:
 
 DrawCharacters:
         jsr ViewCorner
+        jsr KcUpdate            ; Character Kit creatures: their bodies follow (creature.s)
         lda ChrPtr
         sta ItemPtr
         lda ChrPtr+2
@@ -1892,6 +1893,7 @@ DrawCharacters:
         sta Item
 .l:     lda Item
         bne .go
+        jsr KcDraw              ; the creatures' bodies (creature.s)
         jmp DrawParty           ; the members too (party.s)
 .go:
         ldy #6                  ; dead: not there
@@ -1969,7 +1971,8 @@ DrawCharacters:
         ldy #4
         clc
         adc [ItemPtr],y         ; + its first (south) sprite
-.bs:    sta SprId
+.bs:    jsr KcHeadLook          ; a creature's leader: its head picture (creature.s)
+        sta SprId
         jsr CharHand            ; its weapon, behind it (inhand.s)
         jsr DrawSprite
         jsr HandAfter           ; or over it
@@ -2870,6 +2873,7 @@ TryMove:
         .code3                  ; the third code segment (b1148)
         .include "vbl.s"        ; the music on the vertical blank (b1148)
         .include "bagscroll.s"  ; a long bag scrolls, its arrows (b1167)
+        .include "creature.s"   ; Character Kit trail creatures (b1171)
         .include "sprite.s"
         .include "charspr.s"
         .include "qty.s"

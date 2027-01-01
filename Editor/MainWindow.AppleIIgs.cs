@@ -2948,6 +2948,23 @@ public partial class MainWindow
             foreach (var vc in _characterDatabase.Characters.Where(c => !c.IsTestPlayer))
                 if (WhereIs(vc.Id.ToString()) is { } vat) Verbose(vc, vat.Map, vat.Index);
         }
+        // Character Kit trail creatures (b1171 - creature.s): the leader's place, its body's length, its 18 pictures.
+        foreach (var kc in _characterDatabase.Characters.Where(c => !c.IsTestPlayer && c.Kit is { Enabled: true, TrailLength: > 0 }))
+        {
+            if (WhereIs(kc.Id.ToString()) is not { } kat) continue;
+            var L = kc.Kit.TrailLooks;
+            int Pic(SpriteLink link)
+            {
+                if (link is null || link.SpriteName.Length == 0) return -1;
+                var sp = _spriteDatabase.Groups.FirstOrDefault(g => g.Name == link.SpriteGroup)?.Sprites.FirstOrDefault(s => s.Name == link.SpriteName)
+                         ?? _spriteDatabase.Groups.SelectMany(g => g.Sprites).FirstOrDefault(s => s.Name == link.SpriteName);
+                return SpriteOf(sp?.Frames.FirstOrDefault()?.FilePath ?? sp?.FilePath);
+            }
+            var pics = new[] { L.HeadNorth, L.HeadEast, L.HeadSouth, L.HeadWest, L.AttackNorth, L.AttackEast, L.AttackSouth, L.AttackWest,
+                L.TailNorth, L.TailEast, L.TailSouth, L.TailWest, L.StraightVertical, L.StraightHorizontal,
+                L.CornerNorthEast, L.CornerNorthWest, L.CornerSouthEast, L.CornerSouthWest }.Select(Pic).ToArray();
+            pack.Creatures.Add((kat.Map, kat.Index, kc.Kit.TrailLength, pics));
+        }
         int Colour(string text, int fallback)
         {
             try { if (text.Length > 0 && ColorConverter.ConvertFromString(text) is Color c) return SuperHiRes.Nearest(pack.Palette, 0xFF000000u | (uint)(c.R << 16 | c.G << 8 | c.B), false); } catch { }
