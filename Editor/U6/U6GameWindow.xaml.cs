@@ -202,6 +202,7 @@ public partial class U6GameWindow : Window
         _poseDatabase = poses;
         SetUpPlayer(characters, poses);
         BuildCharacterVisuals(); // characters placed in the Map Editor (Mode > Characters)
+        BuildCreatureBodies(); // a Character Kit leader's body (U6GameWindow.Kit.cs - b1153)
         RefreshStackingVisuals();
 
         GameCanvas.Focus();

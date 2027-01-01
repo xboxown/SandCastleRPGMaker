@@ -179,6 +179,7 @@ public partial class CharacterEditorWindow : Window
             (character.SizeX, character.SizeY, character.SizeZ) = ActorSizing.Resolve(character, _poses, _sprites);
         ShowSize(character);
         ShowLevelTab(character);
+        ShowKitTab(character); // (b1153)
 
         _faceFilterGroup = string.IsNullOrEmpty(character.FaceSpriteGroup) ? null : character.FaceSpriteGroup;
         PopulateFaceChoices(character.FaceSpriteGroup, character.FaceSpriteName);

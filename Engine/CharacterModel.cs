@@ -137,6 +137,8 @@ public class CharacterDefinition
     public bool BreaksClosedDoors { get; set; }
     /// <summary>What it says in each situation (Character Editor > Verbose).</summary>
     public VerboseLines Verbose { get; set; } = new();
+    /// <summary>A Character Kit: this character the leader of a creature of parts (the snake's head - b1153).</summary>
+    public CharacterKitSettings Kit { get; set; } = new();
 
     /// <summary>Can be hurt and knocked out, but never killed (Character Editor > Health). Weapon and spell requirements don't apply to it.</summary>
     public bool Immortal { get; set; }

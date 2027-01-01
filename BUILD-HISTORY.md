@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1153** (2026-12-31) - Character Kits: Tools > Character Kits builder (creatures glued from characters: leader, parts, stat rules Combined/Separate, per-part rules, AI modes, grower), Silver Serpent example built with the Kit; Windows U6 runtime: trail body, U-turns, body hits reach the head, combined stats
 - **b1152** (2026-12-31) - The Security Officer: one editor per project (ProjectName-SecurityOfficer.msrp.lock held while open - freed by Windows on a crash or power cut, never a permanent lock); Object Editor Solid / Portable / weight / price now reach every engine and build (bookshelves solid); books put in containers from the Map Editor reach the IIgs / MEGA65 (Look spills them)
 - **b1151** (2026-12-31) - IIgs carried book fixed and tested; plain text for bullets, fractions and quotes on the IIgs/MEGA65; HUD Panel Show a member / Open a carried bag on IIgs and MEGA65 (and MEGA65 Close the open bag); floating text font and size on IIgs and MEGA65
 - **b1150** (2026-12-31) - Sound Composer: three kinds of instrument (pitched notes, non-pitched noise with its own controls - brightness, length, filter, cutoff, emphasis, modulation - and named drums with each chip's own recipe), layered freely in one sound; the AI designs with them (hybrid effects); Melody's waking-up and composing cartoons with progress bars; AI answers no longer muddled (compact notes, repaired JSON); old songs unchanged

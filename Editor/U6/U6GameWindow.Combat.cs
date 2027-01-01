@@ -62,7 +62,7 @@ public partial class U6GameWindow
     private int LiftOf(CharacterDefinition character) => character == _player ? _playerZ : MapCharacterOf(character)?.Lift ?? 0;
 
     private int Stat(CharacterDefinition character, BuiltInStatKind kind, int fallback) =>
-        _stats.Stats.FirstOrDefault(s => s.Kind == kind) is { } stat && character.StatValues.TryGetValue(stat.Id, out var text) && int.TryParse(text, out int value) ? value : fallback;
+        _stats.Stats.FirstOrDefault(s => s.Kind == kind) is { } stat && character.StatValues.TryGetValue(stat.Id, out var text) && int.TryParse(text, out int value) ? value + CreaturePartsAdd(character, stat.Id) : fallback;
 
     /// <summary>Exult's tile distance (8px tiles, the larger axis) between two characters.</summary>
     private double TilesBetween(CharacterDefinition a, CharacterDefinition b)
@@ -78,7 +78,10 @@ public partial class U6GameWindow
     {
         var (ax, ay) = CellOf(a);
         var (bx, by) = CellOf(b);
-        return CellsApart((ax, ay), (bx, by)) <= MagicItems.Reach(WornMagic(a)) && Math.Abs(LiftOf(a) - LiftOf(b)) <= 4; // Magic reach: the magic sword strikes 4 cells away
+        int reach = MagicItems.Reach(WornMagic(a));
+        if (Math.Abs(LiftOf(a) - LiftOf(b)) > 4) return false;
+        if (CellsApart((ax, ay), (bx, by)) <= reach) return true; // Magic reach: the magic sword strikes 4 cells away
+        return CreatureCellsOf(b).Any(c => CellsApart((ax, ay), c) <= reach); // (b1153: a Character Kit creature - any part of its body in reach)
     }
 
     /// <summary>What one character does about another, by their factions (FactionDatabase bands).</summary>
@@ -319,6 +322,7 @@ public partial class U6GameWindow
         var (ox, oy) = PixelOf(target);
         var strikeWith = npcWeapon?.Def;
         SetCharacterPose(mapCharacter, StrikePose(me, strikeWith, false, FacingTowards(mx, my, ox, oy)), FacingTowards(mx, my, ox, oy));
+        CreatureStruck(mapCharacter); // (a Character Kit leader: its bite picture - b1153)
         Strike(me, target);
         npc.WaitMs = strikeWith is null ? 2 * StdDelay : StrikeMs(strikeWith.Weapon.Swing); // the swing (its weapon's strike style), then back to ready
     }

@@ -204,7 +204,7 @@ public partial class U6GameWindow
     {
         var foot = CharacterFootprint(mc);
         return new Body(mc.Placement, foot.Left, foot.Top, foot.Width, foot.Depth, mc.Lift, mc.Size.Z, Solid: true, Elevates: false, Stackable: false);
-    });
+    }).Concat(CreatureSegmentBodies()); // (b1153: a Character Kit's body - its leader's)
 
     /// <summary>The player as a body, for characters walking about: they can't walk through you any more than you can walk through them.</summary>
     private Body? PlayerBody()

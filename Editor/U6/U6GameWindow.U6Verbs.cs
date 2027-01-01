@@ -320,6 +320,7 @@ public partial class U6GameWindow
     private object? ThingOnCell(int cx, int cy)
     {
         if (cx == _playerX && cy == _playerY) return _player;
+        if (CreatureLeaderAt(cx, cy) is { } creature) return creature.Placement; // (a Character Kit creature's body: the creature - b1153)
         var world = new Point((cx + 0.5) * _tileWidth, (cy + 0.5) * _tileHeight);
         if (HitTestCharacter(world) is { } placed) return placed;
         var (item, obj) = HitTestStack(world);

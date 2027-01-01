@@ -136,6 +136,13 @@ public partial class MainWindow
         RefreshAllObjectVisuals();
     }
 
+    /// <summary>Tools > Character Kits: creatures built from characters (CharacterKitWindow.cs - b1153).</summary>
+    private void CharacterKitsMenuItem_Click(object sender, RoutedEventArgs e)
+    {
+        if (_characterDatabase is null) return;
+        new CharacterKitWindow(_characterDatabase, _spriteDatabase, _statDatabase, _poseDatabase) { Owner = this }.ShowDialog();
+    }
+
     private void WallKitsMenuItem_Click(object sender, RoutedEventArgs e)
     {
         // Kits are saved with the project's objects (as the Wall Designer's sets).
