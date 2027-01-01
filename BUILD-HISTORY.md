@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1183** (2027-01-01) - C player (all platforms): Character Kit commands Step Toward (the main character, the nearest character named, a square), Step Away, Turn To Face, Attack With Part, Pull / Push Target
 - **b1182** (2027-01-01) - Apple IIgs + MEGA65: Character Kit glued parts - placed beside their leader when the game is packed, kept beside it and turned with it as it moves (parts that do not move stay put)
 - **b1181** (2027-01-01) - C player (all platforms): Character Kit glued parts - each its own character beside the leader at its place, moving and turning with it (stays beside), standing still or free; a blow to a part goes to its leader by its share
 - **b1180** (2027-01-01) - Apple IIgs + MEGA65: Character Kit event pages On hit, On killed, On ailment gained and Each turn run as the creature (packed as its own event pages)

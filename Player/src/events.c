@@ -2264,9 +2264,64 @@ static int execute(Run *r, const Cmd *c)
             lastResult = ok;
             return 1;
         }
-        case C_KitStepToward: case C_KitStepAway: case C_KitHidePart: case C_KitShowPart: case C_KitSetAi: case C_KitTint: case C_KitPullPush: case C_KitFaceTarget: case C_KitStrike:
-            lastResult = 0; /* (glued parts and these creature commands: the Windows engines only so far) */
+        case C_KitStepToward: case C_KitStepAway: /* the creature walks toward / away from a target (b1183 - Windows KitStep) */
+        {
+            int me = r->activator; if (me <= 0) { lastResult = 0; return 1; }
+            int mx, my, mf, tx, ty, tf; world_actor_cell(me, &mx, &my, &mf); world_player_cell(&tx, &ty, &tf);
+            const char *t = param(c, "Target");
+            if (!strcmp(t, "The square X, Y")) { tx = atoi(param(c, "X")); ty = atoi(param(c, "Y")); }
+            else if (!strcmp(t, "The nearest character named"))
+            {
+                int best = -1, bd = 1 << 30;
+                for (int a = 1; a < world_actor_count(); a++)
+                {
+                    if (a == me || world_actor_gone(a) || strcmp(world_actor_name(a), param(c, "Name"))) continue;
+                    int ax, ay, af; world_actor_cell(a, &ax, &ay, &af);
+                    int d = abs(ax - mx) + abs(ay - my); if (d < bd) { bd = d; best = a; tx = ax; ty = ay; }
+                }
+                if (best < 0) { lastResult = 0; return 1; }
+            }
+            if (c->type == C_KitStepAway)
+            {
+                int n = param(c, "Steps")[0] ? atoi(param(c, "Steps")) : 3; if (n < 1) n = 1;
+                int dx = mx > tx ? 1 : mx < tx ? -1 : 0, dy = my > ty ? 1 : my < ty ? -1 : 0;
+                if (!dx && !dy) dy = 1;
+                tx = mx + dx * n; ty = my + dy * n;
+                lastResult = world_walk_to(me, tx, ty, mf, 0);
+            }
+            else lastResult = world_walk_to(me, tx, ty, mf, 1);
             return 1;
+        }
+        case C_KitFaceTarget:
+        {
+            int me = r->activator, px, py, pf; if (me <= 0) { lastResult = 0; return 1; }
+            world_player_cell(&px, &py, &pf); world_face_cell(me, px, py, NULL);
+            return 1;
+        }
+        case C_KitStrike: /* the creature strikes the main character (its parts: as the leader - the Windows engines pick the part) */
+            lastResult = r->activator > 0 ? combat_attack(r->activator, 0) : 0;
+            return 1;
+        case C_KitPullPush: /* the main character dragged toward the creature or thrown back, square by square while free */
+        {
+            int me = r->activator; if (me <= 0) { lastResult = 0; return 1; }
+            int mx, my, mf, px, py, pf; world_actor_cell(me, &mx, &my, &mf); world_player_cell(&px, &py, &pf);
+            int cells = param(c, "Cells")[0] ? atoi(param(c, "Cells")) : 1, pull = strcmp(param(c, "Way"), "Push away") != 0, moved = 0;
+            for (int i = 0; i < cells; i++)
+            {
+                int dx = mx > px ? 1 : mx < px ? -1 : 0, dy = my > py ? 1 : my < py ? -1 : 0;
+                if (!pull) { dx = -dx; dy = -dy; }
+                if (!dx && !dy) break;
+                int nx = px + dx, ny = py + dy;
+                if (pull && abs(nx - mx) <= 0 && abs(ny - my) <= 0) break;
+                if (world_player_square_free(nx, ny) != 1) break;
+                px = nx; py = ny; moved = 1;
+            }
+            if (moved) world_actor_place(0, px, py, pf);
+            lastResult = moved;
+            return 1;
+        }
+        case C_KitHidePart: case C_KitShowPart: case C_KitSetAi: case C_KitTint:
+            return 1; /* (hidden parts, AI modes and tints: the Windows engines only so far - the event goes on) */
         case C_PlaceCharacter:
         {
             const char *who = param(c, "Who");
