@@ -104,10 +104,18 @@ public partial class U6GameWindow
         var L = kb.Leader.Character.Kit.TrailLooks;
         if (kb.HeadImage is not null)
         {
+            // the head faces AWAY from its neck (issues.odt 2026-12-31: facing its target while its neck came from the side, the head didn't
+            // join the body) - so its picture always meets the segment behind it; no neck yet: its own facing.
+            var face = kb.Leader.Facing;
+            if (kb.Cells.Count > 0)
+            {
+                var (hx, hy) = CellOf(kb.Leader.Character); var (nx, ny) = kb.Cells[0];
+                if (hx != nx || hy != ny) face = Math.Abs(hx - nx) >= Math.Abs(hy - ny) ? (hx > nx ? SpriteDirection.East : SpriteDirection.West) : (hy > ny ? SpriteDirection.South : SpriteDirection.North);
+            }
             var link = kb.StrikeMs > 0
-                ? kb.Leader.Facing switch { SpriteDirection.North => L.AttackNorth, SpriteDirection.East => L.AttackEast, SpriteDirection.West => L.AttackWest, _ => L.AttackSouth }
-                : kb.Leader.Facing switch { SpriteDirection.North => L.HeadNorth, SpriteDirection.East => L.HeadEast, SpriteDirection.West => L.HeadWest, _ => L.HeadSouth };
-            if (link.SpriteName.Length == 0) link = kb.Leader.Facing switch { SpriteDirection.North => L.HeadNorth, SpriteDirection.East => L.HeadEast, SpriteDirection.West => L.HeadWest, _ => L.HeadSouth };
+                ? face switch { SpriteDirection.North => L.AttackNorth, SpriteDirection.East => L.AttackEast, SpriteDirection.West => L.AttackWest, _ => L.AttackSouth }
+                : face switch { SpriteDirection.North => L.HeadNorth, SpriteDirection.East => L.HeadEast, SpriteDirection.West => L.HeadWest, _ => L.HeadSouth };
+            if (link.SpriteName.Length == 0) link = face switch { SpriteDirection.North => L.HeadNorth, SpriteDirection.East => L.HeadEast, SpriteDirection.West => L.HeadWest, _ => L.HeadSouth };
             kb.HeadImage.Source = CreaturePicture(link);
             Canvas.SetLeft(kb.HeadImage, kb.Leader.PixelX - _tileWidth / 2.0);
             Canvas.SetTop(kb.HeadImage, kb.Leader.PixelY + _tileHeight / 2.0 - _tileHeight);

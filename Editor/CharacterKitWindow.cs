@@ -61,6 +61,10 @@ public sealed class CharacterKitWindow : Window
         var unglue = new Button { Content = "Un-glue this creature", Margin = new Thickness(0, 4, 0, 0), ToolTip = "Its characters become ordinary characters again (nothing is deleted)" };
         unglue.Click += (_, _) => { if (_creature is null) return; _creature.Kit.Enabled = false; Refresh(null); };
         left.Children.Add(unglue);
+        var delete = new Button { Content = "Delete this creature and its characters", Margin = new Thickness(0, 4, 0, 0), Foreground = Brushes.DarkRed,
+            ToolTip = "Deletes the leader and every character made for it (its body, its parts) - a part character another creature also uses is kept" };
+        delete.Click += (_, _) => DeleteCreature();
+        left.Children.Add(delete);
         left.Children.Add(new TextBlock { Text = "Examples (built with the Kit):", FontWeight = FontWeights.Bold, Margin = new Thickness(0, 16, 0, 2) });
         var folder = new ComboBox { ItemsSource = _sprites.Groups.Select(g => g.Name).ToList() };
         folder.SelectedItem = _sprites.Groups.FirstOrDefault(g => g.Name.Replace(" ", "").Contains("snake", StringComparison.OrdinalIgnoreCase) || g.Name.Contains("Nake", StringComparison.OrdinalIgnoreCase) || g.Name.Contains("serpent", StringComparison.OrdinalIgnoreCase))?.Name;
@@ -253,6 +257,24 @@ public sealed class CharacterKitWindow : Window
             _settings.Children.Add(Number("Within (cells of the leader)", kit.Grower.Radius, 1, 20, v => kit.Grower.Radius = v));
             _settings.Children.Add(Check("Only on spot cells put on the map", kit.Grower.OnlyOnSpots, v => kit.Grower.OnlyOnSpots = v));
         }
+    }
+
+    /// <summary>The creature gone, with the characters it was built from (the user, issues.odt 2026-12-31) - a part character another creature
+    /// also uses, or the main character, is kept.</summary>
+    private void DeleteCreature()
+    {
+        if (_creature is null) return;
+        var kit = _creature.Kit;
+        var ids = new HashSet<int> { _creature.Id };
+        if (kit.TrailCharacterId >= 0) ids.Add(kit.TrailCharacterId);
+        foreach (var p in kit.PartKinds) ids.Add(p.CharacterId);
+        var others = _characters.Characters.Where(c => c != _creature && c.Kit?.Enabled == true);
+        foreach (var o in others) { ids.Remove(o.Id); if (o.Kit.TrailCharacterId >= 0 && o.Kit.TrailCharacterId != _creature.Id) ids.Remove(o.Kit.TrailCharacterId); foreach (var p in o.Kit.PartKinds) ids.Remove(p.CharacterId); }
+        var gone = _characters.Characters.Where(c => ids.Contains(c.Id) && !c.IsTestPlayer).ToList();
+        if (MessageBox.Show(this, $"Delete the creature \"{_creature.Name}\" and these characters?\n\n  " + string.Join("\n  ", gone.Select(c => c.Name)) + "\n\nThis cannot be undone (places where it stands on maps are left as with the Character Editor's Delete).",
+            Title, MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes) return;
+        foreach (var c in gone) _characters.Characters.Remove(c);
+        Refresh(null);
     }
 
     private static string Nice(KitTrigger t) => t switch

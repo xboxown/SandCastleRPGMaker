@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1155** (2026-12-31) - Character Kits: serpent head faces away from its neck (joins the body), Delete this creature and its characters, CommandList tutorials for the Silver Serpent, Tangle Vine and Leviathan
 - **b1154** (2026-12-31) - Character Kits: event pages (GameMaker-style triggers: When it appears, Each turn, On killed, On hit, On health below, On sees/loses target, On strikes, On ailment gained/cured, On healed, On protected, part triggers) with the shared command editor; Windows U6 runs them
 - **b1153** (2026-12-31) - Character Kits: Tools > Character Kits builder (creatures glued from characters: leader, parts, stat rules Combined/Separate, per-part rules, AI modes, grower), Silver Serpent example built with the Kit; Windows U6 runtime: trail body, U-turns, body hits reach the head, combined stats
 - **b1152** (2026-12-31) - The Security Officer: one editor per project (ProjectName-SecurityOfficer.msrp.lock held while open - freed by Windows on a crash or power cut, never a permanent lock); Object Editor Solid / Portable / weight / price now reach every engine and build (bookshelves solid); books put in containers from the Map Editor reach the IIgs / MEGA65 (Look spills them)
