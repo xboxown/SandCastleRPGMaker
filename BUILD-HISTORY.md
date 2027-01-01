@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1162** (2026-12-31) - Map Editor: a placed Character Kit creature's head drawn with its own Kit head picture facing away from its neck (as the game draws it), not the character's plain picture
 - **b1161** (2026-12-31) - Change Movement command (Land, Sea, Air, Stationary, Ghost in play; kit parts follow); Character Kit creatures placed in play get their body and parts; On stuck trigger (and On bumps into something); Only hurt by enforced; tutorials updated + Tutorial 4 (a dragon that flies off when stuck)
 - **b1160** (2026-12-31) - Character Kits: solid-block creatures (dragon-like) step only where every glued part's square is free and turn only where the turned shape fits; stuck, path finding keeps looking for a way out; new trail segments take the creature's tint
 - **b1159** (2026-12-31) - Character Kit commands (new tab): Grow, Shorten, Set Length, Step Toward (seek food: the nearest character named...), Step Away, Turn To Face, Attack With Part, Pull / Push Target, Hide Part, Show Part, Set AI, Tint Creature; Advanced If: creature's distance, health %, parts, length, sees the main character, random chance; Events-only AI

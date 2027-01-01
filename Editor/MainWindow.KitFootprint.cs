@@ -135,6 +135,17 @@ public partial class MainWindow
         var L = kit.TrailLooks;
         var cells = new List<(int X, int Y)> { (placed.X, placed.Y) };
         cells.AddRange(fp.Trail);
+        // The head: its own Kit picture facing AWAY from its neck (as the game draws it), over the character's plain picture.
+        if (cells.Count > 1 && (L.HeadNorth.SpriteName.Length > 0 || L.HeadEast.SpriteName.Length > 0 || L.HeadSouth.SpriteName.Length > 0 || L.HeadWest.SpriteName.Length > 0))
+        {
+            var (nx, ny) = cells[1];
+            var head = nx < placed.X ? L.HeadEast : nx > placed.X ? L.HeadWest : ny < placed.Y ? L.HeadSouth : L.HeadNorth;
+            if (KitSprite(head) is { } hp)
+            {
+                if (_mapCharacterVisuals.TryGetValue(placed, out var plain)) plain.Opacity = 0; // (still there to click and drag)
+                Add(hp, placed.X, placed.Y, CharacterZIndex + 1);
+            }
+        }
         for (int i = 1; i < cells.Count; i++)
         {
             var link = KitLooks.PieceFor(L, cells[i - 1], cells[i], i + 1 < cells.Count ? cells[i + 1] : null);
