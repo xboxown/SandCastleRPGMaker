@@ -180,6 +180,7 @@ static Thing *things; static int thingCount;
 static Body *bodies; static int bodyCount;
 static Actor player;
 static Actor *npcs; static int npcCount;
+int world_creature_at(int x, int y); /* (a Character Kit creature's body square: its leader - b1174) */
 static double cameraX, cameraY;
 static int unitsX = 4, unitsY = 4;
 
@@ -1330,6 +1331,7 @@ int world_player_square_free(int tx, int ty)
     int l, t; player_foot(nx, ny, &l, &t);
     for (int i = 0; i < npcCount; i++)
         if (!npcs[i].gone && !vitals_dead(npcs[i].characterId) && (int)floor(npcs[i].px / tileW) == tx && (int)floor(npcs[i].py / tileH) == ty && !items_in_party(npcs[i].characterId)) return 2;
+    if (world_creature_at(tx, ty) >= 0) return 2; /* a creature's body: in the way, as a character */
     int lift = player.levitateMs > 0 ? fly_room(l, t, player.sizeX, player.sizeY, player.lift, player.sizeZ) : try_step(l, t, player.sizeX, player.sizeY, player.lift, player.sizeZ);
     return lift >= 0 ? 1 : 0;
 }
@@ -3561,6 +3563,108 @@ double worldDrawMs[6]; static double worldMark; /* testing: the ground, the floo
 #else
 #define WORLD_MARK(k)
 #endif
+/* ---- Character Kit trail creatures (b1174 - Windows U6GameWindow.Kit.cs, the IIgs's creature.s): a leader whose body follows the
+   path it took, like the Snake game - its pieces' pictures by their neighbours (straights, corners, the tail by the side it joins),
+   the head facing away from its neck. Built from each placed character's Kit (Character Editor / Tools > Character Kits). ---- */
+typedef struct Creature { int npc, len, n, laid, hx, hy, cx[16], cy[16]; const Sprite *look[18]; } Creature;
+static Creature creatures[16]; static int creatureCount; static const Actor *creaturesFor; static int creaturesForCount;
+static const Sprite *kit_look(cJSON *looks, const char *name)
+{
+    cJSON *l = get(looks, name);
+    const char *g = str(l, "SpriteGroup"), *n = str(l, "SpriteName");
+    return n && *n ? sprite_find(g ? g : "", n) : NULL;
+}
+static void creatures_build(void)
+{
+    creatureCount = 0; creaturesFor = npcs; creaturesForCount = npcCount;
+    static const char *names[18] = { "HeadNorth", "HeadEast", "HeadSouth", "HeadWest", "AttackNorth", "AttackEast", "AttackSouth", "AttackWest",
+        "TailNorth", "TailEast", "TailSouth", "TailWest", "StraightVertical", "StraightHorizontal", "CornerNorthEast", "CornerNorthWest", "CornerSouthEast", "CornerSouthWest" };
+    for (int i = 0; i < npcCount && creatureCount < 16; i++)
+    {
+        cJSON *c = NULL, *o;
+        cJSON_ArrayForEach(o, get(get(get(gameJson, "Project"), "Characters"), "Characters")) if (num(o, "Id", -2) == npcs[i].characterId) { c = o; break; }
+        cJSON *kit = get(c, "Kit");
+        if (!kit || !cJSON_IsTrue(get(kit, "Enabled")) || num(kit, "TrailLength", 0) <= 0) continue;
+        Creature *k = &creatures[creatureCount++];
+        memset(k, 0, sizeof *k);
+        k->npc = i; k->len = (int)num(kit, "TrailLength", 0); if (k->len > 16) k->len = 16;
+        cJSON *looks = get(kit, "TrailLooks");
+        for (int j = 0; j < 18; j++) k->look[j] = kit_look(looks, names[j]);
+    }
+}
+static int creature_of(int npc) { for (int i = 0; i < creatureCount; i++) if (creatures[i].npc == npc) return i; return -1; }
+static void creature_step(Creature *k, int x, int y)
+{
+    for (int j = k->n < k->len ? k->n : k->len - 1; j > 0; j--) { k->cx[j] = k->cx[j - 1]; k->cy[j] = k->cy[j - 1]; }
+    if (k->len > 0) { k->cx[0] = k->hx; k->cy[0] = k->hy; if (k->n < k->len) k->n++; }
+    k->hx = x; k->hy = y;
+}
+/* each drawing: the bodies follow (the first time: laid straight behind the leader; squares skipped between two drawings filled) */
+static void creatures_update(void)
+{
+    if (creaturesFor != npcs || creaturesForCount != npcCount) creatures_build();
+    for (int i = 0; i < creatureCount; i++)
+    {
+        Creature *k = &creatures[i]; const Actor *a = &npcs[k->npc];
+        int x = (int)floor(a->px / tileW), y = (int)floor(a->py / tileH);
+        if (!k->laid)
+        {
+            int dx = 0, dy = 0;
+            switch (a->facing) { case DIR_N: dy = 1; break; case DIR_E: dx = -1; break; case DIR_W: dx = 1; break; default: dy = -1; }
+            k->hx = x; k->hy = y; k->n = k->len; k->laid = 1;
+            for (int j = 0; j < k->len; j++) { k->cx[j] = x + dx * (j + 1); k->cy[j] = y + dy * (j + 1); }
+            continue;
+        }
+        for (int guard = 0; guard < 8 && (abs(x - k->hx) + abs(y - k->hy)) > 1; guard++)
+            creature_step(k, k->hx + (x != k->hx ? (x > k->hx ? 1 : -1) : 0), k->hy + (x == k->hx ? (y > k->hy ? 1 : -1) : 0));
+        if (x != k->hx || y != k->hy) creature_step(k, x, y);
+    }
+}
+static int creature_side(int fx, int fy, int tx, int ty) { return tx > fx ? 4 : tx < fx ? 8 : ty > fy ? 2 : 1; } /* N 1 S 2 E 4 W 8 */
+/* the leader's look: its head picture facing away from its neck (NULL: its own) */
+static const Sprite *creature_head(int npc)
+{
+    int i = creature_of(npc); if (i < 0) return NULL;
+    Creature *k = &creatures[i]; if (!k->laid || k->n == 0) return NULL;
+    int s = creature_side(k->cx[0], k->cy[0], k->hx, k->hy); /* the head's side of the neck: the way it faces */
+    return k->look[s == 1 ? 0 : s == 4 ? 1 : s == 2 ? 2 : 3];
+}
+/* after the characters: every body's pieces, depth-sorted as characters are */
+static void creatures_draw(uint32_t ms, int cx, int cy, int *count)
+{
+    for (int i = 0; i < creatureCount; i++)
+    {
+        Creature *k = &creatures[i]; const Actor *a = &npcs[k->npc];
+        if (a->gone || !k->laid || vitals_dead(a->characterId)) continue;
+        for (int j = 0; j < k->n; j++)
+        {
+            int px = j ? k->cx[j - 1] : k->hx, py = j ? k->cy[j - 1] : k->hy, toPrev = creature_side(k->cx[j], k->cy[j], px, py), look;
+            if (j + 1 >= k->n) look = toPrev == 1 ? 8 : toPrev == 4 ? 9 : toPrev == 2 ? 10 : 11;
+            else
+            {
+                int pair = toPrev | creature_side(k->cx[j], k->cy[j], k->cx[j + 1], k->cy[j + 1]);
+                look = pair == 3 ? 12 : pair == 12 ? 13 : pair == 5 ? 14 : pair == 9 ? 15 : pair == 6 ? 16 : 17;
+            }
+            const Picture *pic = k->look[look] ? sprite_picture_at(k->look[look], ms) : NULL;
+            if (!pic) continue;
+            int left = k->cx[j] * tileW - a->lift * LIFT_SHIFT, top = k->cy[j] * tileH - a->lift * LIFT_SHIFT;
+            Drawn *d = add_drawn(floor_of(a->lift) - 1, (k->cx[j] + 0.5 + k->cy[j] + 0.5) * 100.0 + a->lift, pic, left - cx, top - cy, tileW, tileH, count);
+            if (d) d->actor = k->npc + 1; /* (a click on the body picks its leader - world_actor_at) */
+        }
+    }
+}
+/* a body square: its leader's index in npcs (-1 none) - blocks the way, a blow there is a blow to it */
+int world_creature_at(int x, int y)
+{
+    for (int i = 0; i < creatureCount; i++)
+    {
+        Creature *k = &creatures[i];
+        if (npcs[k->npc].gone || vitals_dead(npcs[k->npc].characterId)) continue;
+        for (int j = 0; j < k->n; j++) if (k->cx[j] == x && k->cy[j] == y) return k->npc;
+    }
+    return -1;
+}
+
 static void draw_world_once(uint32_t *pixels, uint32_t ms)
 {
 #ifdef GPU_WORLD
@@ -3776,6 +3880,8 @@ static void draw_world_once(uint32_t *pixels, uint32_t ms)
         if (d) { d->mirror = pd->mirrored; if (u8View) d->place = P_CENTER; }
     }
     /* Characters and the player. */
+    creatures_update(); /* Character Kit creatures: their bodies follow (b1174) */
+    creatures_draw(ms, cx, cy, &count);
     for (int i = -1; i < npcCount; i++)
     {
         const Actor *a = i < 0 ? &player : &npcs[i];
@@ -3786,6 +3892,7 @@ static void draw_world_once(uint32_t *pixels, uint32_t ms)
         if (rideUid && i >= 0 && items_in_party(a->characterId)) continue; /* aboard with you: out of sight */
         if (asleep_in_bed_look(i < 0 ? 0 : i + 1)) continue; /* in a bed drawn with them in it (Ultima 6) */
         const Sprite *s = a->walkingNow && a->walking[slot_of(a->facing)] ? a->walking[slot_of(a->facing)] : a->idle[slot_of(a->facing)];
+        if (i >= 0 && creatureCount && creature_head(i)) s = creature_head(i); /* a Character Kit creature's leader: its head (b1174) */
         if (rideUid && i < 0 && ride_sprite(a->walkingNow)) s = ride_sprite(a->walkingNow); /* riding: its look (RideSprite) */
         uint32_t at = ms; /* standing plays its Idle frames too, as Windows */
         if (u6Rules && is_u5()) /* Ultima 5: one look, Idle facing south (ultima5.txt C12) - else whatever south look it has */
