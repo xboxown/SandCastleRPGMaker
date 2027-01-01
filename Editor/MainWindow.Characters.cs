@@ -111,6 +111,8 @@ public partial class MainWindow
             StatusText.Text = "Pick a character in the Characters tab first.";
             return;
         }
+        if (KitRefusesPlacing(entry.Character, x, y)) return; // a Character Kit creature whose body doesn't fit (MainWindow.KitFootprint.cs)
+        HideKitGhost();
         var placed = new PlacedCharacter { Id = _map.GetNextCharacterPlacementId(), CharacterId = entry.Character.Id, X = x, Y = y, Floor = _currentFloor };
         _map.Characters.Add(placed);
         PlaceCharacterVisual(placed);
@@ -252,6 +254,7 @@ public partial class MainWindow
         if (_map is null) return;
         _map.Characters.Remove(target);
         if (_mapCharacterVisuals.Remove(target, out var visual)) MapCanvas.Children.Remove(visual);
+        DrawKitBody(target, null); // (its body too)
         if (_selectedPlacedCharacter == target) SelectPlacedCharacter(null);
         if (announce) StatusText.Text = $"Deleted \"{CharacterName(target)}\" from the map.";
     }
@@ -294,6 +297,7 @@ public partial class MainWindow
         if (FitToFloor(visual, placed.Floor) is null) return; // on a floor above the picked one
         MapCanvas.Children.Add(visual);
         _mapCharacterVisuals[placed] = visual;
+        DrawKitBody(placed, character); // a Character Kit creature drawn whole (MainWindow.KitFootprint.cs)
         if (_selectedPlacedCharacter == placed) UpdateCharacterSelectionVisual();
     }
 
@@ -323,6 +327,8 @@ public partial class MainWindow
     private void PlaceAllCharacterVisuals()
     {
         _mapCharacterVisuals.Clear();
+        _kitBodies.Clear();
+        KitFootprintWhilePlacingMenuItem.IsChecked = KitFootprintWhilePlacing; KitFootprintAlwaysMenuItem.IsChecked = KitFootprintAlways; // (this project's settings)
         _characterSelectionVisual = null;
         if (_map is null) return;
         foreach (var placed in _map.Characters) PlaceCharacterVisual(placed);

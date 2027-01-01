@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1157** (2026-12-31) - Character Kits in the Map Editor: footprint follows the mouse while placing (trail laid as the game lays it, glued parts at their places), green fits / red refused like houses; placed creatures drawn whole with a faint outline; Mode menu toggles for both
 - **b1156** (2026-12-31) - Character Kits: trail laid on free squares curling round obstacles (too little room: starts shorter, grows as it moves); How it takes up room (Trail / Solid block / Rooted); rooted creatures don't chase
 - **b1155** (2026-12-31) - Character Kits: serpent head faces away from its neck (joins the body), Delete this creature and its characters, CommandList tutorials for the Silver Serpent, Tangle Vine and Leviathan
 - **b1154** (2026-12-31) - Character Kits: event pages (GameMaker-style triggers: When it appears, Each turn, On killed, On hit, On health below, On sees/loses target, On strikes, On ailment gained/cured, On healed, On protected, part triggers) with the shared command editor; Windows U6 runs them

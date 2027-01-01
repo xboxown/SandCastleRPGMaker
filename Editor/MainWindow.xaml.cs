@@ -2010,6 +2010,7 @@ public partial class MainWindow : Window
         bool inBounds = IsInsideMap(hoverX, hoverY);
         _lastHoverCell = (hoverX, hoverY);
         if (_editMode == EditMode.House) { HouseMode_MouseMove(hoverX, hoverY); return; } // the house follows the mouse (MainWindow.Houses.cs)
+        if (_editMode == EditMode.Character && inBounds && _draggingCharacter is null) KitGhostAt(hoverX, hoverY); else HideKitGhost(); // a Character Kit creature's footprint (MainWindow.KitFootprint.cs)
 
         // Live diagnostic for Issue #2/#3: the exact raw pixel position AND the cell it resolves to, in or out of bounds - hover to the spot where the cursor disappears and this shows precisely what's being computed there.
         StatusText.Text = inBounds

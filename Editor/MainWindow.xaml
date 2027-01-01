@@ -39,6 +39,8 @@
                 <MenuItem x:Name="EventModeMenuItem" Header="Event" IsCheckable="True" Click="EventModeMenuItem_Click"/>
                 <MenuItem x:Name="StartPositionModeMenuItem" Header="Start Position" IsCheckable="True" Click="StartPositionModeMenuItem_Click"/>
                 <MenuItem x:Name="CharacterModeMenuItem" Header="Characters" IsCheckable="True" Click="CharacterModeMenuItem_Click"/>
+                <MenuItem x:Name="KitFootprintWhilePlacingMenuItem" Header="    Kit footprint while placing" IsCheckable="True" IsChecked="True" Click="KitFootprintWhilePlacingMenuItem_Click" ToolTip="Character Kit creatures: their whole body (green where it fits, red where it doesn't) follows the mouse while you place them"/>
+                <MenuItem x:Name="KitFootprintAlwaysMenuItem" Header="    Kit footprint around placed creatures" IsCheckable="True" IsChecked="True" Click="KitFootprintAlwaysMenuItem_Click" ToolTip="A faint outline of the room every placed Character Kit creature takes"/>
                 <MenuItem x:Name="ObjectModeMenuItem" Header="Objects" IsCheckable="True" Click="ObjectModeMenuItem_Click"/>
                 <MenuItem x:Name="ZoneModeMenuItem" Header="Zones (houses, pubs, hospitals...)" IsCheckable="True" Click="ZoneModeMenuItem_Click" ToolTip="Draw named areas of the map with a purpose - characters' schedules can go to them (Character Editor > Schedule)"/>
                 <MenuItem x:Name="FreeModeMenuItem" Header="Free Placement (objects, books, containers)" IsCheckable="True" Click="FreeModeMenuItem_Click" ToolTip="Put things down anywhere in 8px steps, stack them, put them on tables or under them"/>

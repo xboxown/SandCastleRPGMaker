@@ -463,6 +463,17 @@ public static class KitLooks
         return found;
     }
 
+    /// <summary>The picture of trail segment c, given the piece before it (toward the head) and after it (null: it's the tail) - as the game picks it.</summary>
+    public static SpriteLink PieceFor(KitTrailLooks L, (int X, int Y) prev, (int X, int Y) c, (int X, int Y)? next)
+    {
+        static char Side((int X, int Y) a, (int X, int Y) b) => b.X > a.X ? 'E' : b.X < a.X ? 'W' : b.Y > a.Y ? 'S' : 'N';
+        char toPrev = Side(c, prev);
+        if (next is null) return toPrev switch { 'N' => L.TailNorth, 'E' => L.TailEast, 'W' => L.TailWest, _ => L.TailSouth };
+        char toNext = Side(c, next.Value);
+        string pair = string.Concat(new[] { toPrev, toNext }.OrderBy(ch => "NSEW".IndexOf(ch)));
+        return pair switch { "NS" => L.StraightVertical, "EW" => L.StraightHorizontal, "NE" => L.CornerNorthEast, "NW" => L.CornerNorthWest, "SE" => L.CornerSouthEast, "SW" => L.CornerSouthWest, _ => L.StraightVertical };
+    }
+
     public static (int Top, int Bottom, int Left, int Right)? EdgesOf(SpriteEntry sprite)
     {
         string? file = sprite.Frames.FirstOrDefault()?.FilePath ?? sprite.FilePath;
