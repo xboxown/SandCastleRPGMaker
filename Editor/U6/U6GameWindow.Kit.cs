@@ -35,7 +35,7 @@ public partial class U6GameWindow
         foreach (var mc in _mapCharacters)
         {
             var kit = mc.Character.Kit;
-            if (kit is null || !kit.Enabled || kit.TrailLength <= 0 || IsDead(mc.Character)) continue;
+            if (kit is null || !kit.Enabled || IsDead(mc.Character)) continue;
             var kb = new CreatureBody { Leader = mc, Head = CellOf(mc.Character) };
             var (bx, by) = mc.Facing switch { SpriteDirection.North => (0, 1), SpriteDirection.East => (-1, 0), SpriteDirection.West => (1, 0), _ => (0, -1) }; // behind it
             var at = kb.Head;
@@ -54,6 +54,7 @@ public partial class U6GameWindow
                 if (mc.Visual is not null) mc.Visual.Opacity = 0; // (the head picture shows instead - the character stays, clickable)
             }
             _creatureBodies.Add(kb);
+            KitFire(mc.Character, KitTrigger.Create);
             DrawCreature(kb);
         }
     }
@@ -67,6 +68,7 @@ public partial class U6GameWindow
         foreach (var kb in _creatureBodies.ToList())
         {
             var kit = kb.Leader.Character.Kit;
+            KitEveryTurn(kb, elapsedMs);
             if (IsDead(kb.Leader.Character) || !_mapCharacters.Contains(kb.Leader) || (GetHp(kb.Leader.Character) ?? 1) <= 0) // (slain: 0 hit points - knocked out first, as Ultima 6 tells it)
             {
                 if (kit.LeaderDeathEndsAll || !_mapCharacters.Contains(kb.Leader))
@@ -93,6 +95,7 @@ public partial class U6GameWindow
     /// <summary>A kit leader strikes: its bite picture a moment (Ultima 6 has no attack pose of its own).</summary>
     private void CreatureStruck(MapCharacter leader)
     {
+        KitFire(leader.Character, KitTrigger.OnStrikes);
         foreach (var kb in _creatureBodies) if (kb.Leader == leader) kb.StrikeMs = 450;
     }
 
@@ -182,6 +185,65 @@ public partial class U6GameWindow
                 return false;
             }
         return false;
+    }
+
+    // ---------------- its event pages (b1154) ----------------
+
+    private int _kitFiring; // (an event page's commands hurting it again: no endless chain)
+
+    /// <summary>Runs the creature's event pages for this trigger (as the creature - its commands' "self").</summary>
+    private void KitFire(CharacterDefinition who, KitTrigger trigger, Ailment ailment = Ailment.None, int part = -1)
+    {
+        var kit = who.Kit;
+        if (kit is null || !kit.Enabled || kit.Events.Count == 0 || _kitFiring > 4) return;
+        var mc = _mapCharacters.FirstOrDefault(m => m.Character == who);
+        if (mc is null) return;
+        foreach (var page in kit.Events.Where(p => p.Trigger == trigger && (p.Part == -1 || p.Part == part) && (p.Ailment == Ailment.None || p.Ailment == ailment)).ToList())
+        {
+            if (page.Commands.Count == 0) continue;
+            _kitFiring++;
+            try { SoakLog($"kit: {who.Name} {trigger}{(ailment != Ailment.None ? " " + ailment : "")}"); RunCommandsAs(mc, page.Commands, byStepping: false); }
+            finally { _kitFiring--; }
+        }
+    }
+
+    private readonly Dictionary<CreatureBody, (double Ms, int Turns, bool Sees)> _kitClock = new();
+
+    /// <summary>Each Turn (every second of play, or Value turns), and On Sees / Loses Target (the player within Value cells, in sight).</summary>
+    private void KitEveryTurn(CreatureBody kb, double elapsedMs)
+    {
+        var who = kb.Leader.Character;
+        if (who.Kit.Events.Count == 0 || IsDead(who)) return;
+        var c = _kitClock.GetValueOrDefault(kb);
+        c.Ms += elapsedMs;
+        while (c.Ms >= 1000)
+        {
+            c.Ms -= 1000; c.Turns++;
+            foreach (var page in who.Kit.Events.Where(p => p.Trigger == KitTrigger.EachTurn))
+                if (page.Value <= 1 || c.Turns % page.Value == 0) { var mc = kb.Leader; _kitFiring++; try { RunCommandsAs(mc, page.Commands, byStepping: false); } finally { _kitFiring--; } }
+        }
+        int range = who.Kit.Events.FirstOrDefault(p => p.Trigger is KitTrigger.OnSeesTarget or KitTrigger.OnLosesTarget)?.Value ?? 0;
+        if (range > 0)
+        {
+            var (px, py) = CellOf(_player); var (hx, hy) = CellOf(who);
+            bool sees = CellsApart((px, py), (hx, hy)) <= range && SquareSeen(hx, hy);
+            if (sees != c.Sees) { c.Sees = sees; _kitClock[kb] = c; KitFire(who, sees ? KitTrigger.OnSeesTarget : KitTrigger.OnLosesTarget); }
+        }
+        _kitClock[kb] = c;
+    }
+
+    /// <summary>Its hit points changed (Damage, healing): On Hit, On Health Below, On Healed.</summary>
+    private void KitHpChanged(CharacterDefinition who, int before, int after)
+    {
+        if (who.Kit is not { Enabled: true } kit || kit.Events.Count == 0) return;
+        if (after < before)
+        {
+            KitFire(who, KitTrigger.OnHit);
+            int max = Math.Max(1, MaxHp(who));
+            foreach (var page in kit.Events.Where(p => p.Trigger == KitTrigger.OnHealthBelow).ToList())
+                if (before * 100 / max >= page.Value && after * 100 / max < page.Value && page.Commands.Count > 0) { _kitFiring++; try { RunCommandsAs(_mapCharacters.First(m => m.Character == who), page.Commands, false); } finally { _kitFiring--; } }
+        }
+        else if (after > before) KitFire(who, KitTrigger.OnHealed);
     }
 
     /// <summary>A Character Kit leader whose parts combine (the user: head 20 HP + tail 40 + feet 30 + body 10 = one 100 HP monster): what its

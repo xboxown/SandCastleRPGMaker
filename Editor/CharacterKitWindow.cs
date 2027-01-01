@@ -28,9 +28,14 @@ public sealed class CharacterKitWindow : Window
     private CharacterDefinition? _creature;
     private KitPartKind? _dragging;
 
-    public CharacterKitWindow(CharacterDatabase characters, SpriteDatabase sprites, StatDatabase stats, PoseDatabase poses)
+    private readonly ResourceDatabase? _resources;
+    private readonly BookDatabase? _books;
+    private readonly ObjectDatabase? _objects;
+
+    public CharacterKitWindow(CharacterDatabase characters, SpriteDatabase sprites, StatDatabase stats, PoseDatabase poses,
+        ResourceDatabase? resources = null, BookDatabase? books = null, ObjectDatabase? objects = null)
     {
-        _characters = characters; _sprites = sprites; _stats = stats; _poses = poses;
+        _characters = characters; _sprites = sprites; _stats = stats; _poses = poses; _resources = resources; _books = books; _objects = objects;
         Title = "Character Kits - creatures built from characters";
         Width = 1250; Height = 820; WindowStartupLocation = WindowStartupLocation.CenterOwner;
         var root = new DockPanel { Margin = new Thickness(8) };
@@ -207,6 +212,38 @@ public sealed class CharacterKitWindow : Window
             _settings.Children.Add(box);
         }
 
+        _settings.Children.Add(Head("Event pages (what it does when...)"));
+        _settings.Children.Add(Note("Each page: a trigger, then the commands it runs as the creature. With AI \"Events only\", Each Turn runs the whole creature. Pages on one part fire for that part only."));
+        var addPage = new Button { Content = "Add an event page", HorizontalAlignment = HorizontalAlignment.Left };
+        addPage.Click += (_, _) => { kit.Events.Add(new KitEventPage { Trigger = KitTrigger.EachTurn, Value = 1 }); Show(); };
+        _settings.Children.Add(addPage);
+        foreach (var page in kit.Events.ToList())
+        {
+            var box = new GroupBox { Header = $"{Nice(page.Trigger)}{(page.Part >= 0 && page.Part < kit.PartKinds.Count ? " - part: " + kit.PartKinds[page.Part].Name : "")}  ({page.Commands.Count} commands)", Margin = new Thickness(0, 6, 0, 0) };
+            var p = new StackPanel();
+            p.Children.Add(Choice("When", page.Trigger, v => page.Trigger = v));
+            var parts = new List<ComboBoxItem> { new() { Content = "the whole creature", Tag = -1 } };
+            for (int i = 0; i < kit.PartKinds.Count; i++) parts.Add(new ComboBoxItem { Content = kit.PartKinds[i].Name, Tag = i });
+            var partRow = new WrapPanel(); partRow.Children.Add(new TextBlock { Text = "On", Width = 250 });
+            var partBox = new ComboBox { Width = 200, ItemsSource = parts, SelectedItem = parts.FirstOrDefault(x => (int)x.Tag == page.Part) ?? parts[0] };
+            partBox.SelectionChanged += (_, _) => { if (partBox.SelectedItem is ComboBoxItem { Tag: int n }) page.Part = n; };
+            partRow.Children.Add(partBox); p.Children.Add(partRow);
+            if (page.Trigger is KitTrigger.OnAilmentGained or KitTrigger.OnAilmentCured or KitTrigger.OnProtected)
+                p.Children.Add(Choice("Which (None: any)", page.Ailment, v => page.Ailment = v));
+            if (page.Trigger == KitTrigger.OnHealthBelow) p.Children.Add(Number("Health falls below (% of full)", page.Value, 1, 99, v => page.Value = v));
+            if (page.Trigger == KitTrigger.EachTurn) p.Children.Add(Number("Every (turns; 1 every turn)", page.Value, 1, 1000, v => page.Value = v));
+            if (page.Trigger is KitTrigger.OnSeesTarget or KitTrigger.OnLosesTarget) p.Children.Add(Number("Within (cells)", page.Value, 1, 40, v => page.Value = v));
+            var row = new WrapPanel { Margin = new Thickness(0, 4, 0, 0) };
+            var editCmds = new Button { Content = "Edit its commands..." };
+            editCmds.Click += (_, _) => { EditCommands(page); Show(); };
+            var del = new Button { Content = "Remove page", Margin = new Thickness(6, 0, 0, 0) };
+            del.Click += (_, _) => { kit.Events.Remove(page); Show(); };
+            row.Children.Add(editCmds); row.Children.Add(del);
+            p.Children.Add(row);
+            box.Content = p;
+            _settings.Children.Add(box);
+        }
+
         _settings.Children.Add(Head("Grower (optional: new parts in time - a vine's pod, a Leviathan's maw)"));
         _settings.Children.Add(Check("Grows new parts", kit.Grower.Enabled, v => kit.Grower.Enabled = v));
         if (kit.Grower.Enabled)
@@ -216,6 +253,32 @@ public sealed class CharacterKitWindow : Window
             _settings.Children.Add(Number("Within (cells of the leader)", kit.Grower.Radius, 1, 20, v => kit.Grower.Radius = v));
             _settings.Children.Add(Check("Only on spot cells put on the map", kit.Grower.OnlyOnSpots, v => kit.Grower.OnlyOnSpots = v));
         }
+    }
+
+    private static string Nice(KitTrigger t) => t switch
+    {
+        KitTrigger.Create => "When it appears", KitTrigger.EachTurn => "Each turn", KitTrigger.OnKilled => "On killed",
+        KitTrigger.OnLeaderDestroyed => "On leader destroyed", KitTrigger.OnPartDestroyed => "On part destroyed", KitTrigger.OnHit => "On hit",
+        KitTrigger.OnHealthBelow => "On health below", KitTrigger.OnSeesTarget => "On sees target", KitTrigger.OnLosesTarget => "On loses target",
+        KitTrigger.OnStrikes => "On strikes", KitTrigger.OnCollide => "On bumps into something", KitTrigger.OnPartGrown => "On part grown",
+        KitTrigger.OnPartEmerges => "On part emerges", KitTrigger.OnAilmentGained => "On ailment gained", KitTrigger.OnAilmentCured => "On ailment cured",
+        KitTrigger.OnHealed => "On healed", KitTrigger.OnProtected => "On protected", _ => t.ToString()
+    };
+
+    /// <summary>The shared event command editor (as the Character Editor's Talk tab) on one page's commands.</summary>
+    private void EditCommands(KitEventPage page)
+    {
+        var cmdPage = new EventCommandPage { Label = "1", Commands = page.Commands };
+        var editor = new EventEditorControl
+        {
+            ResourceDatabase = _resources, Variables = ProjectSession.VariablesProvider?.Invoke(), CurrentBookLocalVariables = new List<VariableDefinition>(),
+            Books = _books, Objects = _objects, Containers = ProjectSession.ContainersProvider?.Invoke(), Sprites = _sprites
+        };
+        editor.SelfCharacter = _creature;
+        editor.Pages = new System.Collections.ObjectModel.ObservableCollection<EventCommandPage> { cmdPage };
+        editor.ContentChanged += () => page.Commands = cmdPage.Commands;
+        new Window { Title = $"{_creature?.Name}: {Nice(page.Trigger)}", Owner = this, Width = 1000, Height = 700, WindowStartupLocation = WindowStartupLocation.CenterOwner, Content = editor }.ShowDialog();
+        page.Commands = cmdPage.Commands;
     }
 
     private void DrawCanvas()

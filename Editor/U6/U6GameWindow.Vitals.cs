@@ -113,7 +113,9 @@ public partial class U6GameWindow
 
     private void SetHp(CharacterDefinition character, int hp)
     {
+        int before = GetHp(character) ?? hp;
         if (HitsStat() is { } hits) character.StatValues[hits.Id] = hp.ToString();
+        if (before != hp && character.Kit is { Enabled: true }) KitHpChanged(character, before, hp); // (a Character Kit creature's On Hit / On Healed - b1154)
     }
 
     private int MaxHp(CharacterDefinition character) =>
@@ -166,6 +168,7 @@ public partial class U6GameWindow
         var vitals = VitalsOf(character);
         if (vitals.Dead) return;
         if (character.Immortal) { SoakLog($"immortal: {character.Name} isn't killed, hp {GetHp(character)}"); KnockOut(character); return; }
+        KitFire(character, KitTrigger.OnKilled); // (a Character Kit creature: before its body goes - b1154)
         Record($"killed:{character.Id}"); // Character killed (U6GameWindow.Conditions.cs)
         Record("killed:*");
         StandUp(character);
@@ -315,6 +318,7 @@ public partial class U6GameWindow
         var vitals = VitalsOf(character);
         vitals.Ailments |= ailment;
         if (!vitals.Order.Contains(ailment)) vitals.Order.Add(ailment); // (the queue - b1106)
+        if (character.Kit is { Enabled: true }) KitFire(character, ailment is Ailment.Protected or Ailment.Invisible or Ailment.WithstandDeath ? KitTrigger.OnProtected : KitTrigger.OnAilmentGained, ailment); // (b1154)
         var s = character.Survival;
         switch (ailment)
         {
@@ -356,6 +360,7 @@ public partial class U6GameWindow
         if (!vitals.Ailments.HasFlag(ailment)) return;
         vitals.Ailments &= ~ailment;
         vitals.Order.Remove(ailment);
+        if (character.Kit is { Enabled: true }) KitFire(character, KitTrigger.OnAilmentCured, ailment); // (b1154)
         if (ailment == Ailment.Poisoned && !IsDead(character)) U6Say(W("PoisonGone", character.Name)); // (b1089)
         if (ailment is Ailment.Asleep or Ailment.Paralyzed && !IsIncapacitated(character)) ResumeActing(character);
         if (character == _player) StatusText.Text = $"You are no longer {Ailments.Describe(ailment).ToLowerInvariant()}.";

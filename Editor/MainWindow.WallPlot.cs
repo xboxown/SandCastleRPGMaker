@@ -140,7 +140,7 @@ public partial class MainWindow
     private void CharacterKitsMenuItem_Click(object sender, RoutedEventArgs e)
     {
         if (_characterDatabase is null) return;
-        new CharacterKitWindow(_characterDatabase, _spriteDatabase, _statDatabase, _poseDatabase) { Owner = this }.ShowDialog();
+        new CharacterKitWindow(_characterDatabase, _spriteDatabase, _statDatabase, _poseDatabase, _resourceDatabase, _bookDatabase, _objectDatabase) { Owner = this }.ShowDialog();
     }
 
     private void WallKitsMenuItem_Click(object sender, RoutedEventArgs e)

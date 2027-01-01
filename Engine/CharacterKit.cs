@@ -17,6 +17,8 @@ public class CharacterKitSettings
     /// immunities and attributes ADD to the leader's, one single monster (head 20 HP + tail 40 + feet 30 + body 10 = 100); Separate - each
     /// part keeps its own (a vine's pods: each its own, the leader's death ends them all); per part: a part's StatRule overrides.</summary>
     public KitStatRule StatRule { get; set; } = KitStatRule.Combined;
+    /// <summary>Its event pages (GameMaker-style: a trigger, then the commands it runs) - on the whole creature or one part.</summary>
+    public List<KitEventPage> Events { get; set; } = new();
     /// <summary>The trail's segments are this character (their picture comes from TrailLooks; their name, stats and events are its - its own AI no longer applies once glued). -1: the leader's own.</summary>
     public int TrailCharacterId { get; set; } = -1;
 
@@ -127,4 +129,32 @@ public class KitGrower
     public int Radius { get; set; } = 3;
     /// <summary>Only on spot cells put on the map (else any open cell).</summary>
     public bool OnlyOnSpots { get; set; }
+}
+
+/// <summary>What sets off one of a kit creature's event pages (the user, 2026-12-31: no alarms; On Killed; ailments gained and cured;
+/// healed; protected).</summary>
+public enum KitTrigger
+{
+    // life
+    Create, EachTurn, OnKilled, OnLeaderDestroyed, OnPartDestroyed,
+    // fighting
+    OnHit, OnHealthBelow, OnSeesTarget, OnLosesTarget, OnStrikes, OnCollide,
+    // the body
+    OnPartGrown, OnPartEmerges,
+    // conditions and care
+    OnAilmentGained, OnAilmentCured, OnHealed, OnProtected
+}
+
+/// <summary>One event page of a kit creature: when Trigger happens (to Part, or -1 the whole creature), its Commands run as the creature.</summary>
+public class KitEventPage
+{
+    public KitTrigger Trigger { get; set; } = KitTrigger.EachTurn;
+    /// <summary>-1: the whole creature; else the index of a part kind (PartKinds) - it fires for that part only.</summary>
+    public int Part { get; set; } = -1;
+    /// <summary>OnAilmentGained / OnAilmentCured / OnProtected: which (None: any).</summary>
+    public Ailment Ailment { get; set; } = Ailment.None;
+    /// <summary>OnHealthBelow: percent of full health; EachTurn: every this many turns (0/1 every turn); OnSeesTarget: cells.</summary>
+    public int Value { get; set; } = 50;
+    public string Note { get; set; } = string.Empty;
+    public List<EventCommand> Commands { get; set; } = new();
 }
