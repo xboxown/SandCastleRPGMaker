@@ -642,6 +642,30 @@ public partial class MainWindow
                     Sheet(copy.Tileset.TilesetSpriteName)?.Bitmap ?? _tilesetBitmap, copy.Tileset.TileWidth, copy.Tileset.TileHeight));
                 return copy;
             }).ToList();
+        // Character Kit creatures' glued parts (b1182): each part placed beside its leader (turned the way it faces), on a copy of the map;
+        // creature.s / overlay 63 keep them beside it as it moves.
+        var kitParts = new Dictionary<PlacedCharacter, List<(PlacedCharacter Part, int Ox, int Oy)>>(ReferenceEqualityComparer.Instance);
+        for (int wi = 0; wi < worldList.Count; wi++)
+        {
+            var leaders = worldList[wi].Characters.Where(pc => _characterDatabase.Characters.FirstOrDefault(c => c.Id == pc.CharacterId) is { Kit: { Enabled: true } k } && k.PartKinds.Any(p => p.Movement is KitPartMovement.StaysBeside or KitPartMovement.DoesNotMove)).ToList();
+            if (leaders.Count == 0) continue;
+            if (_worlds.Contains(worldList[wi])) { worldList[wi] = System.Text.Json.JsonSerializer.Deserialize<MapData>(System.Text.Json.JsonSerializer.Serialize(worldList[wi]))!; leaders = worldList[wi].Characters.Where(pc => leaders.Any(l => l.Id == pc.Id)).ToList(); }
+            var w = worldList[wi];
+            int nextId = w.Characters.Count == 0 ? 1 : w.Characters.Max(c => c.Id) + 1;
+            foreach (var lead in leaders)
+            {
+                var kit = _characterDatabase.Characters.First(c => c.Id == lead.CharacterId).Kit;
+                var list = new List<(PlacedCharacter, int, int)>();
+                foreach (var pk in kit.PartKinds.Where(p => p.Movement is KitPartMovement.StaysBeside or KitPartMovement.DoesNotMove).Take(4))
+                {
+                    var (rx, ry) = lead.Facing switch { SpriteDirection.North => (-pk.OffsetX, -pk.OffsetY), SpriteDirection.East => (-pk.OffsetY, pk.OffsetX), SpriteDirection.West => (pk.OffsetY, -pk.OffsetX), _ => (pk.OffsetX, pk.OffsetY) };
+                    var part = new PlacedCharacter { Id = nextId++, CharacterId = pk.CharacterId, X = lead.X + rx, Y = lead.Y + ry, Floor = lead.Floor, Facing = lead.Facing };
+                    w.Characters.Add(part);
+                    list.Add((part, pk.Movement == KitPartMovement.StaysBeside ? pk.OffsetX : 0x7FFF, pk.OffsetY)); // (does not move: $7FFF - left where it was put)
+                }
+                kitParts[lead] = list;
+            }
+        }
         using var onTables = new WholeSquares(worldList, _objectDatabase); // a deed on a table stays on it (Engine/U6Squares.cs)
         var start = worldList[0];
         int WorldIndex(int id) => worldList.FindIndex(m => m.Id == id);
@@ -1424,6 +1448,7 @@ public partial class MainWindow
         }
         // Where each character stands in the game (its map, its place in that map's list) - for Join / Leave Party.
         var whereIs = new Dictionary<string, (int Map, int Index)>();
+        var placeIndexOf = new Dictionary<PlacedCharacter, (int Map, int Index)>(ReferenceEqualityComparer.Instance); // (b1182: each placement's own)
         for (int wi = 0; wi < worldList.Count; wi++)
         {
             int index = 0;
@@ -1433,6 +1458,7 @@ public partial class MainWindow
                 if (who is null || who.IsTestPlayer || placed.X < 0 || placed.Y < 0 || placed.X >= worldList[wi].Width || placed.Y >= worldList[wi].Height) continue;
                 if (index >= AppleIIgsLimits.MaxCharactersPerMap) break;
                 whereIs.TryAdd(who.Id.ToString(), (wi, index));
+                placeIndexOf[placed] = (wi, index);
                 index++;
             }
         }
@@ -2957,9 +2983,10 @@ public partial class MainWindow
                 if (WhereIs(vc.Id.ToString()) is { } vat) Verbose(vc, vat.Map, vat.Index);
         }
         // Character Kit trail creatures (b1171 - creature.s): the leader's place, its body's length, its 18 pictures.
-        foreach (var kc in _characterDatabase.Characters.Where(c => !c.IsTestPlayer && c.Kit is { Enabled: true, TrailLength: > 0 }))
+        foreach (var (kc, kplace) in worldList.SelectMany(w => w.Characters).Select(pc => (c: _characterDatabase.Characters.FirstOrDefault(c => c.Id == pc.CharacterId), pc))
+                     .Where(t => t.c is { IsTestPlayer: false, Kit.Enabled: true } && (t.c.Kit.TrailLength > 0 || kitParts.ContainsKey(t.pc))).Select(t => (t.c!, t.pc)))
         {
-            if (WhereIs(kc.Id.ToString()) is not { } kat) continue;
+            if (!placeIndexOf.TryGetValue(kplace, out var kat)) continue;
             var L = kc.Kit.TrailLooks;
             int Pic(SpriteLink link)
             {
@@ -2971,7 +2998,9 @@ public partial class MainWindow
             var pics = new[] { L.HeadNorth, L.HeadEast, L.HeadSouth, L.HeadWest, L.AttackNorth, L.AttackEast, L.AttackSouth, L.AttackWest,
                 L.TailNorth, L.TailEast, L.TailSouth, L.TailWest, L.StraightVertical, L.StraightHorizontal,
                 L.CornerNorthEast, L.CornerNorthWest, L.CornerSouthEast, L.CornerSouthWest }.Select(Pic).ToArray();
-            pack.Creatures.Add((kat.Map, kat.Index, kc.Kit.TrailLength, pics));
+            var partsOut = kitParts.TryGetValue(kplace, out var kps)
+                ? kps.Where(p => placeIndexOf.ContainsKey(p.Part)).Select(p => (placeIndexOf[p.Part].Index, p.Ox, p.Oy)).ToList() : new List<(int, int, int)>();
+            pack.Creatures.Add((kat.Map, kat.Index, kc.Kit.TrailLength, pics, partsOut));
         }
         int Colour(string text, int fallback)
         {

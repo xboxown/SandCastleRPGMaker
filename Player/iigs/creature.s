@@ -5,7 +5,7 @@
 ; N E S W, straights up-down / left-right, corners NE NW SE SW; $FFFF none). The bodies: KcTab (far), 72 bytes each - laid the
 ; first time the leader is seen, straight behind it.
 
-CR_SIZE  = 42
+CR_SIZE  = 68                    ; (b1182: + u16 parts, 4 x place, offset x ($7FFF stays put), offset y)
 CT_SIZE  = 72
 CT_ON    = 0                    ; laid out
 CT_HX    = 2                    ; the head's square as last seen
@@ -206,6 +206,109 @@ KcBodyAt:
         jsr KcOf
 .bk:    rts
 
+; The leader's glued parts: each one beside it at its place, turned the way it faces (0 S: as is, 1 N: -x -y, 2 E: -y x, 3 W: y -x);
+; $7FFF: it stays where it was put. (SvPtr borrowed and put back.)
+KcParts:
+        lda >KcEnt+42
+        beq .out0
+        cmp #5
+        bcc .go0
+.out0:  rts
+.go0:
+        sta KcM
+        lda SvPtr
+        sta KcSv
+        lda SvPtr+2
+        sta KcSv+2
+        ldx #44
+        stx KcMO
+.l:     lda KcM
+        bne .go
+        brl .done
+.go:    ldx KcMO
+        lda >KcEnt+2,x          ; its offset x ($7FFF: stays put)
+        cmp #$7FFF
+        bne .mv
+        brl .n
+.mv:
+        sta KcGX
+        lda >KcEnt+4,x
+        sta KcGY
+        lda KcLFace             ; turned with the leader
+        and #3
+        beq .rot
+        cmp #1
+        bne .e
+        lda #0                  ; north: -x, -y
+        sec
+        sbc KcGX
+        sta KcGX
+        lda #0
+        sec
+        sbc KcGY
+        sta KcGY
+        bra .rot
+.e:     cmp #2
+        bne .w
+        lda KcGX                ; east: (-y, x)
+        pha
+        lda #0
+        sec
+        sbc KcGY
+        sta KcGX
+        pla
+        sta KcGY
+        bra .rot
+.w:     lda KcGX                ; west: (y, -x)
+        pha
+        lda KcGY
+        sta KcGX
+        pla
+        eor #$FFFF
+        inc a
+        sta KcGY
+.rot:   ldx KcMO
+        lda >KcEnt,x            ; its record: ChrPtr + place x 64
+        cmp ChrCount
+        bcc .rec
+        brl .n
+.rec:
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        clc
+        adc ChrPtr
+        sta SvPtr
+        lda ChrPtr+2
+        adc #0
+        sta SvPtr+2
+        lda KcLX
+        clc
+        adc KcGX
+        sta [SvPtr]
+        ldy #2
+        lda KcLY
+        clc
+        adc KcGY
+        sta [SvPtr],y
+        ldy #8
+        lda KcLFace
+        sta [SvPtr],y
+.n:     lda KcMO
+        clc
+        adc #6
+        sta KcMO
+        dec KcM
+        brl .l
+.done:  lda KcSv
+        sta SvPtr
+        lda KcSv+2
+        sta SvPtr+2
+.out:   rts
+
 ; Each drawing: the body's squares taken (OccPtr 2, a character - nobody walks through it; its leader neither: it curls round)
 KcMark:
         lda KcLF
@@ -275,6 +378,7 @@ KcUpdate:
 .nx:    jsr KcOf                ; its body's squares taken
         bcc .nx2
         jsr KcMark
+        jsr KcParts             ; its glued parts beside it (b1182)
 .nx2:   inc KcI
         bra .l
 

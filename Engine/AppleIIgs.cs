@@ -705,7 +705,7 @@ public sealed class AppleIIgsGamePack
     /// <summary>Character Kit trail creatures (b1171 - creature.s): each its leader (map, place in the map's characters), its body's
     /// segments, and its 18 pictures' sprites ($FFFF none) - heads N E S W, bites N E S W, tails N E S W, straights up-down /
     /// left-right, corners NE NW SE SW.</summary>
-    public List<(int Map, int Place, int Length, int[] Sprites)> Creatures { get; } = new();
+    public List<(int Map, int Place, int Length, int[] Sprites, List<(int Place, int Ox, int Oy)> Parts)> Creatures { get; } = new();
     /// <summary>The Avatar's four looks as sprites (south, north, east, west): solo mode draws the Avatar as a member.</summary>
     public int AvatarSprite { get; set; }
     /// <summary>Walking looks (version 72, walk.s): the Avatar's first Walking sprite ($FFFF none); each character name's (south, north, east, west).</summary>
@@ -1433,7 +1433,12 @@ public sealed class AppleIIgsGamePack
         {
             using var cb = new MemoryStream(); using var cw = new BinaryWriter(cb);
             cw.Write((ushort)Math.Min(Creatures.Count, 8));
-            foreach (var (cm, cp, cl, cs) in Creatures.Take(8)) { cw.Write((ushort)cm); cw.Write((ushort)cp); cw.Write((ushort)Math.Clamp(cl, 0, 16)); for (int k = 0; k < 18; k++) cw.Write((ushort)(k < cs.Length && cs[k] >= 0 ? cs[k] : 0xFFFF)); }
+            foreach (var (cm, cp, cl, cs, cparts) in Creatures.Take(8))
+            {
+                cw.Write((ushort)cm); cw.Write((ushort)cp); cw.Write((ushort)Math.Clamp(cl, 0, 16)); for (int k = 0; k < 18; k++) cw.Write((ushort)(k < cs.Length && cs[k] >= 0 ? cs[k] : 0xFFFF));
+                cw.Write((ushort)Math.Min(cparts.Count, 4)); // b1182: its glued parts - u16 place, s16 offset x ($7FFF: stays put), s16 offset y (4 places)
+                for (int k = 0; k < 4; k++) { var pp = k < cparts.Count ? cparts[k] : (0, 0, 0); cw.Write((ushort)pp.Item1); cw.Write((short)pp.Item2); cw.Write((short)pp.Item3); }
+            }
             w.Write((ushort)cb.Length); w.Write(cb.ToArray());
         }
         Marks["spots"] = (int)ms.Position;

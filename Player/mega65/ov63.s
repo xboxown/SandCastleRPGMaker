@@ -6,7 +6,7 @@
         jmp crdraw              ; +3 after them: the bodies
         jmp crbodyat            ; +6 MX, MY = a square: carry set if a body lies there - WP its leader
 
-CRSZ = 42
+CRSZ = 68                       ; (b1182: + u16 parts, 4 x place, offset x ($7FFF stays put), offset y)
 BP   = $b0                  ; (zero page: this overlay's own, as the others use $b0-$bf)
 CL   = $b4                  ; the leader's record (4 bytes)
 CTSZ = 70                       ; on, hx (2), hy (2), n, 16 cells of x (2), y (2)
@@ -169,6 +169,7 @@ crupdate:
         beq .hd
 .mv:    jsr crfill
 .hd:    jsr crhead
+        jsr crparts             ; its glued parts beside it (b1182)
 .nx:    inc CI
         jmp .l
 
@@ -456,6 +457,135 @@ crhead: lda #0
         sta [CL],z
 .o:     rts
 
+; the leader's glued parts: each beside it at its place, turned the way it faces (0 S as is, 1 N -x -y, 2 E -y x, 3 W y -x); $7FFF stays put
+crparts:
+        ldz #42
+        lda [P32],z
+        beq .o
+        cmp #5
+        bcs .o
+        sta PN
+        lda #44
+        sta PZ
+.l:     lda PN
+        bne .go
+.o:     rts
+.go:    ldz PZ                  ; offset x, y (16-bit signed)
+        inz
+        inz
+        lda [P32],z
+        sta OXX
+        inz
+        lda [P32],z
+        sta OXX+1
+        inz
+        lda [P32],z
+        sta OYY
+        inz
+        lda [P32],z
+        sta OYY+1
+        lda OXX
+        cmp #$ff
+        bne .mv
+        lda OXX+1
+        cmp #$7f
+        bne .mv
+        jmp .nx                 ; (stays put)
+.mv:    ldz #8                  ; turned with the leader
+        lda [CL],z
+        and #3
+        beq .rot
+        cmp #1
+        bne .e
+        jsr negx
+        jsr negy
+        bra .rot
+.e:     cmp #2
+        bne .w
+        jsr swap                ; east: (-y, x)
+        jsr negx
+        bra .rot
+.w:     jsr swap                ; west: (y, -x)
+        jsr negy
+.rot:   ldz PZ                  ; its record: CHRS + place x 64
+        lda [P32],z
+        sta T3
+        inz
+        lda [P32],z
+        sta T4
+        lda #0
+        sta T5
+        ldx #6
+.m:     asl T3
+        rol T4
+        rol T5
+        dex
+        bne .m
+        clc
+        lda CHRS
+        adc T3
+        sta Q32
+        lda CHRS+1
+        adc T4
+        sta Q32+1
+        lda CHRS+2
+        adc T5
+        sta Q32+2
+        lda CHRS+3
+        sta Q32+3
+        clc                     ; x = the leader's + offset x
+        lda LX
+        adc OXX
+        ldz #0
+        sta [Q32],z
+        lda LX+1
+        adc OXX+1
+        inz
+        sta [Q32],z
+        clc
+        lda LY
+        adc OYY
+        inz
+        sta [Q32],z
+        lda LY+1
+        adc OYY+1
+        inz
+        sta [Q32],z
+        ldz #8                  ; its facing: the leader's
+        lda [CL],z
+        sta [Q32],z
+.nx:    lda PZ
+        clc
+        adc #6
+        sta PZ
+        dec PN
+        jmp .l
+negx:   sec
+        lda #0
+        sbc OXX
+        sta OXX
+        lda #0
+        sbc OXX+1
+        sta OXX+1
+        rts
+negy:   sec
+        lda #0
+        sbc OYY
+        sta OYY
+        lda #0
+        sbc OYY+1
+        sta OYY+1
+        rts
+swap:   ldx OXX
+        lda OYY
+        sta OXX
+        stx OYY
+        ldx OXX+1
+        lda OYY+1
+        sta OXX+1
+        stx OYY+1
+        rts
+
 crdraw: jsr crn
         lda #0
         sta CI
@@ -709,6 +839,10 @@ LY:     .word 0
 PXX:    .word 0
 PYY:    .word 0
 QX:     .word 0
+OXX:    .word 0
+OYY:    .word 0
+PN:     .byte 0
+PZ:     .byte 0
 QY:     .word 0
 CTOFF:  .word 0, 70, 140, 210, 280, 350, 420, 490
 CTAB:   .fill 8*CTSZ
