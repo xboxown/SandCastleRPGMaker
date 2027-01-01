@@ -1806,6 +1806,14 @@ public partial class MainWindow
                 foreach (var (ceId, trig) in new[] { (worn.Magic.OnEquipCommonEventId, 20), (worn.Magic.OnUnequipCommonEventId, 21) })
                     if (ceId >= 0 && _systemSettings.CommonEvents.FirstOrDefault(c => c.Id == ceId) is { Commands.Count: > 0 } ce)
                         ps.Add(new AppleIIgsTalk.EventPage(trig, -1, 2, new(), ce.Commands.ToList()));
+            // A Character Kit creature's event pages (b1180): the IIgs's own triggers - On hit 9, On killed 10, On ailment gained 11,
+            // Each turn 5 (Always); When it appears, On health below, On sees target and the rest: the Windows engines only so far.
+            if (key.StartsWith("c") && int.TryParse(key[1..], out int kcId) && _characterDatabase.Characters.FirstOrDefault(c => c.Id == kcId) is { Kit: { Enabled: true } kcKit })
+                foreach (var kp in kcKit.Events.Where(e => e.Commands.Count > 0 && e.Part < 0))
+                {
+                    int trig = kp.Trigger switch { KitTrigger.OnHit => 9, KitTrigger.OnKilled => 10, KitTrigger.OnAilmentGained => 11, KitTrigger.EachTurn => 5, _ => -1 };
+                    if (trig >= 0) ps.Add(new AppleIIgsTalk.EventPage(trig, -1, 2, new(), kp.Commands.ToList()));
+                }
             int? result = null;
             if (ps.Count > 0)
             {
