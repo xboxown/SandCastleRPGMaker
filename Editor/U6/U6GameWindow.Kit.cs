@@ -90,7 +90,7 @@ public partial class U6GameWindow
             if (now != kb.Head)
             {
                 kb.Cells.Insert(0, kb.Head);
-                while (kb.Images.Count < Math.Min(kb.Length, kb.Cells.Count)) { var im = new Image { Width = _tileWidth, Height = _tileHeight, IsHitTestVisible = false }; RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.NearestNeighbor); GameCanvas.Children.Add(im); kb.Images.Add(im); } // (grown: laid shorter, or Grow Part)
+                while (kb.Images.Count < Math.Min(kb.Length, kb.Cells.Count)) { var im = new Image { Width = _tileWidth, Height = _tileHeight, IsHitTestVisible = false }; RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.NearestNeighbor); im.Effect = kb.Images.Count > 0 ? kb.Images[0].Effect : kb.HeadImage?.Effect; GameCanvas.Children.Add(im); kb.Images.Add(im); } // (grown: laid shorter, or Grow Part - tinted as the rest)
                 while (kb.Cells.Count > kb.Length) kb.Cells.RemoveAt(kb.Cells.Count - 1);
                 while (kb.Images.Count > kb.Cells.Count) { GameCanvas.Children.Remove(kb.Images[^1]); kb.Images.RemoveAt(kb.Images.Count - 1); }
                 kb.Head = now;

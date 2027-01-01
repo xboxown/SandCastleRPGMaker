@@ -266,6 +266,12 @@ internal static class GameConditionFields
                 panel.Children.Add(lit);
                 break;
             }
+            case GameConditionKind.KitDistance: Compare("Squares (the creature running this event to the main character)"); break;
+            case GameConditionKind.KitHealthPercent: Compare("Its health, % of full"); break;
+            case GameConditionKind.KitParts: Compare("Its glued parts on the map"); break;
+            case GameConditionKind.KitLength: Compare("Its body's segments"); break;
+            case GameConditionKind.KitSeesTarget: Number("Within (map cells)", () => Math.Max(1, c.Number), v => c.Number = Math.Max(1, v)); panel.Children.Add(Note("The main character within that many squares and in its sight.")); break;
+            case GameConditionKind.RandomChance: Number("Percent chance (1-100)", () => Math.Clamp(c.Number, 0, 100), v => c.Number = Math.Clamp(v, 0, 100)); break;
             case GameConditionKind.WeightOnObject: Item("The pressure plate (any placed copy of it)", filter: ItemPickFilter.PressurePlates); Compare("Weight on it"); break;
             case GameConditionKind.ItemCharges: Who("Who carries it"); Item("Item", filter: ItemPickFilter.Charged); Compare("Charges"); break;
             case GameConditionKind.DoorOpen: Item("Door (a placed copy of it), or container (its window open)", filter: ItemPickFilter.Openable); OnOff("Open", "Closed"); break;

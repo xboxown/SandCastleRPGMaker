@@ -80,6 +80,8 @@ public static class ScriptCommands
     public static bool IsUltima8Only(string tab) => tab is Ultima8Tab or CrusaderTab;
     /// <summary>The tab of the commands only an Ultima 6 project has.</summary>
     public const string Ultima6Tab = "Ultima 6";
+    /// <summary>The Character Kit creatures' commands (b1159).</summary>
+    public const string KitTab = "Character Kit";
     public static bool IsUltima6Only(string tab) => tab is Ultima6Tab;
     /// <summary>
     /// Ultima 7 / Serpent Isle commands an Ultima 6 project doesn't offer (the user, 2026-11-24: Ultima 6 mode follows Ultima 6,
@@ -489,6 +491,30 @@ public static class ScriptCommands
         new(EventCommandType.U6ShowMapView, "Show Map View", Ultima6Tab, "Places", "The map the party is on, drawn small from its own tiles (each square its tile shrunk), the whole map on the screen, the party marked with a red cross - Ultima 5's gem (View), a crystal ball. Enter, Space or Escape puts it away. A map object (Object Editor > Map) shows a picture you drew instead.",
             new[] { Check("MarkParty", "Mark where the party is", true), Choice("Area", "What it shows", "The whole map", "Around the party (Peer)"),
                 F("Size", "Around the party: squares across", def: "64", help: "Ultima 6's Peer: the land around the party, a square of this many squares across, centred on them") }, "Map View {Area}"),
+        new(EventCommandType.KitGrow, "Grow", KitTab, "The body", "The Character Kit creature running this event grows: its trail body longer by Amount segments (it fills in as it moves - it ate something), or Amount more of one of its parts (by the part's name in its kit) on free squares near it. On Part Grown runs.",
+            new[] { Choice("What", "What grows", "Body segments", "A part"), F("Amount", "How many", def: "1"), F("Part", "The part's name (A part)", ScriptFieldKind.Text) }, "Grow {Amount} {What} {Part}"),
+        new(EventCommandType.KitShorten, "Shorten", KitTab, "The body", "The creature running this event loses Amount trail segments from its tail, or Amount of one of its parts (by name; none given: any).",
+            new[] { Choice("What", "What goes", "Body segments", "A part"), F("Amount", "How many", def: "1"), F("Part", "The part's name (A part)", ScriptFieldKind.Text) }, "Shorten {Amount} {What} {Part}"),
+        new(EventCommandType.KitSetLength, "Set Length", KitTab, "The body", "The creature's trail body is now this many segments (longer: it fills in as it moves; shorter: the tail goes at once).",
+            new[] { F("Length", "Segments", def: "6") }, "Length {Length}"),
+        new(EventCommandType.KitStepToward, "Step Toward", KitTab, "Moving", "The creature walks toward a target - the main character, the nearest character with a name (food, prey), or a square - a number of steps (0: all the way, beside it). Its body follows. Seek food: Step Toward the nearest \"Rat\".",
+            new[] { Choice("Target", "Toward", "The main character", "The nearest character named", "The square X, Y"), F("Name", "Its name (nearest character named)", ScriptFieldKind.Text), F("X", "Square X", def: "0"), F("Y", "Square Y", def: "0"), F("Steps", "Steps (0: all the way)", def: "0") }, "Step toward {Target} {Name}"),
+        new(EventCommandType.KitStepAway, "Step Away", KitTab, "Moving", "The creature moves away from a target a number of steps (flees, keeps its distance).",
+            new[] { Choice("Target", "Away from", "The main character", "The nearest character named", "The square X, Y"), F("Name", "Its name (nearest character named)", ScriptFieldKind.Text), F("X", "Square X", def: "0"), F("Y", "Square Y", def: "0"), F("Steps", "Steps", def: "3") }, "Step away from {Target} {Name}"),
+        new(EventCommandType.KitFaceTarget, "Turn To Face", KitTab, "Moving", "The creature turns to face the main character (its glued parts turn with it, where they fit).",
+            Array.Empty<ScriptField>(), "Turn to face the main character"),
+        new(EventCommandType.KitStrike, "Attack With Part", KitTab, "Fighting", "The creature - or one of its parts, by name - strikes the main character now if in reach (a claw, a tail swipe). Nothing in reach: the last command fails (Advanced If > Last command succeeded).",
+            new[] { F("Part", "The part's name (none: the leader)", ScriptFieldKind.Text) }, "Attack with {Part}"),
+        new(EventCommandType.KitPullPush, "Pull / Push Target", KitTab, "Fighting", "The main character is dragged toward the creature (a tentacle, a vine) or thrown back from it, square by square while the squares are free.",
+            new[] { Choice("Way", "Which way", "Pull toward it", "Push away"), F("Cells", "Squares", def: "1") }, "{Way} {Cells}"),
+        new(EventCommandType.KitHidePart, "Hide Part", KitTab, "The body", "One of the creature's parts (by name; none given: every part) hides - unseen, it doesn't strike (a tentacle under the waves, a root in the ground).",
+            new[] { F("Part", "The part's name (none: all)", ScriptFieldKind.Text) }, "Hide {Part}"),
+        new(EventCommandType.KitShowPart, "Show Part", KitTab, "The body", "One of the creature's hidden parts (by name; none given: every part) comes out. On Part Emerges runs.",
+            new[] { F("Part", "The part's name (none: all)", ScriptFieldKind.Text) }, "Show {Part}"),
+        new(EventCommandType.KitSetAi, "Set AI", KitTab, "Fighting", "Who runs the creature from now on: the engine's AI (with its kit's rules), mixed (the engine, with its events stepping in), or its events alone (Each Turn runs it).",
+            new[] { Choice("Ai", "AI", "Engine", "Mixed", "Events") }, "AI: {Ai}"),
+        new(EventCommandType.KitTint, "Tint Creature", KitTab, "Looks", "The whole creature (head, body, parts) takes a colour - red with rage, pale, see-through - or flashes it a moment; Reset brings its own colours back.",
+            new[] { Choice("How", "How", "Tint", "Flash", "See-through", "Reset"), F("Color", "Colour (#RRGGBB)", ScriptFieldKind.Text, def: "#FF4040"), F("Ms", "Flash: how long (ms)", def: "400") }, "{How} {Color}"),
         new(EventCommandType.U6WizardEye, "Wizard Eye", Ultima6Tab, "Places", "Ultima 6's Wizard Eye (a crystal ball): the view leaves the party and becomes an eye the player moves with the walking keys - through walls, doors and water, seeing everyone and everything, even in the dark - never further than Range squares from where it started; each step is a move, and after Moves (or Escape) the view comes back to the party. The commands after it wait till then. Built from the same pieces you can use yourself: Move Camera holds the view (and lights it, as a cutscene), Ask For Direction gives a step - see the tutorial.",
             new[] { F("Range", "How far it may go (squares from the party)", def: "20"), F("Moves", "How many moves", def: "25") }, "Wizard Eye {Range} squares, {Moves} moves"),
         new(EventCommandType.U6RunEventHere, "Run Event Here", Ultima6Tab, "Places", "Sets off the map event on a square - its pages whose trigger is By Run Event Here (and Always pages), with the main character as who set it off. Walking onto such a square does nothing: only this command does it - Ultima 5's Enter (E on a town's square: its page Change Map to the town), Klimb (K on a ladder: Teleport a floor up), a lever pulled from beside it. Which square: the party's own, or X, Y (after Ask For Direction: TargetX, TargetY). No event there, or none of its pages could run: \"last command succeeded\" is false (\"Not here.\").",

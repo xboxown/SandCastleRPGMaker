@@ -52,6 +52,7 @@ public partial class U6GameWindow
         InitializeMagicItemCommands(); // the Equipment tab (.MagicItems.cs)
         RegisterFindThingCommands(_execContext.GameHandlers); // Find Thing, Thing Info (.FindThing.cs)
         h[EventCommandType.ItemCharges] = ItemChargesCommand;
+        RegisterKitCommands(); // the Character Kit's commands (.KitCommands.cs - b1159)
         h[EventCommandType.HurtInArea] = HurtInAreaCommand;
         h[EventCommandType.SetAttackMode] = c =>
         {

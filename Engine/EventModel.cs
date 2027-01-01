@@ -164,7 +164,9 @@ public enum EventCommandType
     // ---- Ultima 6: the panel's views and bags from an event (issues.odt 2026-12-08: the Character Sprite) ----
     U6HudPanel,
     // ---- Ultima 6's Wizard Eye: an eye the player moves through walls (issues.odt 2026-12-14) ----
-    U6WizardEye
+    U6WizardEye,
+    // ---- Character Kit creatures (b1159): the creature running the event (its leader) ----
+    KitGrow, KitShorten, KitSetLength, KitStepToward, KitStepAway, KitHidePart, KitShowPart, KitSetAi, KitTint, KitPullPush, KitFaceTarget, KitStrike
 }
 
 /// <summary>

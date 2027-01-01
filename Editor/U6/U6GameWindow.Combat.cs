@@ -297,6 +297,8 @@ public partial class U6GameWindow
         }
 
         // start_strike: out of reach -> approach_foe, walking the whole way (Approach_actor_action), not a few steps at a time.
+        if (me.Kit is { Enabled: true } && KitAiOf(me) == KitAi.Events) return; // a Character Kit creature run by its events alone: the engine's AI does nothing (Each Turn runs it - b1159)
+        if (_kitHidden.Count > 0 && _kitHidden.Contains(me)) return; // (a part hidden by Hide Part)
         if (_kitPartOf.Count > 0 && KitPartHolds(mapCharacter, npcInReach)) return; // a Character Kit part: the leader moves it; it strikes only on its own turn (b1158)
         if (!npcInReach && me.Kit is { Enabled: true, Room: KitRoom.Rooted }) return; // a Character Kit creature rooted to the spot (a vine): it waits for them to come near (b1156)
         if (!npcInReach)

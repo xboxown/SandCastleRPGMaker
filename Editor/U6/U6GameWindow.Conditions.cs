@@ -141,6 +141,8 @@ public partial class U6GameWindow
                 double target = text.Equals("true", StringComparison.OrdinalIgnoreCase) ? 1 : text.Equals("false", StringComparison.OrdinalIgnoreCase) ? 0 : double.TryParse(text, out double n) ? n : 0;
                 return GameConditions.Compare(value, c.Comparison, target);
             }
+            case GameConditionKind.KitDistance or GameConditionKind.KitHealthPercent or GameConditionKind.KitParts or GameConditionKind.KitLength or GameConditionKind.KitSeesTarget or GameConditionKind.RandomChance:
+                return KitCondition(c); // (.KitCommands.cs - b1159)
             case GameConditionKind.InParty:
             case GameConditionKind.CharacterState:
             case GameConditionKind.EnemyNear:

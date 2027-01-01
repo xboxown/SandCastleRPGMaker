@@ -67,7 +67,9 @@ public enum GameConditionKind
     /// <summary>The item used on it lies on the map (one of its placed copies - the very one).</summary>
     UsedItemOnMap,
     /// <summary>Things on it (b1104): on an object's own page, that object has the item on one of its spots; elsewhere, any placed object has.</summary>
-    ThingOnIt
+    ThingOnIt,
+    // ---- Character Kit creatures (b1159): the creature running the event ----
+    KitDistance, KitHealthPercent, KitParts, KitLength, KitSeesTarget, RandomChance
 }
 
 /// <summary>One test, with whichever of its settings its kind uses.</summary>
@@ -150,6 +152,12 @@ public static class GameConditions
         GameConditionKind.UsedItemCarried => "The item used on it is carried",
         GameConditionKind.UsedItemOnMap => "The item used on it lies on the map",
         GameConditionKind.ThingOnIt => "It has a thing on it (Things on it)",
+        GameConditionKind.KitDistance => "Creature: squares from the main character",
+        GameConditionKind.KitHealthPercent => "Creature: health (% of full)",
+        GameConditionKind.KitParts => "Creature: how many parts it has",
+        GameConditionKind.KitLength => "Creature: how long its body is",
+        GameConditionKind.KitSeesTarget => "Creature: sees the main character",
+        GameConditionKind.RandomChance => "Random chance (percent)",
         _ => kind.ToString()
     };
 

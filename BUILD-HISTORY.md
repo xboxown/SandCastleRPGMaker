@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1159** (2026-12-31) - Character Kit commands (new tab): Grow, Shorten, Set Length, Step Toward (seek food: the nearest character named...), Step Away, Turn To Face, Attack With Part, Pull / Push Target, Hide Part, Show Part, Set AI, Tint Creature; Advanced If: creature's distance, health %, parts, length, sees the main character, random chance; Events-only AI
 - **b1158** (2026-12-31) - Character Kits: glued parts in the game (each its own copy of its character; stays beside and turns with the leader, does not move, or roams within reach; its own AI replaced - strikes only on its own turn; hidden until near + On part emerges; blows shared to the leader, the rest its own; On part destroyed, a heart kills its leader; leader's death ends all; grower adds parts in time; combined creatures start with every part's hit points)
 - **b1157** (2026-12-31) - Character Kits in the Map Editor: footprint follows the mouse while placing (trail laid as the game lays it, glued parts at their places), green fits / red refused like houses; placed creatures drawn whole with a faint outline; Mode menu toggles for both
 - **b1156** (2026-12-31) - Character Kits: trail laid on free squares curling round obstacles (too little room: starts shorter, grows as it moves); How it takes up room (Trail / Solid block / Rooted); rooted creatures don't chase
