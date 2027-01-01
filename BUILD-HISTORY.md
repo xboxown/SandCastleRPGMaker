@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1164** (2026-12-31) - Windows Ultima 6: a knocked out foe can be finished bare-handed (as the Apple IIgs); the weapon rule stays for Ultima 5
 - **b1163** (2026-12-31) - Character Kits: creature kind library - 12 guides (trail creature, big walker, rooted plant, lurker, flier, swimmer, hive, swarm, weak-spot boss, growing creature, stuck-then-flies, scripted boss), each several pages with a layout sketch, and Start from this kind (sets the Kit and suggested event pages)
 - **b1162** (2026-12-31) - Map Editor: a placed Character Kit creature's head drawn with its own Kit head picture facing away from its neck (as the game draws it), not the character's plain picture
 - **b1161** (2026-12-31) - Change Movement command (Land, Sea, Air, Stationary, Ghost in play; kit parts follow); Character Kit creatures placed in play get their body and parts; On stuck trigger (and On bumps into something); Only hurt by enforced; tutorials updated + Tutorial 4 (a dragon that flies off when stuck)

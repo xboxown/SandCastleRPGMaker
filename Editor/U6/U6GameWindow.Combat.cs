@@ -401,7 +401,10 @@ public partial class U6GameWindow
         if (IsDead(target)) return;
         // Knocked out: only with a weapon - bare hands leave it to the party (a game without a party can still kill its monsters).
         bool finishing = IsUnconscious(target);
-        if (finishing && (_player is null || WieldedWeapon(_player) is null))
+        // Ultima 6 (the Apple IIgs, the reference - issues.odt 2026-12-31): the knocked out can be finished bare-handed too (1 point against
+        // its defence); the weapon rule is Ultima 7's (Exult) and stays for Ultima 5.
+        if (finishing && !ProjectSession.IsUltima5 && _player is not null) { }
+        else if (finishing && (_player is null || WieldedWeapon(_player) is null))
         {
             StatusText.Text = $"{target.Name} is unconscious - you need a weapon in hand to finish them off.";
             return;
@@ -422,7 +425,7 @@ public partial class U6GameWindow
             && FindFoeFor(_player) is { } autoFoe && !IsUnconscious(autoFoe)) _playerTarget = autoFoe;
         if (!_combatMode || _player is null || (_playerTarget is null && _playerTargetThing is null)) return;
         // The Avatar stops when its foe is knocked out (Exult) - unless the player chose to finish it off, and still holds a weapon.
-        if (_playerTarget is not null && (IsDead(_playerTarget) || !SameFloor(_player, _playerTarget) || (IsUnconscious(_playerTarget) && !(_playerFinishesOff && WieldedWeapon(_player) is not null))))
+        if (_playerTarget is not null && (IsDead(_playerTarget) || !SameFloor(_player, _playerTarget) || (IsUnconscious(_playerTarget) && !(_playerFinishesOff && (WieldedWeapon(_player) is not null || !ProjectSession.IsUltima5)))))
         {
             _playerTarget = null;
             _playerFinishesOff = false;
