@@ -289,12 +289,14 @@ public partial class U6GameWindow
     {
         var kit = kb.Leader.Character.Kit;
         var (hx, hy) = CellOf(kb.Leader.Character);
+        // A solid block turns only where the turned shape fits (else it keeps the way it lay - b1159)
+        if (kb.Leader.Facing != kb.LaidFacing && (kit.Room != KitRoom.SolidBlock || KitShapeFits(kb, (hx, hy), kb.Leader.Facing))) kb.LaidFacing = kb.Leader.Facing;
         foreach (var (pm, kind) in kb.Parts.ToList())
         {
             if (IsDead(pm.Character) || !_mapCharacters.Contains(pm)) { kb.Parts.Remove((pm, kind)); continue; }
             if (kind.Movement == KitPartMovement.StaysBeside)
             {
-                var (ox, oy) = KitRotate(kind.OffsetX, kind.OffsetY, kb.Leader.Facing);
+                var (ox, oy) = KitRotate(kind.OffsetX, kind.OffsetY, kit.Room == KitRoom.SolidBlock ? kb.LaidFacing : kb.Leader.Facing);
                 var want = (hx + ox, hy + oy);
                 if (CellOf(pm.Character) != want && (KitSquareOpen(kb.Leader, want) || kit.Room == KitRoom.Trail))
                 {
@@ -337,6 +339,33 @@ public partial class U6GameWindow
                 }
             }
         }
+    }
+
+    /// <summary>Its beside-parts' squares, the leader at this cell facing this way: all free (or already its own)?</summary>
+    private bool KitShapeFits(CreatureBody kb, (int X, int Y) at, SpriteDirection facing)
+    {
+        foreach (var (pm, kind) in kb.Parts)
+        {
+            if (kind.Movement != KitPartMovement.StaysBeside || IsDead(pm.Character)) continue;
+            var (ox, oy) = KitRotate(kind.OffsetX, kind.OffsetY, facing);
+            var c = (at.X + ox, at.Y + oy);
+            if (c == CellOf(kb.Leader.Character)) continue;
+            var who = _mapCharacters.FirstOrDefault(o => !IsDead(o.Character) && CellOf(o.Character) == c);
+            if (who is not null && (who == kb.Leader || kb.Parts.Any(p => p.Mc == who))) continue; // (its own)
+            if (who is not null || !InsideMap(c.Item1, c.Item2) || !CanStandAt(kb.Leader, c, kb.Leader.Lift, WorldBodiesForPathing(kb.Leader), out _)) return false;
+        }
+        return true;
+    }
+
+    /// <summary>Path finding for a solid-block creature's leader: a step only where its whole shape fits there (stuck: it keeps looking for a way out).</summary>
+    private bool KitBlockStops(MapCharacter walker, (int X, int Y) from, (int X, int Y) to)
+    {
+        if (walker.Character.Kit is not { Enabled: true, Room: KitRoom.SolidBlock }) return false;
+        var kb = _creatureBodies.FirstOrDefault(b => b.Leader == walker);
+        if (kb is null || kb.Parts.Count == 0) return false;
+        int dx = to.X - from.X, dy = to.Y - from.Y;
+        var facing = Math.Abs(dx) >= Math.Abs(dy) ? (dx > 0 ? SpriteDirection.East : SpriteDirection.West) : (dy > 0 ? SpriteDirection.South : SpriteDirection.North);
+        return !KitShapeFits(kb, to, facing) && !KitShapeFits(kb, to, kb.LaidFacing);
     }
 
     /// <summary>"Only on spot cells": a square the author marked - a map event named "grow" (or "spot") standing there.</summary>

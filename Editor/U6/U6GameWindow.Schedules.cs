@@ -672,7 +672,8 @@ public partial class U6GameWindow
                 var stepTo = (current.X + dx, current.Y + dy); // the walk itself, measured from here (past the edge of a map that wraps around: over the seam)
                 var cell = WrapCell(stepTo);
                 if (!InsideMap(cell.Item1, cell.Item2)) continue;
-                if (CreatureOwnBodyBlocks(mapCharacter, cell)) continue; // a Character Kit leader: its own body is a wall (b1153 - the snake circles round)
+                if (CreatureOwnBodyBlocks(mapCharacter, cell)) continue;
+                if (_creatureBodies.Count > 0 && KitBlockStops(mapCharacter, (current.X, current.Y), cell)) continue; // a solid-block creature: its whole shape must fit (b1159) // a Character Kit leader: its own body is a wall (b1153 - the snake circles round)
                 if (EdgeStops(current.X, current.Y, cell.Item1, cell.Item2, player: false) is not null) continue; // a 3D dungeon's wall, a cliff
                 if (goalFloor is null && cost.TryGetValue((cell.Item1, cell.Item2, 0), out int reached) && reached <= cost[current] + 1) continue; // no floor asked for: one place per cell, so skip the walking rules for a cell already reached as cheaply
                 // The walk from its spot in this cell to its spot in the next: the next cell's middle first, else its other 8px spots, nearest first.
