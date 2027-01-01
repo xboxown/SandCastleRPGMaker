@@ -70,3 +70,4 @@ M_SPOTS     = 69                ; (b1110: things on it - the holders' spots, spo
 M_HEAR      = 68                ; (b1110: who hears, how far; blind, noisy gear - senses.s)
 M_BOXLOOKS  = 67                ; (b1109: the containers' looks by state - bed.s BoxLook)
 M_SLOTRULES = 66                ; (b1054: the slot rules - two-handed, ammo's and bags' own slots)
+M_CREATURES = 75               ; Character Kit trail creatures (b1173 - overlay 63)

@@ -2557,7 +2557,19 @@ drawobjects:
 
 ; the characters of this map in view, alive: their first sprite + facing (main.s DrawCharacters)
 drawchars:
+        lda #<(OV+0)            ; Character Kit creatures: their bodies follow, the leaders' heads (overlay 63 - b1173)
+        sta OVTGT
+        lda #>(OV+0)
+        sta OVTGT+1
+        lda #63
+        jsr ovcall
         jsr .list
+        lda #<(OV+3)            ; their bodies (overlay 63)
+        sta OVTGT
+        lda #>(OV+3)
+        sta OVTGT+1
+        lda #63
+        jsr ovcall
         ldx #3                  ; then the party's members (bank 5 - overlay 22)
 .pp:    lda PARTYP,x
         sta Q32,x
