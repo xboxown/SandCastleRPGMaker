@@ -141,6 +141,14 @@ public sealed class CharacterKitWindow : Window
 
         _settings.Children.Add(new TextBlock { Text = _creature.Name, FontSize = 18, FontWeight = FontWeights.Bold });
         _settings.Children.Add(Note("Led by this character (its stats, hit points, attack and events are the creature's). Its parts' own AI no longer applies: the leader runs them."));
+        _settings.Children.Add(Head("How it takes up room"));
+        _settings.Children.Add(Choice("Room", kit.Room, v => kit.Room = v));
+        _settings.Children.Add(Note(kit.Room switch
+        {
+            KitRoom.Trail => "Trail (snake-like): its body follows the path its head took, laid on free squares, curling round walls, trees and things; with too little room it starts shorter and grows as it moves.",
+            KitRoom.SolidBlock => "Solid block (dragon-like): the whole shape must fit - it only steps, and turns its parts round, where every part's square is free. Stuck, it keeps looking for a way out.",
+            _ => "Rooted (vine-like): the leader never moves; its parts grow only on free squares."
+        }));
         _settings.Children.Add(Head("Who runs it"));
         _settings.Children.Add(Choice("AI", kit.Ai, v => kit.Ai = v));
         _settings.Children.Add(Note(kit.Ai switch

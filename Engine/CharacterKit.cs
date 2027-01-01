@@ -17,6 +17,9 @@ public class CharacterKitSettings
     /// immunities and attributes ADD to the leader's, one single monster (head 20 HP + tail 40 + feet 30 + body 10 = 100); Separate - each
     /// part keeps its own (a vine's pods: each its own, the leader's death ends them all); per part: a part's StatRule overrides.</summary>
     public KitStatRule StatRule { get; set; } = KitStatRule.Combined;
+    /// <summary>How it takes up room (the user, 2026-12-31): Trail - snake-like, its body follows its path; Solid block - dragon-like, it
+    /// moves and turns only where its whole shape fits; Rooted - vine-like, the leader never moves, parts grow only on free squares.</summary>
+    public KitRoom Room { get; set; } = KitRoom.Trail;
     /// <summary>Its event pages (GameMaker-style: a trigger, then the commands it runs) - on the whole creature or one part.</summary>
     public List<KitEventPage> Events { get; set; } = new();
     /// <summary>The trail's segments are this character (their picture comes from TrailLooks; their name, stats and events are its - its own AI no longer applies once glued). -1: the leader's own.</summary>
@@ -78,6 +81,9 @@ public enum KitPartMovement { FollowsTrail, StaysBeside, Free, DoesNotMove }
 
 /// <summary>Who runs a kit creature (or one of its parts).</summary>
 public enum KitAi { Engine, Mixed, Events }
+
+/// <summary>How a kit creature takes up room.</summary>
+public enum KitRoom { Trail, SolidBlock, Rooted }
 
 /// <summary>How a kit's parts count: added into the leader (one monster), each its own, or (on a part) as the creature says.</summary>
 public enum KitStatRule { Combined, Separate, AsCreature }

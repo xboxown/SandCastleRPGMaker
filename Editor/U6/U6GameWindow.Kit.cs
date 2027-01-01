@@ -19,6 +19,7 @@ public partial class U6GameWindow
     {
         public required MapCharacter Leader;
         public (int X, int Y) Head;
+        public int Length; // how long it is now (grows to it as it moves; Grow / Shorten commands change it)
         public readonly List<(int X, int Y)> Cells = new();
         public readonly List<Image> Images = new();
         public Image? HeadImage;
@@ -38,13 +39,8 @@ public partial class U6GameWindow
             if (kit is null || !kit.Enabled || IsDead(mc.Character)) continue;
             var kb = new CreatureBody { Leader = mc, Head = CellOf(mc.Character) };
             var (bx, by) = mc.Facing switch { SpriteDirection.North => (0, 1), SpriteDirection.East => (-1, 0), SpriteDirection.West => (1, 0), _ => (0, -1) }; // behind it
-            var at = kb.Head;
-            for (int i = 0; i < kit.TrailLength; i++)
-            {
-                var next = (at.X + bx, at.Y + by);
-                if (!InsideMap(next.Item1, next.Item2)) break;
-                kb.Cells.Add(next); at = next;
-            }
+            kb.Cells.AddRange(LayTrail(mc, kb.Head, (bx, by), kit.TrailLength)); // (free squares only, curling round - the rest grows as it moves)
+            kb.Length = kit.TrailLength;
             for (int i = 0; i < kb.Cells.Count; i++) { var im = new Image { Width = _tileWidth, Height = _tileHeight, IsHitTestVisible = false }; RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.NearestNeighbor); kb.Images.Add(im); GameCanvas.Children.Add(im); }
             if (HasTrailHead(kit))
             {
@@ -84,7 +80,9 @@ public partial class U6GameWindow
             if (now != kb.Head)
             {
                 kb.Cells.Insert(0, kb.Head);
-                while (kb.Cells.Count > kb.Images.Count) kb.Cells.RemoveAt(kb.Cells.Count - 1);
+                while (kb.Images.Count < Math.Min(kb.Length, kb.Cells.Count)) { var im = new Image { Width = _tileWidth, Height = _tileHeight, IsHitTestVisible = false }; RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.NearestNeighbor); GameCanvas.Children.Add(im); kb.Images.Add(im); } // (grown: laid shorter, or Grow Part)
+                while (kb.Cells.Count > kb.Length) kb.Cells.RemoveAt(kb.Cells.Count - 1);
+                while (kb.Images.Count > kb.Cells.Count) { GameCanvas.Children.Remove(kb.Images[^1]); kb.Images.RemoveAt(kb.Images.Count - 1); }
                 kb.Head = now;
             }
             if (kb.StrikeMs > 0) kb.StrikeMs -= elapsedMs;
@@ -193,6 +191,38 @@ public partial class U6GameWindow
                 return false;
             }
         return false;
+    }
+
+    /// <summary>The trail laid square by square like the Snake game (issues 2026-12-31): each segment on a free square (one it could stand on:
+    /// no wall, tree, solid thing, other character or its own body) beside the one before - straight behind first, else turning, backing up
+    /// from dead ends; not enough room: as many as fit (it grows the rest as it moves).</summary>
+    private List<(int X, int Y)> LayTrail(MapCharacter mc, (int X, int Y) head, (int X, int Y) behind, int length)
+    {
+        var world = WorldBodiesForPathing(mc);
+        var best = new List<(int X, int Y)>();
+        var path = new List<(int X, int Y)>();
+        var used = new HashSet<(int X, int Y)> { head };
+        int tries = 0;
+        bool Free((int X, int Y) c) => InsideMap(c.X, c.Y) && !used.Contains(c)
+            && !_mapCharacters.Any(o => o != mc && !IsDead(o.Character) && CellOf(o.Character) == c)
+            && CanStandAt(mc, c, mc.Lift, world, out _);
+        void Go((int X, int Y) from, (int X, int Y) dir)
+        {
+            if (path.Count > best.Count) best = path.ToList();
+            if (path.Count >= length || ++tries > 4000) return;
+            foreach (var d in new[] { dir, (dir.Y, -dir.X), (-dir.Y, dir.X) }) // straight on, then either side (never back into itself)
+            {
+                var c = (from.X + d.Item1, from.Y + d.Item2);
+                if (!Free(c)) continue;
+                used.Add(c); path.Add(c);
+                Go(c, d);
+                if (best.Count >= length) return;
+                path.RemoveAt(path.Count - 1); used.Remove(c);
+            }
+        }
+        Go(head, behind);
+        if (best.Count < length) { var first = best.Count; foreach (var d in new[] { (0, 1), (1, 0), (-1, 0), (0, -1) }) { if (best.Count >= length) break; path.Clear(); used.Clear(); used.Add(head); tries = 0; var keep = best; best = new(); Go(head, d); if (best.Count <= keep.Count) best = keep; } }
+        return best;
     }
 
     // ---------------- its event pages (b1154) ----------------
