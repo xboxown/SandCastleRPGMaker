@@ -2224,13 +2224,7 @@ bagtri: lda #0
         lda IGX+1
         adc IGW+1
         sta XX+1
-        sec
-        lda XX
-        sbc #8
-        sta XX
-        bcs .xa
-        dec XX+1
-.xa:    clc
+.xa:    clc                     ; (just right of the grid - issues.odt 2027-01-01)
         lda XX
         adc IX
         sta XX

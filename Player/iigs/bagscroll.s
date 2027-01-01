@@ -150,9 +150,7 @@ BagArrows:
         lda GridCols
         jsr TimesCell
         clc
-        adc GridX
-        sec
-        sbc #8
+        adc GridX               ; just right of the grid (issues.odt 2027-01-01: "push it more to the right")
         and #$FFFE
         sta BagAX
         lda BagTop

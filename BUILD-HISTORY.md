@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1170** (2027-01-01) - Apple IIgs + MEGA65: the bag arrows just right of the grid, clear of the last cells
 - **b1169** (2027-01-01) - Windows Ultima 6: "can't hold", "Don't we have a quest?", "Hold still...", milked animals' words in the text area (Ultima 6 has no floating text - as the Apple IIgs and MEGA65)
 - **b1168** (2027-01-01) - MEGA65: an open bag with more cells than the grid scrolls (its Container Editor cells from the weights table, or what it holds) - the cursor past the top or bottom row scrolls a row, small arrows in the keyword colour in the grid's corner, picking the scrolled thing
 - **b1167** (2027-01-01) - Apple IIgs: an open bag with more cells than the grid scrolls (its Container Editor cells, or what it holds) - the cursor past the top or bottom row scrolls a row, small arrows in the grid's corner say there is more above / below, moving things into scrolled cells; bag cells packed in the weights table's top byte
