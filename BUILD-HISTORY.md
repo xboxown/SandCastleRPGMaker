@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1172** (2027-01-01) - Apple IIgs: Character Kit trail creatures - the body is solid (its squares taken: nobody walks through it, the leader curls round) and a blow or a look at the body finds its leader
 - **b1171** (2027-01-01) - Apple IIgs: Character Kit trail creatures - packed (creatures section), the body follows the leader's trail (squares between filled), pieces by their neighbours (straights, corners, tail), the head facing away from its neck
 - **b1170** (2027-01-01) - Apple IIgs + MEGA65: the bag arrows just right of the grid, clear of the last cells
 - **b1169** (2027-01-01) - Windows Ultima 6: "can't hold", "Don't we have a quest?", "Hold still...", milked animals' words in the text area (Ultima 6 has no floating text - as the Apple IIgs and MEGA65)

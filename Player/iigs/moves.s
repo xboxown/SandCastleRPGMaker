@@ -260,7 +260,17 @@ FindChrAt:
         bra .l
 .yes:   sec
         rts
-.no:    clc
+.no:    ldx MvFX                ; a Character Kit creature's body there: its leader (creature.s - b1172)
+        ldy MvFY
+        jsr KcBodyAt
+        bcc .no2
+        lda KcHit
+        sta WP
+        lda KcHit+2
+        sta WP+2
+        sec
+        rts
+.no2:   clc
         rts
 
 ; Carry set if the character at WP may be asked to step aside: not fighting (hostile), dead, absent, asleep, knocked

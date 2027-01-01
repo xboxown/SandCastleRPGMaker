@@ -142,6 +142,106 @@ KcOf:
         sta SvPtr+2
         rts
 
+; X, Y = a square: carry set if a creature's body lies there (its leader alive) - KcL = the leader's record.
+KcBodyAt:
+        stx KcQX
+        sty KcQY
+        lda >KcN
+        bne .go
+        clc
+        rts
+.go:    lda KcI
+        pha
+        stz KcI
+.l:     lda KcI
+        cmp >KcN
+        bcs .none
+        jsr KcOf
+        bcc .nx
+        lda KcLF                ; dead or gone: no body
+        and #4+8
+        bne .nx
+        ldx KcT
+        lda >KcTab+CT_ON,x
+        beq .nx
+        lda >KcTab+CT_N,x
+        tay
+        txa
+        clc
+        adc #CT_CELLS
+        tax
+.c:     cpy #0
+        beq .nx
+        lda >KcTab,x
+        cmp KcQX
+        bne .cn
+        lda >KcTab+2,x
+        cmp KcQY
+        bne .cn
+        lda KcL                 ; (found: kept apart - the caller's creature put back)
+        sta KcHit
+        lda KcL+2
+        sta KcHit+2
+        pla
+        sta KcI
+        jsr .back
+        sec
+        rts
+.cn:    inx
+        inx
+        inx
+        inx
+        dey
+        bra .c
+.nx:    inc KcI
+        bra .l
+.none:  pla
+        sta KcI
+        jsr .back
+        clc
+        rts
+.back:  lda KcI                 ; the creature being worked on: its entry, offset and leader again
+        cmp >KcN
+        bcs .bk
+        jsr KcOf
+.bk:    rts
+
+; Each drawing: the body's squares taken (OccPtr 2, a character - nobody walks through it; its leader neither: it curls round)
+KcMark:
+        lda KcLF
+        and #4+8
+        bne .out
+        ldx KcT
+        lda >KcTab+CT_N,x
+        sta KcM
+        txa
+        clc
+        adc #CT_CELLS
+        sta KcMO
+.l:     lda KcM
+        beq .out
+        ldx KcMO
+        lda >KcTab+2,x
+        tay
+        lda >KcTab,x
+        tax
+        jsr OccAt
+        cmp #0
+        bne .n
+        sep #$20
+        .a8
+        lda #2
+        sta [Ptr]
+        rep #$20
+        .a16
+.n:     lda KcMO
+        clc
+        adc #4
+        sta KcMO
+        dec KcM
+        bra .l
+.out:   rts
+
 ; Before the characters are drawn: each creature's body follows its leader (a new square: the old head joins the body, the tail
 ; end goes past its length); the first time, laid straight behind it.
 KcUpdate:
@@ -169,9 +269,13 @@ KcUpdate:
         lda KcY
         cmp >KcTab+CT_HY,x
         beq .nx
-.mv:    jsr KcFill              ; (more than a square since last time: the squares between too)
+.mv:    jsr KcUnmarkTail        ; (its tail end moves on: that square free again)
+        jsr KcFill              ; (more than a square since last time: the squares between too)
         jsr KcStep
-.nx:    inc KcI
+.nx:    jsr KcOf                ; its body's squares taken
+        bcc .nx2
+        jsr KcMark
+.nx2:   inc KcI
         bra .l
 
 ; laid straight behind it (its facing at +8: 0 south, 1 north, 2 east, 3 west - behind: the other way)
@@ -288,6 +392,40 @@ KcFill:
         lda KcGY
         sta KcY
         rts
+
+; the last cell: its square free again (if it is marked a character there - not a real one standing on it)
+KcUnmarkTail:
+        ldx KcT
+        lda >KcTab+CT_N,x
+        beq .out
+        dec a
+        asl a
+        asl a
+        clc
+        adc #CT_CELLS
+        clc
+        adc KcT
+        tax
+        lda >KcTab+2,x
+        tay
+        lda >KcTab,x
+        tax
+        phx
+        phy
+        jsr FindChrAt           ; (someone really there: it stays taken)
+        ply
+        plx
+        bcs .out
+        jsr OccAt
+        cmp #2
+        bne .out
+        sep #$20
+        .a8
+        lda #0
+        sta [Ptr]
+        rep #$20
+        .a16
+.out:   rts
 
 ; a step: the cells one place down (the last one goes), the old head first, the head its new square (squares skipped between are
 ; not filled here - the IIgs moves a square at a time)
@@ -526,6 +664,7 @@ KcI:    .dw 0
 KcK:    .dw 0
 KcT:    .dw 0
 KcL:    .dd 0
+KcHit:  .dd 0
 KcSv:   .dd 0
 KcLX:   .dw 0
 KcLY:   .dw 0
@@ -540,6 +679,10 @@ KcDX:   .dw 0
 KcDY:   .dw 0
 KcSp:   .dw 0
 KcSave: .dw 0
+KcQX:   .dw 0
+KcQY:   .dw 0
+KcM:    .dw 0
+KcMO:   .dw 0
 KcGX:   .dw 0
 KcGY:   .dw 0
 KcD:    .dw 0

@@ -658,7 +658,17 @@ ChrOnCell:
         sta DefP+2
         dec FmN
         bra .l
-.no:    clc
+.no:    ldx FmCX                ; a Character Kit creature's body there: its leader (creature.s - b1172)
+        ldy FmCY
+        jsr KcBodyAt
+        bcc .no2
+        lda KcHit
+        sta DefP
+        lda KcHit+2
+        sta DefP+2
+        sec
+        rts
+.no2:   clc
         rts
 
 AdXV:     .dw 0                 ; xvar, yvar, dirvar, thingvar (as the EXT has them)
