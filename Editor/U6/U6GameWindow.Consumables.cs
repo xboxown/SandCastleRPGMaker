@@ -149,7 +149,7 @@ public partial class U6GameWindow
         if (other.Obj.Type == ObjectType.Food && other.Obj.Food.IsLiquid)
         {
             if (LiquidOf(container) >= 0) { AvatarBark($"The {name} is full."); return true; }
-            if (!CanHold(container.Obj, other.Obj.Id)) { StatusText.Text = $"\"{container.Obj.Name}\" can't hold {other.Obj.Name.ToLowerInvariant()}."; return true; }
+            if (!CanHold(container.Obj, other.Obj.Id)) { Tell($"\"{container.Obj.Name}\" can't hold {other.Obj.Name.ToLowerInvariant()}."); return true; }
             PlaySound(container.Obj.Liquid.FillSoundResourceId);
             SetLiquid(container, other.Obj.Id);
             UseUpOne(other.Source);
@@ -162,7 +162,7 @@ public partial class U6GameWindow
         if (full && otherFull) { AvatarBark($"The {other.Obj.Name.ToLowerInvariant()} is full."); return true; }
         var (from, into) = full ? (container, other) : (other, container);
         int liquidId = LiquidOf(from);
-        if (!CanHold(into.Obj, liquidId)) { StatusText.Text = $"\"{into.Obj.Name}\" can't hold {LiquidFood(liquidId)?.Name.ToLowerInvariant() ?? "that"}."; return true; }
+        if (!CanHold(into.Obj, liquidId)) { Tell($"\"{into.Obj.Name}\" can't hold {LiquidFood(liquidId)?.Name.ToLowerInvariant() ?? "that"}."); return true; }
         PlaySound(from.Obj.Liquid.PourSoundResourceId);
         PlaySound(into.Obj.Liquid.FillSoundResourceId);
         SetLiquid(into, liquidId);
@@ -206,7 +206,7 @@ public partial class U6GameWindow
                 if (npc.GivesLiquidFoodId >= 0 && LiquidFood(npc.GivesLiquidFoodId) is { } given && !IsDead(npc))
                 {
                     if (!empty) { AvatarBark($"The {name} is full."); return; }
-                    if (!CanHold(u.Obj, given.Id)) { StatusText.Text = $"\"{u.Obj.Name}\" can't hold {given.Name.ToLowerInvariant()}."; return; }
+                    if (!CanHold(u.Obj, given.Id)) { Tell($"\"{u.Obj.Name}\" can't hold {given.Name.ToLowerInvariant()}."); return; }
                     Milk(u, npc, given);
                     return;
                 }
@@ -227,7 +227,7 @@ public partial class U6GameWindow
                 if (LiquidFood(hit.Obj.LiquidSourceId) is { } source)
                 {
                     if (!empty) { AvatarBark($"The {name} is full."); return; }
-                    if (!CanHold(u.Obj, source.Id)) { StatusText.Text = $"\"{u.Obj.Name}\" can't hold {source.Name.ToLowerInvariant()}."; return; }
+                    if (!CanHold(u.Obj, source.Id)) { Tell($"\"{u.Obj.Name}\" can't hold {source.Name.ToLowerInvariant()}."); return; }
                     FireObjectEvent(hit.Instance, hit.Obj, BookTriggerConditionBased.ByTradeItem); // the well's own script first (By Tool Used On It: the rope, the gear...), then it's filled
                     PlaySound(u.Obj.Liquid.FillSoundResourceId);
                     SetLiquid(u, source.Id);
@@ -295,11 +295,11 @@ public partial class U6GameWindow
             if (!ToolStillThere(u.Source) || LiquidOf(u) >= 0) return;
             SetLiquid(u, liquid.Id);
             AvatarBark("That's a good girl!");
-            if (animal.GivesLiquidBark.Trim().Length > 0 && !IsDead(animal)) ShowFloatingText(animal, animal.GivesLiquidBark.Trim(), 2500);
+            if (animal.GivesLiquidBark.Trim().Length > 0 && !IsDead(animal)) { if (ProjectSession.IsUltima6) U6Say($"{animal.Name}: \"{animal.GivesLiquidBark.Trim()}\""); else ShowFloatingText(animal, animal.GivesLiquidBark.Trim(), 2500); }
             if (Rng.Next(3) == 0)
             {
                 var others = AllLivingCharacters().Where(c => c.IsInParty && c != _player && c.IsHuman && !IsIncapacitated(c)).ToList();
-                if (others.Count > 0) ShowFloatingText(others[Rng.Next(others.Count)], "Don't we have a quest?", 3000);
+                if (others.Count > 0) { var asker = others[Rng.Next(others.Count)]; if (ProjectSession.IsUltima6) U6Say($"{asker.Name}: Don't we have a quest?"); else ShowFloatingText(asker, "Don't we have a quest?", 3000); } // (Ultima 6: no floating text - the text area, as the Apple IIgs)
             }
             StatusText.Text = $"\"{u.Obj.Name}\" is full of {liquid.Name.ToLowerInvariant()}.";
         };

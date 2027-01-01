@@ -182,7 +182,15 @@ public partial class U6GameWindow
     /// <summary>avatarBark: the main character says it.</summary>
     private void AvatarBark(string text)
     {
+        if (ProjectSession.IsUltima6) { U6Say(text); return; } // (Ultima 6: no floating text - the text area, as the Apple IIgs: "Hold still...")
         if (_player is not null) ShowFloatingText(_player, text, 2500);
+    }
+
+    /// <summary>A line for the player: Ultima 6's text area (the status line too) - ""jug" can't hold water." as the Apple IIgs says it.</summary>
+    private void Tell(string text)
+    {
+        StatusText.Text = text;
+        if (ProjectSession.IsUltima6) U6Say(text);
     }
 
     /// <summary>randomPartyBark with the given words: a random party member who can speak says one of them.</summary>
