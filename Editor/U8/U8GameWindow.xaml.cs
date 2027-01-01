@@ -209,6 +209,7 @@ public partial class U8GameWindow : Window
         _poseDatabase = poses;
         SetUpPlayer(characters, poses);
         BuildCharacterVisuals(); // characters placed in the Map Editor (Mode > Characters)
+        BuildCreatureBodies(); // Character Kit creatures (U8GameWindow.CreatureKit.cs - b1175)
         RefreshStackingVisuals();
 
         GameCanvas.Focus();

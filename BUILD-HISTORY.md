@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1175** (2027-01-01) - Ultima 7 and Ultima 8 engines: Character Kit creatures (trail bodies, glued parts, grower, event pages, the Character Kit commands and conditions, solid bodies, blows to parts); Ultima 8 draws them in its diamond view
 - **b1174** (2027-01-01) - C player (Linux, Mac, Amiga, MorphOS, PS2, PS3): Character Kit trail creatures - the body follows the leader's trail (squares between filled), pieces by their neighbours, the head facing away from its neck; the body is in the way and a click on it picks its leader
 - **b1173** (2027-01-01) - MEGA65: Character Kit trail creatures (overlay 63 - the IIgs's creature.s): the body follows the leader's trail, pieces by their neighbours, the head facing away from its neck; a body-square lookup for its leader (creatures mark 75)
 - **b1172** (2027-01-01) - Apple IIgs: Character Kit trail creatures - the body is solid (its squares taken: nobody walks through it, the leader curls round) and a blow or a look at the body finds its leader

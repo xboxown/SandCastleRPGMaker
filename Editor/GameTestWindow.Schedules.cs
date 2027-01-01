@@ -86,6 +86,7 @@ public partial class GameTestWindow
         if (hourChanges > 0) using (Measure("ScheduleNpcs")) ScheduleNpcs(_clock.Hour);
         using (Measure("UpdateVitals")) UpdateVitals(elapsedMs, hourChanges); // hunger, healing, poison, ailments, tile effects - everyone
         using (Measure("UpdateCombat")) UpdateCombat(elapsedMs); // the player's blows; who sees whom (enemies on sight, fear, allies under attack)
+        using (Measure("UpdateCreatureBodies")) UpdateCreatureBodies(elapsedMs); // Character Kit creatures (b1175)
         using (Measure("UpdateBleeding")) UpdateBleeding(elapsedMs); // drips from whoever is bleeding, and temporary puddles far away cleared
         foreach (var character in AllLivingCharacters().ToList()) UpdateUnconscious(character, elapsedMs); // the knocked out mend and get up
         using (Measure("UpdateObjects")) UpdateObjects(elapsedMs); // lights burning, tiles and traps underfoot, doors closed behind NPCs
@@ -651,6 +652,8 @@ public partial class GameTestWindow
                 var stepTo = (current.X + dx, current.Y + dy); // the walk itself, measured from here (past the edge of a map that wraps around: over the seam)
                 var cell = WrapCell(stepTo);
                 if (!InsideMap(cell.Item1, cell.Item2)) continue;
+                if (CreatureOwnBodyBlocks(mapCharacter, cell)) continue; // a Character Kit leader: its own body is a wall (b1175)
+                if (_creatureBodies.Count > 0 && KitBlockStops(mapCharacter, (current.X, current.Y), cell)) continue;
                 if (goalFloor is null && cost.TryGetValue((cell.Item1, cell.Item2, 0), out int reached) && reached <= cost[current] + 1) continue; // no floor asked for: one place per cell, so skip the walking rules for a cell already reached as cheaply
                 // The walk from its spot in this cell to its spot in the next: the next cell's middle first, else its other 8px spots, nearest first.
                 var (fromX, fromY) = pointAt[current];

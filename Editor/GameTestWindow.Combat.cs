@@ -313,6 +313,7 @@ public partial class GameTestWindow
         var (ox, oy) = PixelOf(target);
         var strikeWith = npcWeapon?.Def;
         SetCharacterPose(mapCharacter, StrikePose(me, strikeWith, false, FacingTowards(mx, my, ox, oy)), FacingTowards(mx, my, ox, oy));
+        CreatureStruck(mapCharacter);
         Strike(me, target);
         npc.WaitMs = strikeWith is null ? 2 * StdDelay : StrikeMs(strikeWith.Weapon.Swing); // the swing (its weapon's strike style), then back to ready
     }

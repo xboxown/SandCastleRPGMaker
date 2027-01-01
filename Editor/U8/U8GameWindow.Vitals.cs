@@ -114,7 +114,9 @@ public partial class U8GameWindow
 
     private void SetHp(CharacterDefinition character, int hp)
     {
+        int before = GetHp(character) ?? hp;
         if (HitsStat() is { } hits) character.StatValues[hits.Id] = hp.ToString();
+        if (before != hp && character.Kit is { Enabled: true }) KitHpChanged(character, before, hp); // (Character Kit On Hit / On Healed - b1175)
     }
 
     private int MaxHp(CharacterDefinition character) =>
@@ -146,6 +148,7 @@ public partial class U8GameWindow
     private void Damage(CharacterDefinition character, int amount, string cause)
     {
         if (amount <= 0 || IsDead(character) || GetHp(character) is not int hp) return;
+        if (_kitPartOf.Count > 0 && (amount = KitPartWounded(character, amount, cause)) <= 0) return; // a Character Kit part (b1175)
         if (NeedsSpecialWound(character) && !_specialWound) return; // only its weapon or spell hurts it (Character Editor > Health)
         if (WithstoodDeath(character, hp - amount)) return; // Withstand Death (their .Toughness.cs)
         FlashHit(character, amount, hp); // Exult's red outline (or, badly hurt, the red screen)
@@ -168,6 +171,8 @@ public partial class U8GameWindow
         SoakLog($"died: {character.Name} ({cause})");
         if (character.Immortal) { SoakLog($"immortal: {character.Name} isn't killed, hp {GetHp(character)}"); KnockOut(character); return; }
         ControlBackOnDeath(character); // Crusader: the one controlled, or the main character, died - the main character is controlled again (U8GameWindow.U8Crusader.cs)
+        KitFire(character, KitTrigger.OnKilled); // (b1175)
+        if (_kitPartOf.Count > 0) KitPartDied(character);
         Record($"killed:{character.Id}"); // Character killed (U8GameWindow.Conditions.cs)
         Record("killed:*");
         StandUp(character);

@@ -51,6 +51,7 @@ public partial class GameTestWindow
         InitializeMagicItemCommands(); // the Equipment tab (.MagicItems.cs)
         RegisterFindThingCommands(_execContext.GameHandlers); // Find Thing, Thing Info (.FindThing.cs)
         h[EventCommandType.ItemCharges] = ItemChargesCommand;
+        RegisterKitCommands(); // the Character Kit's commands (b1175)
         h[EventCommandType.HurtInArea] = HurtInAreaCommand;
         h[EventCommandType.SetAttackMode] = c =>
         {

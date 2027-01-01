@@ -194,7 +194,7 @@ public partial class GameTestWindow
     {
         var foot = CharacterFootprint(mc);
         return new Body(mc.Placement, foot.Left, foot.Top, foot.Width, foot.Depth, mc.Lift, mc.Size.Z, Solid: true, Elevates: false, Stackable: false);
-    });
+    }).Concat(CreatureSegmentBodies()); // (a Character Kit creature's body: solid, owned by its leader - b1175)
 
     /// <summary>The player as a body, for characters walking about: they can't walk through you any more than you can walk through them.</summary>
     private Body? PlayerBody()
