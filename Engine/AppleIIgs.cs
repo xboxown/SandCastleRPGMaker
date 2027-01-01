@@ -699,6 +699,9 @@ public sealed class AppleIIgsGamePack
     /// <summary>Weights by a thing's name (Object / Container / Book Editor's weight) in tenths, and whether it is a bag that
     /// weighs only itself (a bag of holding): the carry limit, 2 x Strength (U6GameWindow.Weight.cs).</summary>
     public List<(int Name, int Tenths, bool Bag)> Weights { get; } = new();
+    /// <summary>A bag's cells by its name (Container Editor: Across x Down - less the bag's own cell with no Character Sprite, as
+    /// U6GameWindow.U6Things.cs CarriedTotal): in the weights table's third word, its top byte - the open bag's grid scrolls to them (b1167).</summary>
+    public Dictionary<int, int> BagCells { get; } = new();
     /// <summary>The Avatar's four looks as sprites (south, north, east, west): solo mode draws the Avatar as a member.</summary>
     public int AvatarSprite { get; set; }
     /// <summary>Walking looks (version 72, walk.s): the Avatar's first Walking sprite ($FFFF none); each character name's (south, north, east, west).</summary>
@@ -1200,7 +1203,7 @@ public sealed class AppleIIgsGamePack
         w.Write((ushort)Math.Min(WrapMaps.Count, 32));
         foreach (int wm in WrapMaps.Take(32)) w.Write((ushort)wm);
         w.Write((ushort)Math.Min(Weights.Count, 256));
-        foreach (var (n, t, bag) in Weights.Take(256)) { w.Write((ushort)n); w.Write((ushort)Math.Clamp(t, 0, 65535)); w.Write((ushort)(bag ? 1 : 0)); }
+        foreach (var (n, t, bag) in Weights.Take(256)) { w.Write((ushort)n); w.Write((ushort)Math.Clamp(t, 0, 65535)); w.Write((ushort)((bag ? 1 : 0) | Math.Clamp(BagCells.GetValueOrDefault(n), 0, 64) << 8)); }
         w.Write((ushort)AvatarSprite);
         Marks["traps"] = (int)ms.Position;
         w.Write((ushort)Math.Min(Traps.Count, 32));

@@ -2996,6 +2996,15 @@ public partial class MainWindow
             pack.Weights.Add((n, (int)Math.Round(kg * 10), ItemWeights.WeighsOnlyItself(category, id, _containerDatabase)));
         }
         foreach (var o in _objectDatabase.Objects) Weigh(o.Name, ReferencedItemCategory.Object, o.Id);
+        // Bags: their weight and their cells (an open bag with more cells than the grid scrolls - b1167, as Windows CarriedTotal).
+        bool ownCell = pack.CharSprite.W == 0; // no Character Sprite: the bag itself is in the first cell
+        foreach (var c in _containerDatabase.Containers)
+        {
+            Weigh(c.Name, ReferencedItemCategory.Container, c.Id);
+            int n = pack.Names.IndexOf(c.Name);
+            int cells = ownCell ? (c.U6Capacity is int cap ? cap + 1 : 0) : c.U6CapacityWithSprite ?? 0;
+            if (n >= 0 && cells > 0) pack.BagCells[n] = Math.Min(cells, 64);
+        }
         foreach (var who in _characterDatabase.Characters) // their Body weight - who stands on a pressure plate (gcmore.s GmBody - b1114)
         {
             int cn = pack.Names.IndexOf(who.Name);

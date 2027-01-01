@@ -2818,10 +2818,10 @@ TryMove:
         .include "moves.s"
         .include "acts.s"       ; (op 45 - in the first segment: OpJump's addresses are its own)
         .include "fac.s"        ; (op 46)
-        .include "money.s"      ; (op 47)
         .include "pets.s"       ; (ACT 9-12)
         .include "ext.s"        ; (op 48: EXT and its subs)
         .code2                  ; the second code segment (its own bank - asm816 makes the calls between them)
+        .include "money.s"      ; (op 47 - moved to the second segment, b1167)
         .include "gfxload.s"    ; GAME.DAT's GFX pieces and its unscrambling (b1101)
         .include "spots.s"      ; things on it (b1104)
         .include "partylist.s"  ; the HUD's Party List (b1106)
@@ -2869,6 +2869,7 @@ TryMove:
         .include "facwar.s"
         .code3                  ; the third code segment (b1148)
         .include "vbl.s"        ; the music on the vertical blank (b1148)
+        .include "bagscroll.s"  ; a long bag scrolls, its arrows (b1167)
         .include "sprite.s"
         .include "charspr.s"
         .include "qty.s"

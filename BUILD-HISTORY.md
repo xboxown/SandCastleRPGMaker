@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1167** (2027-01-01) - Apple IIgs: an open bag with more cells than the grid scrolls (its Container Editor cells, or what it holds) - the cursor past the top or bottom row scrolls a row, small arrows in the grid's corner say there is more above / below, moving things into scrolled cells; bag cells packed in the weights table's top byte
 - **b1166** (2027-01-01) - Character Kit trail creatures: the leader's own (off-centre) picture stays hidden - the invisibility update and strikes no longer bring back a second head poking out to the right of the Kit head
 - **b1165** (2026-12-31) - Character Kit trail creatures: the head is drawn on its own square (not half way along a step) and squares skipped between two updates are filled in - the head never leaves a gap to its neck
 - **b1164** (2026-12-31) - Windows Ultima 6: a knocked out foe can be finished bare-handed (as the Apple IIgs); the weapon rule stays for Ultima 5

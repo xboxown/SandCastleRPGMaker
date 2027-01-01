@@ -770,7 +770,13 @@ NameWt:
         dey
         bra .l
 .f:     lda >MvWtTab+4,x
-        sta MvWtBag
+        pha
+        and #$00FF
+        sta MvWtBag             ; (its low byte: a bag that weighs only itself)
+        pla
+        xba
+        and #$00FF
+        sta MvWtCap             ; (its high byte: a bag's cells - the open bag's grid scrolls to them, b1167)
         lda >MvWtTab+2,x
         rts
 .none:  lda #0
@@ -881,4 +887,5 @@ MvWPay:     .dw 0
 MvWBag:     .dw 0
 MvWName:    .dw 0
 MvWtBag:    .dw 0
+MvWtCap:    .dw 0
 MvSvMP:     .dd 0

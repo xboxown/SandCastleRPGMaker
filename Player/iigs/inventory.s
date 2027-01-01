@@ -36,6 +36,7 @@ RefreshInventory:
         lda GridY
         sta CellY
         jsr DrawCharSpr         ; the Character Sprite (charspr.s)
+        jsr BagScroll           ; a long open bag: which rows show (bagscroll.s - b1167)
         jsr LayoutCells         ; each cell's thing: in the cell it was put in, the others in the first free ones
         lda #1                  ; (each drawn in its own cell: ShowOne doesn't move on)
         sta WornMode
@@ -46,9 +47,11 @@ RefreshInventory:
         bcs .cd
         jsr CellPlace
         lda CellI
+        clc
+        adc BagFirst            ; (scrolled: from the first row shown)
         asl a
         tax
-        lda CellObj,x
+        lda >CellObj,x
         cmp #$FFFF
         beq .e
         jsr ObjAt
@@ -60,6 +63,7 @@ RefreshInventory:
 .cd:    stz WornMode
 .done:  jsr ShowWorn            ; what is worn, in its slot (wear.s)
         jsr OffEnd
+        jsr BagArrows           ; more above / below (bagscroll.s)
         jsr DrawWeights         ; E and I in stones (weights.s, b847) - on the screen itself
         lda Mode
         cmp #5
@@ -262,12 +266,12 @@ CellPlace:
 LayoutCells:
         ldx #0
         lda #$FFFF
-.f:     sta CellObj,x
+.f:     sta >CellObj,x
         inx
         inx
         cpx #128
         bcc .f
-        lda InvMax
+        lda BagTot              ; every cell of the open bag, scrolled or not (bagscroll.s)
         asl a
         sta CellMax2
         stz CellStart
@@ -276,7 +280,7 @@ LayoutCells:
         lda OpenBag
         cmp #$FFFF
         beq .p1
-        sta CellObj
+        sta >CellObj
         lda #1
         sta CellStart
 .p1:    stz CellK               ; the ones with a cell of their own
@@ -294,15 +298,15 @@ LayoutCells:
         and #$3FFF
         cmp CellStart
         bcc .n1
-        cmp InvMax
+        cmp BagTot
         bcs .n1
         asl a
         tax
-        lda CellObj,x
+        lda >CellObj,x
         cmp #$FFFF
         bne .n1
         lda CellK
-        sta CellObj,x
+        sta >CellObj,x
 .n1:    inc CellK
         bra .l1
 .p2:    stz CellK               ; the others: the first free cell - theirs from now on
@@ -315,7 +319,7 @@ LayoutCells:
         ldx #0                  ; placed already?
 .in:    cpx CellMax2
         bcs .free
-        lda CellObj,x
+        lda >CellObj,x
         cmp CellK
         beq .n2
         inx
@@ -326,14 +330,14 @@ LayoutCells:
         tax
 .fr:    cpx CellMax2
         bcs .n2                 ; (full: not shown)
-        lda CellObj,x
+        lda >CellObj,x
         cmp #$FFFF
         beq .put
         inx
         inx
         bra .fr
 .put:   lda CellK
-        sta CellObj,x
+        sta >CellObj,x
         txa
         lsr a
         ora #$C000
@@ -342,7 +346,9 @@ LayoutCells:
         bra .l2
 .d:     rts
 
+        .far                    ; (far data: long addresses only - b1167, room for the bag scroll)
 CellObj:  .ds 128
+        .near
 CellI:    .dw 0
 CellK:    .dw 0
 CellStart: .dw 0
@@ -664,6 +670,8 @@ InvKey:
 .nd:    lda Key
         jsr ArrowDelta
         bcc .out
+        jsr BagScrollKey        ; past the top / bottom row of a long bag: it scrolls (bagscroll.s)
+        bcs .out
         jsr InvStep             ; the nearest cell that way (fight2.s)
         jmp RefreshInventory
 .out:   rts

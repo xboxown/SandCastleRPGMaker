@@ -1210,7 +1210,11 @@ GridTarget:
 ; another thing there - the two change places.
 PlaceCell:
         lda InvSel
-        sta PcCell
+        cmp InvMax
+        bcs .pc0
+        clc
+        adc BagFirst            ; (a scrolled bag: the cell it really is - bagscroll.s)
+.pc0:   sta PcCell
         lda #$FFFF
         sta PcOcc
         lda GridHas
