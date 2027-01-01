@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1181** (2027-01-01) - C player (all platforms): Character Kit glued parts - each its own character beside the leader at its place, moving and turning with it (stays beside), standing still or free; a blow to a part goes to its leader by its share
 - **b1180** (2027-01-01) - Apple IIgs + MEGA65: Character Kit event pages On hit, On killed, On ailment gained and Each turn run as the creature (packed as its own event pages)
 - **b1179** (2027-01-01) - C player (all platforms): Character Kit event pages - When it appears, Each turn, On killed, On hit, On health below, On healed, On sees / loses target - run as the creature
 - **b1178** (2027-01-01) - MEGA65: a Character Kit creature's body is in the Avatar's way, and picking its body (Look, Attack...) picks its leader

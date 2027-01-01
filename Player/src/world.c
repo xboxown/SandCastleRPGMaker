@@ -3567,7 +3567,8 @@ double worldDrawMs[6]; static double worldMark; /* testing: the ground, the floo
    path it took, like the Snake game - its pieces' pictures by their neighbours (straights, corners, the tail by the side it joins),
    the head facing away from its neck. Built from each placed character's Kit (Character Editor / Tools > Character Kits). ---- */
 static void kit_fire(int npc, int trigger, int value);
-typedef struct Creature { int npc, len, n, laid, hx, hy, cx[16], cy[16]; const Sprite *look[18]; } Creature;
+static void kit_rotate(int ox, int oy, int facing, int *rx, int *ry);
+typedef struct Creature { int npc, len, n, laid, hx, hy, cx[16], cy[16]; const Sprite *look[18]; int parts, partActor[8], partMove[8], partOx[8], partOy[8], partToLeader[8], lastFacing; } Creature;
 static Creature creatures[16]; static int creatureCount; static const Actor *creaturesFor; static int creaturesForCount;
 static const Sprite *kit_look(cJSON *looks, const char *name)
 {
@@ -3592,7 +3593,41 @@ static void creatures_build(void)
         k->npc = i; k->len = (int)num(kit, "TrailLength", 0); if (k->len > 16) k->len = 16;
         cJSON *looks = get(kit, "TrailLooks");
         for (int j = 0; j < 18; j++) k->look[j] = kit_look(looks, names[j]);
+        /* its glued parts (b1181 - Windows AddKitPart): each its character, beside the leader at its place (turned the way it faces) */
+        cJSON *pk;
+        int lx = (int)floor(npcs[i].px / tileW), ly = (int)floor(npcs[i].py / tileH), lf = npcs[i].lift / 8;
+        cJSON_ArrayForEach(pk, get(kit, "PartKinds"))
+        {
+            int move = (int)num(pk, "Movement", 1); /* 0 follows the trail, 1 stays beside, 2 free, 3 does not move */
+            if (move == 0 || k->parts >= 8) continue;
+            cJSON *pc = NULL, *o;
+            cJSON_ArrayForEach(o, get(get(get(gameJson, "Project"), "Characters"), "Characters")) if (num(o, "Id", -2) == num(pk, "CharacterId", -1)) { pc = o; break; }
+            if (!pc) continue;
+            int ox = (int)num(pk, "OffsetX", 1), oy = (int)num(pk, "OffsetY", 0), rx, ry;
+            kit_rotate(ox, oy, npcs[i].facing, &rx, &ry);
+            int actor = world_add_actor(pc, lx + rx, ly + ry, lf < 1 ? 1 : lf);
+            if (actor < 0) continue;
+            k = &creatures[creatureCount - 1]; /* (npcs moved: the creature is where it was - its index kept) */
+            k->partActor[k->parts] = actor; k->partMove[k->parts] = move; k->partOx[k->parts] = ox; k->partOy[k->parts] = oy;
+            k->partToLeader[k->parts] = (int)num(pk, "DamageToLeader", 100);
+            k->parts++;
+        }
+        k->lastFacing = npcs[i].facing;
     }
+    creaturesFor = npcs; creaturesForCount = npcCount; /* (its parts joined the list: not a new map) */
+}
+/* a part's place turned with the leader: the Kit canvas shows it facing south */
+static void kit_rotate(int ox, int oy, int facing, int *rx, int *ry)
+{
+    switch (facing) { case DIR_N: *rx = -ox; *ry = -oy; break; case DIR_E: *rx = -oy; *ry = ox; break; case DIR_W: *rx = oy; *ry = -ox; break; default: *rx = ox; *ry = oy; }
+}
+/* a part's character hurt: its share to its leader, its own hit points kept unless it has them (Windows KitPartWounded) */
+static int kit_part_owner(int characterId, int *share)
+{
+    for (int i = 0; i < creatureCount; i++)
+        for (int p = 0; p < creatures[i].parts; p++)
+            if (world_actor_character(creatures[i].partActor[p]) == characterId) { *share = creatures[i].partToLeader[p]; return creatures[i].npc; }
+    return -1;
 }
 static int creature_of(int npc) { for (int i = 0; i < creatureCount; i++) if (creatures[i].npc == npc) return i; return -1; }
 /* ---- its event pages (b1179 - Windows U6GameWindow.Kit.cs KitFire): a trigger (KitTrigger: 0 Create, 1 Each turn, 2 On killed, 5 On hit,
@@ -3627,6 +3662,13 @@ void world_kit_fire_character(int characterId, int trigger)
 }
 void world_kit_hp_changed(int characterId, int before, int after)
 {
+    int share = 100, owner = after < before ? kit_part_owner(characterId, &share) : -1;
+    if (owner >= 0 && !kitFiring) /* a glued part hit: its share to its leader (b1181) */
+    {
+        int leaderId = npcs[owner].characterId, lhp = 0;
+        if (vitals_hp(leaderId, &lhp)) { kitFiring++; vitals_damage(leaderId, (before - after) * share / 100, "its part"); kitFiring--; }
+        return;
+    }
     int npc = -1;
     for (int i = 0; i < npcCount; i++) if (npcs[i].characterId == characterId) { npc = i; break; }
     if (npc < 0) return;
@@ -3687,6 +3729,15 @@ static void creatures_update(void)
         for (int guard = 0; guard < 8 && (abs(x - k->hx) + abs(y - k->hy)) > 1; guard++)
             creature_step(k, k->hx + (x != k->hx ? (x > k->hx ? 1 : -1) : 0), k->hy + (x == k->hx ? (y > k->hy ? 1 : -1) : 0));
         if (x != k->hx || y != k->hy) creature_step(k, x, y);
+        for (int p = 0; p < k->parts; p++) /* beside parts: where it goes, turned with it */
+        {
+            if (k->partMove[p] != 1) continue;
+            int rx, ry; kit_rotate(k->partOx[p], k->partOy[p], a->facing, &rx, &ry);
+            int pa = k->partActor[p];
+            if (pa <= 0 || pa > npcCount || npcs[pa - 1].gone) continue;
+            if ((int)floor(npcs[pa - 1].px / tileW) != x + rx || (int)floor(npcs[pa - 1].py / tileH) != y + ry) world_actor_place(pa, x + rx, y + ry, a->lift / 8 < 1 ? 1 : a->lift / 8);
+            npcs[pa - 1].facing = a->facing;
+        }
     }
 }
 static int creature_side(int fx, int fy, int tx, int ty) { return tx > fx ? 4 : tx < fx ? 8 : ty > fy ? 2 : 1; } /* N 1 S 2 E 4 W 8 */
