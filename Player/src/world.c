@@ -3680,6 +3680,45 @@ void world_kit_hp_changed(int characterId, int before, int after)
     cJSON_ArrayForEach(page, get(kit, "Events"))
         if (num(page, "Trigger", -1) == 6) { int v = (int)num(page, "Value", 50); if (before * 100 / mx >= v && after * 100 / mx < v) kit_fire(npc, 6, v); }
 }
+/* Windows' LayTrail: the body square by square behind the head like the Snake game - each segment on a free square beside the last,
+   straight behind first, else turning, backing out of dead ends; as many as fit */
+static int layBest, layPath, layTries, layBx[16], layBy[16], layPx[16], layPy[16];
+static int lay_free(const Creature *k, int x, int y)
+{
+    if (x == k->hx && y == k->hy) return 0;
+    for (int j = 0; j < layPath; j++) if (layPx[j] == x && layPy[j] == y) return 0;
+    if (world_creature_at(x, y) >= 0) return 0;
+    return world_player_square_free(x, y) == 1;
+}
+static void lay_go(const Creature *k, int fx, int fy, int dx, int dy)
+{
+    if (layPath > layBest) { layBest = layPath; memcpy(layBx, layPx, sizeof layBx); memcpy(layBy, layPy, sizeof layBy); }
+    if (layPath >= k->len || ++layTries > 4000) return;
+    int dirs[3][2] = { { dx, dy }, { dy, -dx }, { -dy, dx } };
+    for (int d = 0; d < 3; d++)
+    {
+        int nx = fx + dirs[d][0], ny = fy + dirs[d][1];
+        if (!lay_free(k, nx, ny)) continue;
+        layPx[layPath] = nx; layPy[layPath] = ny; layPath++;
+        lay_go(k, nx, ny, dirs[d][0], dirs[d][1]);
+        if (layBest >= k->len) return;
+        layPath--;
+    }
+}
+static int creature_lay(Creature *k, int x, int y, int dx, int dy)
+{
+    layBest = layPath = layTries = 0;
+    lay_go(k, x, y, dx, dy);
+    int tries[4][2] = { { 0, 1 }, { 1, 0 }, { -1, 0 }, { 0, -1 } };
+    for (int t = 0; t < 4 && layBest < k->len; t++)
+    {
+        int keep = layBest, kx[16], ky[16]; memcpy(kx, layBx, sizeof kx); memcpy(ky, layBy, sizeof ky);
+        layBest = layPath = layTries = 0; lay_go(k, x, y, tries[t][0], tries[t][1]);
+        if (layBest <= keep) { layBest = keep; memcpy(layBx, kx, sizeof kx); memcpy(layBy, ky, sizeof ky); }
+    }
+    for (int j = 0; j < layBest; j++) { k->cx[j] = layBx[j]; k->cy[j] = layBy[j]; }
+    return layBest;
+}
 static void creature_step(Creature *k, int x, int y)
 {
     for (int j = k->n < k->len ? k->n : k->len - 1; j > 0; j--) { k->cx[j] = k->cx[j - 1]; k->cy[j] = k->cy[j - 1]; }
@@ -3722,8 +3761,8 @@ static void creatures_update(void)
         {
             int dx = 0, dy = 0;
             switch (a->facing) { case DIR_N: dy = 1; break; case DIR_E: dx = -1; break; case DIR_W: dx = 1; break; default: dy = -1; }
-            k->hx = x; k->hy = y; k->n = k->len; k->laid = 1;
-            for (int j = 0; j < k->len; j++) { k->cx[j] = x + dx * (j + 1); k->cy[j] = y + dy * (j + 1); }
+            k->hx = x; k->hy = y; k->laid = 1;
+            k->n = creature_lay(k, x, y, dx, dy); /* free squares, curling round (Windows LayTrail - b1184); too little room: it grows as it moves */
             continue;
         }
         for (int guard = 0; guard < 8 && (abs(x - k->hx) + abs(y - k->hy)) > 1; guard++)

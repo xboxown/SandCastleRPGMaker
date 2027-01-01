@@ -3000,7 +3000,12 @@ public partial class MainWindow
                 L.CornerNorthEast, L.CornerNorthWest, L.CornerSouthEast, L.CornerSouthWest }.Select(Pic).ToArray();
             var partsOut = kitParts.TryGetValue(kplace, out var kps)
                 ? kps.Where(p => placeIndexOf.ContainsKey(p.Part)).Select(p => (placeIndexOf[p.Part].Index, p.Ox, p.Oy)).ToList() : new List<(int, int, int)>();
-            pack.Creatures.Add((kat.Map, kat.Index, kc.Kit.TrailLength, pics, partsOut));
+            // its body as it starts - laid as the Map Editor shows it (free squares, curling round trees and things: Windows' LayTrail,
+            // b1184 - the user: "did not start like it was plotted in the map"); the map in the editor now: its footprint, else none (straight)
+            var startCells = new List<(int, int)>();
+            if (kc.Kit.TrailLength > 0 && _map is not null && worldList[kat.Map].Id == _map.Id)
+                foreach (var (tx, ty) in KitFootprint(kc, kplace.X, kplace.Y, kplace.Facing, kplace).Trail.Take(16)) startCells.Add((tx, ty));
+            pack.Creatures.Add((kat.Map, kat.Index, kc.Kit.TrailLength, pics, partsOut, startCells));
         }
         int Colour(string text, int fallback)
         {

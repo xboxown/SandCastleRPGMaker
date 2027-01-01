@@ -5,7 +5,7 @@
 ; N E S W, straights up-down / left-right, corners NE NW SE SW; $FFFF none). The bodies: KcTab (far), 72 bytes each - laid the
 ; first time the leader is seen, straight behind it.
 
-CR_SIZE  = 68                    ; (b1182: + u16 parts, 4 x place, offset x ($7FFF stays put), offset y)
+CR_SIZE  = 102                   ; (b1182: + u16 parts, 4 x place, offset x ($7FFF stays put), offset y)
 CT_SIZE  = 72
 CT_ON    = 0                    ; laid out
 CT_HX    = 2                    ; the head's square as last seen
@@ -316,6 +316,8 @@ KcMark:
         bne .out
         ldx KcT
         lda >KcTab+CT_N,x
+        beq .out
+        dec a                   ; (not the tail: it moves on next step - Windows lets the head into it, so it never boxes itself in)
         sta KcM
         txa
         clc
@@ -372,7 +374,7 @@ KcUpdate:
         lda KcY
         cmp >KcTab+CT_HY,x
         beq .nx
-.mv:    jsr KcUnmarkTail        ; (its tail end moves on: that square free again)
+.mv:    jsr KcUnmarkAll         ; (its old squares free again - then the new ones taken, below: no square left blocked behind it)
         jsr KcFill              ; (more than a square since last time: the squares between too)
         jsr KcStep
 .nx:    jsr KcOf                ; its body's squares taken
@@ -393,7 +395,41 @@ KcLay:
         sta >KcTab+CT_HY,x
         lda KcLen
         sta >KcTab+CT_N,x
-        stz KcDX
+        lda >KcEnt+68           ; laid as the Map Editor shows it (the editor worked it out: free squares, round trees - b1184)
+        beq .str
+        cmp KcLen
+        bcc .nn0
+        lda KcLen
+.nn0:   sta >KcTab+CT_N,x
+        sta KcM
+        txa
+        clc
+        adc #CT_CELLS
+        tax
+        ldy #0
+.pc:    cpy KcM
+        bcs .pd
+        phx
+        tya
+        asl a
+        tax
+        lda >KcEnt+70,x         ; x, y bytes
+        plx
+        pha
+        and #$00FF
+        sta >KcTab,x
+        pla
+        xba
+        and #$00FF
+        sta >KcTab+2,x
+        inx
+        inx
+        inx
+        inx
+        iny
+        bra .pc
+.pd:    rts
+.str:   stz KcDX
         stz KcDY
         lda KcLFace
         and #3
@@ -497,6 +533,80 @@ KcFill:
         sta KcY
         rts
 
+; every cell: its square free again (where it is marked a character and no real one stands there)
+KcUnmarkAll:
+        ldx KcT
+        lda >KcTab+CT_N,x
+        sta KcM
+        txa
+        clc
+        adc #CT_CELLS
+        sta KcMO
+.l:     lda KcM
+        beq .o
+        ldx KcMO
+        lda >KcTab+2,x
+        tay
+        lda >KcTab,x
+        tax
+        phx
+        phy
+        jsr KcRealAt            ; (someone really there: it stays taken)
+        ply
+        plx
+        bcs .n
+        jsr OccAt
+        cmp #2
+        bne .n
+        sep #$20
+        .a8
+        lda #0
+        sta [Ptr]
+        rep #$20
+        .a16
+.n:     lda KcMO
+        clc
+        adc #4
+        sta KcMO
+        dec KcM
+        bra .l
+.o:     rts
+; X, Y: a real character (not a body) stands there - carry set
+KcRealAt:
+        stx KcQX
+        sty KcQY
+        lda ChrPtr
+        sta SvPtr
+        lda ChrPtr+2
+        sta SvPtr+2
+        lda ChrCount
+        sta KcGuard
+.l:     lda KcGuard
+        beq .no
+        ldy #C_FLAGS
+        lda [SvPtr],y
+        and #4+8
+        bne .n
+        lda [SvPtr]
+        cmp KcQX
+        bne .n
+        ldy #2
+        lda [SvPtr],y
+        cmp KcQY
+        bne .n
+        sec
+        rts
+.n:     lda SvPtr
+        clc
+        adc #64
+        sta SvPtr
+        lda SvPtr+2
+        adc #0
+        sta SvPtr+2
+        dec KcGuard
+        bra .l
+.no:    clc
+        rts
 ; the last cell: its square free again (if it is marked a character there - not a real one standing on it)
 KcUnmarkTail:
         ldx KcT
@@ -535,8 +645,14 @@ KcUnmarkTail:
 ; not filled here - the IIgs moves a square at a time)
 KcStep:
         ldx KcT
-        lda KcLen               ; the last cell's offset: CT_CELLS + 4 (len - 1)
+        lda >KcTab+CT_N,x       ; (laid shorter - not enough room: one more each step till its length, as Windows)
+        cmp KcLen
+        bcs .full
+        inc a
+        sta >KcTab+CT_N,x
+.full:  lda >KcTab+CT_N,x       ; the last cell's offset: CT_CELLS + 4 (n - 1)
         beq .h
+        sta KcM
         dec a
         asl a
         asl a
@@ -545,7 +661,7 @@ KcStep:
         clc
         adc KcT
         tax
-        ldy KcLen
+        ldy KcM
 .sh:    dey
         beq .first
         lda >KcTab-4,x

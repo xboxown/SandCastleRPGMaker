@@ -6,7 +6,7 @@
         jmp crdraw              ; +3 after them: the bodies
         jmp crbodyat            ; +6 MX, MY = a square: carry set if a body lies there - WP its leader
 
-CRSZ = 68                       ; (b1182: + u16 parts, 4 x place, offset x ($7FFF stays put), offset y)
+CRSZ = 102                      ; (b1182: + u16 parts, 4 x place, offset x ($7FFF stays put), offset y)
 BP   = $b0                  ; (zero page: this overlay's own, as the others use $b0-$bf)
 CL   = $b4                  ; the leader's record (4 bytes)
 CTSZ = 70                       ; on, hx (2), hy (2), n, 16 cells of x (2), y (2)
@@ -194,7 +194,38 @@ crlay:  lda #0
         iny
         lda LEN
         sta (BP),y
+        ldz #68                 ; laid as the Map Editor shows it (worked out by the editor - b1184)
+        lda [P32],z
+        beq .str
+        cmp LEN
+        bcc .nn
+        lda LEN
+.nn:    ldy #5
+        sta (BP),y
+        sta N
+        ldx #0
+        ldy #6
+        ldz #70
+.pc:    cpx N
+        bcs .pd
+        lda [P32],z
+        sta (BP),y
+        iny
         lda #0
+        sta (BP),y
+        iny
+        inz
+        lda [P32],z
+        sta (BP),y
+        iny
+        lda #0
+        sta (BP),y
+        iny
+        inz
+        inx
+        bra .pc
+.pd:    rts
+.str:   lda #0
         sta DX
         sta DY
         ldz #8
@@ -345,7 +376,12 @@ crstep: lda #0
         jsr bptr
         ldy #5
         lda (BP),y
-        sta N
+        cmp LEN                 ; (laid shorter: one more each step till its length, as Windows)
+        bcs .full
+        clc
+        adc #1
+        sta (BP),y
+.full:  sta N
         beq .h
         tax                     ; from the last cell down to the second: cell k = cell k-1
         dex
