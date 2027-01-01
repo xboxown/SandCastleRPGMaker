@@ -299,6 +299,6 @@ public partial class U6GameWindow
     {
         bool invisible = Has(character, Ailment.Invisible);
         if (character == _player) { _playerImage.Opacity = invisible ? 0.4 : 1; return; }
-        if (MapCharacterOf(character)?.Visual is { } visual) visual.Opacity = !invisible ? 1 : character.IsInParty ? 0.4 : 0;
+        if (MapCharacterOf(character)?.Visual is { } visual && !_creatureBodies.Any(kb => kb.Leader.Character == character && kb.HeadImage is not null)) visual.Opacity = !invisible ? 1 : character.IsInParty ? 0.4 : 0; // (a Character Kit leader drawn by its Kit head: its own picture stays hidden - b1166)
     }
 }

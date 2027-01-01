@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1166** (2027-01-01) - Character Kit trail creatures: the leader's own (off-centre) picture stays hidden - the invisibility update and strikes no longer bring back a second head poking out to the right of the Kit head
 - **b1165** (2026-12-31) - Character Kit trail creatures: the head is drawn on its own square (not half way along a step) and squares skipped between two updates are filled in - the head never leaves a gap to its neck
 - **b1164** (2026-12-31) - Windows Ultima 6: a knocked out foe can be finished bare-handed (as the Apple IIgs); the weapon rule stays for Ultima 5
 - **b1163** (2026-12-31) - Character Kits: creature kind library - 12 guides (trail creature, big walker, rooted plant, lurker, flier, swimmer, hive, swarm, weak-spot boss, growing creature, stuck-then-flies, scripted boss), each several pages with a layout sketch, and Start from this kind (sets the Kit and suggested event pages)

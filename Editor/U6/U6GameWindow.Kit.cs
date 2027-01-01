@@ -137,6 +137,7 @@ public partial class U6GameWindow
                 : face switch { SpriteDirection.North => L.HeadNorth, SpriteDirection.East => L.HeadEast, SpriteDirection.West => L.HeadWest, _ => L.HeadSouth };
             if (link.SpriteName.Length == 0) link = face switch { SpriteDirection.North => L.HeadNorth, SpriteDirection.East => L.HeadEast, SpriteDirection.West => L.HeadWest, _ => L.HeadSouth };
             kb.HeadImage.Source = CreaturePicture(link);
+            if (kb.Leader.Visual is { } plain && plain.Opacity != 0) plain.Opacity = 0; // the leader's own picture stays hidden (a strike or a pose rebuilds it: it stood off-centre, a second head poking out - issues.odt 2026-12-31)
             var (hcx, hcy) = CellOf(kb.Leader.Character); // (on its square, as the body is - not half way along a step, a square away from its neck)
             Canvas.SetLeft(kb.HeadImage, hcx * _tileWidth);
             Canvas.SetTop(kb.HeadImage, hcy * _tileHeight);
