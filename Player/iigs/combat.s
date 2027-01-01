@@ -569,7 +569,10 @@ StepToward:
         sta GY
 ; ... toward GX, GY - along a way kept (path.s), else straight at it, else a way round searched for (path.s).
 StepToGoal:
-        jsr PathFollow
+        jsr KcIsLeader          ; a Character Kit creature's leader: north / south / east / west, as Windows (creature.s - b1185)
+        bcc .pf
+        jmp KcStepToGoal
+.pf:    jsr PathFollow
         bcc .st
         rts
 .st:    lda GX

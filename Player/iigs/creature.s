@@ -880,6 +880,102 @@ KcSide:
 .n:     lda #1
         rts
 
+; Carry set if CP is a creature's leader (KcOf's on this map, laid out).
+KcIsLeader:
+        lda >KcN
+        bne .go
+        clc
+        rts
+.go:    lda KcI
+        pha
+        stz KcI
+.l:     lda KcI
+        cmp >KcN
+        bcs .no
+        jsr KcOf
+        bcc .nx
+        lda KcL
+        cmp CP
+        bne .nx
+        lda KcL+2
+        cmp CP+2
+        bne .nx
+        pla
+        sta KcI
+        sec
+        rts
+.nx:    inc KcI
+        bra .l
+.no:    pla
+        sta KcI
+        clc
+        rts
+
+; A creature's leader toward GX, GY as Windows moves it (FindPathAStar: north / south / east / west only, its own body a wall - the
+; squirm of the Snake game): straight along the longer way first, then the other, then a way round (path.s); a diagonal only when
+; nothing else is left (the user, 2027-01-01: "diagonal only when it is the only available choice").
+KcStepToGoal:
+        lda GX
+        sec
+        sbc [CP]
+        jsr ShortX
+        sta KcGX                ; dx
+        jsr Sign
+        sta TDX
+        ldy #2
+        lda GY
+        sec
+        sbc [CP],y
+        jsr ShortY
+        sta KcGY                ; dy
+        jsr Sign
+        sta TDY
+        lda KcGX                ; |dx|, |dy|
+        bpl .ax
+        eor #$FFFF
+        inc a
+.ax:    sta KcD
+        lda KcGY
+        bpl .ay
+        eor #$FFFF
+        inc a
+.ay:    cmp KcD                 ; |dy| > |dx|: up / down first
+        beq .hfirst
+        bcs .vfirst
+.hfirst:
+        jsr .h
+        bcs .out
+        jsr .v
+        bcs .out
+        bra .round
+.vfirst:
+        jsr .v
+        bcs .out
+        jsr .h
+        bcs .out
+.round: jsr PathStep            ; a way round
+        bcs .out
+        lda TDX                 ; the last resort: the diagonal
+        sta SDX
+        lda TDY
+        sta SDY
+        jmp TryCharStep
+.out:   rts
+.h:     lda TDX
+        bne .h1
+        clc
+        rts
+.h1:    sta SDX
+        stz SDY
+        jmp TryCharStep
+.v:     lda TDY
+        bne .v1
+        clc
+        rts
+.v1:    sta SDY
+        stz SDX
+        jmp TryCharStep
+
 ; EXT 69 CHMOVE map idx kind (8 bytes): Change Movement (Windows ChangeMovementCommand) - its flags' sea / air bits ($1000 / $2000;
 ; 0 land, 1 sea, 2 air, 3 stationary, 4 ghost - the last two: on foot here)
 XtChMove:

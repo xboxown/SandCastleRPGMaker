@@ -1557,8 +1557,27 @@ random: sta EXA
         rts
 
 ; toward GX, GY: straight, else along one way or the other (paths round things: with their port)
+KLT = $10E0
 steptogoal:
-        jsr pfollow             ; a way kept round something: its next step (overlay 35)
+        ldx KLT                 ; a Character Kit creature's leader (overlay 63 lists them): as Windows, north / south / east / west (b1185)
+        beq .pf
+        ldy #0
+.kl:    lda KLT+1,y
+        cmp Q32
+        bne .kn
+        lda KLT+2,y
+        cmp Q32+1
+        bne .kn
+        lda KLT+3,y
+        cmp Q32+2
+        bne .kn
+        jmp kcstep
+.kn:    iny
+        iny
+        iny
+        dex
+        bne .kl
+.pf:    jsr pfollow             ; a way kept round something: its next step (overlay 35)
         bcc .st
         rts
 .st:    lda GX
@@ -1617,6 +1636,70 @@ steptogoal:
         sta SDX
         jmp trystep
 .out:   rts
+; a creature's leader toward GX, GY: straight along the longer way, then the other, then a way round, a diagonal only as the last resort
+kcstep: lda GX
+        ldz #0
+        sec
+        sbc [Q32],z
+        sta KDX
+        jsr sign
+        sta TDX
+        lda GY
+        ldz #2
+        sec
+        sbc [Q32],z
+        sta KDY
+        jsr sign
+        sta TDY
+        lda KDX
+        bpl .a1
+        eor #$ff
+        clc
+        adc #1
+.a1:    sta KDX
+        lda KDY
+        bpl .a2
+        eor #$ff
+        clc
+        adc #1
+.a2:    cmp KDX
+        beq .hf
+        bcs .vf
+.hf:    jsr .h
+        bcs .o
+        jsr .v
+        bcs .o
+        bra .rd
+.vf:    jsr .v
+        bcs .o
+        jsr .h
+        bcs .o
+.rd:    jsr pstep
+        bcs .o
+        lda TDX
+        sta SDX
+        lda TDY
+        sta SDY
+        jmp trystep
+.o:     rts
+.h:     lda TDX
+        bne .h1
+        clc
+        rts
+.h1:    sta SDX
+        lda #0
+        sta SDY
+        jmp trystep
+.v:     lda TDY
+        bne .v1
+        clc
+        rts
+.v1:    sta SDY
+        lda #0
+        sta SDX
+        jmp trystep
+KDX:    .byte 0
+KDY:    .byte 0
 ; ---- path finding (overlay 35: path.s) - Q32 toward GX, GY ----
 pset:   ldx #3
 .c:     lda Q32,x

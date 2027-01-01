@@ -127,9 +127,11 @@ crn:    lda #M_CREATURES        ; how many (8 at most)
 .o:     sta CN
         rts
 
+KLT = $10E0                     ; the leaders on this map, for the monster chase (overlay 12): a count, then 8 x 3 bytes of their records (b1185)
 crupdate:
         jsr crn
         lda #0
+        sta KLT
         sta CI
 .l:     lda CI
         cmp CN
@@ -168,7 +170,21 @@ crupdate:
         cmp LY+1
         beq .hd
 .mv:    jsr crfill
-.hd:    jsr crhead
+.hd:    lda KLT                 ; (listed: it walks north / south / east / west like Windows)
+        cmp #8
+        bcs .hk
+        asl a
+        clc
+        adc KLT
+        tax
+        lda CL
+        sta KLT+1,x
+        lda CL+1
+        sta KLT+2,x
+        lda CL+2
+        sta KLT+3,x
+        inc KLT
+.hk:    jsr crhead
         jsr crparts             ; its glued parts beside it (b1182)
 .nx:    inc CI
         jmp .l
