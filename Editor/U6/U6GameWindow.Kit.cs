@@ -93,7 +93,14 @@ public partial class U6GameWindow
             var now = CellOf(kb.Leader.Character);
             if (now != kb.Head)
             {
-                kb.Cells.Insert(0, kb.Head);
+                // More than one square since last time (a fast step, a turn): the squares between filled in too, so the neck never leaves a gap (issues.odt 2026-12-31)
+                var at = kb.Head;
+                while (Math.Abs(now.X - at.X) + Math.Abs(now.Y - at.Y) > 1 && Math.Abs(now.X - at.X) + Math.Abs(now.Y - at.Y) < 8)
+                {
+                    kb.Cells.Insert(0, at);
+                    at = at.X != now.X ? (at.X + Math.Sign(now.X - at.X), at.Y) : (at.X, at.Y + Math.Sign(now.Y - at.Y));
+                }
+                kb.Cells.Insert(0, at);
                 while (kb.Images.Count < Math.Min(kb.Length, kb.Cells.Count)) { var im = new Image { Width = _tileWidth, Height = _tileHeight, IsHitTestVisible = false }; RenderOptions.SetBitmapScalingMode(im, BitmapScalingMode.NearestNeighbor); im.Effect = kb.Images.Count > 0 ? kb.Images[0].Effect : kb.HeadImage?.Effect; GameCanvas.Children.Add(im); kb.Images.Add(im); } // (grown: laid shorter, or Grow Part - tinted as the rest)
                 while (kb.Cells.Count > kb.Length) kb.Cells.RemoveAt(kb.Cells.Count - 1);
                 while (kb.Images.Count > kb.Cells.Count) { GameCanvas.Children.Remove(kb.Images[^1]); kb.Images.RemoveAt(kb.Images.Count - 1); }
@@ -130,8 +137,9 @@ public partial class U6GameWindow
                 : face switch { SpriteDirection.North => L.HeadNorth, SpriteDirection.East => L.HeadEast, SpriteDirection.West => L.HeadWest, _ => L.HeadSouth };
             if (link.SpriteName.Length == 0) link = face switch { SpriteDirection.North => L.HeadNorth, SpriteDirection.East => L.HeadEast, SpriteDirection.West => L.HeadWest, _ => L.HeadSouth };
             kb.HeadImage.Source = CreaturePicture(link);
-            Canvas.SetLeft(kb.HeadImage, kb.Leader.PixelX - _tileWidth / 2.0);
-            Canvas.SetTop(kb.HeadImage, kb.Leader.PixelY + _tileHeight / 2.0 - _tileHeight);
+            var (hcx, hcy) = CellOf(kb.Leader.Character); // (on its square, as the body is - not half way along a step, a square away from its neck)
+            Canvas.SetLeft(kb.HeadImage, hcx * _tileWidth);
+            Canvas.SetTop(kb.HeadImage, hcy * _tileHeight);
             Panel.SetZIndex(kb.HeadImage, ComputeDepthZIndex(kb.Leader.PixelX / _tileWidth, kb.Leader.PixelY / _tileHeight, 0) + 1);
         }
         for (int i = 0; i < kb.Images.Count; i++)
