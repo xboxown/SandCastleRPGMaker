@@ -1297,7 +1297,35 @@ strike: lda #<OV                ; from afar: ammo, the missile's flight (overlay
         jsr ovcall
         bcc .sh
         rts
-.sh:    ldx #3                  ; {1} the one who strikes, {0} the one struck
+.sh:    ldx $10E0               ; a Character Kit creature's leader strikes: its bite picture a moment, as Windows (overlay 63 - b1187)
+        beq .sh2
+        ldy #0
+.kb:    lda $10E1,y
+        cmp ATKP
+        bne .kn
+        lda $10E2,y
+        cmp ATKP+1
+        bne .kn
+        lda $10E3,y
+        cmp ATKP+2
+        bne .kn
+        lda ATKP                ; $10D8-$10DA its record, $10DB the frame it ends (22 frames: 450 ms at 50 Hz)
+        sta $10D8
+        lda ATKP+1
+        sta $10D9
+        lda ATKP+2
+        sta $10DA
+        lda FRAMES
+        clc
+        adc #22
+        sta $10DB
+        bra .sh2
+.kn:    iny
+        iny
+        iny
+        dex
+        bne .kb
+.sh2:   ldx #3                  ; {1} the one who strikes, {0} the one struck
 .a:     lda ATKP,x
         sta WP,x
         dex

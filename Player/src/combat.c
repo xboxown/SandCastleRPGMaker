@@ -966,6 +966,7 @@ static void strike(int attacker, int defender)
     int defval = stat(defender, K_COMBAT, 10) + (vitals_has(id_of(defender), 64) ? 3 : 0);
     int hit = (w && flag(w, "AutoHit")) || (u8_on() ? u8_hits(attacker, defender) : motionless(defender) || roll_to_win(attval, defval)); /* Ultima 8: Dexterity against Dexterity */
     fight_back(defender, attacker);
+    world_kit_struck(attacker); /* a creature's leader: its bite picture a moment (b1187) */
     if (u6_on()) u6_tell_attack(attacker, defender, hit); /* Ultima 6: "Andrew attacks rat." / "Missed!" in the text area */
     if (!hit) { show_hit(defender, "miss"); return; }
     land_blow(attacker, defender, weapon, NULL);

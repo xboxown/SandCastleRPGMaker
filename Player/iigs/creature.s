@@ -717,18 +717,19 @@ KcHeadLook:
 .l:     lda KcI
         cmp >KcN
         bcc .one
-        brl .keep
+.kpt:   brl .keep
+.nxt:   brl .nx
 .one:   jsr KcOf
-        bcc .nx
+        bcc .nxt
         lda KcL
         cmp ItemPtr
-        bne .nx
+        bne .nxt
         lda KcL+2
         cmp ItemPtr+2
-        bne .nx
+        bne .nxt
         ldx KcT
         lda >KcTab+CT_ON,x
-        beq .keep
+        beq .kpt
         lda >KcTab+CT_N,x
         beq .keep
         lda >KcTab+CT_HX,x      ; away from the neck (cell 0)
@@ -754,7 +755,27 @@ KcHeadLook:
         ldy #10                 ; south
         bra .pic
 .nrt:   ldy #6                  ; north
-.pic:   tyx
+.pic:   lda KcL                 ; striking: its bite picture (the heads' + 8) till the time is up (b1187)
+        cmp KcBiteL
+        bne .pk
+        lda KcL+2
+        cmp KcBiteL+2
+        bne .pk
+        phy
+        pha
+        pha
+        tool $2503              ; GetTick
+        pla
+        plx
+        sec
+        sbc KcBiteT
+        ply
+        bpl .pk
+        tya
+        clc
+        adc #8
+        tay
+.pk:    tyx
         lda >KcEnt,x
         cmp #$FFFF
         beq .keep
@@ -901,6 +922,46 @@ KcSide:
         rts
 .n:     lda #1
         rts
+
+; Strike: AtkP a creature's leader - its bite picture for 27 ticks (Windows: 450 ms), the view drawn with it now.
+KcBiteMark:
+        lda >KcN
+        bne .go
+        rts
+.go:    lda CP
+        pha
+        lda CP+2
+        pha
+        lda AtkP
+        sta CP
+        lda AtkP+2
+        sta CP+2
+        jsr KcIsLeader
+        bcc .no
+        lda AtkP
+        sta KcBiteL
+        lda AtkP+2
+        sta KcBiteL+2
+        pha
+        pha
+        tool $2503              ; GetTick
+        pla
+        plx
+        clc
+        adc #27
+        sta KcBiteT
+        pla
+        sta CP+2
+        pla
+        sta CP
+        jmp DrawView
+.no:    pla
+        sta CP+2
+        pla
+        sta CP
+        rts
+KcBiteL: .dw 0,0
+KcBiteT: .dw 0
 
 ; Carry set if CP is a creature's leader (KcOf's on this map, laid out).
 KcIsLeader:

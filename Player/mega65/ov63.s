@@ -487,7 +487,7 @@ crhead: lda #0
         jsr bptr
         ldy #5
         lda (BP),y
-        beq .o
+        lbeq .o
         ldy #1                  ; head x vs neck x
         lda (BP),y
         ldy #6
@@ -514,7 +514,25 @@ crhead: lda #0
         ldz #10                 ; south
         bra .pic
 .n:     ldz #6
-.pic:   lda [P32],z
+.pic:   lda CL                  ; striking (overlay 7 marks it): its bite picture, the heads' + 8, till its frame (b1187)
+        cmp $10D8
+        bne .pp
+        lda CL+1
+        cmp $10D9
+        bne .pp
+        lda CL+2
+        cmp $10DA
+        bne .pp
+        lda $10DB
+        sec
+        sbc FRAMES
+        beq .pp
+        bmi .pp
+        tza
+        clc
+        adc #8
+        taz
+.pp:    lda [P32],z
         sta SPR
         inz
         lda [P32],z

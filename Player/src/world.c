@@ -3569,7 +3569,7 @@ double worldDrawMs[6]; static double worldMark; /* testing: the ground, the floo
 static void kit_fire(int npc, int trigger, int value);
 static void kit_rotate(int ox, int oy, int facing, int *rx, int *ry);
 typedef struct Creature { int npc, len, n, laid, hx, hy, cx[16], cy[16]; const Sprite *look[18]; int parts, partActor[8], partMove[8], partOx[8], partOy[8], partToLeader[8], lastFacing; } Creature;
-static Creature creatures[16]; static int creatureCount; static const Actor *creaturesFor; static int creaturesForCount;
+static Creature creatures[16]; static uint32_t creatureBite[16]; static int creatureCount; static const Actor *creaturesFor; static int creaturesForCount;
 static const Sprite *kit_look(cJSON *looks, const char *name)
 {
     cJSON *l = get(looks, name);
@@ -3786,7 +3786,15 @@ static const Sprite *creature_head(int npc)
     int i = creature_of(npc); if (i < 0) return NULL;
     Creature *k = &creatures[i]; if (!k->laid || k->n == 0) return NULL;
     int s = creature_side(k->cx[0], k->cy[0], k->hx, k->hy); /* the head's side of the neck: the way it faces */
-    return k->look[s == 1 ? 0 : s == 4 ? 1 : s == 2 ? 2 : 3];
+    int h = s == 1 ? 0 : s == 4 ? 1 : s == 2 ? 2 : 3;
+    if ((int32_t)(creatureBite[i] - platform_ticks()) > 0 && k->look[4 + h]) return k->look[4 + h]; /* striking: its bite picture (b1187) */
+    return k->look[h];
+}
+/* a creature's leader strikes (combat.c): its bite picture 450 ms, as Windows CreatureStruck (b1187) */
+void world_kit_struck(int actor)
+{
+    if (actor <= 0) return;
+    int i = creature_of(actor - 1); if (i >= 0) creatureBite[i] = platform_ticks() + 450;
 }
 /* after the characters: every body's pieces, depth-sorted as characters are */
 static void creatures_draw(uint32_t ms, int cx, int cy, int *count)

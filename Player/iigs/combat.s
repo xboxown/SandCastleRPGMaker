@@ -753,7 +753,8 @@ Strike:
         jsr Shoot               ; from afar: ammo, the missile's flight (missile.s); carry set: can't
         bcc .go
         rts
-.go:    jsr AtkName
+.go:    jsr KcBiteMark          ; a creature's leader: its bite picture a moment, as Windows (creature.s - b1187)
+        jsr AtkName
         jsr DefName
         lda #W_ATTACKS          ; {1} attacks {0}.
         jsr Tell
