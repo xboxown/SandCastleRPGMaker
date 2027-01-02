@@ -1642,6 +1642,7 @@ public partial class U6GameWindow : Window
         if (_keysForbidden && !IsArrowKey(e.Key)) { e.Handled = true; return; } // Allow / Forbid Controls > Keys: only walking
         if (IsChoosingTarget && !_gameOver && !InCinema && ChooseTargetKey(e)) { e.Handled = true; return; } // "On what?": the cross on the map (U6GameWindow.Locks.cs)
         // Ultima 6's keys (U6GameWindow.U6Verbs.cs) - everything below is the Ultima 7 engine's, reached only for what they leave (Escape closing what's open).
+        if (_saveScreen is null && !_gameOver && !PlayerKnockedOut && !_objectOverlayOpen && !InCinema && !_restingNow && !IsChoosingTarget && !_isReadingBook && HudViewKeyTook(e)) { e.Handled = true; return; } // a panel view's keys (HUD Editor - b1190)
         if (_saveScreen is null && !_gameOver && !PlayerKnockedOut && !_objectOverlayOpen && !InCinema && !_restingNow && !IsChoosingTarget && !_isReadingBook && U6KeyTook(e)) { e.Handled = true; return; }
         if (e.Key == Key.S && !InCinema && !PlayerKnockedOut) { OpenSaveLoad(); e.Handled = true; return; } // Exult: S opens the Save/Load screen - even after dying, to load
         if (_gameOver) // the main character is dead: any key brings the menu (as Ultima 6's "Press a key" and the Apple IIgs - b857)

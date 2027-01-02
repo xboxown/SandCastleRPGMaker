@@ -77,7 +77,7 @@ public partial class U6GameWindow
     {
         if (Hud.First(HudPieceKind.CombatMode) is not { } piece || HudMember is not { } member) return false;
         if (!new Rect(piece.X, piece.Y, piece.Width, piece.Height).Contains(onScreen)) return false;
-        if (_hudView != HudPanelView.Inventory && HudPiece.ViewOf(piece.Kind) != HudPanelView.Always && HudPiece.ViewOf(piece.Kind) != _hudView) return false;
+        if (!Hud.Shown(piece, _hudView, _hudCustomView)) return false; // (not in the view shown - b1190)
         if (member == Avatar) return true; // "You can't change combat modes for the avatar."
         int i = Array.IndexOf(U6CombatModes, U6ModeOf(member));
         SetU6CombatMode(member, U6CombatModes[(i + 1) % U6CombatModes.Length]);

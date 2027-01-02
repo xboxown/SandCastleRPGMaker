@@ -856,6 +856,7 @@ public partial class U6GameWindow
 
     private void ToggleHudView()
     {
+        _hudCustomView = 0; // (a custom view: back to the inventory - b1190)
         _hudView = _hudView == HudPanelView.Inventory ? HudPanelView.Portrait : HudPanelView.Inventory;
         _hudPartyView = false;
         if (_hudView == HudPanelView.Portrait && _hudFocus == HudFocus.Panel) _hudFocus = HudFocus.Map;

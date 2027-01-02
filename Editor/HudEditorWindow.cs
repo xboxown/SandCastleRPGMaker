@@ -33,7 +33,8 @@ public sealed partial class HudEditorWindow : Window
     private readonly StackPanel _props = new();
     private readonly StackPanel _hudProps = new();
     private readonly ComboBox _zoomBox = new() { Width = 60, ItemsSource = new[] { 1, 2, 3, 4 }, SelectedItem = 2 };
-    private readonly ComboBox _viewBox = new() { Width = 170, ItemsSource = new[] { "Inventory", "Portrait and stats" }, SelectedIndex = 0 };
+    private readonly ComboBox _viewBox = new() { Width = 230 }; // (b1190: every view - Inventory, Portrait and stats, the maker's own)
+    private int _shownViewId;
     private readonly CheckBox _showNames = new() { Content = "Show names", IsChecked = true, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, FontSize = 11, Margin = new Thickness(0, 6, 0, 0) };
     private int _selectedId = -1;
@@ -49,7 +50,8 @@ public sealed partial class HudEditorWindow : Window
     private (Point Start, int Width, int Height)? _resize;
 
     private int Zoom => _zoomBox.SelectedItem is int z ? z : 2;
-    private HudPanelView ShownView => _viewBox.SelectedIndex == 1 ? HudPanelView.Portrait : HudPanelView.Inventory;
+    private HudPanelView ShownView => _shownViewId == 1 ? HudPanelView.Portrait : _shownViewId == 0 ? HudPanelView.Inventory : HudPanelView.Always;
+    private int ShownCustom => _shownViewId >= HudDesign.FirstCustomViewId ? _shownViewId : 0;
     private HudPiece? Piece => _hud.Piece(_selectedId);
 
     public HudEditorWindow(Ultima6Settings u6, SpriteDatabase sprites, StatDatabase stats, ResourceDatabase resources, BookDatabase books, ObjectDatabase objects,
@@ -131,6 +133,11 @@ public sealed partial class HudEditorWindow : Window
         tools.Children.Add(_zoomBox);
         tools.Children.Add(new TextBlock { Text = "Panel shows:", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(12, 0, 4, 0) });
         tools.Children.Add(_viewBox);
+        tools.Children.Add(MakeButton("Add view", AddView));
+        tools.Children.Add(MakeButton("Rename", RenameView));
+        tools.Children.Add(MakeButton("Delete", DeleteView));
+        tools.Children.Add(MakeButton("Keys...", SetViewKeys));
+        tools.Children.Add(MakeButton("Default", MakeViewDefault));
         tools.Children.Add(_showNames);
         top.Children.Add(tools);
         top.Children.Add(Note("Click a piece to pick it; drag to move it, drag its corner to size it. Arrows: 1px (Shift: 8px). Delete: remove. Ctrl+D: duplicate. " +
@@ -176,7 +183,12 @@ public sealed partial class HudEditorWindow : Window
             Redraw();
         };
         _zoomBox.SelectionChanged += (_, _) => Redraw();
-        _viewBox.SelectionChanged += (_, _) => Redraw();
+        _viewBox.SelectionChanged += (_, _) =>
+        {
+            if (_refreshing || _viewBox.SelectedItem is not ViewChoice v) return;
+            _shownViewId = v.Id;
+            Redraw();
+        };
         _showNames.Click += (_, _) => Redraw();
         _canvas.MouseLeftButtonDown += Canvas_MouseLeftButtonDown;
         _canvas.MouseMove += Canvas_MouseMove;
@@ -209,7 +221,137 @@ public sealed partial class HudEditorWindow : Window
         RefreshHudList();
         ShowHudProps();
         RefreshList();
+        RefreshViews();
         _lastJson = HudJson();
+        Redraw();
+    }
+
+    // ---------- The panel's views (b1190): Inventory, Portrait and stats, and the maker's own - each its keys; one the default ----------
+
+    private sealed record ViewChoice(int Id, string Display);
+
+    private int MostViews => ProjectSession.IsAppleIIgs || ProjectSession.IsMega65 ? 4 : int.MaxValue;
+
+    private void RefreshViews()
+    {
+        _refreshing = true;
+        var list = _hud.AllViews().Select(v => new ViewChoice(v.Id, v.Name + (v.Keys.Length > 0 ? $"   [{v.Keys}]" : "") + (v.Id == _hud.DefaultView ? "   (default)" : ""))).ToList();
+        if (!list.Any(v => v.Id == _shownViewId)) _shownViewId = 0;
+        _viewBox.ItemsSource = list;
+        _viewBox.SelectedItem = list.First(v => v.Id == _shownViewId);
+        _refreshing = false;
+    }
+
+    private void ShowView(int id)
+    {
+        _shownViewId = id;
+        RefreshViews();
+    }
+
+    private string? AskName(string title, string current)
+    {
+        var box = new TextBox { Text = current, Width = 260, Margin = new Thickness(0, 6, 0, 8) };
+        var ok = new Button { Content = "OK", IsDefault = true, Width = 70, Margin = new Thickness(0, 0, 6, 0) };
+        var cancel = new Button { Content = "Cancel", IsCancel = true, Width = 70 };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        row.Children.Add(ok); row.Children.Add(cancel);
+        var panel = new StackPanel { Margin = new Thickness(12) };
+        panel.Children.Add(new TextBlock { Text = "Its name:" }); panel.Children.Add(box); panel.Children.Add(row);
+        var w = new Window { Title = title, Content = panel, SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize, Owner = this, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+        ok.Click += (_, _) => w.DialogResult = true;
+        w.Loaded += (_, _) => { box.Focus(); box.SelectAll(); };
+        return w.ShowDialog() == true && box.Text.Trim().Length > 0 ? box.Text.Trim() : null;
+    }
+
+    private void AddView()
+    {
+        if (_hud.AllViews().Count() >= MostViews)
+        {
+            MessageBox.Show(this, $"An Apple IIgs or MEGA65 game has at most {MostViews} panel views.", "HUD Editor", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        if (AskName("Add a panel view", $"View {_hud.CustomViews.Count + 1}") is not { } name) return;
+        var view = new HudPanelViewDef { Id = _hud.NextViewId(), Name = name };
+        _hud.CustomViews.Add(view);
+        ShowView(view.Id);
+        _status.Text = $"\"{name}\" added: pick a panel piece and set its \"Shows in view\" to it, then give the view its keys (Keys...).";
+        Redraw();
+    }
+
+    private void RenameView()
+    {
+        var current = _hud.AllViews().First(v => v.Id == _shownViewId);
+        if (AskName("Rename the panel view", current.Name) is not { } name) return;
+        if (_shownViewId == 0) _hud.InventoryViewName = name;
+        else if (_shownViewId == 1) _hud.PortraitViewName = name;
+        else _hud.CustomViews.First(v => v.Id == _shownViewId).Name = name;
+        RefreshViews();
+        ShowProps();
+        Redraw();
+    }
+
+    private void DeleteView()
+    {
+        if (_shownViewId < HudDesign.FirstCustomViewId)
+        {
+            MessageBox.Show(this, "The inventory and the portrait and stats are the game's own views - they can be renamed and given keys, not deleted. " +
+                "(So there is always a panel view.)", "HUD Editor", MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var view = _hud.CustomViews.First(v => v.Id == _shownViewId);
+        if (MessageBox.Show(this, $"Delete the view \"{view.Name}\"? Its pieces go back to their own views.", "HUD Editor", MessageBoxButton.YesNo, MessageBoxImage.Question) != MessageBoxResult.Yes) return;
+        _hud.CustomViews.Remove(view);
+        foreach (var p in _hud.Pieces.Where(p => p.ViewId == view.Id)) p.ViewId = 0;
+        if (_hud.DefaultView == view.Id) _hud.DefaultView = 0;
+        ShowView(0);
+        ShowProps();
+        Redraw();
+    }
+
+    private void MakeViewDefault()
+    {
+        _hud.DefaultView = _shownViewId;
+        _status.Text = "The game starts with this view, and shows it again after resting.";
+        RefreshViews();
+        Redraw();
+    }
+
+    /// <summary>The view's keys: up to three pressed together (Ctrl, Shift, Alt and a key), the other views' shown; none - Clear.</summary>
+    private void SetViewKeys()
+    {
+        var current = _hud.AllViews().First(v => v.Id == _shownViewId);
+        string keys = current.Keys;
+        var shown = new TextBlock { FontSize = 18, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 8, 0, 8), Text = keys.Length > 0 ? keys : "(none)" };
+        var others = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 11, Opacity = 0.8,
+            Text = "The other views' keys:\n" + string.Join("\n", _hud.AllViews().Where(v => v.Id != _shownViewId).Select(v => $"  {v.Name}: {(v.Keys.Length > 0 ? v.Keys : "(none)")}")) };
+        var warn = new TextBlock { Foreground = Brushes.IndianRed, TextWrapping = TextWrapping.Wrap, FontSize = 11 };
+        var ok = new Button { Content = "OK", Width = 70, Margin = new Thickness(0, 0, 6, 0) };
+        var clear = new Button { Content = "Clear", Width = 70, Margin = new Thickness(0, 0, 6, 0) };
+        var cancel = new Button { Content = "Cancel", IsCancel = true, Width = 70 };
+        var row = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, Margin = new Thickness(0, 8, 0, 0) };
+        row.Children.Add(ok); row.Children.Add(clear); row.Children.Add(cancel);
+        var panel = new StackPanel { Margin = new Thickness(12), Width = 340 };
+        panel.Children.Add(new TextBlock { Text = $"Press the keys that show \"{current.Name}\" in the game - up to three together (Ctrl, Shift, Alt and one key), e.g. Ctrl+Shift+K.", TextWrapping = TextWrapping.Wrap });
+        panel.Children.Add(shown); panel.Children.Add(warn); panel.Children.Add(others); panel.Children.Add(row);
+        var w = new Window { Title = "Panel view keys", Content = panel, SizeToContent = SizeToContent.WidthAndHeight, ResizeMode = ResizeMode.NoResize, Owner = this, WindowStartupLocation = WindowStartupLocation.CenterOwner };
+        w.PreviewKeyDown += (_, e) =>
+        {
+            var key = e.Key == Key.System ? e.SystemKey : e.Key;
+            if (key == Key.Escape) return;
+            string combo = HudKeyCombo.Of(Keyboard.Modifiers, key);
+            if (combo.Length == 0) { e.Handled = true; return; }
+            var taken = _hud.AllViews().FirstOrDefault(v => v.Id != _shownViewId && string.Equals(v.Keys, combo, StringComparison.OrdinalIgnoreCase));
+            warn.Text = taken.Name is { } tn && taken.Keys is { Length: > 0 } ? $"{combo} already shows \"{tn}\"." : "";
+            if (warn.Text.Length == 0) { keys = combo; shown.Text = combo; }
+            e.Handled = true;
+        };
+        ok.Click += (_, _) => w.DialogResult = true;
+        clear.Click += (_, _) => { keys = ""; w.DialogResult = true; };
+        if (w.ShowDialog() != true) return;
+        if (_shownViewId == 0) _hud.InventoryKeys = keys;
+        else if (_shownViewId == 1) _hud.PortraitKeys = keys;
+        else _hud.CustomViews.First(v => v.Id == _shownViewId).Keys = keys;
+        RefreshViews();
         Redraw();
     }
 
@@ -257,6 +399,7 @@ public sealed partial class HudEditorWindow : Window
             prop.SetValue(_hud, prop.GetValue(was));
         _lastJson = json;
         if (_hud.Piece(_selectedId) is null) _selectedId = -1;
+        RefreshViews();
         ShowHudProps();
         RefreshList();
         ShowProps();
@@ -323,6 +466,8 @@ public sealed partial class HudEditorWindow : Window
         _undo.Clear(); // (another HUD: its own changes from here)
         _redo.Clear();
         _lastJson = HudJson();
+        _shownViewId = 0;
+        RefreshViews();
         RefreshHudList();
         ShowHudProps();
         RefreshList();
@@ -537,8 +682,9 @@ public sealed partial class HudEditorWindow : Window
         if (kind == HudPieceKind.CarriedItems) { piece.Columns = 4; piece.Rows = 3; }
         if (kind == HudPieceKind.Label) piece.Text = "Words";
         // A piece of the panel's view shows it in the editor.
-        if (HudPiece.ViewOf(kind) == HudPanelView.Portrait) _viewBox.SelectedIndex = 1;
-        else if (HudPiece.ViewOf(kind) == HudPanelView.Inventory) _viewBox.SelectedIndex = 0;
+        if (ShownCustom > 0 && HudPiece.IsPanelContent(kind)) piece.ViewId = ShownCustom; // (added while a view of the maker's is shown: in it)
+        else if (HudPiece.ViewOf(kind) == HudPanelView.Portrait) ShowView(1);
+        else if (HudPiece.ViewOf(kind) == HudPanelView.Inventory) ShowView(0);
         _hud.Pieces.Add(piece);
         RefreshList();
         Select(piece.Id);
@@ -613,6 +759,22 @@ public sealed partial class HudEditorWindow : Window
         _props.Children.Clear();
         if (Piece is not { } piece) { _props.Children.Add(Note("Pick a piece, or add one from the toolbox.")); return; }
         _props.Children.Add(new TextBlock { Text = HudPiece.KindName(piece.Kind), FontWeight = FontWeights.Bold, Margin = new Thickness(0, 6, 0, 2) });
+        if (HudPiece.IsPanelContent(piece.Kind)) // which panel view shows it (b1190)
+        {
+            var own = HudPiece.ViewOf(piece.Kind);
+            var choices = new List<ViewChoice> { new(0, own == HudPanelView.Portrait ? $"Its own: {_hud.PortraitViewName}" : own == HudPanelView.Inventory ? $"Its own: {_hud.InventoryViewName}" : "Its own: every view") };
+            choices.AddRange(_hud.CustomViews.Select(v => new ViewChoice(v.Id, v.Name)));
+            var pick = new ComboBox { Width = 230, ItemsSource = choices, DisplayMemberPath = nameof(ViewChoice.Display) };
+            pick.SelectedItem = choices.FirstOrDefault(c => c.Id == piece.ViewId) ?? choices[0];
+            pick.SelectionChanged += (_, _) =>
+            {
+                if (pick.SelectedItem is not ViewChoice c) return;
+                piece.ViewId = c.Id;
+                if (c.Id > 0) ShowView(c.Id);
+                Redraw();
+            };
+            _props.Children.Add(Labeled("Shows in view:", pick));
+        }
         _props.Children.Add(Note(KindHelp(piece.Kind)));
         _props.Children.Add(Field("Name", piece.Name, s => { piece.Name = s.Length > 0 ? s : piece.Name; RefreshList(); Redraw(); }, 220));
         var place = new WrapPanel();
@@ -894,8 +1056,7 @@ public sealed partial class HudEditorWindow : Window
         // As the game draws them: the HUD's pieces in list order, then the panel's contents over them, then pictures ticked In front.
         foreach (var piece in _hud.Pieces.OrderBy(p => p.Kind == HudPieceKind.Picture && p.InFront ? 2 : HudPiece.IsPanelContent(p.Kind) ? 1 : 0))
         {
-            var view = HudPiece.ViewOf(piece.Kind);
-            if (view != HudPanelView.Always && view != ShownView) continue;
+            if (!_hud.Shown(piece, ShownView, ShownCustom)) continue; // (the view shown - b1190)
             if (_hiddenIds.Contains(piece.Id)) continue; // (hidden here only, while designing)
             var visual = PieceVisual(piece, z);
             Canvas.SetLeft(visual, piece.X * z);
@@ -1052,8 +1213,7 @@ public sealed partial class HudEditorWindow : Window
         for (int i = _hud.Pieces.Count - 1; i >= 0; i--)
         {
             var piece = _hud.Pieces[i];
-            var view = HudPiece.ViewOf(piece.Kind);
-            if (view != HudPanelView.Always && view != ShownView) continue;
+            if (!_hud.Shown(piece, ShownView, ShownCustom)) continue; // (the view shown - b1190)
             if (_hiddenIds.Contains(piece.Id)) continue; // (hidden: clicks go to what is under it)
             var (w, h) = SizeOf(piece);
             if (p.X >= piece.X && p.Y >= piece.Y && p.X < piece.X + w && p.Y < piece.Y + h) return piece;

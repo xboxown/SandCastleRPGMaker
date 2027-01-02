@@ -37,6 +37,9 @@ public partial class U6GameWindow
     /// <summary>The member shown in the panel (null: the main character) and which view - Ultima 6's inventory or portrait.</summary>
     private CharacterDefinition? _hudMember;
     private HudPanelView _hudView = HudPanelView.Inventory;
+    /// <summary>A custom panel view shown (its Id - b1190), 0 none: then _hudView is Always (neither inventory nor portrait).</summary>
+    private int _hudCustomView;
+    private bool _hudDefaultViewSet;
     /// <summary>The text area: lines already said (wrapped to its width), and the line being typed (a verb's prompt: "Move-").</summary>
     private readonly List<string> _hudLines = new();
     private string _hudPrompt = string.Empty;
@@ -185,6 +188,12 @@ public partial class U6GameWindow
 
     private void RefreshHudPanel()
     {
+        if (!_hudDefaultViewSet) // the game's first look at the panel: the HUD's default view (b1190)
+        {
+            _hudDefaultViewSet = true;
+            if (Hud.DefaultView == 1) _hudView = HudPanelView.Portrait;
+            else if (Hud.DefaultView >= HudDesign.FirstCustomViewId && Hud.CustomViews.Any(v => v.Id == Hud.DefaultView)) { _hudCustomView = Hud.DefaultView; _hudView = HudPanelView.Always; }
+        }
         foreach (var animator in _hudPanelAnimators) animator.Stop();
         _hudPanelAnimators.Clear();
         foreach (var visual in _hudPanelVisuals) HudLayer.Children.Remove(visual);
@@ -220,8 +229,7 @@ public partial class U6GameWindow
         }
         foreach (var piece in HudPiecesNow)
         {
-            var view = HudPiece.ViewOf(piece.Kind);
-            if (view != HudPanelView.Always && view != _hudView) continue;
+            if (!Hud.Shown(piece, _hudView, _hudCustomView)) continue; // (its view: inventory, portrait, a custom one - b1190)
             FrameworkElement? visual = piece.Kind switch
             {
                 HudPieceKind.MemberName => HudWordsAt(piece, member.Name),

@@ -325,6 +325,8 @@ public class HudPiece
     public HudPieceKind Kind { get; set; }
     /// <summary>The HUD Editor only (b1189): locked - it can't be dragged, nudged or resized there (its settings still change).</summary>
     public bool Locked { get; set; }
+    /// <summary>The panel's view it shows in (b1190): 0 - its kind's own (inventory, portrait, always); else a custom view's Id.</summary>
+    public int ViewId { get; set; }
     public int X { get; set; }
     public int Y { get; set; }
     public int Width { get; set; } = 16;
@@ -450,6 +452,30 @@ public class HudDesign
     /// <summary>Ultima 6 Apple IIgs mode: the screen asking for another floppy, and the floppies' names.</summary>
     public DiskSwapScreen DiskSwap { get; set; } = new();
 
+    /// <summary>The panel's own views (b1190 - HUD Editor > Panel shows): besides Inventory and Portrait and stats, as many as wanted
+    /// (Apple IIgs and MEGA65: 4 views in all). Each its name and its keys (up to three pressed together, "Ctrl+Shift+K") that show it.</summary>
+    public List<HudPanelViewDef> CustomViews { get; set; } = new();
+    public string InventoryViewName { get; set; } = "Inventory";
+    public string PortraitViewName { get; set; } = "Portrait and stats";
+    public string InventoryKeys { get; set; } = "";
+    public string PortraitKeys { get; set; } = "";
+    /// <summary>The view shown when the game starts and after resting: 0 inventory, 1 portrait and stats, else a custom view's Id.</summary>
+    public int DefaultView { get; set; }
+    public const int FirstCustomViewId = 100;
+    public int NextViewId() => CustomViews.Count == 0 ? FirstCustomViewId : Math.Max(FirstCustomViewId, CustomViews.Max(v => v.Id) + 1);
+    /// <summary>Is the piece shown with the panel in this view (builtin: inventory / portrait; custom: a custom view's Id, 0 none)?</summary>
+    public bool Shown(HudPiece p, HudPanelView builtin, int custom)
+    {
+        if (p.ViewId > 0 && CustomViews.Any(v => v.Id == p.ViewId)) return custom == p.ViewId;
+        var own = HudPiece.ViewOf(p.Kind);
+        if (own == HudPanelView.Always) return true;
+        if (custom > 0) return false;
+        return own == builtin;
+    }
+    /// <summary>Every view: (id, name, keys) - 0 inventory, 1 portrait, then the custom ones.</summary>
+    public IEnumerable<(int Id, string Name, string Keys)> AllViews() =>
+        new[] { (0, InventoryViewName, InventoryKeys), (1, PortraitViewName, PortraitKeys) }.Concat(CustomViews.Select(v => (v.Id, v.Name, v.Keys)));
+
     public HudPiece? Piece(int id) => Pieces.FirstOrDefault(p => p.Id == id);
     public HudPiece? First(HudPieceKind kind) => Pieces.FirstOrDefault(p => p.Kind == kind);
     /// <summary>The main panel (the first Panel: one member's inventory or portrait); every other Panel is a custom panel.</summary>
@@ -458,6 +484,14 @@ public class HudDesign
     /// <summary>A piece by its name (the event commands name them).</summary>
     public HudPiece? Named(string name) => Pieces.FirstOrDefault(p => string.Equals(p.Name.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase));
     public int NextId() => Pieces.Count == 0 ? 1 : Pieces.Max(p => p.Id) + 1;
+}
+
+/// <summary>A panel view of the maker's own (b1190): its name, its keys (up to three together) - the pieces ticked for it show then.</summary>
+public class HudPanelViewDef
+{
+    public int Id { get; set; }
+    public string Name { get; set; } = "View";
+    public string Keys { get; set; } = "";
 }
 
 /// <summary>

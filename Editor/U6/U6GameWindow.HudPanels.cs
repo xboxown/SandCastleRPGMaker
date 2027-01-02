@@ -53,7 +53,42 @@ public partial class U6GameWindow
     /// <summary>The panel shown in one view (inventory, portrait and stats).</summary>
     private void SetHudView(HudPanelView view)
     {
+        if (_hudCustomView != 0) { _hudCustomView = 0; _hudView = view == HudPanelView.Inventory ? HudPanelView.Portrait : HudPanelView.Inventory; }
         if (_hudView != view) ToggleHudView();
+    }
+
+    /// <summary>A view by its Id (b1190): 0 inventory, 1 portrait and stats, else a custom one (unknown: the inventory).</summary>
+    private void SetHudViewId(int id)
+    {
+        if (id >= HudDesign.FirstCustomViewId && Hud.CustomViews.Any(v => v.Id == id))
+        {
+            _hudCustomView = id;
+            _hudView = HudPanelView.Always; // (neither the inventory nor the portrait)
+            _hudPartyView = false;
+            if (_hudFocus == HudFocus.Panel) _hudFocus = HudFocus.Map;
+            RefreshHudPanel();
+            DrawHudCursors();
+            return;
+        }
+        SetHudView(id == 1 ? HudPanelView.Portrait : HudPanelView.Inventory);
+    }
+
+    /// <summary>The game starts, or the party wakes: the HUD's default view (HUD Editor > Panel shows > Default).</summary>
+    private void ShowDefaultHudView()
+    {
+        _hudDefaultViewSet = true;
+        if (Hud.DefaultView != 0) SetHudViewId(Hud.DefaultView);
+    }
+
+    /// <summary>A view's keys pressed (HUD Editor > Panel shows > Keys): that view. True if they were some view's.</summary>
+    private bool HudViewKeyTook(KeyEventArgs e)
+    {
+        if (e.IsRepeat) return false;
+        string pressed = HudKeyCombo.Of(Keyboard.Modifiers, e.Key == Key.System ? e.SystemKey : e.Key);
+        if (pressed.Length == 0) return false;
+        foreach (var (id, _, keys) in Hud.AllViews())
+            if (keys.Length > 0 && string.Equals(keys, pressed, StringComparison.OrdinalIgnoreCase)) { SetHudViewId(id); return true; }
+        return false;
     }
 
     /// <summary>The cursor picked the Character Sprite (issues.odt 2026-12-08, Savage Empire / Martian Dreams): a thing being moved -

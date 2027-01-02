@@ -266,6 +266,7 @@ public partial class U6GameWindow
             {
                 ViewportHost.Children.Remove(dark);
                 _restingNow = false;
+                ShowDefaultHudView(); // (awake: the HUD's default view - b1190)
                 onWake?.Invoke();
                 StatusText.Text = $"You wake, rested ({hours} hour{(hours == 1 ? "" : "s")} have passed).";
             };
