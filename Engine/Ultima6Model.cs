@@ -323,6 +323,8 @@ public class HudPiece
     public int Id { get; set; }
     public string Name { get; set; } = string.Empty;
     public HudPieceKind Kind { get; set; }
+    /// <summary>The HUD Editor only (b1189): locked - it can't be dragged, nudged or resized there (its settings still change).</summary>
+    public bool Locked { get; set; }
     public int X { get; set; }
     public int Y { get; set; }
     public int Width { get; set; } = 16;
@@ -413,7 +415,7 @@ public class HudPiece
     /// <summary>Only one of these on a HUD.</summary>
     public static bool IsSingle(HudPieceKind kind) => kind is HudPieceKind.GameView or HudPieceKind.TextArea; // (panels: as many as wanted, at least one)
 
-    public override string ToString() => $"{Name}  ({KindName(Kind)})";
+    public override string ToString() => $"{(Locked ? "\U0001F512 " : "")}{Name}  ({KindName(Kind)})";
 }
 
 public enum HudPanelView { Always, Inventory, Portrait }

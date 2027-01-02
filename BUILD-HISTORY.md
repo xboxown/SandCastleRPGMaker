@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1189** (2027-01-01) - HUD Editor: lock pieces (right-click or Lock / Unlock, Lock all / Unlock all; a tiny padlock on the canvas and in the list; saved), Undo / Redo (Ctrl+Z, Ctrl+Y / Ctrl+Shift+Z, 50 steps - moves, nudges, resizes, adds, deletes, locks and settings), Hide / Show pieces while designing (the editor only, never saved, all shown again when it closes)
 - **b1188** (2027-01-01) - MEGA65: a new game after dying no longer freezes or crashes (the music interrupt chained to itself / into the core being copied over); held arrows walk as Windows - the next step when the beat is up while held, the keyboard's repeat and its leftovers ignored, stops when let go; IIgs + MEGA65: Character Kit leaders never step diagonally (no way round: they wait, as Windows' 4-way FindPath)
 - **b1187** (2027-01-01) - Character Kit leaders open their mouth when they strike - their bite picture for 450 ms, as Windows (Apple IIgs, MEGA65, C player); MEGA65: the stacks' numbers pulse as Windows (their animations never cut off by the 31-sprite limit)
 - **b1186** (2027-01-01) - MEGA65: Character Kit bodies follow their head again (a flag test broken in b1184 skipped every step once the body was full length); the bodies kept in the core, not the overlay (it is reloaded and forgot them); IIgs + MEGA65: the Map Editor's starting body used only while the head is still where it was put

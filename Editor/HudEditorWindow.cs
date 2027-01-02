@@ -38,6 +38,13 @@ public sealed partial class HudEditorWindow : Window
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, FontSize = 11, Margin = new Thickness(0, 6, 0, 0) };
     private int _selectedId = -1;
     private bool _refreshing;
+    // b1189: the editor's own - pieces hidden while designing (never saved: all shown again when the editor closes), and Undo / Redo
+    private readonly HashSet<int> _hiddenIds = new();
+    private readonly LinkedList<string> _undo = new();
+    private readonly Stack<string> _redo = new();
+    private string _lastJson = "";
+    private bool _restoring;
+    private const int UndoSteps = 50;
     private (Point Start, int X, int Y)? _drag;
     private (Point Start, int Width, int Height)? _resize;
 
@@ -144,7 +151,16 @@ public sealed partial class HudEditorWindow : Window
         buttons.Children.Add(MakeButton("Delete", DeletePiece));
         buttons.Children.Add(MakeButton("Backward", () => MovePiece(-1)));
         buttons.Children.Add(MakeButton("Forward", () => MovePiece(1)));
+        buttons.Children.Add(MakeButton("Lock / Unlock", ToggleLock));
+        buttons.Children.Add(MakeButton("Lock all", () => LockAll(true)));
+        buttons.Children.Add(MakeButton("Unlock all", () => LockAll(false)));
+        buttons.Children.Add(MakeButton("Hide / Show", ToggleHidden));
+        buttons.Children.Add(MakeButton("Show all", () => { _hiddenIds.Clear(); RefreshList(); Redraw(); }));
+        buttons.Children.Add(MakeButton("Undo", Undo));
+        buttons.Children.Add(MakeButton("Redo", Redo));
         right.Children.Add(buttons);
+        right.Children.Add(Note("Lock: the piece can't be dragged, nudged or resized here (its settings still change). Hide: only here, while you design - " +
+            "the game still shows it, and every piece is shown again when the HUD Editor closes. Ctrl+Z undoes, Ctrl+Y or Ctrl+Shift+Z redoes (50 steps)."));
         right.Children.Add(_pieceList);
         right.Children.Add(_props);
         var rightScroll = new ScrollViewer { Content = right, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
@@ -171,11 +187,107 @@ public sealed partial class HudEditorWindow : Window
             _resize = null;
             _canvas.ReleaseMouseCapture();
             ShowProps();
+            Track(); // (the whole drag: one step to undo)
         };
+        var menu = new ContextMenu();
+        var lockItem = new MenuItem();
+        lockItem.Click += (_, _) => ToggleLock();
+        var hideItem = new MenuItem { Header = "Hide here (the editor only)" };
+        hideItem.Click += (_, _) => ToggleHidden();
+        menu.Items.Add(lockItem);
+        menu.Items.Add(hideItem);
+        menu.Opened += (_, _) => lockItem.Header = Piece is { Locked: true } ? "Unlock" : "Lock";
+        _canvas.MouseRightButtonDown += (_, e) =>
+        {
+            var at = e.GetPosition(_canvas);
+            if (PieceAt(new Point(at.X / Zoom, at.Y / Zoom)) is { } hit && hit.Id != _selectedId) Select(hit.Id);
+        };
+        _canvas.ContextMenu = menu;
+        Closed += (_, _) => _hiddenIds.Clear(); // (hidden only while designing)
         PreviewKeyDown += Window_PreviewKeyDown;
 
         RefreshHudList();
         ShowHudProps();
+        RefreshList();
+        _lastJson = HudJson();
+        Redraw();
+    }
+
+    // ---------- Lock, hide, Undo / Redo (b1189) ----------
+
+    private string HudJson() => System.Text.Json.JsonSerializer.Serialize(_hud);
+
+    /// <summary>After a change: the HUD as it was before it kept to undo (not in the middle of a drag - the whole drag is one step).</summary>
+    private void Track()
+    {
+        if (_restoring || _drag is not null || _resize is not null) return;
+        string now = HudJson();
+        if (now == _lastJson) return;
+        if (_lastJson.Length > 0) { _undo.AddLast(_lastJson); while (_undo.Count > UndoSteps) _undo.RemoveFirst(); }
+        _redo.Clear();
+        _lastJson = now;
+    }
+
+    private void Undo()
+    {
+        Track();
+        if (_undo.Count == 0) { _status.Text = "Nothing to undo."; return; }
+        string back = _undo.Last!.Value;
+        _undo.RemoveLast();
+        _redo.Push(_lastJson);
+        Restore(back);
+        _status.Text = $"Undone ({_undo.Count} more to undo).";
+    }
+
+    private void Redo()
+    {
+        if (_redo.Count == 0) { _status.Text = "Nothing to redo."; return; }
+        string again = _redo.Pop();
+        _undo.AddLast(_lastJson);
+        Restore(again);
+        _status.Text = $"Redone ({_redo.Count} more to redo).";
+    }
+
+    /// <summary>The HUD back as it was: every setting copied onto the same HUD (the project keeps pointing at it).</summary>
+    private void Restore(string json)
+    {
+        if (System.Text.Json.JsonSerializer.Deserialize<HudDesign>(json) is not { } was) return;
+        _restoring = true;
+        foreach (var prop in typeof(HudDesign).GetProperties().Where(p => p.CanRead && p.CanWrite))
+            prop.SetValue(_hud, prop.GetValue(was));
+        _lastJson = json;
+        if (_hud.Piece(_selectedId) is null) _selectedId = -1;
+        ShowHudProps();
+        RefreshList();
+        ShowProps();
+        Redraw();
+        _restoring = false;
+    }
+
+    private void ToggleLock()
+    {
+        if (Piece is not { } piece) { _status.Text = "Pick a piece to lock."; return; }
+        piece.Locked = !piece.Locked;
+        _status.Text = piece.Locked ? $"\"{piece.Name}\" locked: it stays where it is." : $"\"{piece.Name}\" unlocked.";
+        RefreshList();
+        ShowProps();
+        Redraw();
+    }
+
+    private void LockAll(bool locked)
+    {
+        foreach (var p in _hud.Pieces) p.Locked = locked;
+        _status.Text = locked ? "Every piece locked." : "Every piece unlocked.";
+        RefreshList();
+        ShowProps();
+        Redraw();
+    }
+
+    private void ToggleHidden()
+    {
+        if (Piece is not { } piece) { _status.Text = "Pick a piece to hide."; return; }
+        if (!_hiddenIds.Remove(piece.Id)) _hiddenIds.Add(piece.Id);
+        _status.Text = _hiddenIds.Contains(piece.Id) ? $"\"{piece.Name}\" hidden here (the game still shows it)." : $"\"{piece.Name}\" shown.";
         RefreshList();
         Redraw();
     }
@@ -208,6 +320,9 @@ public sealed partial class HudEditorWindow : Window
     {
         _hud = design;
         _selectedId = -1;
+        _undo.Clear(); // (another HUD: its own changes from here)
+        _redo.Clear();
+        _lastJson = HudJson();
         RefreshHudList();
         ShowHudProps();
         RefreshList();
@@ -764,6 +879,12 @@ public sealed partial class HudEditorWindow : Window
 
     private void Redraw()
     {
+        RedrawCanvas();
+        Track(); // (every change ends in a redraw: the step before it kept to undo - b1189)
+    }
+
+    private void RedrawCanvas()
+    {
         int z = Zoom;
         _canvas.Children.Clear();
         _canvas.Width = _hud.Width * z;
@@ -775,10 +896,18 @@ public sealed partial class HudEditorWindow : Window
         {
             var view = HudPiece.ViewOf(piece.Kind);
             if (view != HudPanelView.Always && view != ShownView) continue;
+            if (_hiddenIds.Contains(piece.Id)) continue; // (hidden here only, while designing)
             var visual = PieceVisual(piece, z);
             Canvas.SetLeft(visual, piece.X * z);
             Canvas.SetTop(visual, piece.Y * z);
             _canvas.Children.Add(visual);
+            if (piece.Locked) // a tiny padlock at its top left
+            {
+                var padlock = new TextBlock { Text = "\U0001F512", FontSize = 8, IsHitTestVisible = false, Foreground = Brushes.Gold };
+                Canvas.SetLeft(padlock, piece.X * z + 1);
+                Canvas.SetTop(padlock, piece.Y * z);
+                _canvas.Children.Add(padlock);
+            }
             if (piece.Id == _selectedId)
             {
                 var (w, h) = SizeOf(piece);
@@ -925,6 +1054,7 @@ public sealed partial class HudEditorWindow : Window
             var piece = _hud.Pieces[i];
             var view = HudPiece.ViewOf(piece.Kind);
             if (view != HudPanelView.Always && view != ShownView) continue;
+            if (_hiddenIds.Contains(piece.Id)) continue; // (hidden: clicks go to what is under it)
             var (w, h) = SizeOf(piece);
             if (p.X >= piece.X && p.Y >= piece.Y && p.X < piece.X + w && p.Y < piece.Y + h) return piece;
         }
@@ -936,7 +1066,7 @@ public sealed partial class HudEditorWindow : Window
         _canvas.Focus();
         var at = e.GetPosition(_canvas);
         var p = new Point(at.X / Zoom, at.Y / Zoom);
-        if (Piece is { } current && current.Kind != HudPieceKind.CarriedItems)
+        if (Piece is { } current && current.Kind != HudPieceKind.CarriedItems && !current.Locked)
         {
             var (w, h) = SizeOf(current);
             if (Math.Abs(p.X - (current.X + w)) * Zoom <= 5 && Math.Abs(p.Y - (current.Y + h)) * Zoom <= 5)
@@ -948,6 +1078,7 @@ public sealed partial class HudEditorWindow : Window
         }
         if (PieceAt(p) is not { } piece) return;
         if (piece.Id != _selectedId) Select(piece.Id);
+        if (piece.Locked) { _status.Text = $"\"{piece.Name}\" is locked - unlock it to move it."; return; }
         _drag = (p, piece.X, piece.Y);
         _canvas.CaptureMouse();
     }
@@ -973,8 +1104,12 @@ public sealed partial class HudEditorWindow : Window
     private void Window_PreviewKeyDown(object sender, KeyEventArgs e)
     {
         if (Keyboard.FocusedElement is TextBox) return;
+        bool ctrl = Keyboard.Modifiers.HasFlag(ModifierKeys.Control), shift = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift);
+        if (ctrl && (e.Key == Key.Y || (e.Key == Key.Z && shift))) { Redo(); e.Handled = true; return; }
+        if (ctrl && e.Key == Key.Z) { Undo(); e.Handled = true; return; }
         if (Piece is not { } piece) return;
         int step = Keyboard.Modifiers.HasFlag(ModifierKeys.Shift) ? 8 : 1;
+        if (piece.Locked && e.Key is Key.Left or Key.Right or Key.Up or Key.Down) { _status.Text = $"\"{piece.Name}\" is locked - unlock it to move it."; e.Handled = true; return; }
         switch (e.Key)
         {
             case Key.Left: piece.X -= step; break;
