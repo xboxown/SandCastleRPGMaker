@@ -2814,6 +2814,7 @@ BXSL:   .byte 0
 BXSH:   .byte 0
 BXLO:   .fill 256
 BXHI:   .fill 256
+KCTAB:  .fill 8*70                ; the Character Kit bodies (overlay 63): here, not in the overlay - it is reloaded and would forget them (b1186)
 
 ; ---- THINGS ON IT (the IIgs's spots.s, b1110): GAME.DAT's "spots" - a count, then each holder kind: name, spots, each spot x, y
 ; (on the holder's picture, from its top-left), takes (n), n names - copied to SPTAB ($0800, free RAM). A thing on a spot is an

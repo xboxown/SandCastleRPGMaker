@@ -213,6 +213,30 @@ crlay:  lda #0
         ldz #68                 ; laid as the Map Editor shows it (worked out by the editor - b1184)
         lda [P32],z
         beq .str
+        ldz #70                 ; - only if the head is still where it was put: its first square beside it (b1186; else laid behind it now)
+        lda [P32],z
+        sec
+        sbc LX
+        bcs .ax
+        eor #$ff
+        adc #1
+.ax:    sta T3
+        inz
+        lda [P32],z
+        sec
+        sbc LY
+        bcs .ay
+        eor #$ff
+        adc #1
+.ay:    clc
+        adc T3
+        cmp #1
+        bne .str
+        lda LX+1
+        ora LY+1
+        bne .str
+        ldz #68
+        lda [P32],z
         cmp LEN
         bcc .nn
         lda LEN
@@ -398,8 +422,8 @@ crstep: lda #0
         adc #1
         sta (BP),y
 .full:  sta N
+        tax                     ; (tax sets the flags - a store does not: b1186) from the last cell down to the second: cell k = cell k-1
         beq .h
-        tax                     ; from the last cell down to the second: cell k = cell k-1
         dex
 .sh:    cpx #0
         beq .first
@@ -897,4 +921,4 @@ PN:     .byte 0
 PZ:     .byte 0
 QY:     .word 0
 CTOFF:  .word 0, 70, 140, 210, 280, 350, 420, 490
-CTAB:   .fill 8*CTSZ
+CTAB = KCTAB                    ; (in the core: this overlay is loaded again after others and would forget the bodies - b1186)

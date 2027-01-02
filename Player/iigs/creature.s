@@ -397,6 +397,28 @@ KcLay:
         sta >KcTab+CT_N,x
         lda >KcEnt+68           ; laid as the Map Editor shows it (the editor worked it out: free squares, round trees - b1184)
         beq .str
+        lda >KcEnt+70           ; - only while the head is still where it was put: its first square beside it (b1186)
+        and #$00FF
+        sec
+        sbc KcX
+        bpl .ax
+        eor #$FFFF
+        inc a
+.ax:    sta KcD
+        lda >KcEnt+70
+        xba
+        and #$00FF
+        sec
+        sbc KcY
+        bpl .ay
+        eor #$FFFF
+        inc a
+.ay:    clc
+        adc KcD
+        cmp #1
+        beq .pk
+        brl .str
+.pk:    lda >KcEnt+68
         cmp KcLen
         bcc .nn0
         lda KcLen

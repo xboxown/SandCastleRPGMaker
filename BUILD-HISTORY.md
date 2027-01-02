@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1186** (2027-01-01) - MEGA65: Character Kit bodies follow their head again (a flag test broken in b1184 skipped every step once the body was full length); the bodies kept in the core, not the overlay (it is reloaded and forgot them); IIgs + MEGA65: the Map Editor's starting body used only while the head is still where it was put
 - **b1185** (2027-01-01) - Character Kit creature leaders move like Windows on the Apple IIgs and MEGA65: north / south / east / west along the longer way first, then round obstacles, a diagonal only when nothing else is left (the snake-like squirm)
 - **b1184** (2027-01-01) - Character Kit trail creatures, as Windows: Apple IIgs + MEGA65 start laid as the Map Editor plots them (free squares round trees - worked out in the editor), grow to full length as they move; IIgs: no invisible blocking body left behind (old squares freed each step), the tail end open so it never boxes itself in; C player: Windows' LayTrail
 - **b1183** (2027-01-01) - C player (all platforms): Character Kit commands Step Toward (the main character, the nearest character named, a square), Step Away, Turn To Face, Attack With Part, Pull / Push Target
