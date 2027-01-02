@@ -322,8 +322,11 @@ public static class SuperHiRes
         static int Sq(int v) => v * v;
     }
 
-    public static ushort[] MakePalette(IEnumerable<uint> pixels)
+    /// <param name="reserved">b1195: colours that must be there as they are (the Party List's name, health and ailment colours - the user:
+    /// "the colors are not applied"), up to 6, first first; the rest of the 16 from the pictures.</param>
+    public static ushort[] MakePalette(IEnumerable<uint> pixels, IEnumerable<uint>? reserved = null)
     {
+        var keep = (reserved ?? Array.Empty<uint>()).Where(p => (p >> 24) >= 128).Select(To12Bit).Where(c => c != 0).Distinct().Take(6).ToList();
         var counts = new Dictionary<ushort, int>();
         foreach (uint p in pixels)
         {
@@ -332,12 +335,15 @@ public static class SuperHiRes
             counts[c] = counts.GetValueOrDefault(c) + 1;
         }
         counts.Remove(0);
+        foreach (var k in keep) counts.Remove(k);
+        int room = 15 - keep.Count;
         var palette = new List<ushort> { 0 };
-        if (counts.Count <= 15) palette.AddRange(counts.OrderByDescending(kv => kv.Value).Select(kv => kv.Key));
+        palette.AddRange(keep);
+        if (counts.Count <= room) palette.AddRange(counts.OrderByDescending(kv => kv.Value).Select(kv => kv.Key));
         else
         {
             var boxes = new List<List<KeyValuePair<ushort, int>>> { counts.ToList() };
-            while (boxes.Count < 15)
+            while (boxes.Count < room)
             {
                 var box = boxes.Where(b => b.Count > 1).OrderByDescending(b => Spread(b) * (long)b.Sum(kv => kv.Value)).FirstOrDefault();
                 if (box is null) break;

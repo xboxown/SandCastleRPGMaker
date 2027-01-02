@@ -2399,7 +2399,19 @@ public partial class MainWindow
             foreach (var f in dframes) spritePixels.Add((f, dw, dh));
             pack.Dials.Add((dk, dx, dy, dw, dh, dfirst, dframes.Count));
         }
-        pack.Palette = SuperHiRes.MakePalette(tilePixels.SelectMany(p => p).Concat(avatar.SelectMany(p => p)).Concat(spritePixels.SelectMany(p => p.Px)).Concat(hud ?? Array.Empty<uint>()).Concat(hudAlts.SelectMany(p => p)).Concat(panelPics.SelectMany(p => p.Px)).Concat(portraitPanel ?? Array.Empty<uint>()).Concat(swapPicture ?? Array.Empty<uint>()).Concat(titlePicture ?? Array.Empty<uint>()));
+        // (b1195: the Party List's own colours kept exactly - name, health, ailments; the 16 colours otherwise never had them)
+        var mustHave = new List<uint>();
+        if (design.First(HudPieceKind.PartyList) is { } plKeep)
+        {
+            uint Argb(string hex) { try { var c = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex); return (uint)(c.A << 24 | c.R << 16 | c.G << 8 | c.B); } catch { return 0; } }
+            foreach (var hx in new[] { plKeep.Party.NameColor }.Concat(plKeep.Party.HpColors.OrderBy(h => h.BelowPercent).Select(h => h.Color)).Concat(plKeep.Party.Ailments.Select(a => a.Color)))
+                if (!string.IsNullOrEmpty(hx) && Argb(hx) is uint v && v != 0) mustHave.Add(v);
+        }
+        var basePalette = SuperHiRes.MakePalette(tilePixels.SelectMany(p => p).Concat(avatar.SelectMany(p => p)).Concat(spritePixels.SelectMany(p => p.Px)).Concat(hud ?? Array.Empty<uint>()).Concat(hudAlts.SelectMany(p => p)).Concat(panelPics.SelectMany(p => p.Px)).Concat(portraitPanel ?? Array.Empty<uint>()).Concat(swapPicture ?? Array.Empty<uint>()).Concat(titlePicture ?? Array.Empty<uint>()));
+        // only the ones with nothing near them in the 16 already, 3 at most (each one reserved is a colour less for the pictures)
+        var needed = mustHave.Where(v => { int r = (int)(v >> 20 & 15), g = (int)(v >> 12 & 15), b = (int)(v >> 4 & 15); int k = SuperHiRes.NearestColour(basePalette, r, g, b);
+            int c = basePalette[k]; return System.Math.Abs((c >> 8 & 15) - r) + System.Math.Abs((c >> 4 & 15) - g) + System.Math.Abs((c & 15) - b) > 3; }).Take(3).ToList();
+        pack.Palette = needed.Count == 0 ? basePalette :         SuperHiRes.MakePalette(tilePixels.SelectMany(p => p).Concat(avatar.SelectMany(p => p)).Concat(spritePixels.SelectMany(p => p.Px)).Concat(hud ?? Array.Empty<uint>()).Concat(hudAlts.SelectMany(p => p)).Concat(panelPics.SelectMany(p => p.Px)).Concat(portraitPanel ?? Array.Empty<uint>()).Concat(swapPicture ?? Array.Empty<uint>()).Concat(titlePicture ?? Array.Empty<uint>()), needed);
         if (swapPicture is not null) pack.SwapPicture = SuperHiRes.Pack(swapPicture, 320, 200, pack.Palette, spriteZeroIsClear: false);
         pack.ArgbSwap = swapPicture;
         if (titlePicture is not null) pack.TitlePicture = SuperHiRes.Pack(titlePicture, 320, 200, pack.Palette, spriteZeroIsClear: false);
@@ -2876,7 +2888,7 @@ public partial class MainWindow
             int Col(string hex)
             {
                 if (hex.Length == 0) return 0xFFFF;
-                try { var c = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex); return c.A < 128 ? 0xFFFF : SuperHiRes.NearestColour(pack.Palette, c.R, c.G, c.B); } catch { return 0xFFFF; } // (b1193: mostly see-through - the machine has no see-through words: none)
+                try { var c = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex); return c.A < 128 ? 0xFFFF : SuperHiRes.NearestColour(pack.Palette, c.R >> 4, c.G >> 4, c.B >> 4); /* (b1195: 0-15, as the palette - 0-255 picked the brightest every time) */ } catch { return 0xFFFF; } // (b1193: mostly see-through - the machine has no see-through words: none)
             }
             int Spr(SpriteLink link) => link.IsSet && (_spriteDatabase.Groups.FirstOrDefault(g => g.Name == link.SpriteGroup)?.Sprites.FirstOrDefault(s => s.Name == link.SpriteName)?.Frames.FirstOrDefault()?.FilePath) is { } f && File.Exists(f) ? (SpriteOf(f) is int sv and >= 0 ? sv : 0xFFFF) : 0xFFFF;
             var words = new List<int> { 1, plPiece.X & ~1, plPiece.Y, plPiece.Width, Math.Clamp(pl.Rows, 1, 9), Math.Clamp(pl.RowHeight, 8, 64),
