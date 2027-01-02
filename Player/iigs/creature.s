@@ -1036,13 +1036,7 @@ KcStepToGoal:
         bcs .out
         jsr .h
         bcs .out
-.round: jsr PathStep            ; a way round
-        bcs .out
-        lda TDX                 ; the last resort: the diagonal
-        sta SDX
-        lda TDY
-        sta SDY
-        jmp TryCharStep
+.round: jmp PathStep            ; a way round - none: it waits (Windows' FindPath is 4 ways only - never a diagonal, b1188)
 .out:   rts
 .h:     lda TDX
         bne .h1

@@ -151,6 +151,8 @@ loop:   jsr deadwait            ; the Avatar dead, his death events over: a key 
         jsr runqueue
 .lk:    jsr getkey
         bne .key
+        jsr heldwalk            ; an arrow still held: the next step once the beat is up - as Windows, not the keyboard's repeat (b1188)
+        bne .key
         jsr idle                ; nothing pressed: the clock, the people's turns
         jmp loop
 .key:
@@ -415,7 +417,10 @@ loop:   jsr deadwait            ; the Avatar dead, his death events over: a key 
         jsr OV+0
         jmp loop
 .walk2:
-        sta WKKEY               ; an arrow (the IIgs's StepPace - b1049/1050): the keys piled up behind it taken now - the latest
+        jsr stalearrow          ; (a repeat left in the queue after the arrow was let go: dropped - Windows stops at once, b1188)
+        bcc .wk0
+        jmp loop
+.wk0:   sta WKKEY               ; an arrow (the IIgs's StepPace - b1049/1050): the keys piled up behind it taken now - the latest
 .wd:    jsr realkey             ; arrow is the one walked; any other key kept for after the step (PENDKEY) - then the world's
         beq .wp                 ; time goes on (the idle loop: the clock, the looks' frames, the people) till 10 frames since
                                 ; the last step
@@ -429,7 +434,9 @@ loop:   jsr deadwait            ; the Avatar dead, his death events over: a key 
         beq .wa
         sta PENDKEY
         bra .wp
-.wa:    sta WKKEY
+.wa:    jsr stalearrow          ; (let go already: not the one walked)
+        bcs .wd
+        sta WKKEY
         bra .wd
 .wp:    sec
         lda FRAMES
@@ -639,6 +646,123 @@ getkey: lda PENDKEY             ; Do Verb's key (overlay 13), once the event is 
         lda #0
 .tk:    rts
 .k:     jmp realkey
+; ---- held arrows (b1188 - Windows U6GameWindow: the held direction polled every frame, the most recent one held winning;
+; a whole square a step, then the beat): up / left the MEGA65's own keys ($D60F bits 1 / 0), down / right the keyboard's matrix
+; (CIA 1 column 0: row 7 down, row 2 right - not while up / left is held: the MEGA65 makes those from them with a shift) ----
+; carry set if arrow A (17 145 29 157) is held now (A kept)
+isheld: pha
+        cmp #145
+        bne .n1
+        lda $d60f
+        and #2
+        bne .yes
+        bra .no
+.n1:    cmp #157
+        bne .n2
+        lda $d60f
+        and #1
+        bne .yes
+        bra .no
+.n2:    php
+        sei
+        lda $dc00
+        sta HLDC
+        lda #$fe
+        sta $dc00
+        lda $dc01
+        sta HLDM
+        lda HLDC
+        sta $dc00
+        plp
+        pla
+        pha
+        cmp #17
+        bne .n3
+        lda $d60f
+        and #2
+        bne .no
+        lda HLDM
+        and #$80
+        beq .yes
+        bra .no
+.n3:    cmp #29
+        bne .no
+        lda $d60f
+        and #1
+        bne .no
+        lda HLDM
+        and #$04
+        beq .yes
+.no:    pla
+        clc
+        rts
+.yes:   pla
+        sec
+        rts
+; A = the arrow held (the one walked if it still is), 0 none
+heldarrow:
+        lda WKKEY
+        beq .any
+        jsr isheld
+        bcs .o
+.any:   lda #145
+        jsr isheld
+        bcs .o
+        lda #17
+        jsr isheld
+        bcs .o
+        lda #29
+        jsr isheld
+        bcs .o
+        lda #157
+        jsr isheld
+        bcs .o
+        lda #0
+.o:     cmp #0
+        rts
+; in the idle loop: an arrow still held and the beat up since the last step - that arrow (else 0)
+heldwalk:
+        lda MODE
+        ora tkeys               ; (a test disk's keys: as typed)
+        bne .no
+        sec
+        lda FRAMES
+        sbc LSTEP
+        ldx COMBATON
+        beq .b
+        lsr a
+.b:     cmp #10
+        bcc .no
+        jmp heldarrow
+.no:    lda #0
+        rts
+; arrow A from the queue: carry set if it is a stale repeat - not held now, a step taken lately (A kept)
+stalearrow:
+        ldx tkeys               ; (a test disk: as typed)
+        bne .ok
+        cmp #17
+        beq .ar
+        cmp #145
+        beq .ar
+        cmp #29
+        beq .ar
+        cmp #157
+        bne .ok
+.ar:    jsr isheld
+        bcs .ok
+        pha
+        sec
+        lda FRAMES
+        sbc LSTEP
+        cmp #30
+        pla
+        bcs .ok
+        sec
+        rts
+.ok:    clc
+        rts
+HLDC:   .byte 0
+HLDM:   .byte 0
 ; a key from the MEGA65's own queue (0 none) - down / right turned back into up / left while those are held
 realkey: lda $d610               ; the MEGA65's own key queue (the keys pressed - the KERNAL's buffer also holds the boot's own
         beq .kn                 ; typing, HELP and RUN "*"): 0 none; the key taken by writing to it
@@ -2272,10 +2396,17 @@ irqinit:
         sta REGBAD
         rts
 .pal:   sei
+        lda $0315               ; (already ours - a new game after one: never chained to itself, a freeze - b1188)
+        cmp #>musirq
+        bne .sv
         lda $0314
+        cmp #<musirq
+        beq .vec
+.sv:    lda $0314
         sta OLDIRQ
         lda $0315
         sta OLDIRQ+1
+.vec:
         lda #<musirq
         sta $0314
         lda #>musirq
@@ -2301,6 +2432,19 @@ musirq: lda $d019
         plz
 .ch:    jmp (OLDIRQ)
 OLDIRQ: .word 0
+; the raster interrupt off, the KERNAL's own back (a new game: the core is copied over itself - b1188)
+irqoff: sei
+        lda $d01a
+        and #$fe
+        sta $d01a
+        lda #$0f
+        sta $d019
+        lda OLDIRQ+1
+        beq .o
+        sta $0315
+        lda OLDIRQ
+        sta $0314
+.o:     rts
 REGBAD: .byte 0
 REGSAID: .byte 0
 ; once nothing waits (idle): on an NTSC machine the words, once (no text area: floating over the Avatar)

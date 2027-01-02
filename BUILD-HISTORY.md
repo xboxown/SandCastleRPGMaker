@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1188** (2027-01-01) - MEGA65: a new game after dying no longer freezes or crashes (the music interrupt chained to itself / into the core being copied over); held arrows walk as Windows - the next step when the beat is up while held, the keyboard's repeat and its leftovers ignored, stops when let go; IIgs + MEGA65: Character Kit leaders never step diagonally (no way round: they wait, as Windows' 4-way FindPath)
 - **b1187** (2027-01-01) - Character Kit leaders open their mouth when they strike - their bite picture for 450 ms, as Windows (Apple IIgs, MEGA65, C player); MEGA65: the stacks' numbers pulse as Windows (their animations never cut off by the 31-sprite limit)
 - **b1186** (2027-01-01) - MEGA65: Character Kit bodies follow their head again (a flag test broken in b1184 skipped every step once the body was full length); the bodies kept in the core, not the overlay (it is reloaded and forgot them); IIgs + MEGA65: the Map Editor's starting body used only while the head is still where it was put
 - **b1185** (2027-01-01) - Character Kit creature leaders move like Windows on the Apple IIgs and MEGA65: north / south / east / west along the longer way first, then round obstacles, a diagonal only when nothing else is left (the snake-like squirm)

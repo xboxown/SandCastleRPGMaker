@@ -1674,13 +1674,7 @@ kcstep: lda GX
         bcs .o
         jsr .h
         bcs .o
-.rd:    jsr pstep
-        bcs .o
-        lda TDX
-        sta SDX
-        lda TDY
-        sta SDY
-        jmp trystep
+.rd:    jmp pstep               ; a way round - none: it waits (Windows' FindPath is 4 ways only - never a diagonal, b1188)
 .o:     rts
 .h:     lda TDX
         bne .h1

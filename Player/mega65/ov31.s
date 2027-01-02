@@ -407,7 +407,7 @@ newgame:
         sta DCNT+1
         lda #6
         sta DTRANS
-        sei
+        jsr irqoff              ; (the music's interrupt off first: it lives in the core being copied over - b1188)
         jsr dmago
         jmp start
 .first: lda #1
