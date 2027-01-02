@@ -97,6 +97,7 @@ Shoot:
 
 ; The worn weapon of AtkP (the Avatar or a member): its entry - MSprite, MUses, MFamily, MWeapon (the object). Carry set if found.
 AtkWeapon:
+        stz MPow
         bra .go
 .nj:    brl .no
 .go:
@@ -169,8 +170,14 @@ AtkWeapon:
         adc #8
         tax
         bra .w
-.got:   lda WpnTab+2,x
+.got:   lda WpnTab+2,x          ; (its powers in the high byte - b1196)
+        pha
+        and #$00FF
         sta MUses
+        pla
+        xba
+        and #$00FF
+        sta MPow
         lda WpnTab+4,x
         sta MFamily
         lda WpnTab+6,x
@@ -180,7 +187,8 @@ AtkWeapon:
 .n:     lda #16
         jsr NextItem
         dec T5
-        bne .l
+        beq .no
+        brl .l
 .no:    clc
         rts
 
@@ -422,6 +430,7 @@ FlY:      .dw 0
 FlT:      .dw 0
 MSprite:  .dw $FFFF
 MUses:    .dw 0
+MPow:     .dw 0                 ; the worn weapon's powers (b1196 - combat.s BlowPowers)
 MFamily:  .dw 0
 MOwner:   .dw 0
 MWeapon:  .dd 0

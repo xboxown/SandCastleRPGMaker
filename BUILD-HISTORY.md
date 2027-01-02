@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1196** (2027-01-01) - Apple IIgs: weapon powers as Windows (LandBlow) - poison, sleep, charm, curse, paralyze, magebane, no damage - from a character's own weapon or the Avatar's / a member's worn one, in Windows' order after a blow that lands, with their messages (Andrew is poisoned!); the packer packs them (the weapon word's and the weapons table's high byte; hand-to-hand weapons with powers listed too)
 - **b1195** (2027-01-01) - Apple IIgs + MEGA65: the Party List's colours applied - the colour lookup compared 0-255 with the palette's 0-15 and always picked the brightest; colours with nothing near them in the 16 get a place of their own (3 at most, the name's and health's first)
 - **b1194** (2027-01-01) - Apple IIgs: the HUD's panel views as Windows - the maker's own views (2 at most) with their own panel picture, the default view at the start and after resting, each view's keys (Shift+1, Shift+0...), the Party List and Member Name only in their view, nothing of the panel on the title menu; the Party List clears its rows from the view's own picture (it painted the inventory back); clicking the portrait from a custom view goes to the inventory
 - **b1193** (2027-01-01) - HUD Editor > Party List: its colours (name, each ailment's, hit points by health) picked with the Sprite Editor's colour window - see-through too - instead of typing #RRGGBB (Apple IIgs / MEGA65: a mostly see-through colour counts as none)

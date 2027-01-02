@@ -777,7 +777,8 @@ Strike:
         bpl .hit
 .miss:  lda #W_MISSED
         jmp Tell
-.hit:   stz Dmg                 ; 1..strength/3, 1..weapon (bare hands 1), less 1..armour
+.hit:   jsr BlowPow             ; the weapon's powers (b1196 - Windows LandBlow)
+        stz Dmg                 ; 1..strength/3, 1..weapon (bare hands 1), less 1..armour
         ldy #C_STR
         lda [AtkP],y
         ldx #0
@@ -793,6 +794,7 @@ Strike:
         sta Dmg
 .w:     ldy #C_WEAPON
         lda [AtkP],y
+        and #$00FF              ; (its powers in the high byte - b1196)
         bne .wp
         lda #1
 .wp:    jsr Random
@@ -815,8 +817,17 @@ Strike:
 .arm:   jsr FightBack
         jsr BlowType            ; its damage type, and the one struck's rule for it (tough.s)
         lda Dmg
-        bne .hurt
-        rts                     ; no damage: nothing more told (as Windows)
+        bne .hd
+        lda PowNow              ; a weapon that does no damage: its powers all the same (Windows NoDamage)
+        and #$40
+        beq .nd
+        jmp BlowPowers
+.nd:    rts                     ; no damage: nothing more told (as Windows)
+.hd:    lda PowNow              ; (no damage at all with it - b1196)
+        and #$40
+        beq .hurt
+        stz Dmg
+        jmp BlowPowers
 .hurt:  jsr HurtBark            ; "Ouch!" (gcmore.s - b1134, Windows' Damage)
         ldy #C_HP                ; (signed: 0 or below knocked out, below -(Str / 3) dead - bodies.s)
         lda [DefP],y
@@ -830,7 +841,55 @@ Strike:
         jsr DefState            ; told: wounded, knocked out, killed
         bcc .alive
         jmp Dies
-.alive: jmp HpChanged
+.alive: jsr HpChanged
+        jmp BlowPowers          ; the weapon's powers on the one struck (b1196)
+
+; AtkP's weapon's powers (b1196 - Windows WeaponPowers): the Avatar's or a member's worn weapon's entry (missile.s), else a
+; character's own weapon's (its weapon word's high byte - the editor's). PowNow: A_POISON 1, A_SLEEP 2, A_PARA 4, A_CHARM 8,
+; A_CURSE 16, no damage 64, magebane 128.
+BlowPow:
+        stz PowNow
+        jsr AtkWeapon
+        bcc .chr
+        lda MPow
+        sta PowNow
+        rts
+.chr:   ldy #C_WEAPON
+        lda [AtkP],y
+        xba
+        and #$00FF
+        sta PowNow
+        rts
+
+; After a blow that landed (DefP alive): the powers, in Windows' order - sleep, charm, curse, poison, paralyze; magebane: no mana.
+BlowPowers:
+        lda PowNow
+        bne .go
+        rts
+.go:    ldx #0
+.l:     lda >PwOrder,x
+        beq .mb
+        and PowNow
+        beq .n
+        phx
+        lda DefP
+        sta WP
+        lda DefP+2
+        sta WP+2
+        lda >PwOrder,x
+        jsr AilOn               ; (told: "snake is poisoned" - ailments.s)
+        plx
+.n:     inx
+        inx
+        bra .l
+.mb:    lda PowNow
+        and #$80
+        beq .o
+        lda #0
+        ldy #C_MANA
+        sta [DefP],y
+.o:     rts
+PowNow:   .dw 0
 
 ; The one struck turns on whoever struck it (the Avatar: it is hostile now).
 FightBack:

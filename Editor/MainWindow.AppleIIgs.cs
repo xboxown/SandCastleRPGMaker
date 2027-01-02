@@ -1350,18 +1350,22 @@ public partial class MainWindow
         var avatarDef = PlayerCharacter();
         int StatOf(CharacterDefinition c, BuiltInStatKind kind, int fallback) =>
             _statDatabase.Stats.FirstOrDefault(st => st.Kind == kind) is { } stat && c.StatValues.TryGetValue(stat.Id, out var text) && int.TryParse(text, out int value) ? value : fallback;
+        // A weapon's powers as the players keep them (b1196 - Windows U6GameWindow.Weapons.cs LandBlow): the ailments' own bits
+        // (ailments.s A_POISON 1, A_SLEEP 2, A_PARA 4, A_CHARM 8, A_CURSE 16), no damage 64, magebane 128
+        static int PowBits(WeaponPowers p) => (p.HasFlag(WeaponPowers.Poison) ? 1 : 0) | (p.HasFlag(WeaponPowers.Sleep) ? 2 : 0) | (p.HasFlag(WeaponPowers.Paralyze) ? 4 : 0)
+            | (p.HasFlag(WeaponPowers.Charm) ? 8 : 0) | (p.HasFlag(WeaponPowers.Curse) ? 16 : 0) | (p.HasFlag(WeaponPowers.NoDamage) ? 64 : 0) | (p.HasFlag(WeaponPowers.Magebane) ? 128 : 0);
         (int Weapon, int Reach, int Armour) Gear(CharacterDefinition c)
         {
-            int weapon = 0, reach = 1, armour = 0;
+            int weapon = 0, reach = 1, armour = 0, powers = 0;
             foreach (int id in c.EquippedSlots.Values)
             {
                 var item = c.Inventory.FirstOrDefault(i => i.InstanceId == id);
                 var def = item is null || item.Category != ReferencedItemCategory.Object ? null : _objectDatabase.Objects.FirstOrDefault(o => o.Id == item.ItemId);
                 if (def is null) continue;
-                if (def.Type == ObjectType.Weapon) { weapon = Math.Max(weapon, def.Weapon.Damage); reach = Math.Max(reach, def.Weapon.Use == WeaponUse.Melee ? 1 : Math.Max(2, def.Weapon.RangeTiles / 2)); }
+                if (def.Type == ObjectType.Weapon) { weapon = Math.Max(weapon, def.Weapon.Damage); reach = Math.Max(reach, def.Weapon.Use == WeaponUse.Melee ? 1 : Math.Max(2, def.Weapon.RangeTiles / 2)); powers |= PowBits(def.Weapon.Powers); }
                 else if (def.Type == ObjectType.Armor) armour += Math.Max(0, def.Armor.ArmorPoints);
             }
-            return (weapon, reach, armour);
+            return (Math.Min(weapon, 255) | powers << 8, reach, armour); // (b1196: its powers in the high byte - combat.s BlowPowers)
         }
         // What flies when a weapon is used from afar: its projectile, else its family's ammo, else itself (thrown).
         int MissileOf(WorldObject wd)
@@ -1373,8 +1377,9 @@ public partial class MainWindow
             int sp = SpriteOf(f);
             return sp < 0 ? 0xFFFF : sp;
         }
-        foreach (var wd in _objectDatabase.Objects.Where(o => o.Type == ObjectType.Weapon && o.Weapon.Use != WeaponUse.Melee).Take(64))
-            pack.Weapons.Add((pack.NameOf(wd.Name), wd.Weapon.Ammo == WeaponAmmo.Ammo ? 1 : wd.Weapon.Ammo == WeaponAmmo.ThrowsItself ? 2 : wd.Weapon.Ammo == WeaponAmmo.Charges ? 3 : 0,
+        // (b1196: hand-to-hand weapons with powers too - their powers when the Avatar or a member strikes with them; nothing flies)
+        foreach (var wd in _objectDatabase.Objects.Where(o => o.Type == ObjectType.Weapon && (o.Weapon.Use != WeaponUse.Melee || PowBits(o.Weapon.Powers) != 0)).Take(64))
+            pack.Weapons.Add((pack.NameOf(wd.Name), (wd.Weapon.Use == WeaponUse.Melee ? 0 : wd.Weapon.Ammo == WeaponAmmo.Ammo ? 1 : wd.Weapon.Ammo == WeaponAmmo.ThrowsItself ? 2 : wd.Weapon.Ammo == WeaponAmmo.Charges ? 3 : 0) | PowBits(wd.Weapon.Powers) << 8,
                 wd.Weapon.Ammo == WeaponAmmo.Ammo ? FamilyOf(wd.Weapon.AmmoFamily) : wd.Weapon.Ammo == WeaponAmmo.Charges ? Math.Clamp(wd.Weapon.Charges, 0, 9999) | (wd.Weapon.GoneWhenEmpty ? 0x8000 : 0) : 0, MissileOf(wd)));
         int[] StatsOf(CharacterDefinition c, int homeX, int homeY)
         {

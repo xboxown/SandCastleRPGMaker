@@ -1104,6 +1104,7 @@ KcGY:   .dw 0
 KcD:    .dw 0
 KcGuard: .dw 0
         .far
+PwOrder: .dw 2,8,16,1,4,0          ; (combat.s BlowPowers - b1196: Windows' order, far data for the room)
 KcPtr:  .dd 0
 KcN:    .dw 0
 KcTab:  .ds 8*CT_SIZE
