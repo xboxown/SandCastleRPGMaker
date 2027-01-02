@@ -551,7 +551,12 @@ DoRest:
         bra .heal
 .done:  jsr RestLevelEvents      ; the leveling system's rest events (levels.s)
         jsr HpChanged
-        jsr DrawView
+        lda VwDef               ; awake: the HUD's default view (Windows ShowDefaultHudView - b1194)
+        cmp PanelView
+        beq .dv
+        sta PanelView
+        jsr DrawPanel
+.dv:    jsr DrawView
         lda BdEvent             ; (Sleep On Bed in an event: the event goes on - bed.s)
         bne .ev
         jsr PromptLine

@@ -485,6 +485,15 @@ public sealed class AppleIIgsGamePack
     /// <summary>The HUD's panel (Width 0: none) and its portrait view: the pixels there (width/2 x height bytes) and its words (the stats).</summary>
     public (int X, int Y, int Width, int Height) PanelRect { get; set; }
     public byte[]? PortraitPanel { get; set; }
+    /// <summary>The panel's own views (b1194 - HUD Editor > Panel shows, Windows U6GameWindow.HudPanels.cs): each custom view's panel picture
+    /// (at most 2 - 4 views in all), the default view (0 inventory, 1 portrait, 2+ custom), the views the Member Name and the Party List
+    /// show in ($FF every view), each view's key (the character it types; 0 none).</summary>
+    public List<byte[]> ViewPanels { get; } = new();
+    public List<uint[]> ArgbViewPanels { get; } = new();
+    public int ViewDefault { get; set; }
+    public int ViewName { get; set; } = 0xFF;
+    public int ViewParty { get; set; } = 0xFF;
+    public int[] ViewKeys { get; } = new int[4];
     /// <summary>The same portrait view's picture in 24-bit colour (the MEGA65's 256 colours are made from it - b994).</summary>
     public uint[]? ArgbPortraitPanel { get; set; }
     public List<(int X, int Y, int Color, string Text)> PortraitLabels { get; } = new();
@@ -1025,6 +1034,11 @@ public sealed class AppleIIgsGamePack
         bool panel = PortraitPanel is not null && PanelRect.Width > 0;
         w.Write((ushort)(panel ? PanelRect.X & ~1 : 0)); w.Write((ushort)PanelRect.Y); w.Write((ushort)(panel ? PanelRect.Width & ~1 : 0)); w.Write((ushort)PanelRect.Height);
         if (panel) w.Write(PortraitPanel!);
+        // b1194: the panel's views - u16 custom ones (0-2), default, the name's view, the Party List's view, 4 keys; each custom view's picture
+        int nv = panel ? Math.Min(2, ViewPanels.Count) : 0;
+        w.Write((ushort)nv); w.Write((ushort)ViewDefault); w.Write((ushort)ViewName); w.Write((ushort)ViewParty);
+        foreach (int k in ViewKeys) w.Write((ushort)k);
+        for (int i = 0; i < nv; i++) w.Write(ViewPanels[i]);
         Marks["panelwords"] = (int)ms.Position; // (the MEGA65 finds the portrait view's words by it - b994)
         w.Write((ushort)PortraitLabels.Count);
         foreach (var (x, y, color, text) in PortraitLabels)

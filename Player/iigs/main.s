@@ -511,6 +511,10 @@ MainLoop:
         bne .nq
 .qj:    brl .quit
 .nq:
+        jsr ViewKey             ; a panel view's key: that view (HUD Editor > Panel shows > Keys - bagscroll.s, b1194)
+        bcc .nvk
+        brl MainLoop
+.nvk:   lda Key
         cmp #'*'
         bne .notstar
         jsr ToggleView
@@ -1433,7 +1437,38 @@ ParseTalk:
         sta MB0
         jsr Mul16
         jsr AddPtrLong
-.nopan: lda [Ptr]               ; its words (the stats)
+.nopan: ldy #0                  ; the panel's views (b1194 - Windows U6GameWindow.HudPanels.cs): custom ones, default, the name's
+.vw:    lda [Ptr],y             ; and the Party List's views, 4 keys
+        sta VwCust,y
+        iny
+        iny
+        cpy #16
+        bcc .vw
+        lda #16
+        jsr AddPtr
+        stz VwK
+.vp:    lda VwK                 ; each custom view's picture (the panel's size, as the portrait view's)
+        cmp VwCust
+        bcs .vd
+        asl a
+        asl a
+        tax
+        lda Ptr
+        sta VwPix,x
+        lda Ptr+2
+        sta VwPix+2,x
+        lda PanW
+        lsr a
+        sta MulA
+        lda PanH
+        sta MB0
+        jsr Mul16
+        jsr AddPtrLong
+        inc VwK
+        bra .vp
+.vd:    lda VwDef
+        sta PanelView           ; (the game starts with the default view)
+        lda [Ptr]               ; its words (the stats)
         sta StatCount
         lda #2
         jsr AddPtr
@@ -3049,7 +3084,14 @@ PanH:     .dw 0
 PanPix:   .dd 0
 StatPtr:  .dd 0
 StatCount: .dw 0
-PanelView: .dw 0                ; 0 the inventory, 1 the portrait and the stats
+PanelView: .dw 0                ; 0 the inventory, 1 the portrait and the stats, 2-3 the maker's own views (b1194)
+VwCust:   .dw 0                 ; (b1194) the custom views (0-2)
+VwDef:    .dw 0                 ;   the default view
+VwName:   .dw $FF               ;   the Member Name's view ($FF every view)
+VwParty:  .dw $FF               ;   the Party List's view
+VwKeys:   .dw 0,0,0,0           ;   each view's key (the character typed; 0 none)
+VwPix:    .dd 0,0               ;   the custom views' pictures
+VwK:      .dw 0
 CurMap:   .dw 0                 ; the map the Avatar is on
 CurBits:  .dw 0                 ;   its number in an object's flags (the top 4 bits)
 CurBits1: .dw 1                 ;   and solid

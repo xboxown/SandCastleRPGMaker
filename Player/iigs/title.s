@@ -349,7 +349,8 @@ Restart:                        ; (b1101: GAME.DAT's memory kept - LoadData read
         jsr MakeOcc
         stz PartyN
         stz ViewIdx
-        stz PanelView
+        lda VwDef               ; the HUD's default view (b1194, Windows ShowDefaultHudView)
+        sta PanelView
         lda #$FFFF
         sta OpenBag
         sta MoveIdx

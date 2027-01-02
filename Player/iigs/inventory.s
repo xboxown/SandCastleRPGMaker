@@ -520,7 +520,10 @@ ToggleView:
         lda PanW
         beq .out
         lda PanelView
-        eor #1
+        cmp #2                  ; (one of the maker's views: back to the inventory - Windows ToggleHudView, b1194)
+        bcc .t
+        lda #1
+.t:     eor #1
         sta PanelView
         jmp DrawPanel
 .out:   rts
@@ -546,6 +549,7 @@ DrawPanel:
         jsr RestoreRect
         jsr DrawLabels
         jsr RefreshInventory
+        jsr PlForce             ; the Party List, if it shows in this view (b1194)
         jmp LiveAll
 .portrait:
         lda PanY                ; its pixels, row by row
@@ -555,6 +559,18 @@ DrawPanel:
         lda PanPix
         sta RSrc
         lda PanPix+2
+        sta RSrc+2
+        lda PanelView           ; one of the maker's views: its own picture (b1194)
+        cmp #2
+        bcc .row
+        sec
+        sbc #2
+        asl a
+        asl a
+        tax
+        lda VwPix,x
+        sta RSrc
+        lda VwPix+2,x
         sta RSrc+2
 .row:   lda RY
         asl a
@@ -601,10 +617,13 @@ DrawPanel:
         inc RY
         dec RH
         bne .row
+        lda PanelView           ; (the maker's own view: only what is in it - its picture, the Party List - b1194)
+        cmp #2
+        bcs .own
         jsr DrawLabels
         jsr MemberOver          ; a member shown: its portrait and name (party.s)
         jsr DrawStats
-        jsr RefreshInventory
+.own:   jsr RefreshInventory
         jsr PlForce             ; the HUD's Party List over it all (partylist.s - b1106)
         jmp LiveAll
 

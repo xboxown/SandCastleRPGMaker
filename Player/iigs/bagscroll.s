@@ -134,6 +134,178 @@ BagScrollKey:
 .no:    clc
         rts
 
+; RX RY RW RH back as the panel's view shows it: the inventory - the HUD's own picture (RestoreRect); the portrait or one of the
+; maker's views - that view's picture, the part of it inside the panel (b1194: the Party List's rows cleared the inventory back).
+PanRestore:
+        lda PanelView
+        beq .h0
+        lda PanW
+        bne .go
+.h0:    jmp RestoreRect
+.go:    jsr CurOff
+        lda PanPix              ; the view's picture
+        sta RSrc
+        lda PanPix+2
+        sta RSrc+2
+        lda PanelView
+        cmp #2
+        bcc .pp
+        sec
+        sbc #2
+        asl a
+        asl a
+        tax
+        lda VwPix,x
+        sta RSrc
+        lda VwPix+2,x
+        sta RSrc+2
+.pp:    lda RY                  ; + (RY - PanY) x PanW / 2 + (RX - PanX) / 2
+        sec
+        sbc PanY
+        bpl .y0
+        jmp RestoreRect
+.y0:
+        sta MulA
+        lda PanW
+        lsr a
+        sta MB0
+        jsr Mul16
+        lda RX
+        and #$FFFE
+        sec
+        sbc PanX
+        bpl .x0
+        jmp RestoreRect
+.x0:
+        lsr a
+        clc
+        adc MulR
+        clc
+        adc RSrc
+        sta RSrc
+        lda RSrc+2
+        adc #0
+        sta RSrc+2
+        lda PanY                ; (only the rows inside the panel's picture - below it: the HUD's own, as before)
+        clc
+        adc PanH
+        sec
+        sbc RY
+        beq .bel
+        bmi .bel
+        cmp RH
+        bcs .all
+        sta PrH
+        lda RY
+        sta PrY
+        lda PanY                ; the rows below it: RestoreRect
+        clc
+        adc PanH
+        sta RY
+        lda RH
+        sec
+        sbc PrH
+        sta RH
+        lda RSrc                ; (RestoreRect's own use of it: kept)
+        pha
+        lda RSrc+2
+        pha
+        jsr RestoreRect
+        pla
+        sta RSrc+2
+        pla
+        sta RSrc
+        lda PrY                 ; (RX, RW as they were; RY, RH the panel's part again)
+        sta RY
+        lda PrH
+        sta RH
+        bra .row
+.bel:   jmp RestoreRect
+.all:   lda RH
+        sta PrH
+        lda RY
+        sta PrY
+.row:   lda PrY                 ; the screen: $E1:2000 + y x 160 + x / 2
+        asl a
+        asl a
+        asl a
+        asl a
+        asl a
+        sta T5
+        asl a
+        asl a
+        clc
+        adc T5
+        sta T5
+        lda RX
+        lsr a
+        clc
+        adc T5
+        clc
+        adc #$2000
+        sta RScr
+        lda #$00E1
+        sta RScr+2
+        lda RW
+        inc a
+        lsr a
+        tax
+        ldy #0
+        sep #$20
+        .a8
+.b:     lda [RSrc],y
+        sta [RScr],y
+        iny
+        dex
+        bne .b
+        rep #$20
+        .a16
+        lda PanW
+        lsr a
+        clc
+        adc RSrc
+        sta RSrc
+        lda RSrc+2
+        adc #0
+        sta RSrc+2
+        inc PrY
+        dec PrH
+        bne .row
+        rts
+.hud:   jmp RestoreRect
+PrH:    .dw 0
+PrY:    .dw 0
+
+; Key: a panel view's key (VwKeys - the editor turned "Shift+1" into "!") - that view shown (Windows HudViewKeyTook); carry set.
+ViewKey:
+        lda PanW
+        beq .no
+        ldx #0
+.l:     lda VwKeys,x
+        beq .n
+        cmp Key
+        bne .n
+        txa                     ; its view: 0 inventory, 1 portrait, 2+ the maker's (only those there are)
+        lsr a
+        cmp #2
+        bcc .ok
+        pha
+        sec
+        sbc #2
+        cmp VwCust
+        pla
+        bcs .n
+.ok:    sta PanelView
+        jsr DrawPanel
+        sec
+        rts
+.n:     inx
+        inx
+        cpx #8
+        bcc .l
+.no:    clc
+        rts
+
 ; A click on the arrows (MH, MV): the bag a row up / down - carry set if it was on one (b1191: the IIgs's mouse has no wheel).
 BagArrowClick:
         lda OpenBag

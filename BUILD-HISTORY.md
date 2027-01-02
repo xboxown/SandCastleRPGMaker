@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1194** (2027-01-01) - Apple IIgs: the HUD's panel views as Windows - the maker's own views (2 at most) with their own panel picture, the default view at the start and after resting, each view's keys (Shift+1, Shift+0...), the Party List and Member Name only in their view, nothing of the panel on the title menu; the Party List clears its rows from the view's own picture (it painted the inventory back); clicking the portrait from a custom view goes to the inventory
 - **b1193** (2027-01-01) - HUD Editor > Party List: its colours (name, each ailment's, hit points by health) picked with the Sprite Editor's colour window - see-through too - instead of typing #RRGGBB (Apple IIgs / MEGA65: a mostly see-through colour counts as none)
 - **b1192** (2027-01-01) - Apple IIgs + MEGA65: a long bag's arrows as Windows - an arrow no longer wanted is wiped (the HUD's picture back): at the top only the down arrow, in between both, at the bottom only the up arrow, none when the bag is shut
 - **b1191** (2027-01-01) - HUD panel views: every piece but the Game View, Text Area and Panel can belong to one view (Inventory only, Portrait only, or one of the maker's) - added while a view is shown, it goes in it; the Windows game shows each with its view only; the Panel shows list shows its names. Apple IIgs + MEGA65: clicking a long bag's up / down arrows scrolls it a row (their mice have no wheel)

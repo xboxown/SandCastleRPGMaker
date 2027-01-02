@@ -218,6 +218,9 @@ XtPanelAct:
         dec a                   ; 1 -> view 0, 2 -> view 1
         cmp PanelView
         beq .done
+        sta PanelView           ; (b1194: straight there - from one of the maker's views a flip is not enough)
+        jsr DrawPanel
+        bra .done
 .flip:  jsr ToggleView
         bra .done
 .own:   lda OpenBag

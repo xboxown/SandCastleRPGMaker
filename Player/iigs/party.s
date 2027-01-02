@@ -788,7 +788,12 @@ MemberOver:
         jsr DrawPic
 .name:  lda NameW
         beq .d
-        lda ViewIdx
+        lda VwName              ; (the Member Name in another view only: not here - b1194)
+        cmp #$FF
+        beq .nm
+        cmp PanelView
+        bne .d
+.nm:    lda ViewIdx
         dec a
         jsr MemberAt
         lda NameX

@@ -113,8 +113,18 @@ PlForce:
 ; Each pass of the main loop: the party's hit points or ailments changed - the list drawn again (only then).
 PlCheck:
         lda PlTab
-        bne .on
-        rts
+        bne .on0
+.off:   rts
+.on0:   lda Mode                ; (the title menu: no HUD under it - b1194)
+        cmp #12
+        beq .off
+        cmp #13
+        beq .off
+        lda VwParty             ; only in its view (HUD Editor > Shows in view - Windows HudDesign.Shown, b1194)
+        cmp #$FF
+        beq .on
+        cmp PanelView
+        bne .off
 .on:    lda PartyN
         sta PlS
         lda AvRec+C_HP
@@ -176,7 +186,7 @@ PlDraw:
         bne .mh
         lda T4
         sta RH
-        jsr RestoreRect
+        jsr PanRestore          ; (what the view shows under it - the portrait's or the maker's view's picture, not the HUD's: b1194)
         stz PlI                 ; row PlI: 0 the Avatar, then the members
 .r:     lda PlI
         cmp PlRows

@@ -2411,6 +2411,7 @@ public partial class MainWindow
         foreach (var pp in panelPics) pack.PanelPictures.Add(SuperHiRes.Pack(pp.Px, pp.W, pp.H, pack.Palette, spriteZeroIsClear: false)); // HUDP.n
         foreach (var pp in panelPics) pack.ArgbPanelPictures.Add((pp.Px, pp.W, pp.H));
         if (portraitPanel is not null) pack.PortraitPanel = SuperHiRes.Pack(portraitPanel, pack.PanelRect.Width, pack.PanelRect.Height, pack.Palette, spriteZeroIsClear: false);
+        foreach (var vp in pack.ArgbViewPanels) pack.ViewPanels.Add(SuperHiRes.Pack(vp, pack.PanelRect.Width, pack.PanelRect.Height, pack.Palette, spriteZeroIsClear: false)); // (b1194)
         pack.ArgbPortraitPanel = portraitPanel;
         for (int i = 0; i < pack.PortraitLabels.Count; i++)
             if (pack.PortraitLabels[i].Color < 0) pack.PortraitLabels[i] = pack.PortraitLabels[i] with { Color = SuperHiRes.Nearest(pack.Palette, (uint)(-pack.PortraitLabels[i].Color - 1) | 0xFF000000u, false) };
@@ -2857,6 +2858,17 @@ public partial class MainWindow
             foreach (var ke in kitEvents.Where(e => e.Map == kMap && e.Body == kBody)) body.Events.Add((kMap, ke.Event, ke.X - rx, ke.Y - ry));
             pack.Kits.Add(body);
         }
+        // The panel's views (b1194, Windows U6GameWindow.HudPanels.cs): 0 inventory, 1 portrait, 2+ the custom ones (the first two).
+        {
+            var customs = design.CustomViews.Take(2).ToList();
+            int V(int viewId) => viewId == 0 ? 0xFF : viewId == 1 ? 0 : viewId == 2 ? 1 : customs.FindIndex(v => v.Id == viewId) is int k and >= 0 ? 2 + k : 0xFF;
+            int D(int viewId) => viewId == 1 ? 1 : customs.FindIndex(v => v.Id == viewId) is int k and >= 0 ? 2 + k : 0;
+            pack.ViewDefault = D(design.DefaultView);
+            pack.ViewName = design.First(HudPieceKind.MemberName) is { } nm ? V(nm.ViewId) : 0xFF;
+            pack.ViewParty = design.First(HudPieceKind.PartyList) is { } pl0 ? V(pl0.ViewId) : 0xFF;
+            var vkeys = new[] { design.InventoryKeys, design.PortraitKeys }.Concat(customs.Select(v => v.Keys)).ToList();
+            for (int i = 0; i < 4; i++) pack.ViewKeys[i] = i < vkeys.Count ? HudKeyCombo.Char(vkeys[i]) : 0;
+        }
         // The HUD's Party List (b1106 - partylist.s): its place, its row's layout, colours as the palette's nearest.
         if (design.First(HudPieceKind.PartyList) is { } plPiece)
         {
@@ -3239,6 +3251,20 @@ public partial class MainWindow
             for (int y = 0; y < height; y++)
                 for (int x = 0; x < width; x++)
                     portraitPanel[y * width + x] = canvas[(top + y) * 320 + left + x];
+            // b1194: each custom view's panel picture (Apple IIgs / MEGA65: 2 at most), its pieces by Windows' own rule (HudDesign.Shown)
+            bool wasQuiet = quiet;
+            quiet = true;
+            foreach (var cv in design.CustomViews.Take(2))
+            {
+                canvas = new uint[320 * 200];
+                Paint(portraitView: false, custom: cv.Id);
+                var pic = new uint[width * height];
+                for (int y = 0; y < height; y++)
+                    for (int x = 0; x < width; x++)
+                        pic[y * width + x] = canvas[(top + y) * 320 + left + x];
+                pack.ArgbViewPanels.Add(pic);
+            }
+            quiet = wasQuiet;
             canvas = main;
         }
         int columns = Math.Clamp(view.Width / AppleIIgsLimits.TileSize, 1, 20), rows = Math.Clamp(view.Height / AppleIIgsLimits.TileSize, 1, 12);
@@ -3271,14 +3297,14 @@ public partial class MainWindow
         }
         return own;
 
-        void Paint(bool portraitView)
+        void Paint(bool portraitView, int custom = 0)
         {
         Draw(Of(frameNow), 0, 0, 320, 200, fit: false);
         var front = new List<HudPiece>();
         foreach (var piece in design.Pieces.Where(p => !design.IsCustomPanel(p) && p.PanelId == 0 && !liveIds.Contains(p.Id))) // (custom panels: their own pictures; live pieces: drawn by the player - hudlive.s)
         {
-            var only = HudPiece.ViewOf(piece.Kind);
-            if (only != HudPanelView.Always && only != (portraitView ? HudPanelView.Portrait : HudPanelView.Inventory)) continue;
+            // (b1194: the view's pieces as Windows shows them - a piece of one view only (HUD Editor > Shows in view) in that view's picture)
+            if (!design.Shown(piece, custom > 0 ? HudPanelView.Always : portraitView ? HudPanelView.Portrait : HudPanelView.Inventory, custom)) continue;
             switch (piece.Kind)
             {
                 case HudPieceKind.Picture or HudPieceKind.Panel:
@@ -3331,7 +3357,7 @@ public partial class MainWindow
                             Draw(Of(piece.Sprite), (piece.X & ~1) + c * size, piece.Y + r * size, size, size, fit: false);
                     break;
                 }
-                case HudPieceKind.MemberName when player is not null && !portraitView:
+                case HudPieceKind.MemberName when player is not null && !portraitView && piece.ViewId is 0 or 1: // (b1194: in the inventory view only if it shows there)
                     if (!quiet) pack.Labels.Add((piece.X, piece.Y, LabelColor(piece.TextColor), "\u0001")); // b1132: the Avatar's name as it is now (main.s LabelList - after Change Name too, as Windows)
                     break;
                 case HudPieceKind.Portrait when player is not null: // the portrait view: the member's face
@@ -3777,4 +3803,5 @@ internal sealed class AppleIIgsRunningWindow : Window
         process.Exited += (_, _) => Dispatcher.Invoke(() => { exited = true; Close(); MainWindow.AfterU6Test(); }); // (the Floating Text tab - b1137)
         if (process.HasExited) { exited = true; Loaded += (_, _) => Close(); }
     }
+
 }
