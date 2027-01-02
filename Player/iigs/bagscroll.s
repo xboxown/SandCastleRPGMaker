@@ -188,13 +188,30 @@ BagArrowClick:
 
 ; The small arrows - more above, more below - yellow, in the grid's right corner (after the grid is on the screen).
 BagArrows:
+        lda PanelView
+        bne .o0
+        lda GridCols
+        bne .go0
+.o0:    rts
+.go0:   lda GridCols            ; the arrows' column wiped first - the HUD's own picture back (b1192: an arrow no longer wanted stayed)
+        jsr TimesCell
+        clc
+        adc GridX
+        and #$FFFE
+        sta RX
+        lda GridY
+        sta RY
+        lda #8
+        sta RW
+        lda GridRows
+        jsr TimesCell
+        sta RH
+        jsr RestoreRect
         lda OpenBag
         cmp #$FFFF
-        beq .out
-        lda PanelView
-        bne .out
-        lda GridCols
-        beq .out
+        bne .op
+        rts
+.op:
         lda GridY               ; (the colour: from the grid's first line's palette)
         inc a
         sta BagAY

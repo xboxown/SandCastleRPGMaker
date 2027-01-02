@@ -1903,6 +1903,7 @@ BAGLAST = $10c1                 ;   the last it can be
 BAGFIRST: .byte 0               ;   BAGTOP x IGC
 BAGTOT:  .byte 0                ;   its cells
 BAGOF:   .word $ffff            ;   the bag they are for
+BAGER:   .byte 0                ;   the arrow being wiped, not drawn (b1192)
 VIDX:    .byte 0
 WTCAP:   .byte 0
 BAGCOL:  .byte 0
@@ -2164,12 +2165,7 @@ bagup:  lda T3
         rts
 ; the arrows: 6 wide, 3 tall, in the grid's right corner - up at its top (more above), down at its bottom (more below)
 bagarrows:
-        lda #0                  ; (for the mouse - overlay 56: the arrows' column x, the grid's top and height; 0 none - b1191)
-        sta $10d7
-        lda OPENBAG+1
-        cmp #$ff
-        beq .out
-        clc
+        clc                     ; (for the mouse - overlay 56: the arrows' column x, the grid's top and height - b1191)
         lda IGX
         adc IGW
         sta $10d4
@@ -2182,8 +2178,11 @@ bagarrows:
         sta $10d7
         lda KWCOL               ; (the HUD's keyword colour - overlay 8 has no room to look for a yellow)
         sta BAGCOL
-        lda BAGTOP
-        beq .dn
+        ldx #0                  ; each arrow drawn, or wiped (the HUD's picture back) when not wanted - b1192: one stayed (no bag open:
+        lda BAGTOP              ; BAGTOP, BAGLAST 0 - both wiped)
+        bne .u1
+        inx
+.u1:    stx BAGER
         clc
         lda IGY
         adc #1
@@ -2191,9 +2190,12 @@ bagarrows:
         lda #0
         sta BAGDN
         jsr bagtri
-.dn:    lda BAGTOP
+        ldx #0
+        lda BAGTOP
         cmp BAGLAST
-        bcs .out
+        bcc .d1
+        inx
+.d1:    stx BAGER
         clc
         lda IGY
         adc IGH
@@ -2202,8 +2204,7 @@ bagarrows:
         sta BAGAY
         lda #1
         sta BAGDN
-        jsr bagtri
-.out:   rts
+        jmp bagtri
 bagtri: lda #0
         sta BAGI
 .r:     lda BAGI                ; this row's half width less one: up 0 1 2, down 2 1 0
@@ -2247,7 +2248,9 @@ bagtri: lda #0
         lda BAGAY
         adc BAGI
         sta YY
-        jsr hudpix              ; (the pixel's place on the screen: L32)
+        jsr hudpix              ; (the pixel's place on the screen: L32 - the HUD's own picture back there)
+        lda BAGER               ; (wiping: that is all)
+        bne .nx
         ldz #0
         lda BAGCOL
         sta [L32],z
