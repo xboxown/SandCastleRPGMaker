@@ -2155,6 +2155,16 @@ idle:   jsr regsay              ; (an NTSC machine: "Wrong region ... Audio mute
         sta OVTGT+1
         lda #56
         jsr ovcall
+        lda $10d0               ; the open bag scrolled by a click on its arrows: drawn again (overlay 8 +6 - b1191)
+        beq .ims
+        lda #0
+        sta $10d0
+        lda #<(OV+6)            ; (the Carried Items grid drawn again)
+        sta OVTGT
+        lda #>(OV+6)
+        sta OVTGT+1
+        lda #8
+        jsr ovcall
 .ims:   lda ANIMON              ; animated tiles and sprites: their frames (overlay 48)
         beq .ian
         lda #<(OV+0)

@@ -325,7 +325,8 @@ public class HudPiece
     public HudPieceKind Kind { get; set; }
     /// <summary>The HUD Editor only (b1189): locked - it can't be dragged, nudged or resized there (its settings still change).</summary>
     public bool Locked { get; set; }
-    /// <summary>The panel's view it shows in (b1190): 0 - its kind's own (inventory, portrait, always); else a custom view's Id.</summary>
+    /// <summary>The panel's view it shows in (b1190): 0 - its kind's own (inventory, portrait, always); 1 the inventory only, 2 the portrait
+    /// and stats only (b1191); else a custom view's Id.</summary>
     public int ViewId { get; set; }
     public int X { get; set; }
     public int Y { get; set; }
@@ -466,6 +467,8 @@ public class HudDesign
     /// <summary>Is the piece shown with the panel in this view (builtin: inventory / portrait; custom: a custom view's Id, 0 none)?</summary>
     public bool Shown(HudPiece p, HudPanelView builtin, int custom)
     {
+        if (p.ViewId == 1) return custom == 0 && builtin == HudPanelView.Inventory; // (b1191: only with the inventory)
+        if (p.ViewId == 2) return custom == 0 && builtin == HudPanelView.Portrait;
         if (p.ViewId > 0 && CustomViews.Any(v => v.Id == p.ViewId)) return custom == p.ViewId;
         var own = HudPiece.ViewOf(p.Kind);
         if (own == HudPanelView.Always) return true;

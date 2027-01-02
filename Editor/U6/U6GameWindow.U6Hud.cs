@@ -39,6 +39,8 @@ public partial class U6GameWindow
     private HudPanelView _hudView = HudPanelView.Inventory;
     /// <summary>A custom panel view shown (its Id - b1190), 0 none: then _hudView is Always (neither inventory nor portrait).</summary>
     private int _hudCustomView;
+    /// <summary>The HUD's own pieces (pictures, labels, buttons...) that belong to one panel view: shown only with it (b1191).</summary>
+    private readonly List<(HudPiece Piece, UIElement Visual)> _hudViewVisuals = new();
     private bool _hudDefaultViewSet;
     /// <summary>The text area: lines already said (wrapped to its width), and the line being typed (a verb's prompt: "Move-").</summary>
     private readonly List<string> _hudLines = new();
@@ -85,6 +87,7 @@ public partial class U6GameWindow
         _hudFramePieces.Clear();
         _hudButtons.Clear();
         _hudFrontPictures.Clear();
+        _hudViewVisuals.Clear();
         HudBackLayer.Children.Clear();
         HudLayer.Children.Clear();
         HudBackLayer.Width = HudLayer.Width = _screenW;
@@ -94,6 +97,27 @@ public partial class U6GameWindow
         if (SpriteOfLink(_hudFrameOverride ?? hud.Frame) is { } frameSprite) HudBackLayer.Children.Add(HudImage(frameSprite, 0, 0, _screenW, _screenH, _hudAnimators));
 
         foreach (var piece in HudPiecesNow) // (shown, as the HUD commands left them - U6GameWindow.HudPanels.cs)
+        {
+            int before = HudLayer.Children.Count;
+            BuildHudPiece(piece);
+            if (piece.ViewId > 0) // (in one panel view only: shown with it - b1191)
+                for (int i = before; i < HudLayer.Children.Count; i++) _hudViewVisuals.Add((piece, HudLayer.Children[i]));
+        }
+        RefreshHudPanel();
+        RefreshHudText();
+        RefreshHudClock();
+    }
+
+    /// <summary>The pieces that belong to one panel view: shown only while it is (b1191 - the view changed, or the HUD built).</summary>
+    private void ApplyHudViewVisuals()
+    {
+        foreach (var (piece, visual) in _hudViewVisuals)
+            visual.Visibility = Hud.Shown(piece, _hudView, _hudCustomView) ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void BuildHudPiece(HudPiece piece)
+    {
+        var hud = Hud;
         {
             switch (piece.Kind)
             {
@@ -154,9 +178,6 @@ public partial class U6GameWindow
                 }
             }
         }
-        RefreshHudPanel();
-        RefreshHudText();
-        RefreshHudClock();
     }
 
     // ---------- The panel: one member, inventory or portrait ----------
@@ -194,6 +215,7 @@ public partial class U6GameWindow
             if (Hud.DefaultView == 1) _hudView = HudPanelView.Portrait;
             else if (Hud.DefaultView >= HudDesign.FirstCustomViewId && Hud.CustomViews.Any(v => v.Id == Hud.DefaultView)) { _hudCustomView = Hud.DefaultView; _hudView = HudPanelView.Always; }
         }
+        ApplyHudViewVisuals(); // (the HUD's pieces of one view - b1191)
         foreach (var animator in _hudPanelAnimators) animator.Stop();
         _hudPanelAnimators.Clear();
         foreach (var visual in _hudPanelVisuals) HudLayer.Children.Remove(visual);

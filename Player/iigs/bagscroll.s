@@ -134,6 +134,58 @@ BagScrollKey:
 .no:    clc
         rts
 
+; A click on the arrows (MH, MV): the bag a row up / down - carry set if it was on one (b1191: the IIgs's mouse has no wheel).
+BagArrowClick:
+        lda OpenBag
+        cmp #$FFFF
+        beq .no
+        lda PanelView
+        bne .no
+        lda GridCols
+        beq .no
+        lda BagLast
+        beq .no
+        lda GridCols            ; the arrows' column: just right of the grid, 8 wide (some room to miss)
+        jsr TimesCell
+        clc
+        adc GridX
+        and #$FFFE
+        sec
+        sbc #2
+        sta BagAX
+        lda MH
+        sec
+        sbc BagAX
+        bmi .no
+        cmp #12
+        bcs .no
+        lda MV                  ; the top half of the grid: up, the bottom half: down
+        sec
+        sbc GridY
+        bmi .no
+        sta BagAY
+        lda GridRows
+        jsr TimesCell
+        cmp BagAY
+        bcc .no
+        beq .no
+        lsr a
+        cmp BagAY
+        bcc .dn
+        lda BagTop
+        beq .yes
+        dec BagTop
+        bra .ref
+.dn:    lda BagTop
+        cmp BagLast
+        bcs .yes
+        inc BagTop
+.ref:   jsr RefreshInventory
+.yes:   sec
+        rts
+.no:    clc
+        rts
+
 ; The small arrows - more above, more below - yellow, in the grid's right corner (after the grid is on the screen).
 BagArrows:
         lda OpenBag

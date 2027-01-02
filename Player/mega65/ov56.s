@@ -219,7 +219,16 @@ pointerat:
         rts
 
 ; ---- a click (the left button down) ----
-click:  lda MODE
+click:  lda MODE                ; walking, a verb's cursor, the grid's: a long bag's arrows clicked - it scrolls a row (b1191: no wheel)
+        beq .bk
+        cmp #4
+        beq .bk
+        cmp #5
+        bne .bn
+.bk:    jsr bagarrow
+        bcc .bn
+        rts
+.bn:    lda MODE
         cmp #13                 ; Acknowledgments, Press a key, <more>: go on
         beq .any
         cmp #7
@@ -349,6 +358,49 @@ inview: sec
         rts
 ; carry set: the pointer is on one of the HUD's command buttons - A its key (GAME.DAT: after the weapons, 16 at most: key, x, y,
 ; w, h words)
+; the click on the arrows' column just right of the grid (overlay 8 keeps it at $10D4-$10D7): its top half a row up, the bottom half
+; down ($10C0 the first row shown, $10C1 the last it can be); carry set if it was on it - the grid drawn again ($10D0)
+bagarrow:
+        lda $10d7
+        beq .no
+        lda $10c1
+        beq .no
+        sec
+        lda MX0
+        sbc $10d4
+        sta T5
+        lda MX0+1
+        sbc $10d5
+        bne .no
+        lda T5
+        cmp #12
+        bcs .no
+        sec
+        lda MY0
+        sbc $10d6
+        bcc .no
+        cmp $10d7
+        bcs .no
+        sta T5
+        lda $10d7
+        lsr a
+        cmp T5
+        bcc .dn
+        beq .dn
+        lda $10c0
+        beq .yes
+        dec $10c0
+        bra .set
+.dn:    lda $10c0
+        cmp $10c1
+        bcs .yes
+        inc $10c0
+.set:   lda #1
+        sta $10d0
+.yes:   sec
+        rts
+.no:    clc
+        rts
 button: lda #M_WEAPONS
         jsr part
         ldz #0                  ; past the weapons (8 bytes each)

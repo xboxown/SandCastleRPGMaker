@@ -53,7 +53,17 @@ MouseDown:
         sta MH
         lda EvRec+10
         sta MV
-        lda Mode
+        lda Mode                ; a long bag's arrows clicked: it scrolls a row (bagscroll.s - b1191: no wheel here, as Windows' wheel)
+        beq .ba
+        cmp #4
+        beq .ba
+        cmp #5
+        bne .nb
+.ba:    jsr BagArrowClick
+        bcc .nb
+        clc
+        rts
+.nb:    lda Mode
         cmp #12
         bne .m1
         jmp TitleClick

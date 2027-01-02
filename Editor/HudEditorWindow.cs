@@ -33,7 +33,7 @@ public sealed partial class HudEditorWindow : Window
     private readonly StackPanel _props = new();
     private readonly StackPanel _hudProps = new();
     private readonly ComboBox _zoomBox = new() { Width = 60, ItemsSource = new[] { 1, 2, 3, 4 }, SelectedItem = 2 };
-    private readonly ComboBox _viewBox = new() { Width = 230 }; // (b1190: every view - Inventory, Portrait and stats, the maker's own)
+    private readonly ComboBox _viewBox = new() { Width = 230, DisplayMemberPath = "Display" }; // (b1190: every view - Inventory, Portrait and stats, the maker's own)
     private int _shownViewId;
     private readonly CheckBox _showNames = new() { Content = "Show names", IsChecked = true, Margin = new Thickness(10, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap, FontSize = 11, Margin = new Thickness(0, 6, 0, 0) };
@@ -682,7 +682,10 @@ public sealed partial class HudEditorWindow : Window
         if (kind == HudPieceKind.CarriedItems) { piece.Columns = 4; piece.Rows = 3; }
         if (kind == HudPieceKind.Label) piece.Text = "Words";
         // A piece of the panel's view shows it in the editor.
-        if (ShownCustom > 0 && HudPiece.IsPanelContent(kind)) piece.ViewId = ShownCustom; // (added while a view of the maker's is shown: in it)
+        if (ShownCustom > 0 && kind is not (HudPieceKind.GameView or HudPieceKind.TextArea or HudPieceKind.Panel)) piece.ViewId = ShownCustom;
+        else if (HudPiece.ViewOf(kind) == HudPanelView.Always && kind is not (HudPieceKind.GameView or HudPieceKind.TextArea or HudPieceKind.Panel)
+                 && HudPiece.CanBeInPanel(kind) && kind is HudPieceKind.Picture or HudPieceKind.Label or HudPieceKind.CustomButton)
+            piece.ViewId = _shownViewId + 1; // (b1191: added while the inventory / portrait is shown - in that view only; "Shows in view" changes it) // (added while a view of the maker's is shown: in it)
         else if (HudPiece.ViewOf(kind) == HudPanelView.Portrait) ShowView(1);
         else if (HudPiece.ViewOf(kind) == HudPanelView.Inventory) ShowView(0);
         _hud.Pieces.Add(piece);
@@ -759,10 +762,11 @@ public sealed partial class HudEditorWindow : Window
         _props.Children.Clear();
         if (Piece is not { } piece) { _props.Children.Add(Note("Pick a piece, or add one from the toolbox.")); return; }
         _props.Children.Add(new TextBlock { Text = HudPiece.KindName(piece.Kind), FontWeight = FontWeights.Bold, Margin = new Thickness(0, 6, 0, 2) });
-        if (HudPiece.IsPanelContent(piece.Kind)) // which panel view shows it (b1190)
+        if (piece.Kind is not (HudPieceKind.GameView or HudPieceKind.TextArea or HudPieceKind.Panel)) // which panel view shows it (b1190; b1191: every piece but these)
         {
             var own = HudPiece.ViewOf(piece.Kind);
-            var choices = new List<ViewChoice> { new(0, own == HudPanelView.Portrait ? $"Its own: {_hud.PortraitViewName}" : own == HudPanelView.Inventory ? $"Its own: {_hud.InventoryViewName}" : "Its own: every view") };
+            var choices = new List<ViewChoice> { new(0, own == HudPanelView.Portrait ? $"Its own: {_hud.PortraitViewName}" : own == HudPanelView.Inventory ? $"Its own: {_hud.InventoryViewName}" : "Every view") };
+            if (own == HudPanelView.Always) { choices.Add(new(1, _hud.InventoryViewName)); choices.Add(new(2, _hud.PortraitViewName)); } // (b1191)
             choices.AddRange(_hud.CustomViews.Select(v => new ViewChoice(v.Id, v.Name)));
             var pick = new ComboBox { Width = 230, ItemsSource = choices, DisplayMemberPath = nameof(ViewChoice.Display) };
             pick.SelectedItem = choices.FirstOrDefault(c => c.Id == piece.ViewId) ?? choices[0];
@@ -770,7 +774,8 @@ public sealed partial class HudEditorWindow : Window
             {
                 if (pick.SelectedItem is not ViewChoice c) return;
                 piece.ViewId = c.Id;
-                if (c.Id > 0) ShowView(c.Id);
+                if (c.Id >= HudDesign.FirstCustomViewId) ShowView(c.Id);
+                else if (c.Id is 1 or 2) ShowView(c.Id - 1);
                 Redraw();
             };
             _props.Children.Add(Labeled("Shows in view:", pick));

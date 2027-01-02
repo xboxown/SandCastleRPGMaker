@@ -1898,8 +1898,8 @@ bagtoggle:
         sec
         rts
 OPENBAG: .word $ffff
-BAGTOP:  .byte 0                ; a long bag: the first row shown (b1167)
-BAGLAST: .byte 0                ;   the last it can be
+BAGTOP = $10c0                  ; a long bag: the first row shown (b1167; b1191 in the core's room - the mouse, overlay 56, scrolls it)
+BAGLAST = $10c1                 ;   the last it can be
 BAGFIRST: .byte 0               ;   BAGTOP x IGC
 BAGTOT:  .byte 0                ;   its cells
 BAGOF:   .word $ffff            ;   the bag they are for
@@ -2164,9 +2164,22 @@ bagup:  lda T3
         rts
 ; the arrows: 6 wide, 3 tall, in the grid's right corner - up at its top (more above), down at its bottom (more below)
 bagarrows:
+        lda #0                  ; (for the mouse - overlay 56: the arrows' column x, the grid's top and height; 0 none - b1191)
+        sta $10d7
         lda OPENBAG+1
         cmp #$ff
         beq .out
+        clc
+        lda IGX
+        adc IGW
+        sta $10d4
+        lda IGX+1
+        adc IGW+1
+        sta $10d5
+        lda IGY
+        sta $10d6
+        lda IGH
+        sta $10d7
         lda KWCOL               ; (the HUD's keyword colour - overlay 8 has no room to look for a yellow)
         sta BAGCOL
         lda BAGTOP
