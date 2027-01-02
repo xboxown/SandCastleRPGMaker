@@ -84,9 +84,7 @@ public sealed partial class HudEditorWindow
         var hpText = new TextBox { Width = 120, Text = p.HpText };
         hpText.TextChanged += (_, _) => p.HpText = hpText.Text;
         _props.Children.Add(Labeled("Hit points' words ({0} now, {1} the most)", hpText));
-        var nameColor = new TextBox { Width = 100, Text = p.NameColor };
-        nameColor.TextChanged += (_, _) => p.NameColor = nameColor.Text.Trim();
-        _props.Children.Add(Labeled("Name colour, no ailment (#RRGGBB; empty: the HUD's text colour)", nameColor));
+        _props.Children.Add(Labeled("Name colour, no ailment (None: the HUD's text colour)", ColourSwatch(p.NameColor, v => p.NameColor = v, "None")));
 
         // Ailments: colour + icon each.
         _props.Children.Add(new TextBlock { Text = "Ailments (the oldest shows till it ends, then the next):", FontWeight = FontWeights.Bold, Margin = new Thickness(0, 6, 0, 0) });
@@ -95,12 +93,8 @@ public sealed partial class HudEditorWindow
             var look = p.Ailments.FirstOrDefault(a => a.Ailment == ailment);
             var row = new WrapPanel { Margin = new Thickness(0, 2, 0, 2) };
             row.Children.Add(new TextBlock { Text = ailment, Width = 80, VerticalAlignment = VerticalAlignment.Center });
-            var colour = new TextBox { Width = 90, Text = look?.Color ?? "", ToolTip = "The name's colour while this ailment shows (#RRGGBB, e.g. #FF30C030 green); empty: unchanged" };
-            colour.TextChanged += (_, _) =>
-            {
-                look ??= AddLook(ailment);
-                look.Color = colour.Text.Trim();
-            };
+            var colour = ColourSwatch(look?.Color ?? "", v => { look ??= AddLook(ailment); look.Color = v; }, "None");
+            colour.ToolTip = "The name's colour while this ailment shows; None: unchanged";
             row.Children.Add(colour);
             row.Children.Add(SpritePicker("icon", look?.Icon ?? new SpriteLink(), link => { look ??= AddLook(ailment); look.Icon = link; }, 160));
             _props.Children.Add(row);
@@ -120,9 +114,7 @@ public sealed partial class HudEditorWindow
                 row.Children.Add(new TextBlock { Text = "below", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 4, 0) });
                 row.Children.Add(Num(c.BelowPercent, v => c.BelowPercent = Math.Clamp(v, 1, 100)));
                 row.Children.Add(new TextBlock { Text = "%  colour", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(4, 0, 4, 0) });
-                var box = new TextBox { Width = 90, Text = c.Color };
-                box.TextChanged += (_, _) => c.Color = box.Text.Trim();
-                row.Children.Add(box);
+                row.Children.Add(ColourSwatch(c.Color, v => c.Color = v, null));
                 var remove = new Button { Content = "Remove", Margin = new Thickness(6, 0, 0, 0), Padding = new Thickness(6, 0, 6, 0) };
                 remove.Click += (_, _) => { p.HpColors.Remove(c); ShowHpColors(); };
                 row.Children.Add(remove);
@@ -154,5 +146,39 @@ public sealed partial class HudEditorWindow
             if (p.ShowSprite) { var s = new Rectangle { Width = 16 * z, Height = 16 * z, Stroke = Brushes.Orange, StrokeThickness = 1 }; Canvas.SetLeft(s, p.SpriteX * z); Canvas.SetTop(s, (r * p.RowHeight + p.SpriteY) * z); holder.Children.Add(s); }
         }
         return holder;
+    }
+
+    /// <summary>A colour as the Sprite Editor picks it (b1193 - the user: no typing #RRGGBB): a swatch opening the colour window, its
+    /// transparency too (stored #AARRGGBB); clearLabel: a button that empties it (null: none).</summary>
+    private FrameworkElement ColourSwatch(string current, Action<string> set, string? clearLabel)
+    {
+        var row = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var checker = new DrawingBrush { TileMode = TileMode.Tile, Viewport = new Rect(0, 0, 8, 8), ViewportUnits = BrushMappingMode.Absolute,
+            Drawing = new GeometryDrawing(Brushes.LightGray, null, new GeometryGroup { Children = { new RectangleGeometry(new Rect(0, 0, 4, 4)), new RectangleGeometry(new Rect(4, 4, 4, 4)) } }) };
+        var under = new Border { Width = 40, Height = 20, Background = checker, BorderBrush = Brushes.Gray, BorderThickness = new Thickness(1) };
+        var swatch = new Button { Width = 38, Height = 18, BorderThickness = new Thickness(0), ToolTip = "Click: pick the colour (and how see-through)" };
+        under.Child = swatch;
+        string value = current;
+        static Color? Parse(string hex) { try { return hex.Length > 0 ? (Color)ColorConverter.ConvertFromString(hex) : null; } catch { return null; } }
+        void Show() => swatch.Background = Parse(value) is Color c ? new SolidColorBrush(c) : Brushes.Transparent;
+        swatch.Click += (_, _) =>
+        {
+            var picker = new ColorPickerWindow(Parse(value) ?? Colors.White) { Owner = this };
+            if (picker.ShowDialog() != true) return;
+            var c = picker.Result;
+            value = $"#{c.A:X2}{c.R:X2}{c.G:X2}{c.B:X2}";
+            set(value);
+            Show();
+            Redraw();
+        };
+        Show();
+        row.Children.Add(under);
+        if (clearLabel is not null)
+        {
+            var clear = new Button { Content = clearLabel, Padding = new Thickness(6, 0, 6, 0), Margin = new Thickness(4, 0, 0, 0) };
+            clear.Click += (_, _) => { value = ""; set(""); Show(); Redraw(); };
+            row.Children.Add(clear);
+        }
+        return row;
     }
 }

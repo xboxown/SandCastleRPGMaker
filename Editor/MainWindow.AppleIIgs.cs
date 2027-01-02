@@ -2864,7 +2864,7 @@ public partial class MainWindow
             int Col(string hex)
             {
                 if (hex.Length == 0) return 0xFFFF;
-                try { var c = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex); return SuperHiRes.NearestColour(pack.Palette, c.R, c.G, c.B); } catch { return 0xFFFF; }
+                try { var c = (System.Windows.Media.Color)System.Windows.Media.ColorConverter.ConvertFromString(hex); return c.A < 128 ? 0xFFFF : SuperHiRes.NearestColour(pack.Palette, c.R, c.G, c.B); } catch { return 0xFFFF; } // (b1193: mostly see-through - the machine has no see-through words: none)
             }
             int Spr(SpriteLink link) => link.IsSet && (_spriteDatabase.Groups.FirstOrDefault(g => g.Name == link.SpriteGroup)?.Sprites.FirstOrDefault(s => s.Name == link.SpriteName)?.Frames.FirstOrDefault()?.FilePath) is { } f && File.Exists(f) ? (SpriteOf(f) is int sv and >= 0 ? sv : 0xFFFF) : 0xFFFF;
             var words = new List<int> { 1, plPiece.X & ~1, plPiece.Y, plPiece.Width, Math.Clamp(pl.Rows, 1, 9), Math.Clamp(pl.RowHeight, 8, 64),

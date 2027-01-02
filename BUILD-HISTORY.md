@@ -2,6 +2,7 @@
 
 One line per build, newest first. Added with every build's commit (see CLAUDE.md). Older builds: `git log`.
 
+- **b1193** (2027-01-01) - HUD Editor > Party List: its colours (name, each ailment's, hit points by health) picked with the Sprite Editor's colour window - see-through too - instead of typing #RRGGBB (Apple IIgs / MEGA65: a mostly see-through colour counts as none)
 - **b1192** (2027-01-01) - Apple IIgs + MEGA65: a long bag's arrows as Windows - an arrow no longer wanted is wiped (the HUD's picture back): at the top only the down arrow, in between both, at the bottom only the up arrow, none when the bag is shut
 - **b1191** (2027-01-01) - HUD panel views: every piece but the Game View, Text Area and Panel can belong to one view (Inventory only, Portrait only, or one of the maker's) - added while a view is shown, it goes in it; the Windows game shows each with its view only; the Panel shows list shows its names. Apple IIgs + MEGA65: clicking a long bag's up / down arrows scrolls it a row (their mice have no wheel)
 - **b1190** (2027-01-01) - Ultima 6 HUD: the panel's own views (Windows first) - HUD Editor > Panel shows: Add view / Rename / Delete (Inventory and Portrait and stats renamed, not deleted), Keys... (up to three together, the other views' shown, no two alike), Default (the game starts with it and shows it again after resting); each panel piece's Shows in view; in the game a view's keys show it. Apple IIgs / MEGA65 projects: 4 views at most
